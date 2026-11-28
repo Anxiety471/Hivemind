@@ -3,7 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import { foldToolOutput, formatToolOutput } from "@rakazo/chat-ui/tool-output";
 import type { ModeResultBlock } from "@rakazo/contracts";
 import { typeScale } from "@rakazo/ui-tokens";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useMobileTokens } from "../../lib/native/native";
 import { NativeSymbol } from "../native/native-symbol";
@@ -46,32 +46,40 @@ export function ModeResultCard({ block }: { block: ModeResultBlock }) {
       </Text>
       {metrics.length > 0 ? (
         <View style={styles.inline}>
-          {metrics.map((metric) => (
-            <Text
-              key={metric}
-              numberOfLines={1}
-              style={[styles.meta, { color: tokens.mutedForeground }]}
-            >
-              {metric}
-            </Text>
+          {metrics.map((metric, index) => (
+            <Fragment key={metric}>
+              {index > 0 ? <Dot color={tokens.mutedForeground} /> : null}
+              <Text numberOfLines={1} style={[styles.meta, { color: tokens.mutedForeground }]}>
+                {metric}
+              </Text>
+            </Fragment>
           ))}
         </View>
       ) : null}
       {collapsible && !open ? (
         <View style={styles.hint}>
+          {metrics.length > 0 ? <Dot color={tokens.mutedForeground} /> : null}
           {(block.tools ?? []).slice(0, HINT_TOOLS).map((tool, index) => (
-            <Text
-              key={`${index}-${tool}`}
-              numberOfLines={1}
-              style={[styles.hintTool, { color: tokens.mutedForeground }]}
-            >
-              {tool}
-            </Text>
+            <Fragment key={`${index}-${tool}`}>
+              {index > 0 ? <Dot color={tokens.mutedForeground} /> : null}
+              <Text
+                numberOfLines={1}
+                style={[styles.hintTool, { color: tokens.mutedForeground, opacity: 0.7 }]}
+              >
+                {tool}
+              </Text>
+            </Fragment>
           ))}
           {(block.tools?.length ?? 0) > HINT_TOOLS ? (
-            <Text numberOfLines={1} style={[styles.hintTool, { color: tokens.mutedForeground }]}>
-              +{(block.tools?.length ?? 0) - HINT_TOOLS}
-            </Text>
+            <>
+              <Dot color={tokens.mutedForeground} />
+              <Text
+                numberOfLines={1}
+                style={[styles.hintTool, { color: tokens.mutedForeground, opacity: 0.7 }]}
+              >
+                +{(block.tools?.length ?? 0) - HINT_TOOLS}
+              </Text>
+            </>
           ) : null}
         </View>
       ) : (
@@ -128,6 +136,11 @@ function hasCodeBody(block: ModeResultBlock): boolean {
       block.returnPreview ||
       block.outputPreview,
   );
+}
+
+/** The muted separator between items on one line; a dot drawn as a view, not a glyph. */
+function Dot({ color }: { color: string }) {
+  return <View accessible={false} style={[styles.dot, { backgroundColor: color }]} />;
 }
 
 function Status({ status, tokens }: { status: ModeResultBlock["status"]; tokens: Tokens }) {
@@ -202,12 +215,10 @@ function CodeBody({ block, tokens }: { block: ModeResultBlock; tokens: Tokens })
       {tools.length > 0 ? (
         <View style={styles.hint}>
           {tools.map((tool, index) => (
-            <Text
-              key={`${index}-${tool}`}
-              style={[styles.hintTool, { color: tokens.mutedForeground }]}
-            >
-              {tool}
-            </Text>
+            <Fragment key={`${index}-${tool}`}>
+              {index > 0 ? <Dot color={tokens.mutedForeground} /> : null}
+              <Text style={[styles.hintTool, { color: tokens.mutedForeground }]}>{tool}</Text>
+            </Fragment>
           ))}
         </View>
       ) : null}
@@ -500,6 +511,7 @@ const styles = StyleSheet.create({
     fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }),
     ...typeScale.caption,
   },
+  dot: { width: 4, height: 4, borderRadius: 2, opacity: 0.6 },
   spacer: { flex: 1 },
   status: { ...typeScale.caption, fontWeight: "500" },
   body: { paddingHorizontal: 14, paddingBottom: 12, paddingTop: 2, gap: 8 },

@@ -57,12 +57,22 @@ export function ModeResultCard({ block }: { block: ModeResultBlock }) {
       ) : null}
       {metrics.length > 0 ? (
         <span className="flex shrink-0 items-center gap-x-2 text-label whitespace-nowrap text-muted-foreground">
-          {metrics.map((metric) => (
-            <span key={metric}>{metric}</span>
+          {metrics.map((metric, index) => (
+            <Fragment key={metric}>
+              {index > 0 ? <Dot /> : null}
+              <span>{metric}</span>
+            </Fragment>
           ))}
         </span>
       ) : null}
-      {collapsible && !open ? <ToolHint tools={block.tools ?? []} /> : <span className="flex-1" />}
+      {collapsible && !open ? (
+        <>
+          {metrics.length > 0 ? <Dot /> : null}
+          <ToolHint tools={block.tools ?? []} />
+        </>
+      ) : (
+        <span className="flex-1" />
+      )}
       <Status status={block.status} />
       {collapsible ? (
         <ChevronDown
@@ -135,15 +145,26 @@ function hasBody(block: ModeResultBlock): boolean {
 function ToolHint({ tools }: { tools: string[] }) {
   const more = tools.length - HINT_TOOLS;
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-x-2 overflow-hidden font-mono text-label text-muted-foreground">
+    <span className="flex min-w-0 flex-1 items-center gap-x-2 overflow-hidden font-mono text-label text-muted-foreground/70">
       {tools.slice(0, HINT_TOOLS).map((tool, index) => (
-        <span key={`${index}-${tool}`} className="shrink-0">
-          {tool}
-        </span>
+        <Fragment key={`${index}-${tool}`}>
+          {index > 0 ? <Dot /> : null}
+          <span className="shrink-0">{tool}</span>
+        </Fragment>
       ))}
-      {more > 0 ? <span className="shrink-0">+{more}</span> : null}
+      {more > 0 ? (
+        <>
+          <Dot />
+          <span className="shrink-0">+{more}</span>
+        </>
+      ) : null}
     </span>
   );
+}
+
+/** The muted separator between items on one line; a dot drawn as an element, not a glyph. */
+function Dot() {
+  return <span aria-hidden className="size-1 shrink-0 rounded-full bg-muted-foreground/60" />;
 }
 
 /** A status pill for anything but a clean finish; a finished receipt gets a quiet check. */
@@ -226,11 +247,12 @@ function CodeBody({ block }: { block: ModeResultBlock }) {
   return (
     <>
       {tools.length > 0 ? (
-        <p className="flex flex-wrap gap-x-2 gap-y-0.5 font-mono text-label text-muted-foreground">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-label text-muted-foreground">
           {tools.map((tool, index) => (
-            <span key={`${index}-${tool}`} className="break-all">
-              {tool}
-            </span>
+            <Fragment key={`${index}-${tool}`}>
+              {index > 0 ? <Dot /> : null}
+              <span className="break-all">{tool}</span>
+            </Fragment>
           ))}
         </p>
       ) : null}
