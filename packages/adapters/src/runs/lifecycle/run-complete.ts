@@ -199,7 +199,7 @@ export async function completeRun(ctx: RunContext) {
   if (!emptyResponse && (await pauseForProseChoice(ctx, blocks, groupSilentEnd, boardNote))) return;
   // What the turn's code, document and data mode calls produced closes the reply: one receipt per
   // mode, plus a card for every file the reply does not already show.
-  if (!isBackgroundRunTrigger(run.trigger) && !groupSilentEnd) {
+  if (ctx.state.modeTurns && !isBackgroundRunTrigger(run.trigger) && !groupSilentEnd) {
     const modeBlocks = buildModeTurnEndBlocks(ctx.state.modeTurns, finalBlocks);
     if (modeBlocks.length > 0) {
       finalBlocks = [...finalBlocks, ...redactBlocks(modeBlocks, ctx.secrets)];

@@ -111,9 +111,10 @@ export function recordDataModeTurn(
  * reply already carries.
  */
 export function buildModeTurnEndBlocks(
-  state: ModeTurnState,
+  state: ModeTurnState | undefined,
   existingBlocks: readonly MessageBlock[],
 ): MessageBlock[] {
+  if (!state) return [];
   const knownFiles = new Set<string>();
   for (const block of existingBlocks) {
     if (block.kind === "file") knownFiles.add(block.artifactId);

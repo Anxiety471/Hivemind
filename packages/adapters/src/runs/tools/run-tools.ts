@@ -311,13 +311,15 @@ async function codeModeTool(ctx: RunContext, call: ToolCall) {
   const startedAt = Date.now();
   const receipt: CodeModeReceipt = { calls: [], writesCount: 0, savedCommands: [] };
   const result = await runCodeModeTool(ctx, call, receipt);
-  recordCodeModeTurn(ctx.state.modeTurns, {
-    calls: receipt.calls,
-    writesCount: receipt.writesCount,
-    durationMs: Date.now() - startedAt,
-    ...(receipt.savedCommands.length > 0 ? { savedCommands: receipt.savedCommands } : {}),
-    ...codeModeTurnEnding(result),
-  });
+  if (ctx.state.modeTurns) {
+    recordCodeModeTurn(ctx.state.modeTurns, {
+      calls: receipt.calls,
+      writesCount: receipt.writesCount,
+      durationMs: Date.now() - startedAt,
+      ...(receipt.savedCommands.length > 0 ? { savedCommands: receipt.savedCommands } : {}),
+      ...codeModeTurnEnding(result),
+    });
+  }
   return result;
 }
 

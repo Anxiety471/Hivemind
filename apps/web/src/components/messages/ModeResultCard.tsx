@@ -218,7 +218,7 @@ function Preview({ label, text }: { label?: string; text: string }) {
   return (
     <div className={label ? "mt-2" : "mt-2 first:mt-0"}>
       {label ? <p className="mb-1 text-label text-muted-foreground">{label}</p> : null}
-      <pre className="max-h-48 overflow-auto rounded-lg bg-muted/50 px-2.5 py-2 font-mono text-xs leading-5 break-words whitespace-pre-wrap text-foreground">
+      <pre className="max-h-48 overflow-auto rounded-lg bg-muted/50 px-2.5 py-2 font-mono text-label leading-5 break-words whitespace-pre-wrap text-foreground">
         {shown}
       </pre>
       {long ? (
