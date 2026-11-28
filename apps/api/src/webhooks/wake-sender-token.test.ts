@@ -217,6 +217,21 @@ describe("a wake's sender token", () => {
     expect(promptOf(d)).not.toContain("unverified");
   });
 
+  it("refuses a bot: source with no token under enforcement", async () => {
+    const d = { ...deps(), requireWakeSender: true };
+    const res = await post(d, { event: "wake", source: "bot:bot-2", message: "hi" });
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: "sender_unverified" });
+    expect(d.sendUserMessage).not.toHaveBeenCalled();
+  });
+
+  it("delivers a bot: source with no token when enforcement is off", async () => {
+    const d = deps();
+    const res = await post(d, { event: "wake", source: "bot:bot-2", message: "hi" });
+    expect(res.status).toBe(200);
+    expect(delivered(d)).toHaveLength(1);
+  });
+
   it("gives two bots in one home two sender ids", async () => {
     const d = deps({
       senders: {

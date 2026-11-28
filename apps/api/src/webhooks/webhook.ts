@@ -113,12 +113,12 @@ export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
     // dropped the header would otherwise slip past the check by deleting it. Once every run has a
     // token, enforcement refuses that fallback; a human, skill or harness label names no bot and
     // so is delivered as today (TASK-456).
-    if (
-      !senderHeader &&
-      deps.requireWakeSender &&
-      typeof payload.fromBotId === "string" &&
-      payload.fromBotId.trim()
-    ) {
+    // A bot: source names a bot just as fromBotId does, so dropping one of the two must not be a
+    // way past the gate. bin/wake fills both; a hand-written POST need not.
+    const claimedBotId = typeof payload.fromBotId === "string" ? payload.fromBotId.trim() : "";
+    const claimedBotSource =
+      typeof payload.source === "string" && payload.source.trim().toLowerCase().startsWith("bot:");
+    if (!senderHeader && deps.requireWakeSender && (claimedBotId || claimedBotSource)) {
       return c.json({ error: "sender_unverified" }, 401);
     }
 
