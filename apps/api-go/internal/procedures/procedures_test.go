@@ -46,6 +46,7 @@ func TestRegistryHasTheServedProceduresAndNotTrust(t *testing.T) {
 		"files.createFolder", "files.renameFolder", "files.moveFolder", "files.trashFolder", "files.restoreFolder", "files.deleteFolder",
 		"files.rename", "files.update", "files.move", "files.trash", "files.restore", "files.deletePermanent", "files.emptyTrash",
 		"bots.rotateWebhookSecret", "bots.revealWebhookSecret",
+		"memory.roamer", "memory.setRoamer",
 		"memory.list", "memory.budget", "memory.update", "memory.remove", "memory.exportMarkdown",
 		"routines.list", "routines.listForMentions", "routines.history", "routines.setPrepare",
 		"routines.commands", "routines.testRun",

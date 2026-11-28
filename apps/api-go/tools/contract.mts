@@ -36,6 +36,7 @@ import { laneKReviewCases } from "./contract-k-review.mts";
 import { laneLPushCases, laneLPushState } from "./contract-l-push.mts";
 import { laneMReviewCases } from "./contract-m-review.mts";
 import { laneMSecretCases, laneMState } from "./contract-m-secrets.mts";
+import { lanePSettingsCases } from "./contract-p-settings.mts";
 import { oStreamErrorCases } from "./contract-o-wired.mts";
 import { laneLReviewCases } from "./contract-l-review.mts";
 import { membershipCases, membershipReset, membershipState } from "./contract-membership.mts";
@@ -314,6 +315,8 @@ await writeFile(
       "connections.list": { mode: "go", readOnly: true },
       "connections.rename": { mode: "go" },
       "capabilities.list": { mode: "go", readOnly: true },
+      "memory.roamer": { mode: "go", readOnly: true },
+      "memory.setRoamer": { mode: "go" },
       "usage.list": { mode: "go", readOnly: true },
       "usage.summary": { mode: "go", readOnly: true },
       "computer.updates": { mode: "go", readOnly: true },
@@ -787,6 +790,7 @@ const cases: Case[] = [
   ...threadMoreCases(system),
   ...laneLPushCases(system),
   ...laneMSecretCases(system),
+  ...lanePSettingsCases(system),
   ...laneMReviewCases(system),
   ...laneLReviewCases(system),
   ...oStreamErrorCases(),
@@ -7982,6 +7986,7 @@ const WRITE_PROCEDURES = new Set([
   "bots.restore",
   "bots.claimEmailAddress",
   "memory.setDefaultScope",
+  "memory.setRoamer",
   "groups.restore",
   "agentSkills.remove",
   "memory.update",
@@ -8810,7 +8815,20 @@ async function databaseState(seeded: ReturnType<typeof ids>, procedure?: string)
       orderBy: [{ threadId: "asc" }, { seq: "asc" }],
     })
   ).filter((row) => JSON.stringify(row.blocks).includes('"routine_event"'));
+  // Lane P: the memory roamer's row (its two JSON columns verbatim) and the Space system-prompt
+  // append that memory.setSystemPrompt writes.
+  const memoryRoamerSettings = await system.memoryRoamerSettings.findMany({
+    where: { userId: { in: [seeded.userId, `${seeded.userId}-other`] } },
+    orderBy: { userId: "asc" },
+  });
+  const spaceSystemPrompts = await system.space.findMany({
+    where: { id: { in: seeded.spaces } },
+    select: { id: true, systemPromptAppend: true },
+    orderBy: { id: "asc" },
+  });
   return {
+    memoryRoamerSettings,
+    spaceSystemPrompts,
     skills,
     skillSpaces,
     servers,
