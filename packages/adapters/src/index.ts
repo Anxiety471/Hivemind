@@ -271,6 +271,7 @@ export {
   vaultItemsNotUnderKeys,
   vaultItemsUnderOlderKeys,
 } from "./secrets/vault/vault-values.js";
+export * from "./secrets/wake-sender-mint.js";
 export * from "./secrets/wrapped-env.js";
 export * from "./storage/artifact-store-factory.js";
 export * from "./storage/artifacts.js";
