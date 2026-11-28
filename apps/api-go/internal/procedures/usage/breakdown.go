@@ -251,7 +251,10 @@ func Breakdown(ctx context.Context, database *db.DB, actor db.Actor, raw orpc.In
 		if timezone != nil {
 			name = *timezone
 		}
-		loc := wallclock.ZoneOrUTC(name)
+		// validTimezoneOrUtc: an unreadable stored name buckets as UTC in TypeScript too, and the
+		// validated value is what its SQL receives.
+		zone := wallclock.ValidTimezoneOrUTC(name)
+		loc := wallclock.ZoneOrUTC(zone)
 		nowMS := now.UnixMilli()
 		days := 30
 		switch input.Range {
@@ -337,7 +340,7 @@ func Breakdown(ctx context.Context, database *db.DB, actor db.Actor, raw orpc.In
 			SUM(u."costUsd")::double precision AS "costUsd",
 			BOOL_AND(u."costUsd" IS NOT NULL) AS "costComplete"
 			FROM usage_records u WHERE `+filtered+`
-			GROUP BY bucket ORDER BY bucket ASC`, append(filteredArgs, name)...)
+			GROUP BY bucket ORDER BY bucket ASC`, append(filteredArgs, zone)...)
 		if err != nil {
 			return err
 		}
@@ -477,6 +480,13 @@ func Breakdown(ctx context.Context, database *db.DB, actor db.Actor, raw orpc.In
 			Models:       models,
 			OverTimeUnit: unit,
 			OverTime:     overTime,
+		}
+		for _, bot := range result.Bots {
+			// UsageBreakdownBotSchema.id is Id (z.string().min(1)): a row written with an empty
+			// bot id answers a 500 from the router's output validation, not a 200.
+			if bot.ID == "" {
+				return shared.OutputInvalid()
+			}
 		}
 		for _, group := range allFigures(result) {
 			if !group.finite() {

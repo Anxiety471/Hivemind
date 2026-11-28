@@ -134,3 +134,18 @@ func TestMembersListIsServedOnlyForAnOriginItCanJoin(t *testing.T) {
 		}
 	}
 }
+
+// Public skips the session and actor resolution entirely. Only the router's unauthenticated
+// builder (health) may carry it: an accidental Public on anything else would answer a signed-out
+// request without the auth the TypeScript procedure has.
+func TestOnlyHealthIsPublic(t *testing.T) {
+	public := []string{}
+	for _, procedure := range All(nil, shared.Deployment{WebOrigin: "https://app.example.test"}) {
+		if procedure.Public {
+			public = append(public, procedure.Name)
+		}
+	}
+	if len(public) != 1 || public[0] != "health" {
+		t.Fatalf("Public procedures = %v, want only health", public)
+	}
+}

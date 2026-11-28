@@ -225,6 +225,15 @@ function healthCases(): Case[] {
   return [
     { name: "p-health-anonymous", procedure: "health", input: {}, anonymous: true },
     { name: "p-health-signed-in", procedure: "health", input: {} },
+    {
+      // The TypeScript /rpc middleware resolves the session's membership for every request
+      // before dispatch (app.ts:1119-1126); a stale space header throws there even though the
+      // route is public, and handleHttpError answers 500 text.
+      name: "p-health-stale-space-header",
+      procedure: "health",
+      input: {},
+      staleSpace: true,
+    },
   ];
 }
 
@@ -467,6 +476,71 @@ function breakdownCases(system: System): Case[] {
         const day = 86_400_000;
         const utcMidnight = base - (base % day);
         await usageRow(seeded, "u1", new Date(utcMidnight - 3 * day + 16 * 3_600_000), {
+          inputTokens: 1,
+          outputTokens: 1,
+          totalTokens: 2,
+          costUsd: 0.5,
+        });
+      },
+    },
+    // User.timezone is a plain nullable string with no check; a legacy or hand-written value that
+    // Intl rejects reads as UTC in TypeScript (validTimezoneOrUtc), and its SQL sees "UTC" rather
+    // than the raw name.
+    {
+      name: "p-usage-breakdown-timezone-empty",
+      procedure: "usage.breakdown",
+      input: { range: "all" },
+      seed: async (seeded: Seeded) => {
+        await system.user.update({ where: { id: seeded.userId }, data: { timezone: "" } });
+        const day = 86_400_000;
+        const utcMidnight = base - (base % day);
+        await usageRow(seeded, "u1", new Date(utcMidnight + 16 * 3_600_000), {
+          inputTokens: 1,
+          outputTokens: 1,
+          totalTokens: 2,
+          costUsd: 0.5,
+        });
+      },
+    },
+    {
+      name: "p-usage-breakdown-timezone-invalid",
+      procedure: "usage.breakdown",
+      input: { range: "all" },
+      seed: async (seeded: Seeded) => {
+        await system.user.update({ where: { id: seeded.userId }, data: { timezone: "Not/AZone" } });
+        const day = 86_400_000;
+        const utcMidnight = base - (base % day);
+        await usageRow(seeded, "u1", new Date(utcMidnight + 16 * 3_600_000), {
+          inputTokens: 1,
+          outputTokens: 1,
+          totalTokens: 2,
+          costUsd: 0.5,
+        });
+      },
+    },
+    {
+      name: "p-usage-breakdown-timezone-fixed-offset",
+      procedure: "usage.breakdown",
+      input: { range: "all" },
+      seed: async (seeded: Seeded) => {
+        await system.user.update({ where: { id: seeded.userId }, data: { timezone: "+05:30" } });
+        await usageRow(seeded, "u1", at(3_600_000), {
+          inputTokens: 1,
+          outputTokens: 1,
+          totalTokens: 2,
+          costUsd: 0.5,
+        });
+      },
+    },
+    {
+      // UsageBreakdownBotSchema.id is Id (z.string().min(1)); the column has no FK, so a row can
+      // carry an empty id, and the router's output validation answers 500 for it.
+      name: "p-usage-breakdown-empty-bot-id",
+      procedure: "usage.breakdown",
+      input: { range: "all" },
+      seed: async (seeded: Seeded) => {
+        await usageRow(seeded, "u1", at(3_600_000), {
+          botId: "",
           inputTokens: 1,
           outputTokens: 1,
           totalTokens: 2,
@@ -819,6 +893,26 @@ function pageGetCases(system: System): Case[] {
     { name: "p-page-get-invalid-version-fraction", procedure: "pages.get", input: { pageId: "x", version: 1.5 } },
     { name: "p-page-get-invalid-link-type", procedure: "pages.get", input: { pageId: "x", link: "yes" } },
     { name: "p-page-get-invalid-null", procedure: "pages.get", input: null },
+    // Stored values the output schema bounds: the router validates PageDetail, so TypeScript
+    // answers 500 for a row its schema rejects even though the row is readable.
+    {
+      name: "p-page-get-title-over-200-units",
+      procedure: "pages.get",
+      input: { pageId: pageID },
+      seed: async (seeded: Seeded) => {
+        await addPage(seeded, pageID, { title: "x".repeat(201) });
+        await addVersion(pageID, 1, "code-v1")();
+      },
+    },
+    {
+      name: "p-page-get-stored-version-zero",
+      procedure: "pages.get",
+      input: { pageId: pageID },
+      seed: async (seeded: Seeded) => {
+        await addPage(seeded, pageID, { currentVersion: 0 });
+        await addVersion(pageID, 0, "code-v0")();
+      },
+    },
   ];
 }
 
@@ -910,6 +1004,48 @@ function systemPromptCases(system: System): Case[] {
       procedure: "memory.setSystemPrompt",
       input: { append: "kept", extra: 1 },
       seed: operatorFile(OPERATOR),
+    },
+    // Origin's Lab list carries doc and data (packages/contracts/src/labs.ts:4); the preview is a
+    // function of every feature, so each axis needs a case that would answer the base prompt if
+    // Go dropped it.
+    {
+      name: "p-system-prompt-labs-doc",
+      procedure: "memory.systemPrompt",
+      input: {},
+      seed: async (seeded: Seeded) => {
+        await operatorFile(OPERATOR)();
+        await system.user.update({ where: { id: seeded.userId }, data: { labs: ["doc"] } });
+      },
+    },
+    {
+      name: "p-system-prompt-labs-data",
+      procedure: "memory.systemPrompt",
+      input: {},
+      seed: async (seeded: Seeded) => {
+        await operatorFile(OPERATOR)();
+        await system.user.update({ where: { id: seeded.userId }, data: { labs: ["data"] } });
+      },
+    },
+    {
+      name: "p-system-prompt-labs-codefirst-without-code",
+      procedure: "memory.systemPrompt",
+      input: {},
+      seed: async (seeded: Seeded) => {
+        await operatorFile(OPERATOR)();
+        await system.user.update({ where: { id: seeded.userId }, data: { labs: ["codeFirst"] } });
+      },
+    },
+    {
+      name: "p-system-prompt-labs-all",
+      procedure: "memory.systemPrompt",
+      input: {},
+      seed: async (seeded: Seeded) => {
+        await operatorFile(OPERATOR)();
+        await system.user.update({
+          where: { id: seeded.userId },
+          data: { labs: ["board", "code", "codeFirst", "doc", "data"] },
+        });
+      },
     },
   ];
 }

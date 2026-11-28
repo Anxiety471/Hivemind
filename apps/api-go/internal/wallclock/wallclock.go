@@ -75,6 +75,20 @@ func ZoneOrUTC(name string) *time.Location {
 	return loc
 }
 
+// ValidTimezoneOrUTC is validTimezoneOrUtc (packages/core/src/primitives/time.ts:100-107): the
+// name Intl accepts, else UTC. usage.breakdown passes this value to Postgres' AT TIME ZONE, as
+// usage.ts:319-322 does, so a legacy or hand-written column value cannot raise there when the
+// TypeScript answer reads it as UTC.
+func ValidTimezoneOrUTC(name string) string {
+	if _, ok := fixedOffset(name); ok {
+		return name
+	}
+	if _, err := tz.Load(name); err == nil {
+		return name
+	}
+	return "UTC"
+}
+
 func loadZone(name string) *time.Location {
 	if offset, ok := fixedOffset(name); ok {
 		return time.FixedZone(name, offset)

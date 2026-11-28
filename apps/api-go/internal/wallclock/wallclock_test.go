@@ -76,3 +76,27 @@ func TestZoneOrUTC(t *testing.T) {
 		}
 	}
 }
+
+// TestValidTimezoneOrUTC pins the string usage.breakdown hands to Postgres: Intl's accepted
+// names pass through unchanged (Postgres resolves them itself, as it does for TypeScript), and
+// everything Intl rejects becomes UTC.
+func TestValidTimezoneOrUTC(t *testing.T) {
+	for _, c := range []struct{ name, want string }{
+		{"UTC", "UTC"},
+		{"Asia/Tokyo", "Asia/Tokyo"},
+		{"asia/tokyo", "asia/tokyo"},
+		{"US/Pacific", "US/Pacific"},
+		{"Etc/GMT+5", "Etc/GMT+5"},
+		{"+05:30", "+05:30"},
+		{"-03", "-03"},
+		{"", "UTC"},
+		{"Local", "UTC"},
+		{"No/Such_Zone", "UTC"},
+		{"Not/AZone", "UTC"},
+		{"+24", "UTC"},
+	} {
+		if got := ValidTimezoneOrUTC(c.name); got != c.want {
+			t.Errorf("ValidTimezoneOrUTC(%q) = %q, want %q", c.name, got, c.want)
+		}
+	}
+}

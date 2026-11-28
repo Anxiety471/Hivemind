@@ -11,12 +11,10 @@ import (
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/labs"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
 )
-
-// labFeatures is LAB_FEATURES (packages/contracts/src/labs.ts:4).
-var labFeatures = []string{"board", "code", "codeFirst"}
 
 // SystemPromptView is SpaceSystemPromptSchema.
 type SystemPromptView struct {
@@ -25,34 +23,11 @@ type SystemPromptView struct {
 	HasHostAppend     bool   `json:"hasHostAppend"`
 }
 
-func contains(values []string, wanted string) bool {
-	for _, value := range values {
-		if value == wanted {
-			return true
-		}
-	}
-	return false
-}
-
-// resolveLabs is resolveLabs (packages/contracts/src/labs.ts:18-24): this release's features that
-// the account stored or the deployment turns on for everyone.
-func resolveLabs(stored, deployment []string) []string {
-	resolved := []string{}
-	for _, feature := range labFeatures {
-		if contains(stored, feature) || contains(deployment, feature) {
-			resolved = append(resolved, feature)
-		}
-	}
-	return resolved
-}
-
 // viewFor is spaceSystemPromptView: the preview the account's Labs select, the Space's addition,
 // and whether the deployment adds operator instructions.
 func viewFor(storedLabs, deploymentLabs []string, append string) SystemPromptView {
-	labs := resolveLabs(storedLabs, deploymentLabs)
-	codeModeEnabled := contains(labs, "code")
 	return SystemPromptView{
-		BasePromptPreview: PromptPreview(contains(labs, "board"), codeModeEnabled, contains(labs, "codeFirst")),
+		BasePromptPreview: PromptPreview(labs.Resolve(storedLabs, deploymentLabs)),
 		Append:            append,
 		HasHostAppend:     operatorInstruction(),
 	}

@@ -125,6 +125,8 @@ export type Seeded = {
   sessionToken: string;
   cookie: string;
   activeSpace?: number;
+  /** Send a space header that names no membership, as a stale browser tab would. */
+  staleSpace?: boolean;
 };
 
 /** The parts of one side's result that a retry predicate may inspect. */
@@ -138,6 +140,12 @@ export type Case = {
   seed?: (seeded: Seeded) => Promise<void>;
   /** Send the request without a session cookie. */
   anonymous?: boolean;
+  /**
+   * Send `x-rakazo-space-id` naming a space the user is not a member of. The TypeScript /rpc
+   * middleware resolves the actor before dispatch and answers a 500 there, even for a public
+   * procedure; Go must not skip that resolution.
+   */
+  staleSpace?: boolean;
   /** Call repeatedly, feeding each nextCursor back in, and compare every page. */
   paginate?: boolean;
   /** Active Space for the call: an index into the case's three Spaces (default 0). */
@@ -6492,7 +6500,8 @@ async function seed(caseIds: ReturnType<typeof ids>): Promise<Seeded> {
 
 function called(seeded: Seeded, testCase: Case): Seeded {
   const active = testCase.space === undefined ? seeded : { ...seeded, activeSpace: testCase.space };
-  return testCase.anonymous ? { ...active, cookie: "" } : active;
+  const stale = testCase.staleSpace ? { ...active, staleSpace: true } : active;
+  return testCase.anonymous ? { ...stale, cookie: "" } : stale;
 }
 
 function withIds(input: unknown, seeded: ReturnType<typeof ids>) {
@@ -7963,7 +7972,9 @@ function callHeaders(seeded: Seeded) {
     "content-type": "application/json",
     origin: WEB_ORIGIN,
     cookie: seeded.cookie,
-    "x-rakazo-space-id": seeded.spaces[seeded.activeSpace ?? 0],
+    "x-rakazo-space-id": seeded.staleSpace
+      ? `${seeded.userId}-stale-space`
+      : seeded.spaces[seeded.activeSpace ?? 0],
     // What a security event records about the caller.
     "user-agent": "contract-harness/1",
     "x-forwarded-for": "198.51.100.77",

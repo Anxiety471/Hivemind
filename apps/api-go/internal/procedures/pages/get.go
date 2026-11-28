@@ -268,7 +268,30 @@ func Get(
 			detail.ShareURL = &link
 		}
 	}
+	if !detailValid(detail) {
+		return nil, shared.OutputInvalid()
+	}
 	return detail, nil
+}
+
+// detailValid is what the router's output validation enforces on PageDetailSchema
+// (packages/contracts/src/artifacts/pages.ts:37-53) beyond what the row's types guarantee: a
+// stored title over 200 UTF-16 units, a non-positive stored version, or an empty id is a 500 in
+// TypeScript, never a 200 with a value the schema rejects.
+func detailValid(detail PageDetail) bool {
+	if detail.ID == "" || detail.CurrentVersion <= 0 || detail.Version <= 0 {
+		return false
+	}
+	if len(wtf8.Units(detail.Title)) > 200 {
+		return false
+	}
+	if detail.BotID != nil && *detail.BotID == "" {
+		return false
+	}
+	if detail.GroupID != nil && *detail.GroupID == "" {
+		return false
+	}
+	return true
 }
 
 func normalizeVisibility(visibility string) string {

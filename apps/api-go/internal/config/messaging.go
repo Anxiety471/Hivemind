@@ -16,6 +16,7 @@ import (
 	"sort"
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/whatwgurl"
 )
 
 // MessagingConfig is the deps.messaging snapshot messaging.status answers from.
@@ -214,6 +215,14 @@ func MessagingStatus(env map[string]string, deploymentModelConfigured bool) (Mes
 	// isMessagingSurfaceEnabled: at least one platform, and open signup only with a model.
 	legacy := len(platforms) > 0 && (!openSignup || deploymentModelConfigured)
 	installs := hasSlackClientID && hasSlackClientSecret && slackSigningSecret != "" && apiURL != ""
+	if installs {
+		// installedMessaging builds the install redirect through `new URL(path, config.apiUrl)`
+		// (messaging-composition.ts:41); a relative or unparseable API_URL throws during the
+		// TypeScript app's composition, so the gateway refuses to start with it too.
+		if _, err := whatwgurl.ParseRef("/api/v1/messaging/install/slack/callback", apiURL); err != nil {
+			return MessagingConfig{}, fmt.Errorf("Slack workspace installs require API_URL to be an absolute URL: %w", err)
+		}
+	}
 
 	result := MessagingConfig{Addresses: map[string]string{}, Providers: []string{}, OpenSignup: openSignup}
 	if installs {

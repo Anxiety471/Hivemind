@@ -217,6 +217,33 @@ func TestHTTPActorWithoutSpaceHeader(t *testing.T) {
 	}
 }
 
+func TestHTTPHealthAnswersForAStaleSpaceHeader(t *testing.T) {
+	database := openTestDB(t)
+	seed := seed(t, database)
+	server := testServer(t, database, local.Config{})
+	cookie := "better-auth.session_token=" + signedCookie(testSecret, seed.SessionToken)
+
+	// Anonymous: the public builder answers without a session.
+	response, body := do(t, http.MethodPost, server.URL+"/rpc/health", "", `{"json":{}}`, nil)
+	if response.StatusCode != 200 || string(body) != `{"json":{"ok":true,"version":"0.1.0"}}` {
+		t.Fatalf("anonymous health = %d %s", response.StatusCode, body)
+	}
+	// Signed in with a member Space: the middleware resolves it, then health answers.
+	response, body = do(t, http.MethodPost, server.URL+"/rpc/health", cookie, `{"json":{}}`,
+		map[string]string{"x-rakazo-space-id": seed.Space1})
+	if response.StatusCode != 200 || string(body) != `{"json":{"ok":true,"version":"0.1.0"}}` {
+		t.Fatalf("signed-in health = %d %s", response.StatusCode, body)
+	}
+	// A space header that names no membership: requireMembership throws IsolationError, which
+	// actorFromMembership turns into a null actor (apps/api/src/app.ts:1339-1347), so TypeScript
+	// dispatches the public route with no actor too. Health stays 200.
+	response, body = do(t, http.MethodPost, server.URL+"/rpc/health", cookie, `{"json":{}}`,
+		map[string]string{"x-rakazo-space-id": "stale-space"})
+	if response.StatusCode != 200 || string(body) != `{"json":{"ok":true,"version":"0.1.0"}}` {
+		t.Fatalf("stale space health = %d %s", response.StatusCode, body)
+	}
+}
+
 func TestHTTPLookupAuthorization(t *testing.T) {
 	database := openTestDB(t)
 	seed := seed(t, database)
