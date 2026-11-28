@@ -158,6 +158,13 @@ func All(database *db.DB, deployment shared.Deployment) []local.Procedure {
 			},
 		},
 		{
+			Name:     "messaging.status",
+			ReadOnly: true,
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return messaging.StatusOf(ctx, database, deployment, actor)
+			},
+		},
+		{
 			Name: "messaging.link.start",
 			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
 				return messaging.LinkStart(ctx, database, actor, input)

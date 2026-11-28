@@ -346,6 +346,12 @@ func setupLocal(buildIDFile string, wantsVault bool, logger *slog.Logger) (*loca
 			BillingConfigured:                     deployment.MeEnv.BillingConfigured,
 			PaymentWalletProvider:                 deployment.MeEnv.PaymentWalletProvider,
 		},
+		Messaging: shared.MessagingConfig{
+			Enabled:    deployment.Messaging.Enabled,
+			Providers:  deployment.Messaging.Providers,
+			Addresses:  deployment.Messaging.Addresses,
+			OpenSignup: deployment.Messaging.OpenSignup,
+		},
 	}), local.Config{
 		BuildID:        readBuildID(buildIDFile),
 		Minimums:       deployment.Minimums,

@@ -95,6 +95,9 @@ type Config struct {
 	// MeEnv holds what `me` answers from beyond the model defaults: labs, menu links,
 	// computer settings, admin emails, billing and upload limits (loadMeEnv).
 	MeEnv meEnv
+	// Messaging is the deps.messaging snapshot messaging.status reports: the platforms this
+	// unit's environment mounts, their addresses, and whether open signup is on.
+	Messaging MessagingConfig
 }
 
 // Load reads the environment. Only a build that serves procedures needs the
@@ -180,6 +183,11 @@ func Load() (Config, error) {
 	config.ApprovalModel = defaults.approvalModel
 	config.ApprovalModelConfigured = defaults.approvalConfigured
 	config.MeEnv = loadMeEnv(os.LookupEnv)
+	messaging, err := MessagingStatus(environment(os.Environ()), config.DefaultModelConfigured)
+	if err != nil {
+		return Config{}, err
+	}
+	config.Messaging = messaging
 
 	minimums, err := local.ParseMinimums(os.Getenv("RAKAZO_MIN_CLIENT_BUILD"))
 	if err != nil {
@@ -214,6 +222,22 @@ func Load() (Config, error) {
 		config.ClientIPHeader = "x-forwarded-for"
 	}
 	return config, nil
+}
+
+// environment is os.Environ as a lookup table, for the composition rules that scan the whole
+// environment rather than named variables (the named Telegram bots and Photon projects). A key
+// repeated later in the list wins, as getenv does.
+func environment(entries []string) map[string]string {
+	values := make(map[string]string, len(entries))
+	for _, entry := range entries {
+		for index := 0; index < len(entry); index++ {
+			if entry[index] == '=' {
+				values[entry[:index]] = entry[index+1:]
+				break
+			}
+		}
+	}
+	return values
 }
 
 // keyProviderName is the MASTER_KEY_PROVIDER check (packages/adapters/src/key-provider-factory.ts:24-42):

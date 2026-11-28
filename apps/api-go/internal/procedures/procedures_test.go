@@ -30,7 +30,7 @@ func TestRegistryHasTheServedProceduresAndNotTrust(t *testing.T) {
 		"threads.head", "threads.get", "threads.messages", "threads.markRead", "threads.markUnread", "threads.snooze", "externalConversations.updatePolicy",
 		"scratchpad.list", "scratchpad.create", "scratchpad.update", "scratchpad.remove",
 		"approvalRules.list", "approvalRules.set", "spaceSettings.overrides",
-		"messaging.link.start", "messaging.identities.setBot", "messaging.identities.unlink", "messaging.channels.list",
+		"messaging.status", "messaging.link.start", "messaging.identities.setBot", "messaging.identities.unlink", "messaging.channels.list",
 		"messaging.channels.respond", "messaging.channels.leave", "messaging.connections.list", "messaging.connections.revoke", "botSections.create", "botSections.update", "botSections.remove",
 		"connections.list", "connections.rename", "capabilities.list",
 		"usage.list", "usage.summary", "computer.updates",
@@ -84,9 +84,10 @@ func TestRegistryHasTheServedProceduresAndNotTrust(t *testing.T) {
 			t.Errorf("%s must not be served locally", name)
 		}
 	}
-	// installations.* need Slack and the delivery outbox; status and installations.list read
-	// deployment configuration; connections.respond writes the outbox.
-	for _, name := range []string{"messaging.status", "messaging.installations.list", "messaging.installations.start",
+	// installations.* need Slack and the delivery outbox; connections.respond writes the outbox.
+	// status reads deployment configuration from this unit's own environment, the same file
+	// TypeScript's API reads, so it answers the same.
+	for _, name := range []string{"messaging.installations.list", "messaging.installations.start",
 		"messaging.installations.complete", "messaging.installations.remove", "messaging.connections.respond"} {
 		if seen[name] {
 			t.Errorf("%s must not be served locally", name)
