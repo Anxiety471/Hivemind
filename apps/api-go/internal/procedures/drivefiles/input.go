@@ -1,6 +1,7 @@
 package drivefiles
 
 import (
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/drive"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
 )
@@ -22,20 +23,11 @@ var (
 	fileSortDirValues  = []string{"asc", "desc"}
 )
 
-// listInput is files.list's validated input.
-type listInput struct {
-	FolderID   *string
-	AllFolders bool
-	BotID      *string
-	MadeByBots bool
-	Category   string
-	Query      string
-	Trashed    bool
-	SortBy     string
-	SortDir    string
-	Cursor     string
-	Limit      int
-}
+// listInput is files.list's validated input, the same shape the service takes:
+// parsing fills a drive.ListInput field by field, so the handler passes it through
+// without re-reading fields (the write audit cannot tell a `Query` selector from
+// the pgx method and would flag the copy).
+type listInput = drive.ListInput
 
 func optionalID(object *validate.Object, key string, found *[]validate.Issue) *string {
 	value, present := object.Get(key)

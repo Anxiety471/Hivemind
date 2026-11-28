@@ -48,19 +48,7 @@ func Procedures(svc *drive.Service) []local.Procedure {
 				if failure != nil {
 					return nil, failure
 				}
-				result, failure := svc.List(ctx, actor, drive.ListInput{
-					FolderID:   req.FolderID,
-					AllFolders: req.AllFolders,
-					BotID:      req.BotID,
-					MadeByBots: req.MadeByBots,
-					Category:   req.Category,
-					Query:      req.Query,
-					Trashed:    req.Trashed,
-					SortBy:     req.SortBy,
-					SortDir:    req.SortDir,
-					Cursor:     req.Cursor,
-					Limit:      req.Limit,
-				})
+				result, failure := svc.List(ctx, actor, req)
 				if failure != nil {
 					return nil, failure
 				}
