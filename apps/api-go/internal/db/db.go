@@ -105,6 +105,12 @@ func (d *DB) TenantSerializable(ctx context.Context, actor Actor, fn func(pgx.Tx
 	return d.inTxWith(ctx, pgx.TxOptions{IsoLevel: pgx.Serializable}, []string{actor.SpaceID, actor.UserID, "off", ""}, fn)
 }
 
+// TenantRepeatableRead is Tenant at REPEATABLE READ: the queries in fn read one
+// snapshot, as the API's usage.breakdown transaction does.
+func (d *DB) TenantRepeatableRead(ctx context.Context, actor Actor, fn func(pgx.Tx) error) error {
+	return d.inTxWith(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead}, []string{actor.SpaceID, actor.UserID, "off", ""}, fn)
+}
+
 // System runs fn across tenants, with the named reason kept for logs. The
 // bypass needs both the setting and the key derived from the login password.
 func (d *DB) System(ctx context.Context, reason string, fn func(pgx.Tx) error) error {

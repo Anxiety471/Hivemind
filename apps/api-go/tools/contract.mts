@@ -326,6 +326,7 @@ await writeFile(
       "memory.systemPrompt": { mode: "go", readOnly: true },
       "memory.setSystemPrompt": { mode: "go" },
       "memory.setRoamer": { mode: "go" },
+      "usage.breakdown": { mode: "go", readOnly: true },
       "usage.list": { mode: "go", readOnly: true },
       "usage.summary": { mode: "go", readOnly: true },
       "computer.updates": { mode: "go", readOnly: true },

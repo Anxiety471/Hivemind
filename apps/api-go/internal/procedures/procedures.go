@@ -363,6 +363,13 @@ func All(database *db.DB, deployment shared.Deployment) []local.Procedure {
 			},
 		},
 		{
+			Name:     "usage.breakdown",
+			ReadOnly: true,
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return usage.Breakdown(ctx, database, actor, input)
+			},
+		},
+		{
 			Name:       "spaces.list",
 			ReadOnly:   true,
 			MayDecline: true,

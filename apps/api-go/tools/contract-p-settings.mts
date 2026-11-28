@@ -141,6 +141,267 @@ export function lanePSettingsCases(system: System): Case[] {
     ...approvalRemoveCases(system),
     ...pageGetCases(system),
     ...helperGetCases(system),
+    ...breakdownCases(system),
+  ];
+}
+
+function breakdownCases(system: System): Case[] {
+  // One base for the run; each side seeds the same instants, so both read the same buckets.
+  const base = Date.now();
+  const at = (msAgo: number) => new Date(base - msAgo);
+  const usageRow = async (
+    seeded: Seeded,
+    id: string,
+    createdAt: Date,
+    extra: Record<string, unknown> = {},
+  ) => {
+    await system.usageRecord.create({
+      data: {
+        id: `${seeded.userId}-${id}`,
+        spaceId: seeded.spaces[0],
+        userId: seeded.userId,
+        provider: "openai",
+        model: "gpt",
+        createdAt,
+        ...extra,
+      },
+    });
+  };
+  const liveBot = async (seeded: Seeded, id: string) => {
+    await system.bot.create({
+      data: { id, spaceId: seeded.spaces[0], userId: seeded.userId, name: "Spender", color: "blue" },
+    });
+  };
+  return [
+    { name: "p-usage-breakdown-empty", procedure: "usage.breakdown", input: { range: "7d" } },
+    {
+      name: "p-usage-breakdown-today",
+      procedure: "usage.breakdown",
+      input: { range: "today" },
+      seed: async (seeded: Seeded) => {
+        await liveBot(seeded, "p-usage-breakdown-today-bot");
+        await usageRow(seeded, "u1", at(60_000), {
+          inputTokens: 10,
+          outputTokens: 5,
+          totalTokens: 15,
+          costUsd: 0.25,
+          botId: "p-usage-breakdown-today-bot",
+          runId: "p-usage-breakdown-today-run",
+        });
+        await usageRow(seeded, "u2", at(120_000), {
+          inputTokens: 20,
+          outputTokens: 10,
+          totalTokens: 30,
+          costUsd: 0.5,
+          botId: "p-usage-breakdown-today-bot",
+          runId: "p-usage-breakdown-today-run",
+        });
+      },
+    },
+    {
+      name: "p-usage-breakdown-default-30d",
+      procedure: "usage.breakdown",
+      input: {},
+      seed: async (seeded: Seeded) => {
+        await usageRow(seeded, "u1", at(2 * 86_400_000), { inputTokens: 1, outputTokens: 1, totalTokens: 2, costUsd: 0.5 });
+        await usageRow(seeded, "u2", at(8 * 86_400_000), { inputTokens: 2, outputTokens: 2, totalTokens: 4, costUsd: 0.5 });
+        await usageRow(seeded, "u3", at(40 * 86_400_000), { inputTokens: 4, outputTokens: 4, totalTokens: 8, costUsd: 0.5 });
+      },
+    },
+    {
+      name: "p-usage-breakdown-7d-gaps",
+      procedure: "usage.breakdown",
+      input: { range: "7d" },
+      seed: async (seeded: Seeded) => {
+        await usageRow(seeded, "u1", at(1 * 86_400_000), { inputTokens: 1, outputTokens: 1, totalTokens: 2, costUsd: 0.5 });
+        await usageRow(seeded, "u2", at(6 * 86_400_000), { inputTokens: 2, outputTokens: 2, totalTokens: 4, costUsd: 0.5 });
+      },
+    },
+    {
+      name: "p-usage-breakdown-all-months",
+      procedure: "usage.breakdown",
+      input: { range: "all" },
+      seed: async (seeded: Seeded) => {
+        await usageRow(seeded, "u1", new Date(Date.UTC(2022, 0, 5, 12)), { inputTokens: 1, outputTokens: 1, totalTokens: 2, costUsd: 0.5 });
+        await usageRow(seeded, "u2", new Date(Date.UTC(2022, 1, 10, 12)), { inputTokens: 2, outputTokens: 2, totalTokens: 4, costUsd: 0.5 });
+        await usageRow(seeded, "u3", new Date(Date.UTC(2022, 2, 20, 12)), { inputTokens: 4, outputTokens: 4, totalTokens: 8, costUsd: 0.5 });
+      },
+    },
+    {
+      name: "p-usage-breakdown-all-short",
+      procedure: "usage.breakdown",
+      input: { range: "all" },
+      seed: async (seeded: Seeded) => {
+        await usageRow(seeded, "u1", at(3_600_000), { inputTokens: 1, outputTokens: 1, totalTokens: 2, costUsd: 0.5 });
+        await usageRow(seeded, "u2", at(86_400_000), { inputTokens: 2, outputTokens: 2, totalTokens: 4, costUsd: 0.5 });
+      },
+    },
+    {
+      name: "p-usage-breakdown-all-daily-gaps",
+      procedure: "usage.breakdown",
+      input: { range: "all" },
+      seed: async (seeded: Seeded) => {
+        await usageRow(seeded, "u1", at(20 * 86_400_000), { inputTokens: 1, outputTokens: 1, totalTokens: 2, costUsd: 0.5 });
+        await usageRow(seeded, "u2", at(60_000), { inputTokens: 2, outputTokens: 2, totalTokens: 4, costUsd: 0.5 });
+      },
+    },
+    {
+      name: "p-usage-breakdown-filters-model",
+      procedure: "usage.breakdown",
+      input: { range: "7d", provider: "anthropic", model: "claude" },
+      seed: async (seeded: Seeded) => {
+        await usageRow(seeded, "u1", at(3_600_000), { inputTokens: 1, outputTokens: 1, totalTokens: 2, costUsd: 0.5 });
+        await usageRow(seeded, "u2", at(7_200_000), {
+          provider: "anthropic",
+          model: "claude",
+          inputTokens: 2,
+          outputTokens: 2,
+          totalTokens: 4,
+          costUsd: 0.5,
+        });
+        await usageRow(seeded, "u3", at(10_800_000), {
+          provider: "anthropic",
+          model: "claude",
+          inputTokens: 4,
+          outputTokens: 4,
+          totalTokens: 8,
+          costUsd: 0.5,
+        });
+      },
+    },
+    {
+      name: "p-usage-breakdown-filter-bot",
+      procedure: "usage.breakdown",
+      input: { range: "7d", botId: "p-usage-breakdown-filter-bot-a" },
+      seed: async (seeded: Seeded) => {
+        await liveBot(seeded, "p-usage-breakdown-filter-bot-a");
+        await liveBot(seeded, "p-usage-breakdown-filter-bot-b");
+        await usageRow(seeded, "u1", at(3_600_000), {
+          inputTokens: 1,
+          outputTokens: 1,
+          totalTokens: 2,
+          costUsd: 0.5,
+          botId: "p-usage-breakdown-filter-bot-a",
+        });
+        await usageRow(seeded, "u2", at(7_200_000), {
+          inputTokens: 2,
+          outputTokens: 2,
+          totalTokens: 4,
+          costUsd: 0.5,
+          botId: "p-usage-breakdown-filter-bot-b",
+        });
+      },
+    },
+    {
+      name: "p-usage-breakdown-incomplete-figures",
+      procedure: "usage.breakdown",
+      input: { range: "7d" },
+      seed: async (seeded: Seeded) => {
+        await liveBot(seeded, "p-usage-breakdown-incomplete-bot");
+        await usageRow(seeded, "u1", at(3_600_000), {
+          inputTokens: 1,
+          botId: "p-usage-breakdown-incomplete-bot",
+          runId: "p-usage-breakdown-incomplete-run",
+        });
+        await usageRow(seeded, "u2", at(7_200_000), {
+          inputTokens: 2,
+          outputTokens: 2,
+          totalTokens: 4,
+          costUsd: 0.5,
+          botId: "p-usage-breakdown-incomplete-bot",
+          runId: "p-usage-breakdown-incomplete-run",
+        });
+      },
+    },
+    {
+      name: "p-usage-breakdown-deleted-bot",
+      procedure: "usage.breakdown",
+      input: { range: "7d" },
+      seed: async (seeded: Seeded) => {
+        await system.botDeletion.create({
+          data: {
+            id: "p-usage-breakdown-gone-bot",
+            spaceId: seeded.spaces[0],
+            name: "Gone bot",
+            deletedByUserId: seeded.userId,
+            memoriesPreserved: false,
+          },
+        });
+        await usageRow(seeded, "u1", at(3_600_000), {
+          inputTokens: 1,
+          outputTokens: 1,
+          totalTokens: 2,
+          costUsd: 0.5,
+          botId: "p-usage-breakdown-gone-bot",
+        });
+      },
+    },
+    {
+      name: "p-usage-breakdown-excludes-other-space-and-user",
+      procedure: "usage.breakdown",
+      input: { range: "7d" },
+      seed: async (seeded: Seeded) => {
+        await system.user.create({
+          data: {
+            id: `${seeded.userId}-other`,
+            name: "Other",
+            email: `${seeded.userId}-other@example.test`,
+            emailVerified: true,
+          },
+        });
+        await usageRow(seeded, "own", at(3_600_000), { inputTokens: 1, outputTokens: 1, totalTokens: 2, costUsd: 0.5 });
+        await system.usageRecord.create({
+          data: {
+            id: `${seeded.userId}-other-space`,
+            spaceId: seeded.spaces[1],
+            userId: seeded.userId,
+            provider: "openai",
+            model: "gpt",
+            inputTokens: 100,
+            createdAt: at(3_600_000),
+          },
+        });
+        await system.usageRecord.create({
+          data: {
+            id: `${seeded.userId}-other-user`,
+            spaceId: seeded.spaces[0],
+            userId: `${seeded.userId}-other`,
+            provider: "openai",
+            model: "gpt",
+            inputTokens: 100,
+            createdAt: at(3_600_000),
+          },
+        });
+      },
+    },
+    {
+      name: "p-usage-breakdown-timezone",
+      procedure: "usage.breakdown",
+      input: { range: "all" },
+      seed: async (seeded: Seeded) => {
+        await system.user.update({ where: { id: seeded.userId }, data: { timezone: "Asia/Tokyo" } });
+        // 16:00 UTC three days ago: Tokyo already calls it the next day.
+        const day = 86_400_000;
+        const utcMidnight = base - (base % day);
+        await usageRow(seeded, "u1", new Date(utcMidnight - 3 * day + 16 * 3_600_000), {
+          inputTokens: 1,
+          outputTokens: 1,
+          totalTokens: 2,
+          costUsd: 0.5,
+        });
+      },
+    },
+    { name: "p-usage-breakdown-invalid-range", procedure: "usage.breakdown", input: { range: "year" } },
+    { name: "p-usage-breakdown-invalid-provider-empty", procedure: "usage.breakdown", input: { provider: "" } },
+    { name: "p-usage-breakdown-invalid-model-empty", procedure: "usage.breakdown", input: { model: "" } },
+    { name: "p-usage-breakdown-invalid-bot-id-empty", procedure: "usage.breakdown", input: { botId: "" } },
+    { name: "p-usage-breakdown-invalid-null", procedure: "usage.breakdown", input: null },
+    {
+      name: "p-usage-breakdown-unknown-keys-stripped",
+      procedure: "usage.breakdown",
+      input: { range: "7d", extra: 1 },
+    },
+    { name: "p-usage-breakdown-anonymous", procedure: "usage.breakdown", input: {}, anonymous: true },
   ];
 }
 

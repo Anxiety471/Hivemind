@@ -1,6 +1,5 @@
-// Package usage ports usage.list and usage.summary (routes/content.ts). usage.breakdown
-// stays on the TypeScript API: it buckets by the member's timezone with core's
-// wall-clock helpers; usage.limits reads provider credentials.
+// Package usage ports usage.list, usage.summary and usage.breakdown (routes/content.ts).
+// usage.limits reads provider credentials and stays on the TypeScript API.
 package usage
 
 import (
