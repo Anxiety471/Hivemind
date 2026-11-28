@@ -1,27 +1,30 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { foldToolOutput, formatToolOutput } from "@rakazo/chat-ui/tool-output";
 import type { ModeResultBlock } from "@rakazo/contracts";
-import { cn } from "@rakazo/ui-web";
+import { CopyTextFallback, cn, useCopyText } from "@rakazo/ui-web";
 import { Button } from "@rakazo/ui-web/components/ui/button";
 import {
   AlertCircle,
   Bookmark,
   Check,
   ChevronDown,
+  Copy,
   FileText,
   Table2,
   Terminal,
 } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { formatStepDuration } from "../../lib/chat/checkpoint-graph";
 
 /** Rows a data-mode preview shows before the card offers the rest. */
 const INITIAL_ROWS = 8;
-/** Lines a code-mode preview shows before the card offers the rest. */
-const INITIAL_LINES = 6;
+/** Lines of tool output a receipt shows before it offers the rest. */
+const INITIAL_LINES = 8;
+/** Tool names a collapsed code receipt names before it counts the rest. */
+const HINT_TOOLS = 3;
 
-const STATUS_TONE: Record<ModeResultBlock["status"], string> = {
-  ok: "bg-muted text-muted-foreground",
+const STATUS_TONE: Record<Exclude<ModeResultBlock["status"], "ok">, string> = {
   warning: "bg-warning/15 text-warning",
   paused: "bg-warning/15 text-warning",
   truncated: "bg-warning/15 text-warning",
@@ -30,40 +33,65 @@ const STATUS_TONE: Record<ModeResultBlock["status"], string> = {
 
 /**
  * What a code, document or data mode turn ended with: the one receipt a run leaves instead of a
- * transcript of every call, opening what it wrote and folding what is long.
+ * transcript of every call, opening what it wrote and folding what is long. A code receipt is a
+ * single row that opens on demand; it starts open only when it did not finish cleanly.
  */
 export function ModeResultCard({ block }: { block: ModeResultBlock }) {
   const { t } = useLingui();
+  const bodyId = useId();
   const label =
     block.mode === "code" ? t`Code receipt` : block.mode === "doc" ? t`Documents` : t`Data`;
   const title = block.title?.trim();
   const metrics = modeMetrics(block, t);
   const Icon = block.mode === "code" ? Terminal : block.mode === "doc" ? FileText : Table2;
+  const collapsible = block.mode === "code" && hasBody(block);
+  const [open, setOpen] = useState(
+    () => !collapsible || block.status !== "ok" || Boolean(block.error),
+  );
+  const header = (
+    <>
+      <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <span className="min-w-0 truncate text-body-sm font-medium">{title || label}</span>
+      {block.mode !== "code" && title ? (
+        <span className="shrink-0 text-label text-muted-foreground">{label}</span>
+      ) : null}
+      {metrics.length > 0 ? (
+        <span className="flex shrink-0 items-center gap-x-2 text-label whitespace-nowrap text-muted-foreground">
+          {metrics.map((metric) => (
+            <span key={metric}>{metric}</span>
+          ))}
+        </span>
+      ) : null}
+      {collapsible && !open ? <ToolHint tools={block.tools ?? []} /> : <span className="flex-1" />}
+      <Status status={block.status} />
+      {collapsible ? (
+        <ChevronDown
+          aria-hidden
+          className={cn(
+            "size-4 shrink-0 text-muted-foreground transition-transform",
+            open && "rotate-180",
+          )}
+        />
+      ) : null}
+    </>
+  );
   return (
     <div className="rounded-xl border border-border bg-card text-card-foreground">
-      <div className="flex items-start gap-2.5 px-3 py-2.5">
-        <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-baseline gap-2">
-            <span className="truncate text-body-sm font-medium">{title || label}</span>
-            {title ? (
-              <span className="shrink-0 text-label text-muted-foreground">{label}</span>
-            ) : null}
-          </div>
-          {metrics.length > 0 ? (
-            <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-label text-muted-foreground">
-              {metrics.map((metric) => (
-                <span key={metric} className="min-w-0 truncate">
-                  {metric}
-                </span>
-              ))}
-            </p>
-          ) : null}
-        </div>
-        <StatusPill status={block.status} />
-      </div>
-      {hasBody(block) ? (
-        <div className="border-t border-border px-3 py-2.5">
+      {collapsible ? (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          onClick={() => setOpen((expanded) => !expanded)}
+          className="flex w-full min-w-0 items-center gap-2 rounded-xl px-3 py-2.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          {header}
+        </button>
+      ) : (
+        <div className="flex min-w-0 items-center gap-2 px-3 py-2.5">{header}</div>
+      )}
+      {hasBody(block) && (!collapsible || open) ? (
+        <div id={bodyId} className="border-t border-border px-3 py-2.5">
           {block.mode === "code" ? <CodeBody block={block} /> : null}
           {block.mode === "doc" ? <DocBody block={block} /> : null}
           {block.mode === "data" ? <DataBody block={block} /> : null}
@@ -103,18 +131,40 @@ function hasBody(block: ModeResultBlock): boolean {
   );
 }
 
-function StatusPill({ status }: { status: ModeResultBlock["status"] }) {
+/** The first tools a collapsed receipt names, then how many more it ran. */
+function ToolHint({ tools }: { tools: string[] }) {
+  const more = tools.length - HINT_TOOLS;
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-x-2 overflow-hidden font-mono text-label text-muted-foreground">
+      {tools.slice(0, HINT_TOOLS).map((tool, index) => (
+        <span key={`${index}-${tool}`} className="shrink-0">
+          {tool}
+        </span>
+      ))}
+      {more > 0 ? <span className="shrink-0">+{more}</span> : null}
+    </span>
+  );
+}
+
+/** A status pill for anything but a clean finish; a finished receipt gets a quiet check. */
+function Status({ status }: { status: ModeResultBlock["status"] }) {
   const { t } = useLingui();
+  if (status === "ok") {
+    return (
+      <span className="inline-flex shrink-0 items-center text-success">
+        <Check aria-hidden data-testid="mode-done" className="size-3.5" />
+        <span className="sr-only">{t`Done`}</span>
+      </span>
+    );
+  }
   const label =
-    status === "ok"
-      ? t`Done`
-      : status === "warning"
-        ? t`Warnings`
-        : status === "paused"
-          ? t`Paused`
-          : status === "truncated"
-            ? t`Cut short`
-            : t`Failed`;
+    status === "warning"
+      ? t`Warnings`
+      : status === "paused"
+        ? t`Paused`
+        : status === "truncated"
+          ? t`Cut short`
+          : t`Failed`;
   return (
     <span
       data-testid="mode-status"
@@ -176,52 +226,85 @@ function CodeBody({ block }: { block: ModeResultBlock }) {
   return (
     <>
       {tools.length > 0 ? (
-        <div className="flex flex-wrap gap-1">
-          {tools.map((tool) => (
-            <span
-              key={tool}
-              className="max-w-full truncate rounded-md border border-border bg-background px-1.5 py-0.5 font-mono text-label text-muted-foreground"
-            >
+        <p className="flex flex-wrap gap-x-2 gap-y-0.5 font-mono text-label text-muted-foreground">
+          {tools.map((tool, index) => (
+            <span key={`${index}-${tool}`} className="break-all">
               {tool}
             </span>
           ))}
-        </div>
+        </p>
       ) : null}
       {savedCommands.length > 0 ? (
-        <div className="mt-1.5 flex flex-wrap items-center gap-1">
-          <span className="text-label text-muted-foreground">{t`Saved`}</span>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-label text-muted-foreground">
+          <span>{t`Saved`}</span>
           {savedCommands.map((command) => (
             <span
               key={command}
-              className="inline-flex max-w-full items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 font-mono text-label text-foreground"
+              className="inline-flex max-w-full items-center gap-1 font-mono break-all"
             >
               <Bookmark aria-hidden className="size-3 shrink-0" />
-              <span className="truncate">{command}</span>
+              {command}
             </span>
           ))}
         </div>
       ) : null}
       {returnPreview ? (
-        <Preview label={both ? t`Returned` : undefined} text={returnPreview} />
+        <OutputPreview label={both ? t`Returned` : undefined} text={returnPreview} />
       ) : null}
-      {outputPreview ? <Preview label={both ? t`Output` : undefined} text={outputPreview} /> : null}
+      {outputPreview ? (
+        <OutputPreview label={both ? t`Output` : undefined} text={outputPreview} />
+      ) : null}
     </>
   );
 }
 
-function Preview({ label, text }: { label?: string; text: string }) {
+/** A tool's output as people read it, with a copy of the original text and long output folded. */
+function OutputPreview({ label, text }: { label?: string; text: string }) {
   const { t } = useLingui();
   const [expanded, setExpanded] = useState(false);
-  const lines = text.split("\n");
-  const long = lines.length > INITIAL_LINES;
-  const shown = long && !expanded ? `${lines.slice(0, INITIAL_LINES).join("\n")}…` : text;
+  const [copied, copy, copyFailed, resetCopy, copyFailedText] = useCopyText();
+  const output = formatToolOutput(text);
+  if (output.sections.length === 0) return null;
+  const { sections, folded } = foldToolOutput(output.sections, INITIAL_LINES);
   return (
     <div className={label ? "mt-2" : "mt-2 first:mt-0"}>
       {label ? <p className="mb-1 text-label text-muted-foreground">{label}</p> : null}
-      <pre className="max-h-48 overflow-auto rounded-lg bg-muted/50 px-2.5 py-2 font-mono text-label leading-5 break-words whitespace-pre-wrap text-foreground">
-        {shown}
-      </pre>
-      {long ? (
+      <div className="relative rounded-lg bg-muted/50">
+        <pre className="max-h-64 overflow-auto py-2 pr-16 pl-2.5 font-mono text-label leading-5 break-words whitespace-pre-wrap text-foreground">
+          {(expanded ? output.sections : sections).map((section, index) => (
+            <Fragment key={index}>
+              {index > 0 ? "\n" : null}
+              <span className={section.tone === "error" ? "text-destructive" : undefined}>
+                {section.text}
+              </span>
+            </Fragment>
+          ))}
+        </pre>
+        <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
+          {output.exitCode !== undefined ? (
+            <span className="rounded-md bg-destructive/15 px-1.5 py-0.5 font-mono text-caption text-destructive">
+              {t`Exit ${output.exitCode}`}
+            </span>
+          ) : null}
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={t`Copy`}
+            title={t`Copy`}
+            className="text-muted-foreground"
+            onClick={() => void copy(text)}
+          >
+            {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+          </Button>
+        </div>
+      </div>
+      <CopyTextFallback
+        open={copyFailed}
+        onOpenChange={resetCopy}
+        text={copyFailedText}
+        label={t`Copy`}
+      />
+      {folded ? (
         <Button
           variant="text"
           size="xs"

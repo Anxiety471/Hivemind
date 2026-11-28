@@ -1,18 +1,24 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { foldToolOutput, formatToolOutput } from "@rakazo/chat-ui/tool-output";
 import type { ModeResultBlock } from "@rakazo/contracts";
 import { typeScale } from "@rakazo/ui-tokens";
-import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useMobileTokens } from "../../lib/native/native";
+import { NativeSymbol } from "../native/native-symbol";
 
 /** Rows a data-mode preview shows on a phone; the rest stay counted by the footer. */
 const PREVIEW_ROWS = 5;
-/** Lines a code-mode preview shows before it is cut; the full receipt is in the run's thread. */
-const PREVIEW_LINES = 6;
+/** Lines of tool output a receipt shows before it offers the rest. */
+const PREVIEW_LINES = 8;
+/** Tool names a collapsed code receipt names before it counts the rest. */
+const HINT_TOOLS = 3;
 
 /**
  * What a code, document or data mode turn ended with, as one card: what ran, what it wrote and
- * the few rows it kept, with everything long folded to a preview.
+ * the few rows it kept, with everything long folded to a preview. A code receipt is a single row
+ * that opens on demand; it starts open only when it did not finish cleanly.
  */
 export function ModeResultCard({ block }: { block: ModeResultBlock }) {
   const tokens = useMobileTokens();
@@ -21,32 +27,25 @@ export function ModeResultCard({ block }: { block: ModeResultBlock }) {
   const label =
     block.mode === "code" ? t`Code receipt` : block.mode === "doc" ? t`Documents` : t`Data`;
   const metrics = modeMetrics(block, t);
-  const statusLabel =
-    block.status === "ok"
-      ? t`Done`
-      : block.status === "warning"
-        ? t`Warnings`
-        : block.status === "paused"
-          ? t`Paused`
-          : block.status === "truncated"
-            ? t`Cut short`
-            : t`Failed`;
-  const statusColor =
-    block.status === "ok"
-      ? tokens.mutedForeground
-      : block.status === "error"
-        ? tokens.destructive
-        : tokens.warning;
-  return (
-    <View style={[styles.card, { backgroundColor: tokens.card, borderColor: tokens.border }]}>
-      <View style={styles.header}>
-        <Text numberOfLines={1} style={[styles.title, { color: tokens.foreground }]}>
-          {title || label}
-        </Text>
-        <Text style={[styles.status, { color: statusColor }]}>{statusLabel}</Text>
-      </View>
+  const collapsible = block.mode === "code" && hasCodeBody(block);
+  const [open, setOpen] = useState(
+    () => !collapsible || block.status !== "ok" || Boolean(block.error),
+  );
+  const header = (
+    <>
+      {block.mode === "code" ? (
+        <NativeSymbol
+          ios="terminal"
+          android="terminal-outline"
+          size={16}
+          color={tokens.mutedForeground}
+        />
+      ) : null}
+      <Text numberOfLines={1} style={[styles.title, { color: tokens.foreground }]}>
+        {title || label}
+      </Text>
       {metrics.length > 0 ? (
-        <View style={styles.metrics}>
+        <View style={styles.inline}>
           {metrics.map((metric) => (
             <Text
               key={metric}
@@ -58,9 +57,61 @@ export function ModeResultCard({ block }: { block: ModeResultBlock }) {
           ))}
         </View>
       ) : null}
-      {block.mode === "code" ? <CodeBody block={block} tokens={tokens} /> : null}
-      {block.mode === "doc" ? <DocBody block={block} tokens={tokens} /> : null}
-      {block.mode === "data" ? <DataBody block={block} tokens={tokens} /> : null}
+      {collapsible && !open ? (
+        <View style={styles.hint}>
+          {(block.tools ?? []).slice(0, HINT_TOOLS).map((tool, index) => (
+            <Text
+              key={`${index}-${tool}`}
+              numberOfLines={1}
+              style={[styles.hintTool, { color: tokens.mutedForeground }]}
+            >
+              {tool}
+            </Text>
+          ))}
+          {(block.tools?.length ?? 0) > HINT_TOOLS ? (
+            <Text numberOfLines={1} style={[styles.hintTool, { color: tokens.mutedForeground }]}>
+              +{(block.tools?.length ?? 0) - HINT_TOOLS}
+            </Text>
+          ) : null}
+        </View>
+      ) : (
+        <View style={styles.spacer} />
+      )}
+      <Status status={block.status} tokens={tokens} />
+      {collapsible ? (
+        <View style={{ transform: [{ rotate: open ? "180deg" : "0deg" }] }}>
+          <NativeSymbol
+            ios="chevron.down"
+            android="chevron-down"
+            size={12}
+            color={tokens.mutedForeground}
+          />
+        </View>
+      ) : null}
+    </>
+  );
+  return (
+    <View style={[styles.card, { backgroundColor: tokens.card, borderColor: tokens.border }]}>
+      {collapsible ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={title || label}
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen((expanded) => !expanded)}
+          style={styles.header}
+        >
+          {header}
+        </Pressable>
+      ) : (
+        <View style={styles.header}>{header}</View>
+      )}
+      {collapsible && !open ? null : (
+        <>
+          {block.mode === "code" ? <CodeBody block={block} tokens={tokens} /> : null}
+          {block.mode === "doc" ? <DocBody block={block} tokens={tokens} /> : null}
+          {block.mode === "data" ? <DataBody block={block} tokens={tokens} /> : null}
+        </>
+      )}
       {block.error ? (
         <Text style={[styles.error, { color: tokens.destructive }]}>{block.error}</Text>
       ) : null}
@@ -69,6 +120,36 @@ export function ModeResultCard({ block }: { block: ModeResultBlock }) {
 }
 
 type Tokens = ReturnType<typeof useMobileTokens>;
+
+function hasCodeBody(block: ModeResultBlock): boolean {
+  return Boolean(
+    block.tools?.length ||
+      block.savedCommands?.length ||
+      block.returnPreview ||
+      block.outputPreview,
+  );
+}
+
+function Status({ status, tokens }: { status: ModeResultBlock["status"]; tokens: Tokens }) {
+  const { t } = useLingui();
+  if (status === "ok") {
+    return (
+      <View accessibilityLabel={t`Done`} accessibilityRole="image">
+        <NativeSymbol ios="checkmark" android="checkmark" size={12} color={tokens.success} />
+      </View>
+    );
+  }
+  const label =
+    status === "warning"
+      ? t`Warnings`
+      : status === "paused"
+        ? t`Paused`
+        : status === "truncated"
+          ? t`Cut short`
+          : t`Failed`;
+  const color = status === "error" ? tokens.destructive : tokens.warning;
+  return <Text style={[styles.status, { color }]}>{label}</Text>;
+}
 
 function modeMetrics(block: ModeResultBlock, t: ReturnType<typeof useLingui>["t"]): string[] {
   const parts: string[] = [];
@@ -111,20 +192,19 @@ function CodeBody({ block, tokens }: { block: ModeResultBlock; tokens: Tokens })
   const { t } = useLingui();
   const tools = block.tools ?? [];
   const savedCommands = block.savedCommands ?? [];
-  const preview = block.returnPreview ?? block.outputPreview;
-  if (tools.length === 0 && savedCommands.length === 0 && !preview) return null;
+  const returnPreview = block.returnPreview;
+  const outputPreview =
+    block.outputPreview && block.outputPreview !== returnPreview ? block.outputPreview : undefined;
+  const both = Boolean(returnPreview && outputPreview);
+  if (!hasCodeBody(block)) return null;
   return (
     <View style={styles.body}>
       {tools.length > 0 ? (
-        <View style={styles.chips}>
-          {tools.map((tool) => (
+        <View style={styles.hint}>
+          {tools.map((tool, index) => (
             <Text
-              key={tool}
-              numberOfLines={1}
-              style={[
-                styles.chip,
-                { backgroundColor: tokens.muted, color: tokens.mutedForeground },
-              ]}
+              key={`${index}-${tool}`}
+              style={[styles.hintTool, { color: tokens.mutedForeground }]}
             >
               {tool}
             </Text>
@@ -135,22 +215,76 @@ function CodeBody({ block, tokens }: { block: ModeResultBlock; tokens: Tokens })
         <View style={styles.chips}>
           <Text style={[styles.caption, { color: tokens.mutedForeground }]}>{t`Saved`}</Text>
           {savedCommands.map((command) => (
-            <Text
-              key={command}
-              numberOfLines={1}
-              style={[styles.chip, { backgroundColor: tokens.muted, color: tokens.foreground }]}
-            >
-              {command}
-            </Text>
+            <View key={command} style={styles.savedCommand}>
+              <NativeSymbol
+                ios="bookmark"
+                android="bookmark-outline"
+                size={11}
+                color={tokens.mutedForeground}
+              />
+              <Text style={[styles.code, { color: tokens.mutedForeground }]}>{command}</Text>
+            </View>
           ))}
         </View>
       ) : null}
-      {preview ? (
-        <View style={[styles.preview, { backgroundColor: tokens.muted }]}>
-          <Text numberOfLines={PREVIEW_LINES} style={[styles.code, { color: tokens.foreground }]}>
-            {preview}
+      {returnPreview ? (
+        <OutputPreview
+          label={both ? t`Returned` : undefined}
+          text={returnPreview}
+          tokens={tokens}
+        />
+      ) : null}
+      {outputPreview ? (
+        <OutputPreview label={both ? t`Output` : undefined} text={outputPreview} tokens={tokens} />
+      ) : null}
+    </View>
+  );
+}
+
+/** A tool's output as people read it; long output folds to a few lines and scrolls inside. */
+function OutputPreview({ label, text, tokens }: { label?: string; text: string; tokens: Tokens }) {
+  const { t } = useLingui();
+  const [expanded, setExpanded] = useState(false);
+  const output = formatToolOutput(text);
+  if (output.sections.length === 0) return null;
+  const folded = foldToolOutput(output.sections, PREVIEW_LINES);
+  const shown = expanded ? output.sections : folded.sections;
+  return (
+    <View style={styles.preview}>
+      {label ? (
+        <Text style={[styles.caption, { color: tokens.mutedForeground }]}>{label}</Text>
+      ) : null}
+      <View style={[styles.previewBox, { backgroundColor: tokens.muted }]}>
+        {output.exitCode !== undefined ? (
+          <Text style={[styles.exit, { color: tokens.destructive }]}>
+            {t`Exit ${output.exitCode}`}
           </Text>
-        </View>
+        ) : null}
+        <ScrollView style={styles.previewScroll} nestedScrollEnabled>
+          <Text style={[styles.code, { color: tokens.foreground }]}>
+            {shown.map((section, index) => (
+              <Text
+                key={index}
+                style={section.tone === "error" ? { color: tokens.destructive } : undefined}
+              >
+                {index > 0 ? "\n" : ""}
+                {section.text}
+              </Text>
+            ))}
+          </Text>
+        </ScrollView>
+      </View>
+      {folded.folded ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          onPress={() => setExpanded((open) => !open)}
+          hitSlop={8}
+        >
+          <Text style={[styles.caption, { color: tokens.foreground }]}>
+            {expanded ? t`Show less` : t`Show all`}
+          </Text>
+        </Pressable>
       ) : null}
     </View>
   );
@@ -349,34 +483,39 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
     paddingHorizontal: 14,
-    paddingTop: 12,
+    paddingVertical: 11,
   },
-  title: { flex: 1, ...typeScale.cardTitle },
-  status: { ...typeScale.caption, fontWeight: "500" },
-  metrics: {
+  title: { flexShrink: 1, ...typeScale.cardTitle },
+  meta: { flexShrink: 0, ...typeScale.caption },
+  inline: { flexDirection: "row", flexShrink: 0, alignItems: "center", gap: 8 },
+  hint: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingTop: 2,
+    gap: 8,
   },
-  meta: { ...typeScale.caption },
-  body: { paddingHorizontal: 14, paddingBottom: 12, paddingTop: 8, gap: 6 },
-  chips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
-  chip: {
-    maxWidth: "100%",
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+  hintTool: {
     fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }),
-    ...typeScale.footnote,
+    ...typeScale.caption,
   },
+  spacer: { flex: 1 },
+  status: { ...typeScale.caption, fontWeight: "500" },
+  body: { paddingHorizontal: 14, paddingBottom: 12, paddingTop: 2, gap: 8 },
+  chips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+  savedCommand: { flexDirection: "row", alignItems: "center", gap: 4 },
   caption: { ...typeScale.caption },
-  preview: { borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 },
   code: {
     fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }),
     ...typeScale.footnote,
+  },
+  preview: { gap: 4 },
+  previewBox: { borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, gap: 4 },
+  previewScroll: { maxHeight: 240 },
+  exit: {
+    fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }),
+    ...typeScale.caption,
   },
   docRow: { gap: 1 },
   docMeta: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },

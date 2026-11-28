@@ -31,6 +31,14 @@ function status(): string | undefined {
   return container.querySelector('[data-testid="mode-status"]')?.textContent ?? undefined;
 }
 
+function header(): HTMLButtonElement | null {
+  return container.querySelector<HTMLButtonElement>("button[aria-expanded]");
+}
+
+async function openReceipt() {
+  await act(async () => header()?.click());
+}
+
 function buttonWithText(text: string): HTMLButtonElement | undefined {
   return [...container.querySelectorAll("button")].find((button) =>
     button.textContent?.includes(text),
@@ -51,19 +59,113 @@ const code: ModeResultBlock = {
 };
 
 describe("ModeResultCard code receipt", () => {
-  it("renders its calls, tools, saved commands and previews", async () => {
+  it("collapses a clean receipt to one header row naming its metrics and tools", async () => {
     await render(code);
-    expect(container.textContent).toContain("Code receipt");
-    expect(container.textContent).toContain("5 calls");
-    expect(container.textContent).toContain("1 write");
-    expect(container.textContent).toContain("1.2s");
-    expect(container.textContent).toContain("shell");
+    expect(header()?.getAttribute("aria-expanded")).toBe("false");
+    expect(header()?.textContent).toContain("Code receipt");
+    expect(header()?.textContent).toContain("5 calls");
+    expect(header()?.textContent).toContain("1 write");
+    expect(header()?.textContent).toContain("1.2s");
+    expect(header()?.textContent).toContain("shell");
+    expect(header()?.textContent).toContain("drive_search");
+    expect(container.textContent).not.toContain("created the draft");
+    expect(status()).toBeUndefined();
+    expect(container.querySelector('[data-testid="mode-done"]')).not.toBeNull();
+  });
+
+  it("opens a clean receipt from its header", async () => {
+    await render(code);
+    await openReceipt();
+    expect(header()?.getAttribute("aria-expanded")).toBe("true");
+    expect(container.textContent).toContain("drive_search");
     expect(container.textContent).toContain("weekly-report");
-    expect(container.textContent).toContain('{"fileId":"file-1"}');
+    expect(container.textContent).toContain('{\n  "fileId": "file-1"\n}');
     expect(container.textContent).toContain("created the draft");
     expect(container.textContent).toContain("Returned");
     expect(container.textContent).toContain("Output");
-    expect(status()).toBe("Done");
+  });
+
+  it("names the extra tools in the collapsed hint", async () => {
+    await render({ ...code, tools: ["shell", "drive_search", "docs_write", "memory", "web"] });
+    expect(header()?.textContent).toContain("shell");
+    expect(header()?.textContent).toContain("docs_write");
+    expect(header()?.textContent).toContain("+2");
+    expect(header()?.textContent).not.toContain("memory");
+  });
+
+  it("shows a shell result's stdout as text, not its JSON envelope", async () => {
+    await render({
+      ...code,
+      returnPreview: undefined,
+      outputPreview: '{"stdout":"logged work_log #1815\\n","stderr":"","code":0}',
+    });
+    await openReceipt();
+    const output = container.querySelector("pre")?.textContent;
+    expect(output).toBe("logged work_log #1815");
+    expect(container.textContent).not.toContain('"stdout"');
+    expect(container.textContent).not.toContain("Exit");
+  });
+
+  it("shows a non-zero exit code and stderr beside the output", async () => {
+    await render({
+      ...code,
+      returnPreview: undefined,
+      outputPreview: '{"stdout":"","stderr":"permission denied\\n","code":2}',
+    });
+    await openReceipt();
+    expect(container.querySelector("pre")?.textContent).toBe("permission denied");
+    expect(container.textContent).toContain("Exit 2");
+  });
+
+  it("pretty-prints a JSON result the server cut short", async () => {
+    await render({
+      ...code,
+      returnPreview: '{"comment":{"id":"cmx0p","body":"02:05 PH…',
+      outputPreview: undefined,
+    });
+    await openReceipt();
+    expect(container.querySelector("pre")?.textContent).toBe(
+      '{\n  "comment": {\n    "id": "cmx0p",\n    "body": "02:05 PH…',
+    );
+  });
+
+  it("copies the original output from its icon button", async () => {
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    await render({
+      ...code,
+      returnPreview: undefined,
+      outputPreview: '{"stdout":"done\\n","stderr":"","code":0}',
+    });
+    await openReceipt();
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('button[aria-label="Copy"]')?.click(),
+    );
+    expect(writeText).toHaveBeenCalledWith('{"stdout":"done\\n","stderr":"","code":0}');
+  });
+
+  it("names a failure and opens it by default", async () => {
+    await render({
+      kind: "mode_result",
+      mode: "code",
+      status: "error",
+      callsCount: 2,
+      writesCount: 0,
+      tools: ["shell"],
+      error: "Command exited 1",
+    });
+    expect(header()?.getAttribute("aria-expanded")).toBe("true");
+    expect(status()).toBe("Failed");
+    expect(container.textContent).toContain("Command exited 1");
+    expect(container.querySelector("p.text-destructive")?.textContent).toContain(
+      "Command exited 1",
+    );
+  });
+
+  it("opens a receipt that was cut short by default", async () => {
+    await render({ ...code, status: "truncated" });
+    expect(header()?.getAttribute("aria-expanded")).toBe("true");
+    expect(status()).toBe("Cut short");
   });
 
   it("names a failure and its message", async () => {
@@ -92,10 +194,12 @@ describe("ModeResultCard code receipt", () => {
       writesCount: 0,
       returnPreview: Array.from({ length: 12 }, (_, index) => `line ${index + 1}`).join("\n"),
     });
-    expect(container.querySelector("pre")?.textContent).toContain("line 6");
-    expect(container.querySelector("pre")?.textContent).not.toContain("line 7");
+    await openReceipt();
+    expect(container.querySelector("pre")?.textContent).toContain("line 8");
+    expect(container.querySelector("pre")?.textContent).not.toContain("line 9");
     await act(async () => buttonWithText("Show all")?.click());
-    expect(container.querySelector("pre")?.textContent).toContain("line 7");
+    expect(container.querySelector("pre")?.textContent).toContain("line 9");
+    expect(buttonWithText("Show less")).toBeDefined();
   });
 });
 
@@ -131,6 +235,13 @@ describe("ModeResultCard document receipt", () => {
     expect(container.textContent).toContain("Footer repeats the title");
     expect(container.querySelector("a")?.getAttribute("href")).toBe("/api/v1/files/file-1/content");
     expect(status()).toBe("Warnings");
+  });
+
+  it("keeps a clean document receipt open with no Done pill", async () => {
+    await render({ ...doc, status: "ok", check: { ok: true, errors: [], warnings: [] } });
+    expect(container.textContent).toContain("Report.docx");
+    expect(status()).toBeUndefined();
+    expect(container.querySelector('[data-testid="mode-done"]')).not.toBeNull();
   });
 
   it("shows a passed check quietly", async () => {
@@ -203,6 +314,7 @@ describe("ModeResultCard data receipt", () => {
     expect(container.textContent).toContain("Formulas pass");
     expect(container.textContent).toContain("40 rows");
     expect(container.textContent).toContain("2 columns");
-    expect(status()).toBe("Done");
+    expect(container.textContent).toContain("North 1");
+    expect(status()).toBeUndefined();
   });
 });
