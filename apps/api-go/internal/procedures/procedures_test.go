@@ -29,7 +29,7 @@ func TestRegistryHasTheServedProceduresAndNotTrust(t *testing.T) {
 		"spendingLimit.set",
 		"threads.head", "threads.get", "threads.messages", "threads.markRead", "threads.markUnread", "threads.snooze", "externalConversations.updatePolicy",
 		"scratchpad.list", "scratchpad.create", "scratchpad.update", "scratchpad.remove",
-		"approvalRules.list", "approvalRules.set", "spaceSettings.overrides",
+		"approvalRules.list", "approvalRules.set", "approvalRules.remove", "spaceSettings.overrides",
 		"messaging.status", "messaging.link.start", "messaging.identities.setBot", "messaging.identities.unlink", "messaging.channels.list",
 		"messaging.channels.respond", "messaging.channels.leave", "messaging.connections.list", "messaging.connections.revoke", "botSections.create", "botSections.update", "botSections.remove",
 		"connections.list", "connections.rename", "capabilities.list",
@@ -70,10 +70,10 @@ func TestRegistryHasTheServedProceduresAndNotTrust(t *testing.T) {
 	if seen["trustedLinkSites.trust"] {
 		t.Error("trustedLinkSites.trust must not be served locally")
 	}
-	// approvalRules.remove is audited with a caller-chosen id the redaction gate cannot prove safe.
-	// spaceSettings.setOverride deletes vault credentials, and the API's Prisma client runs secret
-	// persistence on that (write-ahead cleanup jobs, remote SecretStore deletes) that a plain DELETE skips.
-	for _, name := range []string{"approvalRules.remove", "autoReview.get", "autoReview.set", "spaceSettings.setOverride"} {
+	// autoReview.get/set need the Auto Review checker's model; spaceSettings.setOverride deletes
+	// vault credentials, and the API's Prisma client runs secret persistence on that (write-ahead
+	// cleanup jobs, remote SecretStore deletes) that a plain DELETE skips.
+	for _, name := range []string{"autoReview.get", "autoReview.set", "spaceSettings.setOverride"} {
 		if seen[name] {
 			t.Errorf("%s must not be served locally", name)
 		}

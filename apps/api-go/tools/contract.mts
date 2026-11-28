@@ -316,6 +316,7 @@ await writeFile(
       "scratchpad.remove": { mode: "go" },
       "approvalRules.list": { mode: "go", readOnly: true },
       "approvalRules.set": { mode: "go" },
+      "approvalRules.remove": { mode: "go" },
       "spaceSettings.overrides": { mode: "go", readOnly: true },
       "connections.list": { mode: "go", readOnly: true },
       "connections.rename": { mode: "go" },
