@@ -14,6 +14,11 @@ import (
 // shadow answers from the TypeScript API and compares the Go implementation in
 // the background. The caller always gets the TypeScript response, so a
 // difference is observable in logs and never in behaviour.
+//
+// Every shadow request that reaches TypeScript gets one comparison unless the
+// client left first (a disconnected client) or the Go side declines or runs out
+// its own deadline: the comparison is never skipped for any other reason, and
+// nothing it reads stops being valid when this handler returns.
 func (g *Gateway) shadow(w http.ResponseWriter, r *http.Request, procedure string) {
 	body, err := io.ReadAll(io.LimitReader(r.Body, g.local.MaxBody()+1))
 	if err != nil {
@@ -28,6 +33,15 @@ func (g *Gateway) shadow(w http.ResponseWriter, r *http.Request, procedure strin
 		return
 	}
 
+	// The Go side runs after this handler returns, so it gets a request of its own. The clone keeps
+	// the request's context values and drops its cancellation (net/http performs that cancellation
+	// when ServeHTTP returns, not only when the connection closes); its body is a fresh reader over
+	// the bytes buffered above, because net/http closes and invalidates the original when ServeHTTP
+	// returns. The snapshot resolves its session and actor from the request's cookies and headers,
+	// which the clone carries, not from context values.
+	goRequest := r.Clone(context.WithoutCancel(r.Context()))
+	goRequest.Body = io.NopCloser(bytes.NewReader(body))
+
 	typescriptRequest := r.Clone(r.Context())
 	typescriptRequest.Body = io.NopCloser(bytes.NewReader(body))
 	recorder := httptest.NewRecorder()
@@ -35,6 +49,18 @@ func (g *Gateway) shadow(w http.ResponseWriter, r *http.Request, procedure strin
 	result := recorder.Result()
 	typescriptBody, _ := io.ReadAll(result.Body)
 	result.Body.Close()
+
+	// TypeScript has answered, so the request context can only be done if the client went away
+	// while it was answering. That decision belongs here, synchronously: net/http cancels the
+	// request context when ServeHTTP returns, not only when the connection closes, so a check
+	// inside the goroutine below races this return and loses almost every time (design §56a).
+	// A client that is gone reads nothing it was sent and the interrupted fetch is not an answer
+	// to compare, so record the disconnect as 499 and skip the comparison.
+	if r.Context().Err() != nil {
+		g.logger.Debug("go.shadow.skipped", "procedure", procedure, "reason", "client disconnected")
+		w.WriteHeader(local.StatusClientClosedRequest)
+		return
+	}
 
 	for name, values := range result.Header {
 		for _, value := range values {
@@ -45,17 +71,10 @@ func (g *Gateway) shadow(w http.ResponseWriter, r *http.Request, procedure strin
 	_, _ = w.Write(typescriptBody)
 
 	typescript := local.Snapshot{Status: result.StatusCode, Header: result.Header, Body: typescriptBody}
-	goRequest := r.Clone(context.Background())
-	goRequest.Body = io.NopCloser(bytes.NewReader(body))
 	go func() {
-		// The client went away while TypeScript was answering: nothing it was sent reaches it,
-		// and the Go answer it would now be compared against is equally unread. A comparison
-		// here would report whatever the cancellation broke as a difference.
-		if r.Context().Err() != nil {
-			g.logger.Debug("go.shadow.skipped", "procedure", procedure, "reason", "client disconnected")
-			return
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		// The clone's context survives this handler's return; the deadline is the Go side's own,
+		// so a snapshot that hangs is recorded as 499 and skipped rather than compared.
+		ctx, cancel := context.WithTimeout(goRequest.Context(), 30*time.Second)
 		defer cancel()
 		snapshot := g.local.Snapshot(ctx, goRequest, procedure)
 		if snapshot.Declined {
