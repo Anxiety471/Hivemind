@@ -44,6 +44,7 @@ describe("wakeSenderEnvironment", () => {
     expect(findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { spaceId: "ws-1", userId: "user-1", kind: "sender:bot-1" },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       }),
     );
   });

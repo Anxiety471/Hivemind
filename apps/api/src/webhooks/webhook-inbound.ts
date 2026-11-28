@@ -45,6 +45,11 @@ export type WebhookDeps = {
   jobs: Pick<JobPublisher, "enqueue">;
   /** Tells the board a ticket changed after a delivery updated it. */
   onTicketChange?: TicketChangeNotifier;
+  /**
+   * Refuse a wake that claims a bot without a sender token (TASK-456). Off by default: while any
+   * run still lacks a token the label is all it has, and enforcement waits for that rollout.
+   */
+  requireWakeSender?: boolean;
 };
 
 export type WebhookTarget = {

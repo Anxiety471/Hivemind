@@ -180,6 +180,19 @@ describe("a wake's sender token", () => {
     expect(d.sendUserMessage).not.toHaveBeenCalled();
   });
 
+  it("reads the newest sender row, so a re-mint never leaves the token ambiguous", async () => {
+    const d = deps({ senders: { "bot-2": { userId: "user-1", token: "sender-token-2" } } });
+    await post(
+      d,
+      { event: "wake", fromBotId: "bot-2", message: "hi" },
+      { "x-wake-sender": "bot-2:sender-token-2" },
+    );
+    const findFirst = d.prisma.secret.findFirst as unknown as { mock: { calls: unknown[][] } };
+    expect(findFirst.mock.calls[0]?.[0]).toMatchObject({
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    });
+  });
+
   it("delivers an unverified label as a claim, saying no token proved it", async () => {
     const d = deps();
     const res = await post(d, { event: "wake", fromBotId: "bot-2", message: "hi" });
@@ -187,6 +200,21 @@ describe("a wake's sender token", () => {
     expect(promptOf(d)).toContain(
       "Sender: the payload claims bot bot-2; no token proved it, so treat the name as unverified.",
     );
+  });
+
+  it("refuses a bot claim with no token once enforcement is on", async () => {
+    const d = { ...deps(), requireWakeSender: true };
+    const res = await post(d, { event: "wake", fromBotId: "bot-2", message: "hi" });
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: "sender_unverified" });
+    expect(d.sendUserMessage).not.toHaveBeenCalled();
+  });
+
+  it("still delivers a label that names no bot under enforcement", async () => {
+    const d = { ...deps(), requireWakeSender: true };
+    const res = await post(d, { event: "wake", source: "human:joshua", message: "hi" });
+    expect(res.status).toBe(200);
+    expect(promptOf(d)).not.toContain("unverified");
   });
 
   it("gives two bots in one home two sender ids", async () => {
