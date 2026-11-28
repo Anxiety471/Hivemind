@@ -131,16 +131,17 @@ callbacks.
 
 ## Feature switches
 
-| Variable               | Default         | Effect                                                                                                                                                                                                |
-| ---------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TICKET_BOARD_ENABLED` | `false`         | Turns the ticket board on for every account. Otherwise each person turns it on in **Settings → Labs**. Set it on the API and worker.                                                                  |
-| `CODE_MODE_ENABLED`    | `false`         | Turns [code mode](./code-mode.md) on for every account: a bot can run several tool calls in one short script. Otherwise each person turns it on in **Settings → Labs**. Set it on the API and worker. |
-| `CODE_FIRST_ENABLED`   | `false`         | With code mode on, bots reach most tools only through scripts. Otherwise each person turns it on in **Settings → Labs**. Set it on the API and worker.                                                |
-| `DOC_MODE_ENABLED`     | `false`         | Turns [document mode](./document-mode.md) on for every account: bots draft, fill, check and export documents. Otherwise each person turns it on in **Settings → Labs**. Set it on the API and worker. |
-| `DATA_MODE_ENABLED`    | `false`         | Turns [data mode](./data-mode.md) on for every account: bots query tables and verify spreadsheets. Otherwise each person turns it on in **Settings → Labs**. Set it on the API and worker.            |
-| `USER_DEVICES_ENABLED` | on              | `false` stops signed-in desktop apps from letting bots run commands on the user's own computer. Set it on the API and worker.                                                                         |
-| `PI_SESSION_RECORDING` | off             | `true` records agent sessions as JSONL under `DATA_DIR/pi-sessions`. The files are not encrypted, so do not use it on a shared or multi-tenant install.                                               |
-| `PRIVACY_POLICY_URL`   | Rakazo's policy | The privacy policy linked from the AI data-sharing notice. Set it on the API.                                                                                                                         |
+| Variable               | Default         | Effect                                                                                                                                                                                                      |
+| ---------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TICKET_BOARD_ENABLED` | `false`         | Turns the ticket board on for every account. Otherwise each person turns it on in **Settings → Labs**. Set it on the API and worker.                                                                        |
+| `CODE_MODE_ENABLED`    | `false`         | Turns [code mode](./code-mode.md) on for every account: a bot can run several tool calls in one short script. Otherwise each person turns it on in **Settings → Labs**. Set it on the API and worker.       |
+| `CODE_FIRST_ENABLED`   | `false`         | With code mode on, bots reach most tools only through scripts. Otherwise each person turns it on in **Settings → Labs**. Set it on the API and worker.                                                      |
+| `DOC_MODE_ENABLED`     | `false`         | Turns [document mode](./document-mode.md) on for every account: bots draft, fill, check and export documents. Otherwise each person turns it on in **Settings → Labs**. Set it on the API and worker.       |
+| `DATA_MODE_ENABLED`    | `false`         | Turns [data mode](./data-mode.md) on for every account: bots query tables and verify spreadsheets. Otherwise each person turns it on in **Settings → Labs**. Set it on the API and worker.                  |
+| `USER_DEVICES_ENABLED` | on              | `false` stops signed-in desktop apps from letting bots run commands on the user's own computer. Set it on the API and worker.                                                                               |
+| `PI_SESSION_RECORDING` | off             | `true` records agent sessions as JSONL under `DATA_DIR/pi-sessions`. The files are not encrypted, so do not use it on a shared or multi-tenant install.                                                     |
+| `PRIVACY_POLICY_URL`   | Rakazo's policy | The privacy policy linked from the AI data-sharing notice. Set it on the API.                                                                                                                               |
+| `WAKE_SENDER_REQUIRED` | off             | `1` refuses a wake whose payload names a bot but carries no sender token: a doorbell key proves which bot was rung, not which one rang it. Turn it on once every bot has a sender token. Set it on the API. |
 
 ## Chat history retention
 
