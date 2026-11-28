@@ -668,6 +668,8 @@ describe("tickRoutineWatch on a computer", () => {
           })),
         },
         $transaction: vi.fn(async (fn: (client: unknown) => unknown) => fn(tx)),
+        // The shell environment also asks whether this bot has a wake sender token.
+        secret: { findFirst: vi.fn(async () => null) },
         ...(options?.vault
           ? {
               vaultCredential: options.vault.prisma.vaultCredential,
