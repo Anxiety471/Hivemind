@@ -29,10 +29,17 @@ import {
   filterRunAgentSkills,
   filterRunTaughtSkills,
 } from "../../tools/skill-tools.js";
+import {
+  createModeTurnState,
+  recordDataModeTurn,
+  recordDocModeTurn,
+} from "../lifecycle/mode-turn-end.js";
 import type { RunExecutorServices, RunHold } from "../lifecycle/run-attempt.js";
 import { buildApprovalContinuation } from "../lifecycle/run-effects.js";
 import { createReplyState } from "../lifecycle/run-progress.js";
 import { codeModeCallableTools } from "../tools/run-tool-selection.js";
+import { registerDataModeTurnRecorder } from "../tools/run-tools-data-mode.js";
+import { registerDocModeTurnRecorder } from "../tools/run-tools-doc-mode.js";
 import { historyMyChatsAllowed } from "../tools/run-tools-memory.js";
 import { withLatestStepScreenshot, withRecentTurnImages } from "../turn/run-turn-images.js";
 import { missingTurnImagesInstruction } from "../turn/run-turn-images.prompt.js";
@@ -165,6 +172,7 @@ export async function createRunContext(
       turn: { controlFence: undefined, mustLook: false },
     },
     toolCallStreak: { key: undefined, count: 0 },
+    modeTurns: createModeTurnState(),
     overLimitActionCalls: 0,
     toolResults: new Map(),
     tainted: initiallyTainted,
@@ -270,6 +278,10 @@ export async function createRunContext(
     settleRunningHelpers: settleHelpers,
     stopHeartbeatAfterCompletion,
   };
+  // Each mode call reports what it produced into the turn's one mode state, which the turn-end
+  // hook turns into the receipt blocks the reply carries.
+  registerDocModeTurnRecorder(ctx, (event) => recordDocModeTurn(ctx.state.modeTurns, event));
+  registerDataModeTurnRecorder(ctx, (event) => recordDataModeTurn(ctx.state.modeTurns, event));
   return ctx;
 }
 

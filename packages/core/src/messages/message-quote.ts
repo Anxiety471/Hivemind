@@ -190,6 +190,8 @@ function replyBlockText(block: MessageBlock): string {
     case "import_setup":
       if (block.undone) return "";
       return block.items.map((item) => ("name" in item ? item.name : item.title)).join(", ");
+    case "mode_result":
+      return block.title ?? block.templateName ?? block.sourceName ?? block.error ?? "";
     case "image":
     case "file":
       return block.name || blocksToAgentHistoryText([block]);

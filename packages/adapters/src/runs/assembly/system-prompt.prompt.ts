@@ -11,6 +11,8 @@ import {
   DOCUMENTS_SKILL_NAME,
 } from "../../tools/builtin-skills.prompt.js";
 import { CODE_MODE } from "../../tools/code-mode.tool-definition.js";
+import { DATA_MODE } from "../../tools/data-mode.tool-definition.js";
+import { DOC_MODE } from "../../tools/doc-mode.tool-definition.js";
 import { SCHEDULE_TOOL_NAMES } from "../../tools/schedule-tools.js";
 import { SKILL_MODE } from "../../tools/skill-mode.tool-definition.js";
 import type { UserComputerState } from "../tools/run-tools-user-computer.js";
@@ -274,12 +276,22 @@ function userComputerInstruction(state: UserComputerState): string | undefined {
 }
 
 const CODE_MODE_GUIDE =
-  "Pass TypeScript as `code`, calling tools as `await codemode.<name>({ ...args })` with top-level await and `console.log`/`return` (no fetch/import/file/network). Discover tools/commands via `codemode.search({ query })` and schemas via `codemode.describe({ name })`; run saved commands as `await codemode.cmd.<name>(args)`. Approval cards stop the script until approved.";
+  "Pass TypeScript as `code`, calling tools as `await codemode.<name>({ ...args })` with top-level await and `console.log`/`return` (no fetch/import/file/network). Discover tools/commands via `codemode.search({ query })` and schemas via `codemode.describe({ name })`; run saved commands as `await codemode.cmd.<name>(args)`. Approval cards stop the script until approved. The turn ends with a receipt of what the script called and wrote.";
+
+const DOC_MODE_GUIDE =
+  "doc_mode is a direct tool: `create` a document from markdown, typst, html or a saved DocTemplate, `patch` one with sections or exact-text edits, `check` its QA, and `export` it to DOCX or PDF (export needs the Computer). Keep house styles with `template_save`/`template_list`/`template_get`. Inspect a document you did not write before patching it, and leave a call whose check passed. Documents are saved in Space Drive, and the turn ends with a card listing them.";
+
+const DATA_MODE_GUIDE =
+  "data_mode is a direct tool over rows and columns: `inspect` a spreadsheet, `query` it with filters, grouping and aggregates, `check` it before delivering, `build_sheet` to write a CSV or XLSX to Space Drive, and `chart` for a plot spec. Give `file_id` for a Space Drive file or inline `rows`. Answer in chat from the rows it returned; the turn ends with a card showing the table it read and the files it wrote.";
 
 function toolUsageLine(parts: {
   computerInstruction: string;
   /** The run offers code_mode (see selectRunTools). */
   codeModeOffered?: boolean;
+  /** The run offers doc_mode: documents are drafted, checked and exported this turn. */
+  docModeOffered?: boolean;
+  /** The run offers data_mode: tables are read, checked and written this turn. */
+  dataModeOffered?: boolean;
   /** The run offers skill_mode, so a listed skill can be loaded before scripted work. */
   skillModeOffered?: boolean;
   /** The run offers skill_mode and a computer, shell, or file tool (the Documents skill's gate). */
@@ -321,6 +333,8 @@ function toolUsageLine(parts: {
           .filter(Boolean)
           .join(" ")
       : undefined,
+    parts.docModeOffered ? DOC_MODE_GUIDE : undefined,
+    parts.dataModeOffered ? DATA_MODE_GUIDE : undefined,
     parts.documentsSkillOffered
       ? `Before creating, editing, converting, or checking a PDF, DOCX, XLSX, or PPTX file, call skill_mode({ name: "${DOCUMENTS_SKILL_NAME}" }) and follow it.`
       : undefined,
@@ -514,6 +528,8 @@ export function userTurnInstructions(parts: {
     toolUsageLine({
       ...parts,
       codeModeOffered: parts.offeredToolNames?.has(CODE_MODE),
+      docModeOffered: parts.offeredToolNames?.has(DOC_MODE),
+      dataModeOffered: parts.offeredToolNames?.has(DATA_MODE),
       skillModeOffered: parts.offeredToolNames?.has(SKILL_MODE),
       documentsSkillOffered:
         parts.offeredToolNames?.has(SKILL_MODE) === true &&
@@ -561,6 +577,8 @@ export function renderBaseSystemPromptPreview(options?: {
   ticketBoardEnabled?: boolean;
   codeModeEnabled?: boolean;
   codeFirst?: boolean;
+  docModeEnabled?: boolean;
+  dataModeEnabled?: boolean;
 }): string {
   const ticketBoardEnabled = options?.ticketBoardEnabled ?? true;
   const codeModeEnabled = options?.codeModeEnabled ?? true;
@@ -585,6 +603,8 @@ export function renderBaseSystemPromptPreview(options?: {
     "drive_list",
     "drive_read",
     ...(codeModeEnabled ? ["code_mode"] : []),
+    ...(options?.docModeEnabled ? [DOC_MODE] : []),
+    ...(options?.dataModeEnabled ? [DATA_MODE] : []),
     "remember",
     ...(ticketBoardEnabled
       ? ["task_sync", "ticket_create", "ticket_update", "ticket_get"]

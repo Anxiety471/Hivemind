@@ -53,6 +53,7 @@ import {
 import { SKILL_MODE } from "../../tools/skill-mode.tool-definition.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { markReadOutsideContent } from "../assembly/run-context.js";
+import { recordCodeModeTurn } from "../lifecycle/mode-turn-end.js";
 import { codeModeToolExecutionId } from "../lifecycle/run-effects.js";
 import { noteComputerTaskStep } from "../lifecycle/run-progress.js";
 import { logToolRefusal } from "../turn/tool-completion-audit.js";
@@ -69,6 +70,8 @@ import {
 } from "./run-tool-selection.js";
 import { commandTools } from "./run-tools-commands.js";
 import { computerTools, pageBrowserTool } from "./run-tools-computer.js";
+import { dataModeTools } from "./run-tools-data-mode.js";
+import { docModeTools } from "./run-tools-doc-mode.js";
 import { driveTools } from "./run-tools-drive.js";
 import { emailTools } from "./run-tools-email.js";
 import { feedbackTools } from "./run-tools-feedback.js";
@@ -101,6 +104,8 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
   ...Object.entries(integrationTools),
   ...Object.entries(taskTools),
   ...Object.entries(commandTools),
+  ...Object.entries(docModeTools),
+  ...Object.entries(dataModeTools),
   ...Object.entries(messagingTools),
   ...Object.entries(secretTools),
   ...Object.entries(fleetTools),
@@ -295,13 +300,48 @@ export function toolResultErrorText(result: unknown): string {
   return text || "the tool failed";
 }
 
+/** What one code_mode script's turn-end receipt reports, gathered as the script runs. */
+type CodeModeReceipt = { calls: string[]; writesCount: number; savedCommands: string[] };
+
+/**
+ * code_mode, plus the receipt the turn ends with: what the script called, what it wrote, the
+ * commands it saved and how it ended, recorded however the script stopped.
+ */
+async function codeModeTool(ctx: RunContext, call: ToolCall) {
+  const startedAt = Date.now();
+  const receipt: CodeModeReceipt = { calls: [], writesCount: 0, savedCommands: [] };
+  const result = await runCodeModeTool(ctx, call, receipt);
+  recordCodeModeTurn(ctx.state.modeTurns, {
+    calls: receipt.calls,
+    writesCount: receipt.writesCount,
+    durationMs: Date.now() - startedAt,
+    ...(receipt.savedCommands.length > 0 ? { savedCommands: receipt.savedCommands } : {}),
+    ...codeModeTurnEnding(result),
+  });
+  return result;
+}
+
+/** How a finished code_mode call ended, as its receipt reads it. */
+function codeModeTurnEnding(result: unknown) {
+  if (typeof result !== "object" || result === null) return {};
+  const record = result as Record<string, unknown>;
+  return {
+    ...(record.error === undefined ? {} : { error: String(record.error) }),
+    ...(typeof record.output === "string" ? { output: record.output } : {}),
+    ...(record.returnValue === undefined ? {} : { returnValue: record.returnValue }),
+    ...(record.truncated === true ? { truncated: true } : {}),
+    ...(isToolPauseResult(result) ? { paused: true } : {}),
+  };
+}
+
 /**
  * Runs one model-authored TypeScript snippet against the tools this run offers.
  * Every call goes through applyTool, so approvals, taint, refusals and audit see it exactly as
  * a direct call. A call that pauses (approval, secret) stops the script and becomes this
  * tool's own result, which ends the turn as a direct call would.
+ * The turn's receipt reads the script's calls, writes and saved commands from `receipt`.
  */
-async function codeModeTool(ctx: RunContext, call: ToolCall) {
+async function runCodeModeTool(ctx: RunContext, call: ToolCall, receipt: CodeModeReceipt) {
   const code = typeof call.args.code === "string" ? call.args.code : "";
   if (!code.trim()) return call.finish({ error: "code must be the TypeScript to run." });
   const offered = codeModeCallableTools(ctx.tools.offered);
@@ -596,6 +636,10 @@ async function codeModeTool(ctx: RunContext, call: ToolCall) {
     if (name === "command_save" || name === "command_delete") {
       cachedCommands = undefined;
       commandCache.clear();
+      const savedName = typeof args.name === "string" ? args.name.trim() : "";
+      if (savedName && name === "command_save" && !receipt.savedCommands.includes(savedName)) {
+        receipt.savedCommands.push(savedName);
+      }
     }
     return result;
   };
@@ -670,6 +714,8 @@ async function codeModeTool(ctx: RunContext, call: ToolCall) {
       message: `code_mode allows at most ${CODE_MODE_MAX_CALLS} tool calls per script`,
     };
   }
+  receipt.calls = [...outcome.calls];
+  receipt.writesCount = writes;
   if (paused) {
     const prePauseOutput = redactSecrets(outcome.output, ctx.secrets);
     if (

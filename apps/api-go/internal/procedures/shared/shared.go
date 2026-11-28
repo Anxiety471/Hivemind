@@ -81,7 +81,7 @@ type Deployment struct {
 	// stream). nil when no listener is wired: a stream then stays open and quiet.
 	Realtime *events.Fanout
 	// BoardLab is TICKET_BOARD_ENABLED: the board feature this deployment turns on for every
-	// account (packages/adapters/src/labs-env.ts:4-11).
+	// account (packages/adapters/src/runs/labs-env.ts).
 	BoardLab bool
 	// PhoneCallsEnabled is PHONE_CALLS_ENABLED (phoneCallSettings, call-request.ts:5): the
 	// roster shows a bot's incoming call only when calls are opted in.
@@ -127,7 +127,7 @@ type MeConfig struct {
 	// does not carry; `me` declines while it is set.
 	DeploymentModelHostCredentialsUnknown bool
 	// DeploymentLabs is env.deploymentLabs (deploymentLabsFromEnv): Labs features this
-	// deployment turns on for everyone. Only "board" exists today.
+	// deployment turns on for everyone.
 	DeploymentLabs []string
 	// NavLinks is env.navLinks (parseNavLinks); NavLinksUnknown marks a value this port
 	// cannot confirm, so `me` declines.

@@ -82,6 +82,13 @@ describe("loadEnv", () => {
     ).toEqual(["code", "codeFirst"]);
     expect(loadEnv({ ...base, CODE_FIRST_ENABLED: "1" }).deploymentLabs).toEqual([]);
   });
+  it("turns document mode and data mode on for every account only when explicitly enabled", () => {
+    expect(
+      loadEnv({ ...base, DOC_MODE_ENABLED: "true", DATA_MODE_ENABLED: "true" }).deploymentLabs,
+    ).toEqual(["doc", "data"]);
+    for (const value of ["false", "1", ""])
+      expect(loadEnv({ ...base, DATA_MODE_ENABLED: value }).deploymentLabs).toEqual([]);
+  });
   it("loads operator menu links and refuses to start on a bad value", () => {
     expect(loadEnv(base).navLinks).toEqual([]);
     expect(

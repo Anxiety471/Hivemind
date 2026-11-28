@@ -53,6 +53,9 @@ export const DOCS_NAV = [
     pages: [
       { slug: "fleet-management", label: "Bots that manage bots" },
       { slug: "build-a-plugin", label: "Build a plugin" },
+      { slug: "code-mode", label: "Code mode" },
+      { slug: "document-mode", label: "Document mode" },
+      { slug: "data-mode", label: "Data mode" },
       { slug: "board", label: "Ticket board" },
     ],
   },

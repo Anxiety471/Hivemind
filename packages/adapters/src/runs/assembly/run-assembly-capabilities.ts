@@ -647,6 +647,8 @@ export async function selectRunTools(
     ticketBoardEnabled,
     codeModeEnabled,
     codeFirstEnabled,
+    docModeEnabled,
+    dataModeEnabled,
     helperDepth,
     unknownChannelSourceId,
   } = parts.records;
@@ -684,6 +686,8 @@ export async function selectRunTools(
     ...selectBuiltinToolsForRun({
       ticketBoardEnabled,
       codeModeEnabled,
+      docModeEnabled,
+      dataModeEnabled,
       // A call rings the bot's own person, whose chat it is; other members of a shared
       // Space reach it by message for now.
       phoneCallsEnabled: deps.phoneCallsEnabled && run.userId === bot.userId,

@@ -715,6 +715,30 @@ describe("update_bot parameters", () => {
   });
 });
 
+describe("mode tool parameters", () => {
+  it.each([
+    ["doc_mode", { action: "inspect", content: "# Title" }],
+    ["data_mode", { action: "inspect", rows: [{ region: "North", amount: 10 }] }],
+  ] as const)(
+    "%s reaches the model as one flat object and validates its arguments",
+    (name, args) => {
+      const tool = builtinAgentTools.find((entry) => entry.name === name);
+      expect(tool).toBeTruthy();
+      const parameters = parametersFor(tool!);
+      const wire = JSON.parse(JSON.stringify(parameters)) as Record<string, unknown>;
+      expect(wire.type).toBe("object");
+      expect(wire.properties).toBeTruthy();
+      for (const key of ["oneOf", "anyOf", "allOf"]) expect(wire).not.toHaveProperty(key);
+      expect(
+        validateToolArguments(
+          { ...tool!, parameters },
+          { type: "toolCall", id: "mode-1", name, arguments: args },
+        ),
+      ).toEqual(args);
+    },
+  );
+});
+
 describe("bot management tool parameters", () => {
   const wireFor = (name: string) => {
     const tool = builtinAgentTools.find((entry) => entry.name === name);

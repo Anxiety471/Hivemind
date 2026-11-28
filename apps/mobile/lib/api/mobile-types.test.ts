@@ -258,6 +258,29 @@ describe("mobile thread event reduction", () => {
     ).toBe("Alex (Slack): Hello from the group");
   });
 
+  it("names a mode receipt by its mode and title in plain text", () => {
+    expect(
+      blockText(
+        mobileMessage("mode-1", [
+          {
+            kind: "mode_result",
+            mode: "doc",
+            status: "ok",
+            title: " Quarterly report ",
+            documents: [{ name: "Report.docx", action: "created" }],
+          },
+        ]),
+      ),
+    ).toBe("[documents: Quarterly report]");
+    expect(
+      blockText(
+        mobileMessage("mode-2", [
+          { kind: "mode_result", mode: "code", status: "error", callsCount: 2, tools: [] },
+        ]),
+      ),
+    ).toBe("[code: error]");
+  });
+
   it("lets a newer refresh replace waiting_takeover with queued", () => {
     const waiting: MobileSnapshot = {
       ...snapshot(),

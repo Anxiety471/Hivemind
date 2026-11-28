@@ -108,6 +108,29 @@ describe("summarizeToolCallDetail", () => {
     );
   });
 
+  it("names the action and target of a document or data mode call", () => {
+    expect(summarizeToolCallDetail("doc_mode", { action: "create", name: "Q3 brief.docx" })).toBe(
+      "create Q3 brief.docx",
+    );
+    expect(
+      summarizeToolCallDetail("doc_mode", { action: "template_get", template_name: "Memo" }),
+    ).toBe("template_get Memo");
+    expect(summarizeToolCallDetail("doc_mode", { action: "export", format: "pdf" })).toBe(
+      "export pdf",
+    );
+    expect(
+      summarizeToolCallDetail("doc_mode", { action: "inspect", file_id: "file_123", content: "x" }),
+    ).toBe("inspect file_123");
+    expect(summarizeToolCallDetail("data_mode", { action: "query", sheet: "Q3" })).toBe("query Q3");
+    expect(summarizeToolCallDetail("data_mode", { action: "inspect", file_id: "file_456" })).toBe(
+      "inspect file_456",
+    );
+    expect(summarizeToolCallDetail("data_mode", { action: "build_sheet", name: "pipeline" })).toBe(
+      "build_sheet pipeline",
+    );
+    expect(summarizeToolCallDetail("data_mode", { action: "chart" })).toBe("chart");
+  });
+
   it("extracts runtime calls detail from code_mode completions in both Pi and direct shapes", () => {
     expect(
       summarizeToolCompletionDetail({

@@ -88,6 +88,8 @@ async function spaceSystemPromptView(deps: RouterContext["deps"], userId: string
       ticketBoardEnabled: hasLab(resolved, "board"),
       codeModeEnabled,
       codeFirst: codeModeEnabled && hasLab(resolved, "codeFirst"),
+      docModeEnabled: hasLab(resolved, "doc"),
+      dataModeEnabled: hasLab(resolved, "data"),
     }),
     append,
     hasHostAppend: Boolean(hostAppend),

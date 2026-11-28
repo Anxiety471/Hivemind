@@ -13,6 +13,8 @@ import {
 } from "../../models/model-vision.js";
 import { builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import { CODE_MODE } from "../../tools/code-mode.tool-definition.js";
+import { DATA_MODE } from "../../tools/data-mode.tool-definition.js";
+import { DOC_MODE } from "../../tools/doc-mode.tool-definition.js";
 import {
   filterBuiltinToolsForRun,
   filterBuiltinToolsForThread,
@@ -130,6 +132,10 @@ export function selectBuiltinToolsForRun(options: {
   paidServicesEnabled?: boolean;
   /** The owner turned on the code lab: one script may call several tools. */
   codeModeEnabled?: boolean;
+  /** The owner turned on the document lab: doc_mode drafts, exports and checks documents. */
+  docModeEnabled?: boolean;
+  /** The owner turned on the data lab: data_mode reads tables and builds spreadsheets. */
+  dataModeEnabled?: boolean;
   messagingChannelRun: boolean;
   /** Hanging up is only offered to a turn the caller spoke on a live call. */
   voiceCall?: boolean;
@@ -193,6 +199,8 @@ export function selectBuiltinToolsForRun(options: {
       (options.mediaVideoEnabled || tool.name !== "generate_video") &&
       (options.paidServicesEnabled || !PAID_SERVICE_TOOL_NAMES.has(tool.name)) &&
       (options.codeModeEnabled || tool.name !== CODE_MODE) &&
+      (options.docModeEnabled || tool.name !== DOC_MODE) &&
+      (options.dataModeEnabled || tool.name !== DATA_MODE) &&
       (options.hasGroups === true || tool.name !== "post_to_group") &&
       (options.ticketBoardEnabled ||
         (tool.name !== "board_tickets" &&
@@ -278,6 +286,10 @@ export function codeModeCallableTools(tools: readonly ConnectorTool[]): Connecto
  */
 const CODE_FIRST_DIRECT_TOOLS: ReadonlySet<string> = new Set([
   SKILL_MODE,
+  // Document and data mode write Drive files of their own, so a script's short clock and
+  // output budget would only hide what they produced from the turn's own receipt.
+  DOC_MODE,
+  DATA_MODE,
   "shell",
   "ask_user",
   "message_user",

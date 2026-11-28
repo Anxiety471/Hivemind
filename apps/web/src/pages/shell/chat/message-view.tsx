@@ -44,6 +44,7 @@ import { ArtifactFileCard } from "../../../components/messages/ArtifactFileCard"
 import { AskCard } from "../../../components/messages/AskCard";
 import { CloudAgentCard } from "../../../components/messages/CloudAgentCard";
 import { McpAppCard } from "../../../components/messages/McpAppCard";
+import { ModeResultCard } from "../../../components/messages/ModeResultCard";
 import { SubagentCard } from "../../../components/messages/SubagentCard";
 import { PageBlockCard } from "../../../components/pages/PageBlockCard";
 import { SkillDraftCard } from "../../../components/teach/SkillDraftCard";
@@ -705,6 +706,13 @@ export const MessageView = memo(function MessageView({
                 className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
               >
                 <ArtifactImage artifactId={block.artifactId} name={block.name} />
+              </div>
+            );
+          }
+          if (block.kind === "mode_result") {
+            return (
+              <div key={i} className="flex justify-start">
+                <ModeResultCard block={block} />
               </div>
             );
           }

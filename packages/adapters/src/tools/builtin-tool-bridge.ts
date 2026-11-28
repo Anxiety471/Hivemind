@@ -3,6 +3,8 @@ import { FLEET_TOOL_NAMES } from "@rakazo/contracts";
 import { BUILTIN_AGENT_TOOL_NAMES } from "../runs/tools/run-tool-selection.js";
 import { bridgeToolDefinitions } from "./builtin.tool-definition.js";
 import { CODE_MODE } from "./code-mode.tool-definition.js";
+import { DATA_MODE } from "./data-mode.tool-definition.js";
+import { DOC_MODE } from "./doc-mode.tool-definition.js";
 import type { CatalogEntry } from "./lazy-tool-catalog.js";
 import {
   catalogEntries,
@@ -21,6 +23,8 @@ const FIND_TOOL_LIMIT = 3;
  */
 export const CORE_BUILTIN_TOOL_NAMES: ReadonlySet<string> = new Set([
   CODE_MODE,
+  DOC_MODE,
+  DATA_MODE,
   "shell",
   "user_computer_list",
   "user_computer_shell",

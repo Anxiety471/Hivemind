@@ -47,3 +47,61 @@ describe("ask blocks with batch items", () => {
     expect(AskItemSchema.safeParse({ id: "item-1" }).success).toBe(false);
   });
 });
+
+describe("mode result blocks", () => {
+  it("keeps the fields a document or data turn ends with", () => {
+    expect(
+      MessageBlock.parse({
+        kind: "mode_result",
+        mode: "doc",
+        title: "Offer letter",
+        status: "ok",
+        templateName: "Standard offer",
+        documents: [{ name: "offer.docx", version: 1, action: "exported" }],
+        check: { ok: true, errors: [], warnings: [] },
+      }),
+    ).toMatchObject({ mode: "doc", documents: [{ action: "exported" }] });
+    expect(
+      MessageBlock.parse({
+        kind: "mode_result",
+        mode: "data",
+        status: "ok",
+        columns: ["name", "amount"],
+        rows: [{ name: "Ada", amount: 2, flagged: false, note: null }],
+        totalRows: 1,
+        truncated: false,
+      }),
+    ).toMatchObject({ mode: "data", rows: [{ amount: 2, flagged: false, note: null }] });
+  });
+
+  it("requires what a mode cannot end without", () => {
+    expect(
+      MessageBlock.safeParse({ kind: "mode_result", mode: "code", status: "ok" }).success,
+    ).toBe(false);
+    expect(
+      MessageBlock.safeParse({
+        kind: "mode_result",
+        mode: "doc",
+        status: "paused",
+        documents: [],
+      }).success,
+    ).toBe(false);
+    expect(
+      MessageBlock.safeParse({ kind: "mode_result", mode: "data", status: "ok" }).success,
+    ).toBe(false);
+  });
+
+  it("refuses a code result that names more tools than the cap", () => {
+    const tools = Array.from({ length: 33 }, (_, index) => `tool_${index}`);
+    expect(
+      MessageBlock.safeParse({
+        kind: "mode_result",
+        mode: "code",
+        status: "ok",
+        callsCount: 1,
+        writesCount: 0,
+        tools,
+      }).success,
+    ).toBe(false);
+  });
+});

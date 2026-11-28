@@ -74,6 +74,28 @@ it("turns Board on by saving the whole Labs list", async () => {
   expect(container.querySelector('[role="alert"]')).toBeNull();
 });
 
+it("turns Document mode and Data mode on by saving the whole Labs list", async () => {
+  const onLabsChange = vi.fn(async () => undefined);
+  const container = await render({
+    labs: ["code"],
+    available: ["code", "doc", "data"],
+    onLabsChange,
+  });
+  expect(container.textContent).toContain("Document mode");
+  expect(container.textContent).toContain("Data mode");
+  const docToggle = container.querySelector<HTMLButtonElement>('[data-testid="lab-doc-toggle"]');
+  const dataToggle = container.querySelector<HTMLButtonElement>('[data-testid="lab-data-toggle"]');
+  expect(docToggle?.getAttribute("aria-checked")).toBe("false");
+  expect(dataToggle?.getAttribute("aria-checked")).toBe("false");
+
+  await act(async () => docToggle?.click());
+  await act(async () => dataToggle?.click());
+
+  expect(onLabsChange).toHaveBeenNthCalledWith(1, ["code", "doc"], client);
+  expect(onLabsChange).toHaveBeenNthCalledWith(2, ["code", "data"], client);
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+});
+
 it("turns Board off and shows an error when the save fails", async () => {
   const onLabsChange = vi.fn(async () => {
     throw new Error("offline");
