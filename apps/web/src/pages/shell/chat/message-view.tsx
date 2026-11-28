@@ -44,7 +44,6 @@ import { ArtifactFileCard } from "../../../components/messages/ArtifactFileCard"
 import { AskCard } from "../../../components/messages/AskCard";
 import { CloudAgentCard } from "../../../components/messages/CloudAgentCard";
 import { McpAppCard } from "../../../components/messages/McpAppCard";
-import { ModeResultCard } from "../../../components/messages/ModeResultCard";
 import { SubagentCard } from "../../../components/messages/SubagentCard";
 import { PageBlockCard } from "../../../components/pages/PageBlockCard";
 import { SkillDraftCard } from "../../../components/teach/SkillDraftCard";
@@ -78,6 +77,13 @@ import { RoutineEventRow } from "./routine-event-row";
 /** A job card is only drawn for coding jobs, so its code loads on demand, not at startup. */
 const JobCard = lazy(() =>
   import("../../../components/messages/JobCard").then((module) => ({ default: module.JobCard })),
+);
+
+/** A mode result card is only drawn for document/data modes, so its code loads on demand. */
+const ModeResultCard = lazy(() =>
+  import("../../../components/messages/ModeResultCard").then((module) => ({
+    default: module.ModeResultCard,
+  })),
 );
 
 export const MessageView = memo(function MessageView({
@@ -712,7 +718,9 @@ export const MessageView = memo(function MessageView({
           if (block.kind === "mode_result") {
             return (
               <div key={i} className="flex justify-start">
-                <ModeResultCard block={block} />
+                <Suspense fallback={null}>
+                  <ModeResultCard block={block} />
+                </Suspense>
               </div>
             );
           }
