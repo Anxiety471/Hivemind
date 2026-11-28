@@ -103,8 +103,7 @@ export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
         throw error;
       }
       if (!verifiedSenderId) return unauthorized();
-      const claimedId =
-        typeof payload.fromBotId === "string" ? payload.fromBotId.trim().slice(0, 64) : "";
+      const claimedId = typeof payload.fromBotId === "string" ? payload.fromBotId.trim() : "";
       if (claimedId && claimedId !== verifiedSenderId) {
         return c.json({ error: "sender_mismatch" }, 400);
       }
