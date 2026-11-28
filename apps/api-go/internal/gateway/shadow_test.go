@@ -1,0 +1,317 @@
+package gateway
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"net/http/httptrace"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/auth"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/local"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/routes"
+)
+
+const shadowBuildID = "20261117113741"
+
+// shadowLogs collects the JSON log records of one gateway (and the local server it shadows) so a
+// test can count the lines production counts: the local server's own completion line is the only
+// Info-level evidence that a shadow comparison ran (design §56a).
+type shadowLogs struct {
+	mu      sync.Mutex
+	records []map[string]any
+}
+
+func (l *shadowLogs) Write(payload []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, line := range strings.Split(string(payload), "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		var record map[string]any
+		if err := json.Unmarshal([]byte(line), &record); err != nil {
+			continue
+		}
+		l.records = append(l.records, record)
+	}
+	return len(payload), nil
+}
+
+func (l *shadowLogs) snapshot() []map[string]any {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return append([]map[string]any{}, l.records...)
+}
+
+// comparisons counts completed Go snapshots: one local completion line each.
+func (l *shadowLogs) comparisons() int {
+	count := 0
+	for _, record := range l.snapshot() {
+		if record["served_by"] == "go" {
+			count++
+		}
+	}
+	return count
+}
+
+func (l *shadowLogs) matching(msg string) []map[string]any {
+	var found []map[string]any
+	for _, record := range l.snapshot() {
+		if record["msg"] == msg {
+			found = append(found, record)
+		}
+	}
+	return found
+}
+
+// completion is the gateway's own completion line: the one without served_by, which only the
+// local server's shadow snapshot writes.
+func (l *shadowLogs) completion() map[string]any {
+	var found map[string]any
+	for _, record := range l.snapshot() {
+		if record["msg"] == "http.request.completed" && record["served_by"] == nil {
+			found = record
+		}
+	}
+	return found
+}
+
+func (l *shadowLogs) waitForComparisons(t *testing.T, want int, timeout time.Duration) {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for {
+		if got := l.comparisons(); got >= want {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("shadow comparisons = %d, want %d within %s (logs: %v)",
+				l.comparisons(), want, timeout, l.snapshot())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func (l *shadowLogs) waitForCompletion(t *testing.T, timeout time.Duration) map[string]any {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for {
+		if record := l.completion(); record != nil {
+			return record
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no gateway completion line within %s (logs: %v)", timeout, l.snapshot())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// shadowGateway serves availability.items in shadow mode through upstream, with a local server
+// that answers 401: the requests carry no session cookie and the auth service has no database to
+// read, so every snapshot runs the middleware chain and stops at auth. That is the same shape the
+// live organic probes had (§56a) and needs no fixture database.
+func shadowGateway(t *testing.T, logs *shadowLogs, upstream http.Handler) *httptest.Server {
+	t.Helper()
+	typescript := httptest.NewServer(upstream)
+	t.Cleanup(typescript.Close)
+
+	path := filepath.Join(t.TempDir(), "routes.json")
+	if err := os.WriteFile(path, []byte(`{"default":"proxy","routes":{"availability.items":{"mode":"shadow","readOnly":true}}}`), 0o600); err != nil {
+		t.Fatalf("write routes: %v", err)
+	}
+	store := routes.NewStore(path)
+	if err := store.Load(); err != nil {
+		t.Fatalf("load routes: %v", err)
+	}
+	target, err := url.Parse(typescript.URL)
+	if err != nil {
+		t.Fatalf("parse upstream: %v", err)
+	}
+	logger := slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	localServer := local.New(nil, auth.New(nil, auth.Config{}), []local.Procedure{{
+		Name:     "availability.items",
+		ReadOnly: true,
+		Serve: func(context.Context, db.Actor, orpc.Input) (any, *orpc.Error) {
+			// Unreachable without a session; the snapshot's auth step answers 401 first.
+			return nil, orpc.Unauthorized()
+		},
+	}}, local.Config{
+		BuildID:        shadowBuildID,
+		MaxUploadBytes: 10 * 1024 * 1024,
+		WebOrigin:      "https://app.example.test",
+		TrustedOrigins: []string{"https://app.example.test"},
+		Logger:         logger,
+	})
+	server := httptest.NewServer(New(Options{Upstream: target, Routes: store, Logger: logger, Local: localServer}))
+	t.Cleanup(server.Close)
+	return server
+}
+
+// typescriptUnauthorized answers exactly the 401 the local middleware writes, so a comparison that
+// runs matches and only an undersampled one is visible.
+func typescriptUnauthorized(t *testing.T) http.Handler {
+	t.Helper()
+	body, _ := orpc.ErrorBody(orpc.Unauthorized())
+	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Rakazo-Build", shadowBuildID)
+		w.Header().Set("Access-Control-Allow-Origin", "https://app.example.test")
+		w.Header().Set("Access-Control-Allow-Credentials", "true")
+		w.Header().Set("Access-Control-Expose-Headers", "x-rakazo-build,x-voice-id")
+		w.Header().Set("Vary", "Origin")
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write(body)
+	})
+}
+
+// shadowPost sends one shadow request and checks the caller got the TypeScript answer.
+func shadowPost(t *testing.T, client *http.Client, base string) {
+	t.Helper()
+	request, err := http.NewRequest(http.MethodPost, base+"/rpc/availability/items", strings.NewReader(`{"json":{}}`))
+	if err != nil {
+		t.Fatalf("new request: %v", err)
+	}
+	request.Header.Set("content-type", "application/json")
+	request.Header.Set("origin", "https://app.example.test")
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatalf("post: %v", err)
+	}
+	body, _ := io.ReadAll(response.Body)
+	response.Body.Close()
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("status = %d body = %s, want the TypeScript 401", response.StatusCode, body)
+	}
+}
+
+// TestShadowComparesEveryRequest is the sampler guarantee §56a needs: N sequential shadow
+// requests over real connections, one-shot and keep-alive, produce exactly N comparisons. Before
+// the fix the goroutine's request-context check raced ServeHTTP's return and lost most requests.
+func TestShadowComparesEveryRequest(t *testing.T) {
+	const oneShotRequests, keepAliveRequests = 10, 10
+
+	logs := &shadowLogs{}
+	server := shadowGateway(t, logs, typescriptUnauthorized(t))
+
+	oneShotTransport := &http.Transport{DisableKeepAlives: true}
+	t.Cleanup(oneShotTransport.CloseIdleConnections)
+	oneShot := &http.Client{Transport: oneShotTransport}
+	for index := 1; index <= oneShotRequests; index++ {
+		shadowPost(t, oneShot, server.URL)
+		// Waiting per request proves the comparison is the request's own, not a late arrival.
+		logs.waitForComparisons(t, index, 5*time.Second)
+	}
+
+	keepAliveTransport := &http.Transport{}
+	t.Cleanup(keepAliveTransport.CloseIdleConnections)
+	keepAlive := &http.Client{Transport: keepAliveTransport}
+	var reused []bool
+	for index := 1; index <= keepAliveRequests; index++ {
+		trace := &httptrace.ClientTrace{
+			GotConn: func(info httptrace.GotConnInfo) { reused = append(reused, info.Reused) },
+		}
+		request, err := http.NewRequest(http.MethodPost, server.URL+"/rpc/availability/items", strings.NewReader(`{"json":{}}`))
+		if err != nil {
+			t.Fatalf("new request: %v", err)
+		}
+		request = request.WithContext(httptrace.WithClientTrace(context.Background(), trace))
+		request.Header.Set("content-type", "application/json")
+		request.Header.Set("origin", "https://app.example.test")
+		response, err := keepAlive.Do(request)
+		if err != nil {
+			t.Fatalf("keep-alive post: %v", err)
+		}
+		io.Copy(io.Discard, response.Body)
+		response.Body.Close()
+		if response.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("keep-alive status = %d, want the TypeScript 401", response.StatusCode)
+		}
+		logs.waitForComparisons(t, oneShotRequests+index, 5*time.Second)
+	}
+	if len(reused) != keepAliveRequests {
+		t.Fatalf("connection records = %d, want %d", len(reused), keepAliveRequests)
+	}
+	for index, wasReused := range reused {
+		if index == 0 && wasReused {
+			t.Fatal("the first keep-alive request reused a connection")
+		}
+		if index > 0 && !wasReused {
+			t.Fatalf("keep-alive request %d opened a new connection", index+1)
+		}
+	}
+
+	// Nothing may arrive after the last answer: N requests, N comparisons.
+	time.Sleep(200 * time.Millisecond)
+	if got, want := logs.comparisons(), oneShotRequests+keepAliveRequests; got != want {
+		t.Fatalf("shadow comparisons = %d, want exactly %d", got, want)
+	}
+	if diffs := logs.matching("go.wire.diff"); len(diffs) != 0 {
+		t.Fatalf("wire diffs = %v, want none (the TypeScript answer matches the Go one)", diffs)
+	}
+}
+
+// TestShadowSkipsComparisonWhenClientLeaves keeps §48's intent: a client that goes away before
+// TypeScript answers gets no comparison, and the request is recorded as 499, not as an upstream
+// failure its own cancellation caused.
+func TestShadowSkipsComparisonWhenClientLeaves(t *testing.T) {
+	logs := &shadowLogs{}
+	arrived := make(chan struct{})
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	upstream := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		close(arrived)
+		<-release
+		w.WriteHeader(http.StatusOK)
+	})
+	server := shadowGateway(t, logs, upstream)
+	// The upstream holds its answer until the test has seen the gateway finish: the gateway must
+	// return on the cancellation, not on an answer that is never sent. Registered after the
+	// upstream's Close, so a failing assertion still lets that Close complete.
+	t.Cleanup(func() { releaseOnce.Do(func() { close(release) }) })
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, server.URL+"/rpc/availability/items", strings.NewReader(`{"json":{}}`))
+	if err != nil {
+		t.Fatalf("new request: %v", err)
+	}
+	request.Header.Set("content-type", "application/json")
+	request.Header.Set("origin", "https://app.example.test")
+	go func() {
+		<-arrived
+		cancel()
+	}()
+	response, err := (&http.Client{}).Do(request)
+	if err == nil {
+		response.Body.Close()
+		t.Fatalf("client did not go away: %d", response.StatusCode)
+	}
+
+	completion := logs.waitForCompletion(t, 5*time.Second)
+	releaseOnce.Do(func() { close(release) })
+	if status, ok := completion["http.status"].(float64); !ok || int(status) != local.StatusClientClosedRequest {
+		t.Fatalf("completion status = %v, want %d (the client left)", completion["http.status"], local.StatusClientClosedRequest)
+	}
+
+	// Give a comparison that must not exist time to appear.
+	time.Sleep(300 * time.Millisecond)
+	if got := logs.comparisons(); got != 0 {
+		t.Fatalf("shadow comparisons = %d, want 0 for a client that left before TypeScript answered", got)
+	}
+	skips := logs.matching("go.shadow.skipped")
+	if len(skips) != 1 || skips[0]["reason"] != "client disconnected" {
+		t.Fatalf("go.shadow.skipped = %v, want one client-disconnected skip", skips)
+	}
+}
