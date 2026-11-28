@@ -214,6 +214,11 @@ function cookieFor(token: string) {
 }
 
 const dataDir = await mkdtemp(join(tmpdir(), "rakazo-contract-"));
+// memory.systemPrompt reports whether the deployment adds operator instructions; TypeScript and
+// the Go child both read this file per call, and every systemPrompt case seeds its content.
+const OPERATOR_INSTRUCTIONS_FILE = join(dataDir, "operator-instructions.md");
+// biome-ignore lint/suspicious/noUndeclaredEnvVars: manual harness, not a turbo task
+process.env.RAKAZO_RUN_INSTRUCTIONS_FILE = OPERATOR_INSTRUCTIONS_FILE;
 const handles = await createApp({
   databaseUrl: DATABASE_URL,
   dataDir,
@@ -316,6 +321,8 @@ await writeFile(
       "connections.rename": { mode: "go" },
       "capabilities.list": { mode: "go", readOnly: true },
       "memory.roamer": { mode: "go", readOnly: true },
+      "memory.systemPrompt": { mode: "go", readOnly: true },
+      "memory.setSystemPrompt": { mode: "go" },
       "memory.setRoamer": { mode: "go" },
       "usage.list": { mode: "go", readOnly: true },
       "usage.summary": { mode: "go", readOnly: true },
@@ -7987,6 +7994,8 @@ const WRITE_PROCEDURES = new Set([
   "bots.claimEmailAddress",
   "memory.setDefaultScope",
   "memory.setRoamer",
+  "memory.setSystemPrompt",
+  "approvalRules.remove",
   "groups.restore",
   "agentSkills.remove",
   "memory.update",

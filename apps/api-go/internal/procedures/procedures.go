@@ -676,6 +676,19 @@ func All(database *db.DB, deployment shared.Deployment) []local.Procedure {
 			},
 		},
 		{
+			Name:     "memory.systemPrompt",
+			ReadOnly: true,
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return memory.SystemPrompt(ctx, database, deployment, actor)
+			},
+		},
+		{
+			Name: "memory.setSystemPrompt",
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return memory.SetSystemPrompt(ctx, database, deployment, actor, input)
+			},
+		},
+		{
 			Name:     "memory.list",
 			ReadOnly: true,
 			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
