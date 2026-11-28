@@ -50,7 +50,7 @@ function deps(options: { senders?: Record<string, Sender>; routines?: boolean } 
           const id = kind.slice("sender:".length);
           const sender = senders[id];
           if (!sender || (args?.where?.userId ?? sender.userId) !== sender.userId) return null;
-          return { id: "sender-secret-" + id, ciphertext: "cipher-sender-" + id };
+          return { id: `sender-secret-${id}`, ciphertext: `cipher-sender-${id}` };
         }),
       },
       routine: {
@@ -95,7 +95,9 @@ function post(d: WebhookDeps, body: Record<string, unknown>, headers: Record<str
 
 /** The mock declares no argument, so each delivery's input is read off the recorded calls. */
 function delivered(d: ReturnType<typeof deps>): Array<{ prompt: string }> {
-  const calls = d.sendUserMessage.mock.calls as unknown as Array<Array<{ prompt: string } | undefined>>;
+  const calls = d.sendUserMessage.mock.calls as unknown as Array<
+    Array<{ prompt: string } | undefined>
+  >;
   const inputs = calls.map((call) => call[0]);
   return inputs.filter((input): input is { prompt: string } => input !== undefined);
 }
