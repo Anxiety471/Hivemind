@@ -350,3 +350,124 @@ func TestHTTPStreamingUploadRangeETagAndSecurity(t *testing.T) {
 		}
 	}
 }
+
+// recordingBackend records the params the HTTP layer hands to the service, so the
+// live /api/v1/files parsing (files-routes.ts:227-236, 386-398) is pinned here.
+type recordingBackend struct {
+	mu     sync.Mutex
+	params []UploadParams
+}
+
+func (b *recordingBackend) UploadStream(_ context.Context, _ db.Actor, params UploadParams, src io.Reader) (DriveFile, *orpc.Error) {
+	_, _ = io.Copy(io.Discard, src)
+	b.mu.Lock()
+	b.params = append(b.params, params)
+	b.mu.Unlock()
+	return DriveFile{ID: "file-1", Name: params.Name, MimeType: params.MimeType, Source: params.Source}, nil
+}
+
+func (b *recordingBackend) StatContent(context.Context, db.Actor, string) (ContentMeta, *orpc.Error) {
+	return ContentMeta{}, orpc.NotFound("File not found")
+}
+
+func (b *recordingBackend) OpenContent(context.Context, db.Actor, string, *filestore.ByteRange) (ContentMeta, io.ReadCloser, int64, *orpc.Error) {
+	return ContentMeta{}, nil, 0, orpc.NotFound("File not found")
+}
+
+func (b *recordingBackend) MaxFileBytes() int64 { return 1024 * 1024 }
+
+func TestUploadParamParsingMatchesTS(t *testing.T) {
+	backend := &recordingBackend{}
+	h := newHTTPHandler(backend, &fakeAuth{}, HTTPConfig{WebOrigin: "https://app.example.test"})
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
+
+	post := func(t *testing.T, query string, headers map[string]string) UploadParams {
+		t.Helper()
+		req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/files"+query, strings.NewReader("hi"))
+		req.Header.Set("Cookie", "session=ok")
+		req.Header.Set("Content-Type", "text/plain")
+		for key, value := range headers {
+			req.Header.Set(key, value)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusCreated {
+			t.Fatalf("status = %d: %s", resp.StatusCode, string(body))
+		}
+		backend.mu.Lock()
+		defer backend.mu.Unlock()
+		return backend.params[len(backend.params)-1]
+	}
+
+	// optQueryOrHeader: the header wins over the query for every key, and the value
+	// is trimmed with the JS rules (U+FEFF is whitespace, U+0085 is not).
+	if got := post(t, "?source=bot", map[string]string{"X-File-Source": "upload"}); got.Source != "upload" {
+		t.Fatalf("source precedence = %q, want header", got.Source)
+	}
+	if got := post(t, "?source=bot", nil); got.Source != "bot" {
+		t.Fatalf("source from query = %q", got.Source)
+	}
+	if got := post(t, "", map[string]string{"X-File-Source": "\uFEFFbot\uFEFF"}); got.Source != "bot" {
+		t.Fatalf("source JS trim = %q, want bot", got.Source)
+	}
+	// A header of only JS whitespace trims to "" and falls through to the query.
+	if got := post(t, "?source=bot", map[string]string{"X-File-Source": "\uFEFF"}); got.Source != "bot" {
+		t.Fatalf("JS-blank source header = %q, want the query fallback", got.Source)
+	}
+	if got := post(t, "", map[string]string{"X-File-Source": "bot\u0085"}); got.Source != "bot\u0085" {
+		t.Fatalf("source JS trim kept NEL as %q", got.Source)
+	}
+	if got := post(t, "?name=query.txt", map[string]string{"X-File-Name": "header.txt"}); got.Name != "header.txt" {
+		t.Fatalf("name precedence = %q, want header", got.Name)
+	}
+	if got := post(t, "?name=\uFEFFa.txt", nil); got.Name != "a.txt" {
+		t.Fatalf("name JS trim = %q, want a.txt", got.Name)
+	}
+	if got := post(t, "?name=query.txt", map[string]string{"X-File-Name": "\uFEFF"}); got.Name != "query.txt" {
+		t.Fatalf("JS-blank name header = %q, want the query fallback", got.Name)
+	}
+	if got := post(t, "?mimeType=application/json", map[string]string{"X-File-Mime-Type": " text/plain "}); got.MimeType != "text/plain" {
+		t.Fatalf("mimeType precedence = %q, want header", got.MimeType)
+	}
+	if got := post(t, "", map[string]string{"X-File-Mime-Type": "text/plain\u0085"}); got.MimeType != "text/plain\u0085" {
+		t.Fatalf("mimeType JS trim kept NEL as %q", got.MimeType)
+	}
+	// The Content-Type default is the lowercased first `;` segment (files-routes.ts:352),
+	// not mime.ParseMediaType's answer: a type Go cannot parse still reaches the service.
+	if got := post(t, "", map[string]string{"Content-Type": "TEXT/Plain; charset=x"}); got.MimeType != "text/plain" {
+		t.Fatalf("content-type default = %q, want text/plain", got.MimeType)
+	}
+	if got := post(t, "", map[string]string{"Content-Type": "text plain"}); got.MimeType != "text plain" {
+		t.Fatalf("content-type fallback = %q, want the raw first segment", got.MimeType)
+	}
+
+	// Multipart field values take the same JS trim (files-routes.ts:218).
+	var mp bytes.Buffer
+	mw := multipart.NewWriter(&mp)
+	_ = mw.WriteField("name", "\uFEFFmp.txt\uFEFF")
+	fw, _ := mw.CreateFormFile("file", "on-disk.txt")
+	_, _ = fw.Write([]byte("hi"))
+	_ = mw.Close()
+	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/files", &mp)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set("Cookie", "session=ok")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("multipart status = %d", resp.StatusCode)
+	}
+	backend.mu.Lock()
+	got := backend.params[len(backend.params)-1]
+	backend.mu.Unlock()
+	if got.Name != "mp.txt" {
+		t.Fatalf("multipart name JS trim = %q, want mp.txt", got.Name)
+	}
+}

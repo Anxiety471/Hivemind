@@ -13,12 +13,19 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/tz"
 )
 
-var isoDate = regexp.MustCompile(`^([+-]\d{6}|\d{4})(?:-(\d{2})(?:-(\d{2}))?)?(?:[Tt ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(Z|z|[+-]\d{2}:\d{2})?)?$`)
+var isoDate = regexp.MustCompile(`^([+-]\d{6}|\d{4})(?:-(\d{2})(?:-(\d{2}))?)?(?:[Tt ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(Z|z|[+-]\d{2}:?\d{2})?)?$`)
 
 // ParseDate is Date.parse for the ISO 8601 forms the server writes, with the
 // ECMAScript rules: a date alone is UTC, a date-time without an offset is local
-// time, 24:00:00 is the next midnight, fractions keep millisecond precision.
-// Strings only the legacy parser reads (such as "May 1 2026") are not accepted.
+// time, 24:00:00 is the next midnight, fractions keep millisecond precision, and
+// an offset may omit its colon (+0530), as V8's ES5 parser accepts.
+//
+// V8 also hands strings outside that grammar to its legacy parser ("May 1 2026",
+// "Tue, 01 May 2026 00:00:00 GMT", "2026/01/01", "01/05/2026", "2026-001", a
+// date with a trailing space). Those are not accepted here: the legacy parser
+// reads date-only forms as *local* midnight, so approximating them with the ISO
+// rules would answer a different instant. A crafted cursor key is the only way
+// to reach one, and TZ-less Go answering 400 beats a silently wrong cursor.
 func ParseDate(text string) (time.Time, bool) {
 	match := isoDate.FindStringSubmatch(text)
 	if match == nil {
@@ -65,6 +72,9 @@ func ParseDate(text string) (time.Time, bool) {
 		sign := 1
 		if offset[0] == '-' {
 			sign = -1
+		}
+		if len(offset) == 5 { // +hhmm: V8 accepts the colon-less form too
+			offset = offset[:3] + ":" + offset[3:]
 		}
 		hours, _ := strconv.Atoi(offset[1:3])
 		minutes, _ := strconv.Atoi(offset[4:6])

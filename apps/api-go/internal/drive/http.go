@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"mime"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -18,6 +17,7 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/filepolicy"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/filestore"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
 )
 
 type driveBackend interface {
@@ -148,15 +148,18 @@ func (h *HTTPHandler) handleUpload(ctx context.Context, w http.ResponseWriter, r
 		BotID:       optQueryOrHeader(r, "botId", "X-File-Bot-Id"),
 		GroupID:     optQueryOrHeader(r, "groupId", "X-File-Group-Id"),
 		RunID:       optQueryOrHeader(r, "runId", "X-File-Run-Id"),
-		Source:      firstNonEmpty(r.URL.Query().Get("source"), r.Header.Get("X-File-Source"), "upload"),
-		Name:        firstNonEmpty(r.Header.Get("X-File-Name"), r.URL.Query().Get("name")),
+		Source:      stringOrEmpty(optQueryOrHeader(r, "source", "X-File-Source")),
+		Name:        stringOrEmpty(optQueryOrHeader(r, "name", "X-File-Name")),
 		Slug:        optQueryOrHeader(r, "slug", "X-File-Slug"),
 		Description: optQueryOrHeader(r, "description", "X-File-Description"),
-		MimeType:    firstNonEmpty(r.Header.Get("X-File-Mime-Type"), r.URL.Query().Get("mimeType")),
+		MimeType:    stringOrEmpty(optQueryOrHeader(r, "mimeType", "X-File-Mime-Type")),
 		ClientNonce: optQueryOrHeader(r, "clientNonce", "X-File-Nonce"),
 	}
 
-	mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	// files-routes.ts:350-354 reads the media type as the lowercased first `;`
+	// segment; mime.ParseMediaType answers "" for a type it cannot parse at all.
+	contentType := r.Header.Get("Content-Type")
+	mediaType := strings.ToLower(strings.TrimSpace(strings.SplitN(contentType, ";", 2)[0]))
 	if strings.HasPrefix(mediaType, "multipart/") {
 		mr, err := r.MultipartReader()
 		if err != nil {
@@ -198,7 +201,7 @@ func (h *HTTPHandler) handleUpload(ctx context.Context, w http.ResponseWriter, r
 				orpc.WriteError(w, orpc.BadRequest("Invalid form field"))
 				return
 			}
-			val := strings.TrimSpace(string(valBytes))
+			val := validate.JSTrim(string(valBytes))
 			switch field {
 			case "folderId":
 				params.FolderID = strPtrIfNonEmpty(val)
@@ -463,14 +466,23 @@ func correlationID(header string) string {
 	return effects.NewUUID()
 }
 
+// optQueryOrHeader is files-routes.ts:231-236: the header wins over the query,
+// both are trimmed with the JS rules, and an empty result is absent.
 func optQueryOrHeader(r *http.Request, queryKey, headerKey string) *string {
-	if v := strings.TrimSpace(r.Header.Get(headerKey)); v != "" {
+	if v := validate.JSTrim(r.Header.Get(headerKey)); v != "" {
 		return &v
 	}
-	if v := strings.TrimSpace(r.URL.Query().Get(queryKey)); v != "" {
+	if v := validate.JSTrim(r.URL.Query().Get(queryKey)); v != "" {
 		return &v
 	}
 	return nil
+}
+
+func stringOrEmpty(v *string) string {
+	if v == nil {
+		return ""
+	}
+	return *v
 }
 
 func strPtrIfNonEmpty(s string) *string {
@@ -478,13 +490,4 @@ func strPtrIfNonEmpty(s string) *string {
 		return nil
 	}
 	return &s
-}
-
-func firstNonEmpty(vals ...string) string {
-	for _, v := range vals {
-		if trimmed := strings.TrimSpace(v); trimmed != "" {
-			return trimmed
-		}
-	}
-	return ""
 }

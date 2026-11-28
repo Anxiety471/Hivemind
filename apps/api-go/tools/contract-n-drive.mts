@@ -389,6 +389,17 @@ export function laneNDriveCases(
     listCase("limit-2-walk", { limit: 2, allFolders: true }, { paginate: true }),
     listCase("limit-7-walk", { limit: 7, allFolders: true }, { paginate: true }),
     listCase("name-walk", { sortBy: "name", limit: 3, allFolders: true }, { paginate: true }),
+    // The cursor writes a name key: JSON.stringify leaves U+2028/U+2029 literal, and
+    // page 1's nextCursor is the U+2028 name's. limit 1 makes both rows a boundary.
+    listCase("cursor-u2028-walk", { sortBy: "name", limit: 1 }, {
+      paginate: true,
+      seed: (async (seeded: Seeded) => {
+        await system.artifact.deleteMany({ where: { spaceId: seeded.spaces[0] } });
+        await file(seeded, "u2028a", { name: "\u2028a.txt" });
+        await file(seeded, "u2029b", { name: "\u2029b.txt" });
+        await file(seeded, "zzz", { name: "zzz.txt" });
+      }) as never,
+    }),
     listCase("size-walk", { sortBy: "size", limit: 3, allFolders: true }, { paginate: true }),
     listCase("updated-asc-walk", { sortDir: "asc", limit: 4, allFolders: true }, { paginate: true }),
     listCase("trashed-walk", { trashed: true, limit: 1 }, { paginate: true }),
@@ -453,6 +464,14 @@ export function laneNDriveCases(
     listCase("sort-dir-invalid", { sortDir: "up" }),
     listCase("folder-id-number", { folderId: 5 }),
     listCase("bot-id-array", { botId: [] }),
+    // A present null is not an absent key: only folderId is nullable in the schema.
+    listCase("null-folder-id", { folderId: null }),
+    listCase("null-bot-id", { botId: null }),
+    listCase("null-all-folders", { allFolders: null }),
+    listCase("null-made-by-bots", { madeByBots: null }),
+    listCase("null-query", { query: null }),
+    listCase("null-sort-dir", { sortDir: null }),
+    listCase("null-cursor-param", { cursor: null }),
     listCase("cursor-number", { cursor: 5 }),
     listCase("everything-invalid", { folderId: 5, category: "x", sortBy: "y", limit: 0 }),
     listCase("anonymous", {}, { anonymous: true }),
@@ -563,9 +582,16 @@ export function laneNDriveCases(
     changesCase("limit-201", { limit: 201 }),
     changesCase("limit-fraction", { limit: 2.5 }),
     changesCase("cursor-junk", { cursor: "junk" }),
+    changesCase("cursor-null", { cursor: null }),
+    changesCase("limit-null", { limit: null }),
     changesCase("cursor-no-id", { cursor: cursor({ k: ISO(1) }) }),
     changesCase("cursor-bad-timestamp", { cursor: cursor({ k: "soon", i: "x" }) }),
     changesCase("cursor-date-only", { cursor: cursor({ k: "2026-05-01", i: "zzz" }) }),
+    // V8's ES5 parser takes an offset without the colon; both sides must agree on
+    // the instant, not just the status.
+    changesCase("cursor-offset-no-colon", {
+      cursor: cursor({ k: "2026-05-01T00:00:00+0530", i: "zzz" }),
+    }),
     changesCase("cursor-past-timeclip", {
       cursor: cursor({ k: "+275760-09-13T00:00:00.001Z", i: "x" }),
     }),
@@ -603,6 +629,13 @@ export function laneNDriveCases(
     artGetCase("artifact-id-empty", { botId: "__s-fb1__", artifactId: "" }),
     artGetCase("bot-id-empty", { botId: "", artifactId: "__s-fart1__" }),
     artGetCase("bot-id-number", { botId: 5, artifactId: "__s-fart1__" }),
+    // threadTarget's ids are optional but not nullable.
+    artGetCase("bot-null", { botId: null, artifactId: "__s-fart1__" }),
+    artGetCase("group-null", { groupId: null, artifactId: "__s-fart3__" }),
+    artGetCase("bot-null-with-group", { botId: null, groupId: "__s-fg1__", artifactId: "__s-fart3__" }),
+    artGetCase("bot-with-group-null", { botId: "__s-fb1__", groupId: null, artifactId: "__s-fart1__" }),
+    artGetCase("both-null", { botId: null, groupId: null, artifactId: "__s-fart1__" }),
+    artGetCase("artifact-id-null-with-bot", { botId: "__s-fb1__", artifactId: null }),
     artGetCase("null-input", null),
     artGetCase("array-input", []),
     artGetCase("string-input", "x"),

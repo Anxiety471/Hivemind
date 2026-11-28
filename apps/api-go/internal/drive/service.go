@@ -506,7 +506,7 @@ func (s *Service) UploadStream(ctx context.Context, actor db.Actor, params Uploa
 	if err != nil {
 		return DriveFile{}, orpc.BadRequest(err.Error())
 	}
-	source := strings.TrimSpace(params.Source)
+	source := validate.JSTrim(params.Source)
 	if source == "" {
 		source = "upload"
 	}
@@ -876,12 +876,17 @@ type listCursor struct {
 
 func encodeCursor(c listCursor) string {
 	// JSON.stringify escapes only quotes and backslashes; Go's encoder would also
-	// escape &, < and >, changing the cursor bytes for those ids.
+	// escape &, < and >, and always escapes the U+2028/U+2029 line separators.
 	var buf bytes.Buffer
 	encoder := json.NewEncoder(&buf)
 	encoder.SetEscapeHTML(false)
 	_ = encoder.Encode(c)
-	return base64.RawURLEncoding.EncodeToString(bytes.TrimSuffix(buf.Bytes(), []byte("\n")))
+	body := bytes.TrimSuffix(buf.Bytes(), []byte("\n"))
+	// A literal backslash in the value is encoded as \\, so the six-byte escape
+	// sequence below can only come from the separator itself.
+	body = bytes.ReplaceAll(body, []byte(`\u2028`), []byte("\u2028"))
+	body = bytes.ReplaceAll(body, []byte(`\u2029`), []byte("\u2029"))
+	return base64.RawURLEncoding.EncodeToString(body)
 }
 
 var cursorPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)

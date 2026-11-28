@@ -29,9 +29,17 @@ var (
 // the pgx method and would flag the copy).
 type listInput = drive.ListInput
 
-func optionalID(object *validate.Object, key string, found *[]validate.Issue) *string {
+// optionalID reads an optional id. A present JSON null is "absent" only for a
+// nullable schema (Id.nullable().optional()); otherwise zod reports invalid_type.
+func optionalID(object *validate.Object, key string, nullable bool, found *[]validate.Issue) *string {
 	value, present := object.Get(key)
-	if !present || value == nil {
+	if !present {
+		return nil
+	}
+	if value == nil {
+		if !nullable {
+			*found = append(*found, validate.TypeIssue("string", "null", validate.Path{key}))
+		}
 		return nil
 	}
 	text, issues := validate.String(validate.Path{key}, value, validate.StringRules{Min: 1})
@@ -59,12 +67,12 @@ func parseList(raw orpc.Input) (listInput, *orpc.Error) {
 		return parsed, validate.Fail(issues)
 	}
 	var found []validate.Issue
-	parsed.FolderID = optionalID(object, "folderId", &found)
+	parsed.FolderID = optionalID(object, "folderId", true, &found)
 	if value := object.Field("allFolders"); value != validate.Undefined {
 		parsed.AllFolders, issues = validate.Boolean(validate.Path{"allFolders"}, value)
 		found = append(found, issues...)
 	}
-	parsed.BotID = optionalID(object, "botId", &found)
+	parsed.BotID = optionalID(object, "botId", false, &found)
 	if value := object.Field("madeByBots"); value != validate.Undefined {
 		parsed.MadeByBots, issues = validate.Boolean(validate.Path{"madeByBots"}, value)
 		found = append(found, issues...)
@@ -173,7 +181,14 @@ func parseArtifactGet(raw orpc.Input) (artifactGetInput, *orpc.Error) {
 	aborted := false
 	read := func(key string, into **string) {
 		value, present := object.Get(key)
-		if !present || value == nil {
+		if !present {
+			return
+		}
+		if value == nil {
+			// threadSend's ids are Id.optional(), not nullable: a present null is a
+			// type issue, and a type issue aborts the exactly-one refinement.
+			found = append(found, validate.TypeIssue("string", "null", validate.Path{key}))
+			aborted = true
 			return
 		}
 		text, problems := validate.String(validate.Path{key}, value, validate.StringRules{Min: 1})
