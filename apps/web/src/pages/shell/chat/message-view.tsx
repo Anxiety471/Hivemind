@@ -79,6 +79,13 @@ const JobCard = lazy(() =>
   import("../../../components/messages/JobCard").then((module) => ({ default: module.JobCard })),
 );
 
+/** A mode result card is only drawn for document/data modes, so its code loads on demand. */
+const ModeResultCard = lazy(() =>
+  import("../../../components/messages/ModeResultCard").then((module) => ({
+    default: module.ModeResultCard,
+  })),
+);
+
 export const MessageView = memo(function MessageView({
   artifactTarget,
   canAnswer,
@@ -705,6 +712,15 @@ export const MessageView = memo(function MessageView({
                 className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
               >
                 <ArtifactImage artifactId={block.artifactId} name={block.name} />
+              </div>
+            );
+          }
+          if (block.kind === "mode_result") {
+            return (
+              <div key={i} className="flex justify-start">
+                <Suspense fallback={null}>
+                  <ModeResultCard block={block} />
+                </Suspense>
               </div>
             );
           }

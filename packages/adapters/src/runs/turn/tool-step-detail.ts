@@ -206,6 +206,18 @@ function rawDetailForTool(toolName: string, args: Record<string, unknown>): stri
       const code = nonEmptyString(args.code);
       return code ? summarizeCodeModeCalls(code) : undefined;
     }
+    case "doc_mode":
+    case "data_mode": {
+      // The action says what it did; the name is the template, file or sheet it did it to.
+      const action = nonEmptyString(args.action);
+      const target =
+        nonEmptyString(args.name) ??
+        nonEmptyString(args.template_name) ??
+        nonEmptyString(args.file_id) ??
+        (name === "doc_mode" ? nonEmptyString(args.format) : nonEmptyString(args.sheet));
+      if (action && target) return `${action} ${target}`;
+      return action ?? target;
+    }
     case "command_save":
     case "command_delete": {
       const commandName = nonEmptyString(args.name);

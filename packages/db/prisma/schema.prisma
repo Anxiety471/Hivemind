@@ -738,6 +738,7 @@ model Space {
   mcpServerSpaces             McpServerSpace[]
   capabilityInstallSpaces     CapabilityInstallSpace[]
   codeCommands                CodeCommand[]
+  docTemplates                DocTemplate[]
 
   @@unique([id, organizationId])
   @@index([organizationId, createdAt])
@@ -1795,6 +1796,33 @@ model CodeCommand {
   @@unique([spaceId, name])
   @@index([spaceId])
   @@map("code_commands")
+}
+
+/// A document template a Space keeps for document mode: its text body, or the Space Drive file it
+/// was imported from, with the fields it fills and the rules its output must follow.
+model DocTemplate {
+  id               String   @id @default(cuid())
+  spaceId          String?
+  space            Space?   @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  name             String
+  description      String
+  /// "markdown", "typst", "html" or "docx".
+  format           String
+  /// The template body for the text formats; null when the template is a Drive file.
+  content          String?
+  /// The Space Drive artifact holding a .docx template, when the template is one.
+  sourceArtifactId String?
+  /// JSON Schema for the fields the template fills.
+  variables        Json?
+  /// Output rules such as `{ forbidRunningFooter: true, forbidAiAttribution: true }`.
+  rules            Json?
+  updatedByUserId  String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([spaceId, name])
+  @@index([spaceId])
+  @@map("doc_templates")
 }
 
 model Connection {

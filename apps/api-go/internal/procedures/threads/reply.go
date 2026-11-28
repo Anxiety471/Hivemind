@@ -118,6 +118,7 @@ var replyTexts = map[string]func(map[string]any) string{
 	"routine_event":          replyName,
 	"app":                    func(block map[string]any) string { return blockString(block, "server") },
 	"import_setup":           replyImportSetupText,
+	"mode_result":            replyModeResultText,
 	// A delivery's prompt and a thinking block's reasoning are not the reply.
 	"delivery": replyNothing,
 	"thinking": replyNothing,
@@ -168,6 +169,17 @@ func replySubagentText(block map[string]any) string {
 		return name
 	}
 	return blockString(block, "task")
+}
+
+// replyModeResultText is replyBlockText's mode_result arm: the card's heading, else the template
+// or source it names, else the error it ended on.
+func replyModeResultText(block map[string]any) string {
+	for _, field := range []string{"title", "templateName", "sourceName", "error"} {
+		if text, present := block[field].(string); present {
+			return text
+		}
+	}
+	return ""
 }
 
 // replyImportSetupText is the checklist's item names: an agent import's rows are what a reply to

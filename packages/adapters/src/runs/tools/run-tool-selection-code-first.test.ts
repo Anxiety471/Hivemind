@@ -15,6 +15,14 @@ describe("codeFirstListedTools", () => {
     ).toEqual(["code_mode", "skill_mode", "shell", "ask_user", "message_user", "request_secret"]);
   });
 
+  it("keeps document and data mode listed, since each writes files of its own", () => {
+    expect(listed(["code_mode", "doc_mode", "data_mode", "remember"])).toEqual([
+      "code_mode",
+      "doc_mode",
+      "data_mode",
+    ]);
+  });
+
   it("keeps a tool a script cannot call, such as one that returns an image", () => {
     expect(
       listed(["computer_observe", "run_subagent", "request_takeover", "user_computer_shell"]),

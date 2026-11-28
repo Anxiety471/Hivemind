@@ -126,6 +126,24 @@ describe("userTurnInstructions code mode clause", () => {
     expect(withoutSkillMode).not.toContain("skill_mode is a direct tool");
   });
 
+  it("guides document and data mode only when the run offers them", () => {
+    const without = userTurnInstructions({
+      ...base,
+      offeredToolNames: new Set(["read_file"]),
+    }).join("\n");
+    expect(without).not.toContain("doc_mode is a direct tool");
+    expect(without).not.toContain("data_mode is a direct tool");
+
+    const withModes = userTurnInstructions({
+      ...base,
+      offeredToolNames: new Set(["doc_mode", "data_mode"]),
+    }).join("\n");
+    expect(withModes).toContain("doc_mode is a direct tool");
+    expect(withModes).toContain("template_save");
+    expect(withModes).toContain("data_mode is a direct tool over rows and columns");
+    expect(withModes).toContain("build_sheet");
+  });
+
   it("points at the Routines skill for schedules only when the run can load it", () => {
     const routinesPointer =
       'Before creating or changing a routine or schedule, call skill_mode({ name: "Routines" }) and follow it.';
@@ -295,9 +313,10 @@ describe("appends, prefix cache order, and duplicates", () => {
     expect(preview.match(/10–20/g)?.length).toBe(1);
     expect(preview).not.toContain("Only the latest 10–20 messages stay in your window;");
     // The skills catalog is injected on every turn, so its growth is bounded here on purpose.
-    // Raised for the attachment and teammate-ownership guardrails, which every turn needs, and for
-    // the Documents trigger, which runs with a computer or file tools need before office files.
-    expect(preview.length).toBeLessThan(7_200);
+    // Raised for the attachment and teammate-ownership guardrails, which every turn needs, for
+    // the Documents trigger, which runs with a computer or file tools need before office files,
+    // and for the code-mode receipt note, which keeps a script's output out of the final reply.
+    expect(preview.length).toBeLessThan(7_400);
     const catalogAt = preview.indexOf("Available skills (8):");
     expect(catalogAt).toBeGreaterThan(-1);
     expect(preview).toContain("- Computer: ");
@@ -311,6 +330,14 @@ describe("appends, prefix cache order, and duplicates", () => {
     });
     expect(codeFirstPreview).toContain("Call most tools from code_mode");
     expect(codeFirstPreview).toContain("skill_mode is a direct tool");
+    expect(codeFirstPreview).not.toContain("doc_mode is a direct tool");
+
+    const modePreview = renderBaseSystemPromptPreview({
+      docModeEnabled: true,
+      dataModeEnabled: true,
+    });
+    expect(modePreview).toContain("doc_mode is a direct tool");
+    expect(modePreview).toContain("data_mode is a direct tool over rows and columns");
   });
 
   it("collapses identical blocks and empties, but never a block that merely contains another", () => {

@@ -56,6 +56,7 @@ vi.mock("./run-tool-gate.js", async (importOriginal) => ({
   auditToolCall: vi.fn(async () => undefined),
 }));
 
+import { createModeTurnState } from "../lifecycle/mode-turn-end.js";
 import { gateToolCall } from "./run-tool-gate.js";
 import { applyTool } from "./run-tools.js";
 
@@ -140,7 +141,12 @@ function context(
     thread: { id: "thread-1" },
     source: { ownerStartedRun: true },
     runId: "run-1",
-    state: { tainted: false, handedOff: false, ownerSettingsRefused: false },
+    state: {
+      tainted: false,
+      handedOff: false,
+      ownerSettingsRefused: false,
+      modeTurns: createModeTurnState(),
+    },
     trust: {
       loadAutoReviewPreference: async () => ({ enabled: true, skipApprovals: false }),
       receivedOutsideMessage: async () => false,
@@ -1020,6 +1026,28 @@ describe("code_mode improvements", () => {
     expect(result.error).toContain(
       'Call codemode.describe({ name: "mcp__cloudflare__search" }) for full description and schema.',
     );
+  });
+
+  it("records the script's calls and writes for the turn-end receipt", async () => {
+    const { ctx } = context();
+    await applyTool(
+      ctx as never,
+      "code_mode",
+      { code: 'await codemode.demo_write({ title: "Quarterly" });' },
+      "outer-1",
+    );
+    expect(ctx.state.modeTurns.codeRuns).toHaveLength(1);
+    expect(ctx.state.modeTurns.codeRuns[0]).toMatchObject({
+      calls: ["demo_write"],
+      writesCount: 1,
+    });
+    expect(ctx.state.modeTurns.codeRuns[0]!.durationMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it("records how a failed script ended", async () => {
+    const { ctx } = context();
+    await applyTool(ctx as never, "code_mode", { code: 'throw new Error("boom");' }, "outer-1");
+    expect(ctx.state.modeTurns.codeRuns[0]?.error).toContain("boom");
   });
 
   it("records loaded skills when code_mode scripts call skill_mode", async () => {

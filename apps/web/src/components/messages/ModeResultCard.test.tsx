@@ -1,0 +1,208 @@
+// @vitest-environment jsdom
+
+import type { ModeResultBlock } from "@rakazo/contracts";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ModeResultCard } from "./ModeResultCard";
+
+let root: ReturnType<typeof createRoot> | undefined;
+let container: HTMLDivElement;
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(async () => {
+  if (root) await act(async () => root?.unmount());
+  container.remove();
+  document.body.innerHTML = "";
+  vi.unstubAllGlobals();
+});
+
+function render(block: ModeResultBlock) {
+  return act(async () => root?.render(<ModeResultCard block={block} />));
+}
+
+function status(): string | undefined {
+  return container.querySelector('[data-testid="mode-status"]')?.textContent ?? undefined;
+}
+
+function buttonWithText(text: string): HTMLButtonElement | undefined {
+  return [...container.querySelectorAll("button")].find((button) =>
+    button.textContent?.includes(text),
+  );
+}
+
+const code: ModeResultBlock = {
+  kind: "mode_result",
+  mode: "code",
+  status: "ok",
+  callsCount: 5,
+  writesCount: 1,
+  durationMs: 1_200,
+  tools: ["shell", "drive_search"],
+  savedCommands: ["weekly-report"],
+  returnPreview: '{"fileId":"file-1"}',
+  outputPreview: "created the draft",
+};
+
+describe("ModeResultCard code receipt", () => {
+  it("renders its calls, tools, saved commands and previews", async () => {
+    await render(code);
+    expect(container.textContent).toContain("Code receipt");
+    expect(container.textContent).toContain("5 calls");
+    expect(container.textContent).toContain("1 write");
+    expect(container.textContent).toContain("1.2s");
+    expect(container.textContent).toContain("shell");
+    expect(container.textContent).toContain("weekly-report");
+    expect(container.textContent).toContain('{"fileId":"file-1"}');
+    expect(container.textContent).toContain("created the draft");
+    expect(container.textContent).toContain("Returned");
+    expect(container.textContent).toContain("Output");
+    expect(status()).toBe("Done");
+  });
+
+  it("names a failure and its message", async () => {
+    await render({
+      kind: "mode_result",
+      mode: "code",
+      status: "error",
+      callsCount: 2,
+      writesCount: 0,
+      tools: ["shell"],
+      error: "Command exited 1",
+    });
+    expect(status()).toBe("Failed");
+    expect(container.textContent).toContain("Command exited 1");
+    expect(container.querySelector("p.text-destructive")?.textContent).toContain(
+      "Command exited 1",
+    );
+  });
+
+  it("folds a long preview behind a toggle", async () => {
+    await render({
+      kind: "mode_result",
+      mode: "code",
+      status: "ok",
+      callsCount: 1,
+      writesCount: 0,
+      returnPreview: Array.from({ length: 12 }, (_, index) => `line ${index + 1}`).join("\n"),
+    });
+    expect(container.querySelector("pre")?.textContent).toContain("line 6");
+    expect(container.querySelector("pre")?.textContent).not.toContain("line 7");
+    await act(async () => buttonWithText("Show all")?.click());
+    expect(container.querySelector("pre")?.textContent).toContain("line 7");
+  });
+});
+
+describe("ModeResultCard document receipt", () => {
+  const doc: ModeResultBlock = {
+    kind: "mode_result",
+    mode: "doc",
+    status: "warning",
+    title: "Quarterly report",
+    templateName: "client-report",
+    documents: [
+      {
+        fileId: "file-1",
+        name: "Report.docx",
+        version: 2,
+        pages: 3,
+        contentUrl: "/api/v1/files/file-1/content",
+        action: "patched",
+      },
+    ],
+    check: { ok: true, errors: [], warnings: ["Footer repeats the title"] },
+  };
+
+  it("lists the documents, template and the check's issues", async () => {
+    await render(doc);
+    expect(container.textContent).toContain("Quarterly report");
+    expect(container.textContent).toContain("client-report");
+    expect(container.textContent).toContain("Report.docx");
+    expect(container.textContent).toContain("Edited");
+    expect(container.textContent).toContain("v2");
+    expect(container.textContent).toContain("3 pages");
+    expect(container.textContent).toContain("1 QA issue");
+    expect(container.textContent).toContain("Footer repeats the title");
+    expect(container.querySelector("a")?.getAttribute("href")).toBe("/api/v1/files/file-1/content");
+    expect(status()).toBe("Warnings");
+  });
+
+  it("shows a passed check quietly", async () => {
+    await render({
+      ...doc,
+      status: "ok",
+      check: { ok: true, errors: [], warnings: [] },
+    });
+    expect(container.textContent).toContain("QA passed");
+    expect(container.textContent).toContain("1 file");
+    expect(container.querySelector("button[aria-expanded]")).toBeNull();
+  });
+});
+
+describe("ModeResultCard data receipt", () => {
+  const rows = Array.from({ length: 12 }, (_, index) => ({
+    region: `North ${index + 1}`,
+    amount: index + 1,
+  }));
+  const data: ModeResultBlock = {
+    kind: "mode_result",
+    mode: "data",
+    status: "error",
+    sourceName: "sales.xlsx",
+    columns: ["region", "amount"],
+    rows,
+    totalRows: 40,
+    summary: { total: 78, average: 6.5 },
+    formulaCheck: { ok: false, errors: ["#REF! in C4"] },
+    files: [
+      {
+        fileId: "file-2",
+        name: "summary.xlsx",
+        version: 3,
+        contentUrl: "/api/v1/files/file-2/content",
+      },
+    ],
+  };
+
+  it("renders the summary, the first rows and the footer", async () => {
+    await render(data);
+    expect(container.textContent).toContain("sales.xlsx");
+    expect(container.textContent).toContain("total");
+    expect(container.textContent).toContain("78");
+    const headers = [...container.querySelectorAll("th")].map((cell) => cell.textContent);
+    expect(headers).toEqual(["region", "amount"]);
+    expect(container.textContent).toContain("North 1");
+    expect(container.textContent).toContain("North 8");
+    expect(container.textContent).not.toContain("North 9");
+    expect(container.textContent).toContain("Show all 12 preview rows");
+    expect(container.textContent).toContain("Showing 12 of 40 rows");
+    expect(container.textContent).toContain("#REF! in C4");
+    expect(container.textContent).toContain("summary.xlsx");
+    expect(status()).toBe("Failed");
+  });
+
+  it("opens the rest of the preview rows on request", async () => {
+    await render(data);
+    await act(async () => buttonWithText("Show all 12 preview rows")?.click());
+    expect(container.textContent).toContain("North 9");
+    expect(container.textContent).toContain("Show fewer");
+  });
+
+  it("says when every formula checked out", async () => {
+    await render({
+      ...data,
+      status: "ok",
+      formulaCheck: { ok: true, errors: [] },
+    });
+    expect(container.textContent).toContain("Formulas pass");
+    expect(container.textContent).toContain("40 rows");
+    expect(container.textContent).toContain("2 columns");
+    expect(status()).toBe("Done");
+  });
+});

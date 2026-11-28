@@ -51,6 +51,7 @@ import {
 } from "../assembly/silent-reply.js";
 import { appendTicketFactCheckIfNeeded } from "../assembly/ticket-fact-check.js";
 import { saveLatestStepScreenshot } from "../turn/tool-step-calls.js";
+import { buildModeTurnEndBlocks } from "./mode-turn-end.js";
 import { enqueueSteeringContinuation, renewRunLease } from "./run-lifecycle.js";
 import {
   completionMarksUnread,
@@ -182,7 +183,7 @@ export async function completeRun(ctx: RunContext) {
     });
   }
   const boardNote = boardCheck.blocks.slice(blocks.length);
-  const finalBlocks = boardCheck.blocks;
+  let finalBlocks = boardCheck.blocks;
   const botMessageOutcome =
     run.trigger === "bot_message"
       ? botMessageOutcomeFromMidTurn(text, reply.midTurnUserTexts)
@@ -196,6 +197,14 @@ export async function completeRun(ctx: RunContext) {
     taskDetectMessages(ctx),
   ]);
   if (!emptyResponse && (await pauseForProseChoice(ctx, blocks, groupSilentEnd, boardNote))) return;
+  // What the turn's code, document and data mode calls produced closes the reply: one receipt per
+  // mode, plus a card for every file the reply does not already show.
+  if (ctx.state.modeTurns && !isBackgroundRunTrigger(run.trigger) && !groupSilentEnd) {
+    const modeBlocks = buildModeTurnEndBlocks(ctx.state.modeTurns, finalBlocks);
+    if (modeBlocks.length > 0) {
+      finalBlocks = [...finalBlocks, ...redactBlocks(modeBlocks, ctx.secrets)];
+    }
+  }
   const completed = await deps.events.finalizeRun({
     spaceId: run.spaceId,
     threadId: thread.id,

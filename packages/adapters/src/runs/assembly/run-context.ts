@@ -46,6 +46,7 @@ import { recordVaultItemUse } from "../../secrets/vault/vault-activity.js";
 import { partitionTools } from "../../tools/builtin-tool-bridge.js";
 import type { FleetRun } from "../../tools/fleet-tools.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
+import type { ModeTurnState } from "../lifecycle/mode-turn-end.js";
 import type { createRunWorkspaceCheckpoint } from "../lifecycle/run-lifecycle.js";
 import { PausedTurnToolsUnavailableError } from "../lifecycle/run-lifecycle.js";
 import { subagentMarksUnread } from "../lifecycle/run-notifications.js";
@@ -251,6 +252,11 @@ export interface RunState {
   effects: EffectState;
   screen: ScreenState;
   toolCallStreak: LoopGuardStreak;
+  /**
+   * What this turn's code, document and data mode calls produced, gathered for the one receipt
+   * the turn ends with (see buildModeTurnEndBlocks).
+   */
+  modeTurns: ModeTurnState;
   /** Result fingerprints of finished calls, read when the next call is tracked. */
   toolResults: Map<string, string>;
   /** Calls refused before their tool ran, by execution id, for the log of a loop one causes. */

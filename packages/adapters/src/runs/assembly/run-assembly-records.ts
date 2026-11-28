@@ -286,6 +286,8 @@ export async function loadRunRecords(
   // the script cannot reach.
   const codeFirstEnabled =
     codeModeEnabled && hasLab(resolveLabs(ownerLabs, deps.deploymentLabs), "codeFirst");
+  const docModeEnabled = hasLab(resolveLabs(ownerLabs, deps.deploymentLabs), "doc");
+  const dataModeEnabled = hasLab(resolveLabs(ownerLabs, deps.deploymentLabs), "data");
   const historySearchBeforeSeq =
     contextStrategy !== "current" && conversationRun.sourceMessageId
       ? (messages.find((message) => message.id === conversationRun.sourceMessageId)?.seq ??
@@ -351,6 +353,8 @@ export async function loadRunRecords(
     ticketBoardEnabled,
     codeModeEnabled,
     codeFirstEnabled,
+    docModeEnabled,
+    dataModeEnabled,
     helperDepth,
     historySearchBeforeSeq,
     agentEnvironmentInstruction,

@@ -329,7 +329,7 @@ func setupLocal(buildIDFile string, wantsVault bool, logger *slog.Logger) (*loca
 			DeploymentModelConfigured:             deployment.DefaultModelConfigured,
 			DeploymentModelHostCredentials:        deployment.DeploymentModelHostCredentials,
 			DeploymentModelHostCredentialsUnknown: deployment.DeploymentModelHostCredentialsUnknown,
-			DeploymentLabs:                        deploymentLabs(deployment.BoardLab, deployment.CodeModeLab, deployment.CodeFirstLab),
+			DeploymentLabs:                        deploymentLabs(deployment.BoardLab, deployment.CodeModeLab, deployment.CodeFirstLab, deployment.DocModeLab, deployment.DataModeLab),
 			NavLinks:                              navLinks(deployment.MeEnv.NavLinks),
 			NavLinksUnknown:                       deployment.MeEnv.NavLinksUnknown,
 			DriveURL:                              deployment.MeEnv.DriveURL,
@@ -436,7 +436,7 @@ func deploymentModel(provider, model string, configured bool) *shared.ModelSelec
 
 // deploymentLabs is deploymentLabsFromEnv: LAB_FEATURES this deployment turns on for every
 // account, in the order of packages/contracts/src/labs.ts.
-func deploymentLabs(board, code, codeFirst bool) []string {
+func deploymentLabs(board, code, codeFirst, doc, data bool) []string {
 	labs := []string{}
 	if board {
 		labs = append(labs, "board")
@@ -446,6 +446,12 @@ func deploymentLabs(board, code, codeFirst bool) []string {
 	}
 	if codeFirst {
 		labs = append(labs, "codeFirst")
+	}
+	if doc {
+		labs = append(labs, "doc")
+	}
+	if data {
+		labs = append(labs, "data")
 	}
 	return labs
 }

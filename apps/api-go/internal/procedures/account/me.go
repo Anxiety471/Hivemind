@@ -25,8 +25,8 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
 )
 
-// labFeatures is LAB_FEATURES (packages/contracts/src/labs.ts:4).
-var labFeatures = []string{"board", "code", "codeFirst"}
+// labFeatures is LAB_FEATURES (packages/contracts/src/labs.ts).
+var labFeatures = []string{"board", "code", "codeFirst", "doc", "data"}
 
 // MeView is MeSchema (packages/contracts/src/account/me.ts:14) as meDto fills it. Fields the
 // schema makes optional are always sent, as meDto sends them.

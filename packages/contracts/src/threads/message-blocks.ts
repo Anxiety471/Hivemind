@@ -103,6 +103,132 @@ export const AskItemSchema = z.object({
 });
 export type AskItem = z.infer<typeof AskItemSchema>;
 
+/** Rows a data-mode result keeps as its preview; `totalRows` still counts the whole table. */
+export const MODE_RESULT_PREVIEW_ROWS = 50;
+/** Tools a code-mode result names; the rest stay counted by `callsCount`. */
+export const MODE_RESULT_MAX_TOOLS = 32;
+/** Names a result lists beside its rows, such as a saved command or an error. */
+const MODE_RESULT_LIST_MAX = 20;
+
+export const ModeResultMode = z.enum(["code", "doc", "data"]);
+export type ModeResultMode = z.infer<typeof ModeResultMode>;
+
+/** How a mode's turn ended: done, done with something to look at, failed, paused for input, or cut short. */
+const ModeResultStatus = z.enum(["ok", "warning", "error", "paused", "truncated"]);
+export type ModeResultStatus = z.infer<typeof ModeResultStatus>;
+
+type ModeResultRequiredField =
+  | "callsCount"
+  | "writesCount"
+  | "tools"
+  | "documents"
+  | "columns"
+  | "rows"
+  | "totalRows";
+
+/** The statuses a mode can end in, and what its card says beyond the shared fields. */
+const MODE_RESULT_RULES: Record<
+  ModeResultMode,
+  { statuses: readonly ModeResultStatus[]; fields: readonly ModeResultRequiredField[] }
+> = {
+  code: {
+    statuses: ["ok", "error", "paused", "truncated"],
+    fields: ["callsCount", "writesCount", "tools"],
+  },
+  doc: { statuses: ["ok", "warning", "error"], fields: ["documents"] },
+  data: { statuses: ["ok", "warning", "error"], fields: ["columns", "rows", "totalRows"] },
+};
+
+/** One file a document-mode result made, changed, read or checked. */
+const ModeResultDocumentSchema = z.object({
+  fileId: Id.optional(),
+  name: z.string(),
+  mimeType: z.string().optional(),
+  version: z.number().int().positive().optional(),
+  pages: z.number().int().positive().optional(),
+  size: z.number().int().nonnegative().optional(),
+  contentUrl: z.string().optional(),
+  action: z.enum(["created", "patched", "exported", "inspected", "checked"]),
+});
+
+/** One file a data-mode result wrote beside its preview table. */
+const ModeResultFileSchema = z.object({
+  fileId: Id.optional(),
+  name: z.string(),
+  mimeType: z.string().optional(),
+  version: z.number().int().positive().optional(),
+  contentUrl: z.string().optional(),
+});
+
+/** A spreadsheet cell as the sheet holds it: text, a number, a flag, or empty. */
+const ModeResultCell = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+
+/**
+ * The card that ends a document or data mode turn, and a code-mode turn's own summary. Each mode
+ * fills its own fields, so a `mode` switch gives the card its shape; `superRefine` requires the
+ * fields that mode cannot end without.
+ */
+export const ModeResultBlockSchema = z
+  .object({
+    kind: z.literal("mode_result"),
+    mode: ModeResultMode,
+    /** The card's heading; clients word one from the mode when it is absent. */
+    title: z.string().optional(),
+    status: ModeResultStatus,
+    /** The code-mode script's own counters, and its saved and returned output. */
+    callsCount: z.number().int().nonnegative().optional(),
+    writesCount: z.number().int().nonnegative().optional(),
+    durationMs: z.number().int().nonnegative().optional(),
+    tools: z.array(z.string()).max(MODE_RESULT_MAX_TOOLS).optional(),
+    savedCommands: z.array(z.string()).max(MODE_RESULT_LIST_MAX).optional(),
+    returnPreview: z.string().optional(),
+    outputPreview: z.string().optional(),
+    error: z.string().optional(),
+    /** The document-mode template it followed and the files it touched. */
+    templateName: z.string().optional(),
+    documents: z.array(ModeResultDocumentSchema).max(MODE_RESULT_LIST_MAX).optional(),
+    /** The template and content checks the document passed, failed, or was warned about. */
+    check: z
+      .object({
+        ok: z.boolean(),
+        errors: z.array(z.string()).max(MODE_RESULT_LIST_MAX),
+        warnings: z.array(z.string()).max(MODE_RESULT_LIST_MAX),
+      })
+      .optional(),
+    /** The data-mode source it read and the columns and rows it kept. */
+    sourceName: z.string().optional(),
+    columns: z.array(z.string()).max(MODE_RESULT_LIST_MAX).optional(),
+    rows: z.array(z.record(z.string(), ModeResultCell)).max(MODE_RESULT_PREVIEW_ROWS).optional(),
+    totalRows: z.number().int().nonnegative().optional(),
+    truncated: z.boolean().optional(),
+    summary: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+    /** The formula check a spreadsheet passed, and the errors it reported. */
+    formulaCheck: z
+      .object({ ok: z.boolean(), errors: z.array(z.string()).max(MODE_RESULT_LIST_MAX) })
+      .optional(),
+    files: z.array(ModeResultFileSchema).max(MODE_RESULT_LIST_MAX).optional(),
+  })
+  .superRefine((block, ctx) => {
+    const rules = MODE_RESULT_RULES[block.mode];
+    if (!rules.statuses.includes(block.status)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["status"],
+        message: `a ${block.mode} result ends as ${rules.statuses.join(", ")}`,
+      });
+    }
+    for (const field of rules.fields) {
+      if (block[field] === undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: [field],
+          message: `a ${block.mode} result carries ${field}`,
+        });
+      }
+    }
+  });
+export type ModeResultBlock = z.infer<typeof ModeResultBlockSchema>;
+
 export const MessageBlock = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("text"), text: z.string() }),
   z.object({
@@ -349,6 +475,7 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     status: z.enum(["draft", "saved"]),
   }),
   ChartBlock,
+  ModeResultBlockSchema,
   z.object({
     /** Approval card for an agent-created MCP server. The user completes the
         OAuth popup (or confirms no authorization is needed) in the UI. The

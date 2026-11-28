@@ -30,6 +30,14 @@ export function LabsSettingsPanel({
       title: t`Code first`,
       description: t`With Code mode on, bots reach most tools only through scripts`,
     },
+    doc: {
+      title: t`Document mode`,
+      description: t`Structured document drafting, templates, QA checks, and DOCX/PDF export`,
+    },
+    data: {
+      title: t`Data mode`,
+      description: t`Query tables, verify spreadsheet formulas, and build verified spreadsheets`,
+    },
   };
 
   return (

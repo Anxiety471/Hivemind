@@ -58,6 +58,7 @@ import { NativeSymbol } from "../native/native-symbol";
 import { AskBlock } from "./ask-block";
 import { McpAppCard } from "./mcp-app-card";
 import type { MessageRowActions } from "./message-row";
+import { ModeResultCard } from "./mode-result-card";
 import { PeerReceiptLine } from "./peer-receipt-line";
 import { isSpecialMessageBlock, SpecialMessageCard } from "./special-message-card";
 
@@ -148,7 +149,12 @@ function MessageBubbleWithMentions({
 
 /** Blocks drawn as their own card between the message's text pieces. */
 function isOwnCardBlock(block: MessageBlock): boolean {
-  return isSpecialMessageBlock(block) || block.kind === "page" || block.kind === "app";
+  return (
+    isSpecialMessageBlock(block) ||
+    block.kind === "page" ||
+    block.kind === "app" ||
+    block.kind === "mode_result"
+  );
 }
 
 function MessageBubbleBody(props: ComponentProps<typeof MessageBubbleContent>) {
@@ -169,6 +175,8 @@ function MessageBubbleBody(props: ComponentProps<typeof MessageBubbleContent>) {
     const helperMessageId = first.kind === "subagent" ? helperCardMessageId(message) : undefined;
     if (first.kind === "page")
       return <PageCard key={`page-${index}`} block={first} messageId={message.id} />;
+    if (first.kind === "mode_result")
+      return <ModeResultCard key={`mode-result-${index}`} block={first} />;
     if (first.kind === "app")
       return (
         <McpAppCard

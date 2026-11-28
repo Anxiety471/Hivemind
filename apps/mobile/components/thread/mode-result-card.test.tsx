@@ -1,0 +1,134 @@
+import type { ModeResultBlock } from "@rakazo/contracts";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("react-native", () => ({
+  Platform: {
+    OS: "ios",
+    select: (options: { ios?: unknown; default?: unknown }) => options.ios ?? options.default,
+  },
+  ScrollView: "div",
+  StyleSheet: { create: <T,>(styles: T) => styles, hairlineWidth: 1 },
+  Text: "span",
+  View: "div",
+}));
+
+vi.mock("../../lib/native/native", () => ({
+  useMobileTokens: () => ({
+    card: "#202020",
+    border: "#383838",
+    foreground: "#ffffff",
+    muted: "#2a2a2a",
+    mutedForeground: "#a0a0a0",
+    success: "#4caf50",
+    warning: "#ffb300",
+    destructive: "#ef5350",
+  }),
+}));
+
+import { ModeResultCard } from "./mode-result-card";
+
+function render(block: ModeResultBlock): string {
+  return renderToStaticMarkup(createElement(ModeResultCard, { block }));
+}
+
+const code: ModeResultBlock = {
+  kind: "mode_result",
+  mode: "code",
+  status: "ok",
+  callsCount: 5,
+  writesCount: 1,
+  durationMs: 1_200,
+  tools: ["shell", "drive_search"],
+  returnPreview: "created the draft",
+};
+
+describe("ModeResultCard", () => {
+  it("renders a code receipt's calls, tools and preview", () => {
+    const html = render(code);
+    expect(html).toContain("Code receipt");
+    expect(html).toContain("5 calls");
+    expect(html).toContain("1 write");
+    expect(html).toContain("1.2s");
+    expect(html).toContain("shell");
+    expect(html).toContain("created the draft");
+    expect(html).toContain("Done");
+  });
+
+  it("names a failed code receipt", () => {
+    const html = render({
+      ...code,
+      status: "error",
+      error: "Command exited 1",
+    });
+    expect(html).toContain("Failed");
+    expect(html).toContain("Command exited 1");
+  });
+
+  it("lists a document turn's files and its check", () => {
+    const html = render({
+      kind: "mode_result",
+      mode: "doc",
+      status: "warning",
+      title: "Quarterly report",
+      templateName: "client-report",
+      documents: [
+        {
+          fileId: "file-1",
+          name: "Report.docx",
+          version: 2,
+          pages: 3,
+          action: "patched",
+        },
+      ],
+      check: { ok: true, errors: [], warnings: ["Footer repeats the title"] },
+    });
+    expect(html).toContain("Quarterly report");
+    expect(html).toContain("client-report");
+    expect(html).toContain("Report.docx");
+    expect(html).toContain("Edited");
+    expect(html).toContain("v2");
+    expect(html).toContain("3 pages");
+    expect(html).toContain("Footer repeats the title");
+    expect(html).toContain("Warnings");
+  });
+
+  it("previews a data turn's first rows and its total", () => {
+    const html = render({
+      kind: "mode_result",
+      mode: "data",
+      status: "error",
+      sourceName: "sales.xlsx",
+      columns: ["region", "amount"],
+      rows: Array.from({ length: 12 }, (_, index) => ({
+        region: `North ${index + 1}`,
+        amount: index + 1,
+      })),
+      totalRows: 40,
+      formulaCheck: { ok: false, errors: ["#REF! in C4"] },
+    });
+    expect(html).toContain("sales.xlsx");
+    expect(html).toContain("region");
+    expect(html).toContain("North 1");
+    expect(html).toContain("North 5");
+    expect(html).not.toContain("North 6");
+    expect(html).toContain("Showing 5 of 40 rows");
+    expect(html).toContain("#REF! in C4");
+    expect(html).toContain("Failed");
+  });
+
+  it("says when every formula checked out", () => {
+    const html = render({
+      kind: "mode_result",
+      mode: "data",
+      status: "ok",
+      columns: ["amount"],
+      rows: [{ amount: 1 }],
+      totalRows: 1,
+      formulaCheck: { ok: true, errors: [] },
+    });
+    expect(html).toContain("Formulas pass");
+    expect(html).toContain("Done");
+  });
+});
