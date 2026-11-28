@@ -7,7 +7,12 @@ import { formatWebhookPrompt } from "../messaging/inbound-delivery.prompt.js";
 import { mountGithubWebhookRoute } from "./github-webhook.js";
 import { recordWakeReceipts, wakeSender } from "./wake-receipt.js";
 import type { WakeSenderSecretCache } from "./wake-sender-token.js";
-import { resolveWakeSender, WAKE_SENDER_HEADER } from "./wake-sender-token.js";
+import {
+  claimsBotSender,
+  resolveWakeSender,
+  WAKE_SENDER_HEADER,
+  wakeSenderRequired,
+} from "./wake-sender-token.js";
 import type { WebhookDeps, WebhookSecretCache } from "./webhook-inbound.js";
 import {
   deliverWebhookEvent,
@@ -107,6 +112,11 @@ export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
       if (claimedId && claimedId !== verifiedSenderId) {
         return c.json({ error: "sender_mismatch" }, 400);
       }
+    } else if (wakeSenderRequired() && claimsBotSender(payload)) {
+      // The fallback above is the hole this switch closes: a sender that simply drops the header
+      // would keep naming any bot. A non-bot claim (human:, skill:, a script) may still go out
+      // unverified, so nothing that cannot hold a token is locked out.
+      return c.json({ error: "sender_unverified" }, 401);
     }
 
     const sender = wakeSender(payload, verifiedSenderId);

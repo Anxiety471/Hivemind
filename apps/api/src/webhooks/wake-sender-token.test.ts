@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseWakeSenderHeader } from "./wake-sender-token.js";
 import type { WebhookDeps } from "./webhook.js";
 import { mountWebhookHttpRoutes, WEBHOOK_SECRET_KIND } from "./webhook.js";
@@ -221,5 +221,72 @@ describe("a wake's sender token", () => {
     const prompts = delivered(d).map((call) => call.prompt);
     expect(prompts[0]).toContain("Sender: bot bot-2, proven");
     expect(prompts[1]).toContain("Sender: bot bot-3, proven");
+  });
+});
+
+describe("requiring proof of a bot sender", () => {
+  afterEach(() => {
+    delete process.env.RAKAZO_WAKE_SENDER_REQUIRED;
+  });
+
+  it("refuses a bot claim with no token, so dropping the header is not a way out", async () => {
+    process.env.RAKAZO_WAKE_SENDER_REQUIRED = "1";
+    const d = deps();
+    const res = await post(d, { event: "wake", fromBotId: "bot-2", message: "hi" });
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: "sender_unverified" });
+    expect(d.sendUserMessage).not.toHaveBeenCalled();
+  });
+
+  it("reads a bot: source as a bot claim too", async () => {
+    process.env.RAKAZO_WAKE_SENDER_REQUIRED = "1";
+    const d = deps();
+    const res = await post(d, { event: "wake", source: "bot:bot-2", message: "hi" });
+    expect(res.status).toBe(401);
+    expect(d.sendUserMessage).not.toHaveBeenCalled();
+  });
+
+  it("still delivers a human or skill claim, which can hold no token", async () => {
+    process.env.RAKAZO_WAKE_SENDER_REQUIRED = "1";
+    const d = deps();
+    const res = await post(d, { event: "wake", source: "human:joshua", message: "hi" });
+    expect(res.status).toBe(200);
+    expect(delivered(d)).toHaveLength(1);
+  });
+
+  it("delivers a bot claim that carries its token", async () => {
+    process.env.RAKAZO_WAKE_SENDER_REQUIRED = "1";
+    const d = deps({ senders: { "bot-2": { userId: "user-1", token: "sender-token-2" } } });
+    const res = await post(
+      d,
+      { event: "wake", fromBotId: "bot-2", message: "hi" },
+      { "x-wake-sender": "bot-2:sender-token-2" },
+    );
+    expect(res.status).toBe(200);
+    expect(promptOf(d)).toContain("Sender: bot bot-2, proven by its wake sender token.");
+  });
+
+  it("keeps the old behaviour when the switch is off", async () => {
+    const d = deps();
+    const res = await post(d, { event: "wake", fromBotId: "bot-2", message: "hi" });
+    expect(res.status).toBe(200);
+    expect(promptOf(d)).toContain("no token proved it");
+  });
+});
+
+describe("a re-minted sender token", () => {
+  it("names the newest row, because kind is not unique", async () => {
+    const d = deps({ senders: { "bot-2": { userId: "user-1", token: "sender-token-2" } } });
+    await post(
+      d,
+      { event: "wake", fromBotId: "bot-2", message: "hi" },
+      { "x-wake-sender": "bot-2:sender-token-2" },
+    );
+    const findFirst = d.prisma.secret.findFirst as unknown as { mock: { calls: unknown[][] } };
+    const senderCalls = findFirst.mock.calls
+      .map((call) => call[0] as { where?: { kind?: string }; orderBy?: unknown })
+      .filter((args) => args?.where?.kind?.startsWith("sender:"));
+    expect(senderCalls).toHaveLength(1);
+    expect(senderCalls[0]?.orderBy).toEqual([{ createdAt: "desc" }, { id: "desc" }]);
   });
 });

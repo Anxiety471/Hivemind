@@ -18,6 +18,27 @@ import type { WebhookTarget } from "./webhook-inbound.js";
 export const WAKE_SENDER_HEADER = "x-wake-sender";
 export const WAKE_SENDER_SECRET_PREFIX = "sender:";
 
+/**
+ * Whether a wake that names a bot must prove it. Off by default: a fleet whose CLIs have not been
+ * given a token yet keeps waking as before. Set RAKAZO_WAKE_SENDER_REQUIRED=1 once every bot holds
+ * one, and a payload that claims bot: without a valid X-Wake-Sender is refused instead of being
+ * delivered with an unverified label (one deleted header used to be enough to fall back).
+ *
+ * Read per request, like the other deployment switches that may change without a rebuild.
+ */
+export function wakeSenderRequired(): boolean {
+  const value = process.env.RAKAZO_WAKE_SENDER_REQUIRED?.trim().toLowerCase();
+  return value === "1" || value === "true" || value === "yes";
+}
+
+/** A payload that says a bot sent it: a bot: source, or any fromBotId. */
+export function claimsBotSender(payload: Record<string, unknown>): boolean {
+  const fromBotId = typeof payload.fromBotId === "string" ? payload.fromBotId.trim() : "";
+  if (fromBotId) return true;
+  const source = typeof payload.source === "string" ? payload.source.trim().toLowerCase() : "";
+  return source.startsWith("bot:");
+}
+
 export type WakeSenderClaim = { botId: string; token: string };
 
 /** `X-Wake-Sender: <botId>:<token>`. Null when the header is not that shape. */
@@ -116,12 +137,16 @@ export async function resolveWakeSender(
   if (!bot) return null;
   // Keyed on the owner as well, so the read rides the (userId, spaceId) index and a token minted
   // for another owner can never stand in for this bot's.
+  // Nothing in the schema makes kind unique within a Space: secrets has only its primary key and
+  // (userId, spaceId). A re-mint inserts a second sender:<botId> row, so the read must name an
+  // order or it resolves whichever row Postgres returns; the newest mint is the live token.
   const secret = await deps.prisma.secret.findFirst({
     where: {
       spaceId: target.bot.spaceId,
       userId: bot.userId,
       kind: WAKE_SENDER_SECRET_PREFIX + claim.botId,
     },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: { id: true, ciphertext: true },
   });
   if (!secret) return null;
