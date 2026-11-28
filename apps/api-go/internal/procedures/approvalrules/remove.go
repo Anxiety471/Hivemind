@@ -35,10 +35,11 @@ func parseRemove(raw orpc.Input) (removeInput, *orpc.Error) {
 	if issues != nil {
 		return input, validate.Fail(issues)
 	}
+	// settingsScopeInput.extend({id}) validates scope before id; issue order is part of the body.
 	var found []validate.Issue
-	input.id, issues = validate.String(validate.Path{"id"}, object.Field("id"), validate.StringRules{Min: 1})
-	found = append(found, issues...)
 	input.scope, issues = spacesettings.ParseScope(object)
+	found = append(found, issues...)
+	input.id, issues = validate.String(validate.Path{"id"}, object.Field("id"), validate.StringRules{Min: 1})
 	found = append(found, issues...)
 	if found != nil {
 		return removeInput{}, validate.Fail(found)
