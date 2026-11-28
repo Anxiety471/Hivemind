@@ -15,10 +15,10 @@ import (
 // the background. The caller always gets the TypeScript response, so a
 // difference is observable in logs and never in behaviour.
 //
-// Every shadow request that reaches TypeScript gets one comparison unless the
-// client left first (a disconnected client) or the Go side declines or runs out
-// its own deadline: the comparison is never skipped for any other reason, and
-// nothing it reads stops being valid when this handler returns.
+// Every shadow request that reaches TypeScript is compared unless its body is
+// over the local limit, the Go procedure declines, the snapshot runs out its
+// own deadline, or the client left before TypeScript answered. Nothing the
+// comparison reads stops being valid when this handler returns.
 func (g *Gateway) shadow(w http.ResponseWriter, r *http.Request, procedure string) {
 	body, err := io.ReadAll(io.LimitReader(r.Body, g.local.MaxBody()+1))
 	if err != nil {
