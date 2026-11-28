@@ -55,9 +55,24 @@ import (
 	runslib "github.com/Anxiety471/Hivemind/apps/api-go/internal/runs"
 )
 
+// HealthResult is os.health's output: the same two fields the TypeScript route answers.
+type HealthResult struct {
+	OK      bool   `json:"ok"`
+	Version string `json:"version"`
+}
+
 // All returns every locally served procedure.
 func All(database *db.DB, deployment shared.Deployment) []local.Procedure {
 	procedures := []local.Procedure{
+		{
+			// os.health is the router's unauthenticated builder: no session, no actor.
+			Name:     "health",
+			ReadOnly: true,
+			Public:   true,
+			Serve: func(_ context.Context, _ db.Actor, _ orpc.Input) (any, *orpc.Error) {
+				return HealthResult{OK: true, Version: "0.1.0"}, nil
+			},
+		},
 		{
 			Name:     "availability.items",
 			ReadOnly: true,

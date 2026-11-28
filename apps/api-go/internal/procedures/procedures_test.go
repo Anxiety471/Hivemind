@@ -23,6 +23,7 @@ func TestRegistryHasTheServedProceduresAndNotTrust(t *testing.T) {
 		}
 	}
 	for _, name := range []string{
+		"health",
 		"availability.items", "availability.set", "availability.chooseForSpace",
 		"trustedLinkSites.list", "trustedLinkSites.remove",
 		"spendingLimit.payments", "spendingLimit.get", "botSections.list", "pages.list",

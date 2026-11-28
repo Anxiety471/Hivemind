@@ -142,6 +142,14 @@ export function lanePSettingsCases(system: System): Case[] {
     ...pageGetCases(system),
     ...helperGetCases(system),
     ...breakdownCases(system),
+    ...healthCases(),
+  ];
+}
+
+function healthCases(): Case[] {
+  return [
+    { name: "p-health-anonymous", procedure: "health", input: {}, anonymous: true },
+    { name: "p-health-signed-in", procedure: "health", input: {} },
   ];
 }
 

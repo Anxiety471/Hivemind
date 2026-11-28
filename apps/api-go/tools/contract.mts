@@ -277,6 +277,7 @@ await writeFile(
     default: "proxy",
     routes: {
       "availability.items": { mode: "go", readOnly: true },
+      "health": { mode: "go", readOnly: true },
       "availability.set": { mode: "go" },
       "availability.chooseForSpace": { mode: "go" },
       "trustedLinkSites.list": { mode: "go", readOnly: true },
