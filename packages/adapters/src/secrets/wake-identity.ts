@@ -75,6 +75,9 @@ export async function wakeSenderEnvironment(input: {
       userId: input.scope.userId,
       kind: WAKE_SENDER_KIND_PREFIX + botId,
     },
+    // The mint deletes before it inserts, and this read takes the newest row if that ever slips:
+    // an ambiguous read would export yesterday's token into every command of the run (TASK-456).
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: { id: true, ciphertext: true },
   });
   if (!secret) return null;

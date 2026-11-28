@@ -122,6 +122,9 @@ export async function resolveWakeSender(
       userId: bot.userId,
       kind: WAKE_SENDER_SECRET_PREFIX + claim.botId,
     },
+    // No unique index stops a second sender row for one bot, so a re-mint must not leave the read
+    // arbitrary: the newest row is the live token (TASK-456).
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: { id: true, ciphertext: true },
   });
   if (!secret) return null;

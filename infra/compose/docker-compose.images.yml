@@ -482,6 +482,8 @@ services:
       # Sign-in, sessions, billing and inbound webhooks: API only.
       API_HOST: "0.0.0.0"
       API_PORT:
+      # Refuses a wake that names a bot but carries no sender token; on only once every run holds one.
+      WAKE_SENDER_REQUIRED: ${WAKE_SENDER_REQUIRED:-}
       BETTER_AUTH_SECRET:
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://127.0.0.1:5173}
       WEB_ORIGIN: ${WEB_ORIGIN:-http://127.0.0.1:5173}

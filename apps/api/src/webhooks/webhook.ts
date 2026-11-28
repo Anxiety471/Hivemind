@@ -109,6 +109,19 @@ export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
       }
     }
 
+    // With a token a bot claim is proven. Without one it is still only a label, and a bot that
+    // dropped the header would otherwise slip past the check by deleting it. Once every run has a
+    // token, enforcement refuses that fallback; a human, skill or harness label names no bot and
+    // so is delivered as today (TASK-456).
+    if (
+      !senderHeader &&
+      deps.requireWakeSender &&
+      typeof payload.fromBotId === "string" &&
+      payload.fromBotId.trim()
+    ) {
+      return c.json({ error: "sender_unverified" }, 401);
+    }
+
     const sender = wakeSender(payload, verifiedSenderId);
     const eventPrompt = formatWebhookPrompt(payload, sender);
 
