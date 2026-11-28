@@ -416,6 +416,7 @@ await writeFile(
       "mcp.servers.list": { mode: "go", readOnly: true },
       "models.credentials": { mode: "go", readOnly: true },
       "bots.revealWebhookSecret": { mode: "go", readOnly: true },
+      "pages.get": { mode: "go", readOnly: true },
       "pages.remove": { mode: "go" },
       "computer.dismissUpdate": { mode: "go" },
       "computer.dismissDiskWarning": { mode: "go" },
@@ -8322,6 +8323,11 @@ async function databaseState(seeded: ReturnType<typeof ids>, procedure?: string)
     },
     orderBy: { id: "asc" },
   });
+  const pageVersions = await system.pageVersion.findMany({
+    where: { page: { spaceId: { in: seeded.spaces } } },
+    select: { pageId: true, version: true, title: true, code: true },
+    orderBy: [{ pageId: "asc" }, { version: "asc" }],
+  });
   const botSections = await system.botSection.findMany({
     where: { spaceId: { in: seeded.spaces } },
     select: { id: true, spaceId: true, userId: true, name: true, position: true },
@@ -8851,6 +8857,7 @@ async function databaseState(seeded: ReturnType<typeof ids>, procedure?: string)
     spendingLimits,
     botSections,
     pages,
+    pageVersions,
     securityEvents,
     auditEvents,
     bots,

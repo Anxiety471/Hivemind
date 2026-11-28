@@ -960,6 +960,13 @@ func All(database *db.DB, deployment shared.Deployment) []local.Procedure {
 			},
 		},
 		{
+			Name:     "pages.get",
+			ReadOnly: true,
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return pages.Get(ctx, database, deployment, actor, input)
+			},
+		},
+		{
 			Name: "pages.remove",
 			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
 				return pages.Remove(ctx, database, deployment, actor, input)
@@ -1072,6 +1079,7 @@ func VaultProcedures() []string {
 	return []string{
 		"bots.rotateWebhookSecret",
 		"bots.revealWebhookSecret",
+		"pages.get",
 		"pages.remove",
 		"pages.setVisibility",
 		"vault.list",

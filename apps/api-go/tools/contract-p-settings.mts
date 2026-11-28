@@ -9,7 +9,9 @@
  * database comparison reads the columns verbatim, so both sides must store identical JSON.
  */
 import { rm, writeFile } from "node:fs/promises";
+import { EncryptedSecretStore } from "../../../packages/adapters/src/secrets/secrets.js";
 import type { Case, Seeded } from "./contract.mts";
+import { CONTRACT_ENCRYPTION_KEY } from "./contract-key.mts";
 
 type System = any;
 
@@ -137,6 +139,207 @@ export function lanePSettingsCases(system: System): Case[] {
     { name: "p-set-roamer-invalid-no-input", procedure: "memory.setRoamer", input: undefined },
     ...systemPromptCases(system),
     ...approvalRemoveCases(system),
+    ...pageGetCases(system),
+  ];
+}
+
+const PAGE_OLD = new Date(Date.UTC(2022, 4, 1));
+const pageStore = new EncryptedSecretStore(CONTRACT_ENCRYPTION_KEY);
+const sealContext = {
+  operationId: "seed",
+  traceId: "seed",
+  userId: "seed",
+  spaceId: "seed",
+  signal: new AbortController().signal,
+} as never;
+
+function pageGetCases(system: System): Case[] {
+  const addPage = async (
+    seeded: Seeded,
+    id: string,
+    extra: Record<string, unknown> = {},
+  ) => {
+    await system.page.create({
+      data: {
+        id,
+        spaceId: seeded.spaces[0],
+        userId: seeded.userId,
+        title: "Contract page",
+        visibility: "private",
+        currentVersion: 1,
+        createdAt: PAGE_OLD,
+        updatedAt: PAGE_OLD,
+        ...extra,
+      },
+    });
+  };
+  const addVersion = (pageId: string, version: number, code: string) => async () => {
+    await system.pageVersion.create({
+      data: { pageId, version, title: "Contract page", source: "<p>source</p>", code, createdAt: PAGE_OLD },
+    });
+  };
+  const addShare = async (seeded: Seeded, id: string, plaintext: string) => {
+    const ciphertext = (
+      await pageStore.put(plaintext, sealContext, {
+        recordId: id,
+      })
+    ).ciphertext;
+    return system.secret.create({
+      data: {
+        id,
+        userId: seeded.userId,
+        spaceId: seeded.spaces[0],
+        kind: "page_share",
+        ciphertext,
+      },
+    });
+  };
+  // The page every versioned case reads; its ids are literal so the case input can name them.
+  const pageID = "p-page-get-default-page";
+  const versionedPage = async (seeded: Seeded) => {
+    await addPage(seeded, pageID, { currentVersion: 2 });
+    await addVersion(pageID, 1, "code-v1")();
+    await addVersion(pageID, 2, "code-v2")();
+  };
+  return [
+    {
+      name: "p-page-get-default",
+      procedure: "pages.get",
+      input: { pageId: pageID },
+      seed: versionedPage,
+    },
+    {
+      name: "p-page-get-version-one",
+      procedure: "pages.get",
+      input: { pageId: pageID, version: 1 },
+      seed: versionedPage,
+    },
+    {
+      name: "p-page-get-version-missing",
+      procedure: "pages.get",
+      input: { pageId: pageID, version: 2 },
+      seed: async (seeded: Seeded) => {
+        await addPage(seeded, pageID);
+        await addVersion(pageID, 1, "code-v1")();
+      },
+    },
+    { name: "p-page-get-missing", procedure: "pages.get", input: { pageId: "no-such-page" } },
+    {
+      name: "p-page-get-other-space",
+      procedure: "pages.get",
+      input: { pageId: pageID },
+      seed: async (seeded: Seeded) => {
+        await addPage(seeded, pageID, { spaceId: seeded.spaces[1] });
+        await addVersion(pageID, 1, "code-v1")();
+      },
+    },
+    {
+      name: "p-page-get-other-user",
+      procedure: "pages.get",
+      input: { pageId: pageID },
+      seed: async (seeded: Seeded) => {
+        await system.user.create({
+          data: {
+            id: `${seeded.userId}-other`,
+            name: "Other",
+            email: `${seeded.userId}-other@example.test`,
+            emailVerified: true,
+          },
+        });
+        await addPage(seeded, pageID, { userId: `${seeded.userId}-other` });
+        await addVersion(pageID, 1, "code-v1")();
+      },
+    },
+    {
+      name: "p-page-get-pinned-and-private",
+      procedure: "pages.get",
+      input: { pageId: pageID },
+      seed: async (seeded: Seeded) => {
+        await addPage(seeded, pageID, { pinnedAt: PAGE_OLD });
+        await addVersion(pageID, 1, "code-v1")();
+      },
+    },
+    {
+      name: "p-page-get-link-live",
+      procedure: "pages.get",
+      input: { pageId: pageID, link: true },
+      seed: async (seeded: Seeded) => {
+        const secret = await addShare(seeded, "p-page-get-link-live-share", "share-token");
+        await addPage(seeded, pageID, {
+          visibility: "link",
+          shareSecretId: secret.id,
+          shareTokenHash: "hash",
+        });
+        await addVersion(pageID, 1, "code-v1")();
+      },
+    },
+    {
+      name: "p-page-get-link-private-hides-it",
+      procedure: "pages.get",
+      input: { pageId: pageID, link: true },
+      seed: async (seeded: Seeded) => {
+        const secret = await addShare(seeded, "p-page-get-link-private-share", "share-token");
+        await addPage(seeded, pageID, { visibility: "private", shareSecretId: secret.id });
+        await addVersion(pageID, 1, "code-v1")();
+      },
+    },
+    {
+      name: "p-page-get-link-not-requested",
+      procedure: "pages.get",
+      input: { pageId: pageID },
+      seed: async (seeded: Seeded) => {
+        const secret = await addShare(seeded, "p-page-get-link-unused-share", "share-token");
+        await addPage(seeded, pageID, {
+          visibility: "link",
+          shareSecretId: secret.id,
+          shareTokenHash: "hash",
+        });
+        await addVersion(pageID, 1, "code-v1")();
+      },
+    },
+    {
+      name: "p-page-get-link-unreadable-hides-the-link",
+      procedure: "pages.get",
+      input: { pageId: pageID, link: true },
+      seed: async (seeded: Seeded) => {
+        const secret = await addShare(seeded, "p-page-get-link-broken-share", "share-token");
+        await system.secret.update({ where: { id: secret.id }, data: { ciphertext: "not-a-sealed-value" } });
+        await addPage(seeded, pageID, {
+          visibility: "link",
+          shareSecretId: secret.id,
+          shareTokenHash: "hash",
+        });
+        await addVersion(pageID, 1, "code-v1")();
+      },
+    },
+    {
+      name: "p-page-get-owner-name-and-image",
+      procedure: "pages.get",
+      input: { pageId: pageID },
+      seed: async (seeded: Seeded) => {
+        await system.user.update({
+          where: { id: seeded.userId },
+          data: { name: "Renamed Owner", image: "https://example.test/avatar.png" },
+        });
+        await addPage(seeded, pageID);
+        await addVersion(pageID, 1, "code-v1")();
+      },
+    },
+    {
+      name: "p-page-get-extra-key",
+      procedure: "pages.get",
+      input: { pageId: pageID, extra: 1 },
+      seed: async (seeded: Seeded) => {
+        await addPage(seeded, pageID);
+        await addVersion(pageID, 1, "code-v1")();
+      },
+    },
+    { name: "p-page-get-invalid-missing-page-id", procedure: "pages.get", input: {} },
+    { name: "p-page-get-invalid-empty-page-id", procedure: "pages.get", input: { pageId: "" } },
+    { name: "p-page-get-invalid-version-zero", procedure: "pages.get", input: { pageId: "x", version: 0 } },
+    { name: "p-page-get-invalid-version-fraction", procedure: "pages.get", input: { pageId: "x", version: 1.5 } },
+    { name: "p-page-get-invalid-link-type", procedure: "pages.get", input: { pageId: "x", link: "yes" } },
+    { name: "p-page-get-invalid-null", procedure: "pages.get", input: null },
   ];
 }
 
