@@ -302,6 +302,7 @@ await writeFile(
       "notifications.subscribe": { mode: "go" },
       "notifications.subscribeCalls": { mode: "go" },
       "threads.head": { mode: "go", readOnly: true },
+      "threads.helperGet": { mode: "go", readOnly: true },
       "threads.get": { mode: "go", readOnly: true },
       "threads.messages": { mode: "go", readOnly: true },
       "threads.markRead": { mode: "go" },

@@ -140,6 +140,141 @@ export function lanePSettingsCases(system: System): Case[] {
     ...systemPromptCases(system),
     ...approvalRemoveCases(system),
     ...pageGetCases(system),
+    ...helperGetCases(system),
+  ];
+}
+
+function helperGetCases(system: System): Case[] {
+  // The ids are literal so the case input names its own card; ownership ids stay seeded.
+  const helperSetup = async (
+    seeded: Seeded,
+    messageID: string,
+    options: {
+      spaceIndex?: 0 | 1 | 2;
+      botArchived?: boolean;
+      helperThread?: boolean;
+      helperRun?: boolean;
+      runTrigger?: string;
+    } = {},
+  ) => {
+    const spaceId = seeded.spaces[options.spaceIndex ?? 0];
+    const chatBotId = `${messageID}-chatbot`;
+    const helperBotId = `${messageID}-helperbot`;
+    const chatThreadId = `${seeded.userId}-${messageID}-chatthread`;
+    const helperThreadId = `${seeded.userId}-${messageID}-helperthread`;
+    await system.bot.create({
+      data: { id: chatBotId, spaceId, userId: seeded.userId, name: "Chat bot", color: "blue" },
+    });
+    await system.bot.create({
+      data: {
+        id: helperBotId,
+        spaceId,
+        userId: seeded.userId,
+        name: "Helper bot",
+        color: "green",
+        ...(options.botArchived ? { archivedAt: PAGE_OLD } : {}),
+      },
+    });
+    await system.thread.create({
+      data: { id: chatThreadId, spaceId, userId: seeded.userId, botId: chatBotId },
+    });
+    await system.message.create({
+      data: {
+        id: messageID,
+        threadId: chatThreadId,
+        seq: 0,
+        role: "user",
+        blocks: [{ kind: "text", text: "help me" }],
+        authorUserId: seeded.userId,
+      },
+    });
+    if (options.helperThread === false) return;
+    await system.thread.create({
+      data: { id: helperThreadId, spaceId, userId: seeded.userId, helperBotId },
+    });
+    if (options.helperRun === false) return;
+    const taskId = `${messageID}-task`;
+    await system.task.create({
+      data: {
+        id: taskId,
+        spaceId,
+        botId: helperBotId,
+        threadId: helperThreadId,
+        userId: seeded.userId,
+        prompt: "help me",
+        status: "completed",
+      },
+    });
+    await system.run.create({
+      data: {
+        id: `${messageID}-run`,
+        spaceId,
+        botId: helperBotId,
+        threadId: helperThreadId,
+        taskId,
+        userId: seeded.userId,
+        status: "completed",
+        trigger: options.runTrigger ?? "helper",
+        sourceMessageId: messageID,
+      },
+    });
+  };
+  return [
+    {
+      name: "p-helper-get-from-message",
+      procedure: "threads.helperGet",
+      input: { messageId: "p-helper-get-from-message-msg" },
+      seed: (seeded: Seeded) => helperSetup(seeded, "p-helper-get-from-message-msg"),
+    },
+    {
+      name: "p-helper-get-unknown-keys-stripped",
+      procedure: "threads.helperGet",
+      input: { messageId: "p-helper-get-unknown-msg", extra: 1 },
+      seed: (seeded: Seeded) => helperSetup(seeded, "p-helper-get-unknown-msg"),
+    },
+    {
+      name: "p-helper-get-archived-helper-bot",
+      procedure: "threads.helperGet",
+      input: { messageId: "p-helper-get-archived-msg" },
+      seed: (seeded: Seeded) =>
+        helperSetup(seeded, "p-helper-get-archived-msg", { botArchived: true }),
+    },
+    {
+      name: "p-helper-get-thread-without-helper-bot",
+      procedure: "threads.helperGet",
+      input: { messageId: "p-helper-get-nothread-msg" },
+      seed: (seeded: Seeded) =>
+        helperSetup(seeded, "p-helper-get-nothread-msg", { helperThread: false }),
+    },
+    {
+      name: "p-helper-get-message-without-helper-run",
+      procedure: "threads.helperGet",
+      input: { messageId: "p-helper-get-norun-msg" },
+      seed: (seeded: Seeded) => helperSetup(seeded, "p-helper-get-norun-msg", { helperRun: false }),
+    },
+    {
+      name: "p-helper-get-other-space",
+      procedure: "threads.helperGet",
+      input: { messageId: "p-helper-get-otherspace-msg" },
+      seed: (seeded: Seeded) =>
+        helperSetup(seeded, "p-helper-get-otherspace-msg", { spaceIndex: 1 }),
+    },
+    {
+      name: "p-helper-get-run-with-other-trigger",
+      procedure: "threads.helperGet",
+      input: { messageId: "p-helper-get-trigger-msg" },
+      seed: (seeded: Seeded) =>
+        helperSetup(seeded, "p-helper-get-trigger-msg", { runTrigger: "user" }),
+    },
+    {
+      name: "p-helper-get-missing",
+      procedure: "threads.helperGet",
+      input: { messageId: "p-helper-get-missing-msg" },
+    },
+    { name: "p-helper-get-invalid-missing", procedure: "threads.helperGet", input: {} },
+    { name: "p-helper-get-invalid-empty", procedure: "threads.helperGet", input: { messageId: "" } },
+    { name: "p-helper-get-invalid-type", procedure: "threads.helperGet", input: { messageId: 5 } },
+    { name: "p-helper-get-invalid-null", procedure: "threads.helperGet", input: null },
   ];
 }
 
