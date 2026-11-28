@@ -154,7 +154,7 @@ func TestRun(ctx context.Context, database *db.DB, deployment shared.Deployment,
 	}
 	// Fire-time expansion happens before the transaction, as in the handler: the
 	// catalog read is its own tenant read.
-	skills, failure := agentskills.ListWithContent(ctx, database, actor)
+	skills, failure := agentskills.ListWithContent(ctx, agentskills.DatabaseSpaceSkills(database), actor)
 	if failure != nil {
 		return nil, failure
 	}
