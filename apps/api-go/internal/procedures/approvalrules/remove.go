@@ -66,12 +66,12 @@ func Remove(ctx context.Context, database *db.DB, actor db.Actor, raw orpc.Input
 		if target == "account" {
 			// deleteMany: a rule outside the caller's account copy is simply not there.
 			_, err = tx.Exec(ctx, `DELETE FROM user_action_approval_rules WHERE id = $1 AND "userId" = $2`,
-				db.Data(input.id, actor.UserID)...)
+				input.id, actor.UserID)
 			return err
 		}
 		_, err = tx.Exec(ctx, `DELETE FROM action_approval_rules
 			WHERE id = $1 AND "spaceId" = $2 AND "createdByUserId" = $3`,
-			db.Data(input.id, actor.SpaceID, actor.UserID)...)
+			input.id, actor.SpaceID, actor.UserID)
 		return err
 	})
 	if err != nil {

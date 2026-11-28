@@ -154,7 +154,8 @@ func SetRoamer(ctx context.Context, database *db.DB, actor db.Actor, raw orpc.In
 				("userId", enabled, "intervalMinutes", "createdAt", "updatedAt")
 			VALUES ($1, $2, $3, $4, $4)
 			ON CONFLICT ("userId") DO UPDATE SET enabled = $2, "intervalMinutes" = $3, "updatedAt" = $4
-			RETURNING `+roamerColumns, actor.UserID, input.enabled, input.intervalMinutes, now))
+			RETURNING `+roamerColumns,
+			db.Data(actor.UserID, input.enabled, input.intervalMinutes, now)...))
 		if err != nil {
 			return err
 		}

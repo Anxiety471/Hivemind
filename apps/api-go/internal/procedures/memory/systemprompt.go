@@ -111,16 +111,17 @@ func parseSetSystemPrompt(raw orpc.Input) (string, *orpc.Error) {
 // SetSystemPrompt implements memory.setSystemPrompt: the trimmed addition is stored, blank as
 // SQL NULL, and the same view memory.systemPrompt answers is returned for the new value.
 func SetSystemPrompt(ctx context.Context, database *db.DB, deployment shared.Deployment, actor db.Actor, raw orpc.Input) (any, *orpc.Error) {
-	append, failure := parseSetSystemPrompt(raw)
+	addition, failure := parseSetSystemPrompt(raw)
 	if failure != nil {
 		return nil, failure
 	}
-	trimmed := validate.JSTrim(append)
+	trimmed := validate.JSTrim(addition)
 	var stored string
 	var labs []string
 	err := database.Tenant(ctx, actor, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, `UPDATE spaces SET "systemPromptAppend" = NULLIF($2, '') WHERE id = $1
-			RETURNING coalesce("systemPromptAppend", '')`, actor.SpaceID, trimmed).Scan(&stored)
+			RETURNING coalesce("systemPromptAppend", '')`,
+			append([]any{actor.SpaceID}, db.Data(trimmed)...)...).Scan(&stored)
 		if err == pgx.ErrNoRows {
 			// Prisma's update on a missing row is P2025, a fault, not an isolation answer.
 			return errSpaceGone

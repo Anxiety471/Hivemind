@@ -294,11 +294,13 @@ func Breakdown(ctx context.Context, database *db.DB, actor db.Actor, raw orpc.In
 		}
 
 		var totalsRow aggregateRow
+		// writeaudit:dynamic read: WHERE/column fragments are fixed; args are filters
 		if err := tx.QueryRow(ctx, `SELECT `+totalsSelect+` FROM usage_records u WHERE `+filtered,
 			filteredArgs...).Scan(totalsRow.targets()...); err != nil {
 			return err
 		}
 
+		// writeaudit:dynamic read: WHERE/column fragments are fixed; args are filters
 		modelRows, err := tx.Query(ctx, `SELECT u.provider, u.model, `+totalsSelect+`
 			FROM usage_records u WHERE `+filtered+`
 			GROUP BY u.provider, u.model
@@ -322,6 +324,7 @@ func Breakdown(ctx context.Context, database *db.DB, actor db.Actor, raw orpc.In
 			return err
 		}
 
+		// writeaudit:dynamic read: WHERE/column fragments are fixed; args are filters
 		timeRows, err := tx.Query(ctx, `SELECT to_char(u."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE $`+
 			strconv.Itoa(len(filteredArgs)+1)+`, 'YYYY-MM-DD') AS bucket,
 			COUNT(*)::bigint AS "modelCalls",
@@ -363,6 +366,7 @@ func Breakdown(ctx context.Context, database *db.DB, actor db.Actor, raw orpc.In
 			return err
 		}
 
+		// writeaudit:dynamic read: WHERE/column fragments are fixed; args are filters
 		botRows, err := tx.Query(ctx, `SELECT u."botId" AS "botId", COALESCE(b.name, bd.name) AS name,
 			(b.id IS NULL) AS deleted, `+totalsSelect+`
 			FROM usage_records u
@@ -396,6 +400,7 @@ func Breakdown(ctx context.Context, database *db.DB, actor db.Actor, raw orpc.In
 			return err
 		}
 
+		// writeaudit:dynamic read: WHERE/column fragments are fixed; args are filters
 		optionRows, err := tx.Query(ctx, `SELECT u.provider, u.model FROM usage_records u WHERE `+where+`
 			GROUP BY u.provider, u.model
 			ORDER BY COALESCE(SUM(u."totalTokens"), 0) DESC, COUNT(*) DESC`, args...)
