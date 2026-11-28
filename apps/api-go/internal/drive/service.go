@@ -14,8 +14,9 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"net/url"
 	"path"
+	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -24,7 +25,10 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/effects"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/filepolicy"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/filestore"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstime"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -63,6 +67,16 @@ var (
 		"application/rtf", "application/vnd.oasis.opendocument.text",
 		"application/vnd.oasis.opendocument.spreadsheet",
 		"text/plain", "text/markdown", "text/csv", "text/tab-separated-values",
+	}
+	// hiddenDriveMIMETypes is HIDDEN_ARTIFACT_MIME_TYPES (packages/db/src/artifacts/
+	// artifact-versions.ts:10): the MCP app card and the four kept-screenshot types,
+	// matched exactly. The set, not a suffix rule, is what TypeScript compares.
+	hiddenDriveMIMETypes = []string{
+		"text/html;profile=mcp-app",
+		"image/jpeg;profile=step-screenshot",
+		"image/png;profile=step-screenshot",
+		"image/webp;profile=step-screenshot",
+		"image/gif;profile=step-screenshot",
 	}
 )
 
@@ -291,14 +305,42 @@ func formatOptTime(t *time.Time) *string {
 }
 
 func contentURLFor(id string) string {
-	return "/api/v1/files/" + url.PathEscape(id) + "/content"
+	return "/api/v1/files/" + encodeURIComponent(id) + "/content"
 }
 
+// encodeURIComponent is JavaScript's encodeURIComponent: every UTF-8 byte outside
+// A-Z a-z 0-9 - _ . ! ~ * ' ( ) is percent-encoded with an uppercase hex pair.
+// net/url.PathEscape is not the same set (it leaves $&+,;=:@ and escapes !*'()).
+func encodeURIComponent(value string) string {
+	const hex = "0123456789ABCDEF"
+	var out strings.Builder
+	out.Grow(len(value))
+	for index := range len(value) {
+		character := value[index]
+		switch {
+		case character >= 'A' && character <= 'Z',
+			character >= 'a' && character <= 'z',
+			character >= '0' && character <= '9',
+			character == '-', character == '_', character == '.',
+			character == '!', character == '~', character == '*',
+			character == '\'', character == '(', character == ')':
+			out.WriteByte(character)
+		default:
+			out.WriteByte('%')
+			out.WriteByte(hex[character>>4])
+			out.WriteByte(hex[character&0x0f])
+		}
+	}
+	return out.String()
+}
+
+// trimOpt is trimOptional (apps/api/src/content/files/common.ts:243): String.prototype.trim,
+// which trims U+FEFF and a handful of code points Go's unicode.IsSpace does not.
 func trimOpt(v *string) *string {
 	if v == nil {
 		return nil
 	}
-	trimmed := strings.TrimSpace(*v)
+	trimmed := validate.JSTrim(*v)
 	if trimmed == "" {
 		return nil
 	}
@@ -824,30 +866,76 @@ func (s *Service) OpenContent(ctx context.Context, actor db.Actor, fileID string
 	return meta, rc, totalPlain, nil
 }
 
+// listCursor is the position of a page, encoded as decodeListCursor in
+// apps/api/src/content/files/common.ts:561: {"k": key, "n"?: size, "i": id}.
 type listCursor struct {
-	SortVal string `json:"k"`
-	SizeVal int64  `json:"n,omitempty"`
-	ID      string `json:"i"`
+	SortVal string   `json:"k"`
+	SizeVal *float64 `json:"n,omitempty"`
+	ID      string   `json:"i"`
 }
 
 func encodeCursor(c listCursor) string {
-	b, _ := json.Marshal(c)
-	return base64.RawURLEncoding.EncodeToString(b)
+	// JSON.stringify escapes only quotes and backslashes; Go's encoder would also
+	// escape &, < and >, changing the cursor bytes for those ids.
+	var buf bytes.Buffer
+	encoder := json.NewEncoder(&buf)
+	encoder.SetEscapeHTML(false)
+	_ = encoder.Encode(c)
+	return base64.RawURLEncoding.EncodeToString(bytes.TrimSuffix(buf.Bytes(), []byte("\n")))
 }
 
+var cursorPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+
+var errInvalidCursor = errors.New("invalid cursor")
+
+// decodeCursor is decodeListCursor: a base64url JSON object with a non-empty
+// string id. The key is read only when it is a string, and the size only when
+// it is a number, exactly as `typeof` checks them; the sort that uses the
+// cursor validates its key.
 func decodeCursor(raw string) (listCursor, error) {
 	var c listCursor
 	if raw == "" {
 		return c, nil
 	}
-	b, err := base64.RawURLEncoding.DecodeString(raw)
-	if err != nil {
-		return c, err
+	if !cursorPattern.MatchString(raw) {
+		return c, errInvalidCursor
 	}
-	if err := json.Unmarshal(b, &c); err != nil || c.ID == "" {
-		return c, errors.New("invalid cursor")
+	body, err := base64.RawURLEncoding.DecodeString(raw)
+	if err != nil {
+		return c, errInvalidCursor
+	}
+	var record map[string]json.RawMessage
+	if err := json.Unmarshal(body, &record); err != nil || record == nil {
+		return c, errInvalidCursor
+	}
+	id, ok := jsStringField(record["i"])
+	if !ok || id == "" {
+		return c, errInvalidCursor
+	}
+	c.ID = id
+	if key, ok := jsStringField(record["k"]); ok {
+		c.SortVal = key
+	}
+	if number, present := record["n"]; present {
+		var size float64
+		if string(number) != "null" && json.Unmarshal(number, &size) == nil {
+			c.SizeVal = &size
+		}
 	}
 	return c, nil
+}
+
+// jsStringField is `typeof value === "string" ? value : ""` for a decoded JSON
+// value: null, a number, an array or an object is not a string.
+func jsStringField(raw json.RawMessage) (string, bool) {
+	if raw == nil || string(raw) == "null" {
+		return "", false
+	}
+	var text string
+	if err := json.Unmarshal(raw, &text); err != nil {
+		return "", false
+	}
+	return text, true
 }
 
 type rowScanner interface {
@@ -919,8 +1007,8 @@ func (s *Service) List(ctx context.Context, actor db.Actor, input ListInput) (Li
 	}
 	folderID := trimOpt(input.FolderID)
 	// writeaudit:dynamic input.Query is a request field, not a pgx method value
-	queryStr := strings.TrimSpace(input.Query)
-	category := strings.TrimSpace(input.Category)
+	queryStr := validate.JSTrim(input.Query)
+	category := input.Category
 	if category == "" {
 		category = "all"
 	}
@@ -943,7 +1031,7 @@ func (s *Service) List(ctx context.Context, actor db.Actor, input ListInput) (Li
 
 		// Load folders matching current view unless flat allFolders view is active
 		// or user explicitly filtered to bot-only or a specific file category.
-		if !input.AllFolders && category == "all" && input.BotID == nil && !input.MadeByBots && input.Cursor == "" {
+		if !input.AllFolders && category == "all" && trimOpt(input.BotID) == nil && !input.MadeByBots && input.Cursor == "" {
 			folders, err := s.listFoldersTx(ctx, tx, actor.SpaceID, folderID, queryStr, input.Trashed)
 			if err != nil {
 				return err
@@ -970,44 +1058,43 @@ func (s *Service) List(ctx context.Context, actor db.Actor, input ListInput) (Li
 	return result, nil
 }
 
+// loadBreadcrumbsTx is loadBreadcrumbs (apps/api/src/content/files/common.ts:613):
+// a per-level walk from the folder to the root, refusing a missing or trashed
+// ancestor and a cycle. TypeScript stops after 30 folders; the same cap applies.
 func (s *Service) loadBreadcrumbsTx(ctx context.Context, tx pgx.Tx, spaceID, folderID string) ([]FolderBreadcrumb, *orpc.Error) {
-	rows, err := tx.Query(ctx, `
-		WITH RECURSIVE anc AS (
-			SELECT id, "parentId", name, "trashedAt", 0 AS depth
-			FROM "file_folders"
-			WHERE id = $1 AND "spaceId" = $2
-			UNION ALL
-			SELECT f.id, f."parentId", f.name, f."trashedAt", anc.depth + 1
-			FROM "file_folders" f
-			JOIN anc ON f.id = anc."parentId"
-			WHERE f."spaceId" = $2 AND anc.depth < 30
-		)
-		SELECT id, name, "trashedAt" FROM anc ORDER BY depth DESC
-	`, folderID, spaceID)
-	if err != nil {
-		return nil, orpc.Internal()
-	}
-	defer rows.Close()
-
-	var out []FolderBreadcrumb
-	for rows.Next() {
-		var b FolderBreadcrumb
-		var trashed *time.Time
-		if err := rows.Scan(&b.ID, &b.Name, &trashed); err != nil {
-			return nil, orpc.Internal()
-		}
-		if trashed != nil {
+	crumbs := []FolderBreadcrumb{}
+	seen := map[string]bool{}
+	current := &folderID
+	for depth := 0; current != nil && depth < 30; depth++ {
+		id := *current
+		if seen[id] {
 			return nil, orpc.NotFound("Folder not found")
 		}
-		out = append(out, b)
+		seen[id] = true
+		var name string
+		var parentID *string
+		var trashedAt *time.Time
+		err := tx.QueryRow(ctx, `SELECT id, "parentId", name, "trashedAt" FROM "file_folders" WHERE id = $1 AND "spaceId" = $2`,
+			id, spaceID).Scan(&id, &parentID, &name, &trashedAt)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, orpc.NotFound("Folder not found")
+		}
+		if err != nil {
+			return nil, orpc.Internal()
+		}
+		if trashedAt != nil {
+			return nil, orpc.NotFound("Folder not found")
+		}
+		crumbs = append(crumbs, FolderBreadcrumb{ID: id, Name: name})
+		current = parentID
 	}
-	if err := rows.Err(); err != nil {
-		return nil, orpc.Internal()
-	}
-	if len(out) == 0 {
+	if len(crumbs) == 0 {
 		return nil, orpc.NotFound("Folder not found")
 	}
-	return out, nil
+	for left, right := 0, len(crumbs)-1; left < right; left, right = left+1, right-1 {
+		crumbs[left], crumbs[right] = crumbs[right], crumbs[left]
+	}
+	return crumbs, nil
 }
 
 func (s *Service) listFoldersTx(ctx context.Context, tx pgx.Tx, spaceID string, folderID *string, query string, trashed bool) ([]FileFolder, error) {
@@ -1027,15 +1114,16 @@ func (s *Service) listFoldersTx(ctx context.Context, tx pgx.Tx, spaceID string, 
 		}
 	}
 	if query != "" {
-		args = append(args, "%"+escapeLike(query)+"%")
-		conds = append(conds, fmt.Sprintf(`name ILIKE $%d ESCAPE '\'`, len(args)))
+		// Prisma's `contains` is `ILIKE '%' || $1 || '%'` with no escape clause: a
+		// percent or underscore in the query stays a wildcard (listing.ts:176).
+		args = append(args, "%"+query+"%")
+		conds = append(conds, fmt.Sprintf(`name ILIKE $%d`, len(args)))
 	}
 
 	sqlQuery := fmt.Sprintf(`
 		SELECT id, "parentId", "botId", name, "trashedAt", "createdAt", "updatedAt"
 		FROM "file_folders"
 		WHERE %s
-		ORDER BY LOWER(name) ASC, id ASC
 	`, strings.Join(conds, " AND "))
 
 	// writeaudit:dynamic read: the WHERE clause is built from fixed fragments; args are filters
@@ -1058,7 +1146,22 @@ func (s *Service) listFoldersTx(ctx context.Context, tx pgx.Tx, spaceID string, 
 		f.UpdatedAt = formatTime(updatedAt)
 		out = append(out, f)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// TypeScript sorts the page itself with compareLowerName: JS lowercase, then
+	// the id compared as UTF-16 code units (common.ts:604).
+	sort.SliceStable(out, func(i, j int) bool { return compareLowerName(out[i], out[j]) < 0 })
+	return out, nil
+}
+
+// compareLowerName is compareLowerName (apps/api/src/content/files/common.ts:604).
+func compareLowerName(a, b FileFolder) int {
+	left, right := jstext.Lower(a.Name), jstext.Lower(b.Name)
+	if left == right {
+		return jstext.Compare(a.ID, b.ID)
+	}
+	return jstext.Compare(left, right)
 }
 
 func escapeLike(s string) string {
@@ -1085,7 +1188,8 @@ func (s *Service) listFilesTx(
 	} else {
 		cteConds = append(cteConds, `a."trashedAt" IS NULL`)
 	}
-	cteConds = append(cteConds, `a."mimeType" <> 'text/html;profile=mcp-app' AND a."mimeType" NOT LIKE '%%;profile=step-screenshot'`)
+	cteConds = append(cteConds, `a."mimeType" <> ALL($2)`)
+	args = append(args, hiddenDriveMIMETypes)
 
 	var outerConds []string
 	if !input.Trashed && !input.AllFolders {
@@ -1096,8 +1200,8 @@ func (s *Service) listFilesTx(
 			outerConds = append(outerConds, fmt.Sprintf(`l."folderId" = $%d`, len(args)))
 		}
 	}
-	if input.BotID != nil && strings.TrimSpace(*input.BotID) != "" {
-		args = append(args, strings.TrimSpace(*input.BotID))
+	if botID := trimOpt(input.BotID); botID != nil {
+		args = append(args, *botID)
 		outerConds = append(outerConds, fmt.Sprintf(`l."botId" = $%d`, len(args)))
 	} else if input.MadeByBots {
 		outerConds = append(outerConds, `l."botId" IS NOT NULL`)
@@ -1156,8 +1260,8 @@ func (s *Service) listFilesTx(
 	default: // updatedAt
 		orderBy = fmt.Sprintf(`l."updatedAt" %s, l.id %s`, orderDir, orderDir)
 		if cursor.ID != "" {
-			t, err := time.Parse(time.RFC3339Nano, cursor.SortVal)
-			if err != nil {
+			t, ok := jstime.ParseDate(cursor.SortVal)
+			if !ok {
 				return nil, nil, orpc.BadRequest("Invalid cursor timestamp")
 			}
 			args = append(args, t, cursor.ID)
@@ -1231,6 +1335,11 @@ func (s *Service) listFilesTx(
 		}
 		f.Size = int64(sizeInt)
 		f.VersionCount = versionCount
+		// toDriveFile reports Math.max(versionCount, row.version): deleting old
+		// versions lowers the count below the newest version number.
+		if f.Version > f.VersionCount {
+			f.VersionCount = f.Version
+		}
 		f.TrashedAt = formatOptTime(trashedAt)
 		f.CreatedAt = formatTime(createdAt)
 		f.UpdatedAt = formatTime(updatedAt)
@@ -1248,11 +1357,12 @@ func (s *Service) listFilesTx(
 		var c listCursor
 		switch sortBy {
 		case "name":
-			c = listCursor{SortVal: strings.ToLower(last.file.Name), ID: last.file.ID}
+			c = listCursor{SortVal: jstext.Lower(last.file.Name), ID: last.file.ID}
 		case "size":
-			c = listCursor{SizeVal: last.file.Size, ID: last.file.ID}
+			size := float64(last.file.Size)
+			c = listCursor{SizeVal: &size, ID: last.file.ID}
 		default:
-			c = listCursor{SortVal: last.updatedTS.UTC().Format(time.RFC3339Nano), ID: last.file.ID}
+			c = listCursor{SortVal: formatTime(last.updatedTS), ID: last.file.ID}
 		}
 		encoded := encodeCursor(c)
 		nextCursor = &encoded
@@ -1314,7 +1424,6 @@ func (s *Service) FolderTree(ctx context.Context, actor db.Actor) ([]DriveFolder
 			SELECT id, "parentId", "botId", name
 			FROM "file_folders"
 			WHERE "spaceId" = $1 AND "trashedAt" IS NULL
-			ORDER BY LOWER(name) ASC, id ASC
 		`, actor.SpaceID)
 		if err != nil {
 			return err
@@ -1327,7 +1436,18 @@ func (s *Service) FolderTree(ctx context.Context, actor db.Actor) ([]DriveFolder
 			}
 			out = append(out, entry)
 		}
-		return rows.Err()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		// getDriveFolderTree sorts with compareLowerName (listing.ts:246).
+		sort.SliceStable(out, func(i, j int) bool {
+			left, right := jstext.Lower(out[i].Name), jstext.Lower(out[j].Name)
+			if left == right {
+				return jstext.Compare(out[i].ID, out[j].ID) < 0
+			}
+			return jstext.Compare(left, right) < 0
+		})
+		return nil
 	})
 	if err != nil {
 		s.logger.Error("files.folderTree failed", "error", err)
@@ -1356,8 +1476,9 @@ func (s *Service) Changes(ctx context.Context, actor db.Actor, cursorRaw string,
 		if err != nil {
 			return ChangesResult{}, orpc.BadRequest("Invalid cursor")
 		}
-		cursorTS, err = time.Parse(time.RFC3339Nano, cursor.SortVal)
-		if err != nil {
+		var ok bool
+		cursorTS, ok = jstime.ParseDate(cursor.SortVal)
+		if !ok {
 			return ChangesResult{}, orpc.BadRequest("Invalid cursor timestamp")
 		}
 		hasCursor = true
@@ -1382,14 +1503,14 @@ func (s *Service) Changes(ctx context.Context, actor db.Actor, cursorRaw string,
 				FROM "file_folders"
 				WHERE "spaceId" = $1
 				UNION ALL
-				SELECT DISTINCT ON (COALESCE(a."rootArtifactId", a.id))
-					   'file'::text AS kind, a.id, a."folderId" AS "parentId", a.name, a."trashedAt", a."updatedAt",
-					   a.hash, a.size, a."mimeType", a.version
-				FROM "artifacts" a
-				WHERE a."spaceId" = $1
-				  AND a."mimeType" <> 'text/html;profile=mcp-app'
-				  AND a."mimeType" NOT LIKE '%%;profile=step-screenshot'
-				ORDER BY COALESCE(a."rootArtifactId", a.id), a.version DESC, a."createdAt" DESC
+				(
+					SELECT DISTINCT ON (COALESCE(a."rootArtifactId", a.id))
+						   'file'::text AS kind, a.id, a."folderId" AS "parentId", a.name, a."trashedAt", a."updatedAt",
+						   a.hash, a.size, a."mimeType", a.version
+					FROM "artifacts" a
+					WHERE a."spaceId" = $1
+					ORDER BY COALESCE(a."rootArtifactId", a.id), a.version DESC, a."createdAt" DESC
+				)
 			)
 			SELECT kind, id, "parentId", name, "trashedAt", "updatedAt", hash, size, "mimeType", version
 			FROM combined u
@@ -1435,7 +1556,7 @@ func (s *Service) Changes(ctx context.Context, actor db.Actor, cursorRaw string,
 		}
 		if len(list) > 0 {
 			last := list[len(list)-1]
-			encoded := encodeCursor(listCursor{SortVal: last.ts.UTC().Format(time.RFC3339Nano), ID: last.item.ID})
+			encoded := encodeCursor(listCursor{SortVal: formatTime(last.ts), ID: last.item.ID})
 			res.NextCursor = &encoded
 		}
 		res.Items = make([]DriveChangeItem, len(list))
@@ -2338,8 +2459,14 @@ func (s *Service) CreateBase64Artifact(ctx context.Context, actor db.Actor, inpu
 	}, nil
 }
 
+// artifactNotFound is the IsolationError artifacts.get answers for a missing or
+// foreign resource: NOT_FOUND "Resource not found" (rpc-errors.ts:108).
+var artifactNotFound = orpc.NotFound("Resource not found")
+
 // GetBase64Artifact returns base64-encoded content for legacy artifacts.get / artifacts.getById callers.
-func (s *Service) GetBase64Artifact(ctx context.Context, actor db.Actor, artifactID string, _, _ *string) (LegacyArtifactContent, *orpc.Error) {
+// With a botId or groupId the target must resolve in the caller's Space first, as
+// routes/content.ts:102-124 does before the artifact row is read.
+func (s *Service) GetBase64Artifact(ctx context.Context, actor db.Actor, artifactID string, botID, groupID *string) (LegacyArtifactContent, *orpc.Error) {
 	if s.db == nil || s.store == nil {
 		return LegacyArtifactContent{}, orpc.Unavailable()
 	}
@@ -2347,7 +2474,10 @@ func (s *Service) GetBase64Artifact(ctx context.Context, actor db.Actor, artifac
 	var storageKey string
 	var createdAt time.Time
 	err := s.db.Tenant(ctx, actor, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `
+		if err := requireArtifactTarget(ctx, tx, actor, botID, groupID); err != nil {
+			return err
+		}
+		err := tx.QueryRow(ctx, `
 			SELECT id, "botId", "groupId", "runId", name, description, "mimeType", size, version, "createdAt", "storageKey"
 			FROM "artifacts"
 			WHERE id = $1
@@ -2355,27 +2485,71 @@ func (s *Service) GetBase64Artifact(ctx context.Context, actor db.Actor, artifac
 			  AND "trashedAt" IS NULL
 			  AND "mimeType" NOT LIKE '%;profile=step-screenshot'
 		`, artifactID, actor.SpaceID).Scan(&item.ID, &item.BotID, &item.GroupID, &item.RunID, &item.Name, &item.Description, &item.MimeType, &item.Size, &item.Version, &createdAt, &storageKey)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return artifactNotFound
+		}
+		return err
 	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return LegacyArtifactContent{}, orpc.NotFound("Artifact not found")
+	var failure *orpc.Error
+	if errors.As(err, &failure) {
+		return LegacyArtifactContent{}, failure
 	}
 	if err != nil {
-		s.logger.Error("artifacts.get failed", "error", err)
+		s.logger.Error("artifacts.get failed", "error", err, "artifactId", artifactID)
 		return LegacyArtifactContent{}, orpc.Internal()
 	}
 	item.CreatedAt = formatTime(createdAt)
 
 	raw, err := filestore.ReadAll(ctx, s.store, actor.SpaceID, storageKey)
 	if err != nil {
-		if errors.Is(err, filestore.ErrNotFound) {
-			return LegacyArtifactContent{}, orpc.NotFound("Artifact contents not found")
-		}
-		s.logger.Error("artifacts.get read failed", "error", err)
+		// readArtifact does not translate a store failure: a missing blob (or one
+		// that will not decrypt) is an opaque 500, not a 404 (artifacts.ts:316).
+		s.logger.Error("artifacts.get read failed", "error", err, "artifactId", artifactID)
 		return LegacyArtifactContent{}, orpc.Internal()
 	}
-	item.Size = int64(len(raw))
 	return LegacyArtifactContent{
 		LegacyArtifact: item,
 		ContentBase64:  base64.StdEncoding.EncodeToString(raw),
 	}, nil
+}
+
+// requireArtifactTarget is the getBot / getGroupTarget gate routes/content.ts applies
+// before reading an artifact: the bot or group must exist in the Space, unarchived,
+// and a group needs its two active members (groups.ts:392-402).
+func requireArtifactTarget(ctx context.Context, tx pgx.Tx, actor db.Actor, botID, groupID *string) error {
+	if botID == nil && groupID == nil {
+		// artifacts.getById passes no target: it scopes by row and Space only (content.ts:124).
+		return nil
+	}
+	switch {
+	case groupID != nil:
+		var found string
+		err := tx.QueryRow(ctx, `SELECT id FROM chat_groups WHERE id = $1 AND "spaceId" = $2 AND "archivedAt" IS NULL`,
+			*groupID, actor.SpaceID).Scan(&found)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return artifactNotFound
+		}
+		if err != nil {
+			return err
+		}
+		var members int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM chat_group_members m JOIN bots b ON b.id = m."botId"
+			WHERE m."groupId" = $1 AND b."archivedAt" IS NULL`, *groupID).Scan(&members); err != nil {
+			return err
+		}
+		if members < 2 {
+			return artifactNotFound
+		}
+		return nil
+	case botID != nil:
+		var found string
+		err := tx.QueryRow(ctx, `SELECT id FROM bots WHERE id = $1 AND "spaceId" = $2 AND "archivedAt" IS NULL`,
+			*botID, actor.SpaceID).Scan(&found)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return artifactNotFound
+		}
+		return err
+	default:
+		return artifactNotFound
+	}
 }

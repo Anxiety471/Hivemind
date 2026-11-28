@@ -20,7 +20,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { spendingPeriodStart } from "../../../packages/core/src/billing/spending.js";
-import { asSystem, contentEncryptionOf } from "../../../packages/db/src/index.js";
+import { asSystem, contentEncryptionOf, sealArtifact } from "../../../packages/db/src/index.js";
 import { createApp } from "../../api/src/app.js";
 import { jobCases } from "./contract-job.mts";
 import { replyPreviewCases } from "./contract-reply.mts";
@@ -41,6 +41,7 @@ import { oStreamErrorCases } from "./contract-o-wired.mts";
 import { laneLReviewCases } from "./contract-l-review.mts";
 import { membershipCases, membershipReset, membershipState } from "./contract-membership.mts";
 import { modelsCases } from "./contract-models.mts";
+import { laneNDriveCases } from "./contract-n-drive.mts";
 import {
   clearVerified,
   digestMismatchHint,
@@ -248,6 +249,27 @@ const handles = await createApp({
 } as never);
 const system = asSystem(handles.prisma);
 
+/**
+ * Seals bytes the way the artifact store writes them (RKZA v1), so a Lane N case can
+ * seed an encrypted blob. The gateway opens it with the same Space keys and master
+ * key from the database and ENCRYPTION_KEY, which is what production does.
+ */
+const contentKeyRing = contentEncryptionOf(handles.prisma)?.ring;
+async function sealArtifactBlob(
+  spaceId: string,
+  fileId: string,
+  bytes: Uint8Array,
+): Promise<Buffer> {
+  if (!contentKeyRing) throw new Error("content encryption is not configured");
+  const key = await contentKeyRing.current(spaceId);
+  const source = (async function* () {
+    yield Buffer.from(bytes);
+  })();
+  const parts: Buffer[] = [];
+  for await (const part of sealArtifact(key, fileId, source)) parts.push(Buffer.from(part));
+  return Buffer.concat(parts);
+}
+
 const upstreamServer = createServer(async (incoming, outgoing) => {
   upstreamHits += 1;
   const chunks: Buffer[] = [];
@@ -442,6 +464,12 @@ await writeFile(
       "notifications.registerPush": { mode: "go" },
       "notifications.registerCallPush": { mode: "go" },
       "notifications.unregisterPush": { mode: "go" },
+      "files.list": { mode: "go", readOnly: true },
+      "files.get": { mode: "go", readOnly: true },
+      "files.folderTree": { mode: "go", readOnly: true },
+      "files.changes": { mode: "go", readOnly: true },
+      "artifacts.get": { mode: "go", readOnly: true },
+      "artifacts.getById": { mode: "go", readOnly: true },
     },
   }),
 );
@@ -489,6 +517,9 @@ process.on("unhandledRejection", (error) => {
 const gatewayEnv = {
   ...process.env,
   DATABASE_URL,
+  // Artifact blobs: both sides read and write <dataDir>/artifacts/<spaceId>/<id>,
+  // as the deployed API and gateway share one data directory.
+  DATA_DIR: dataDir,
   BETTER_AUTH_SECRET: SECRET,
   BETTER_AUTH_URL: WEB_ORIGIN,
   WEB_ORIGIN,
@@ -815,6 +846,7 @@ const cases: Case[] = [
   ...lanePSettingsCases(system),
   ...laneMReviewCases(system),
   ...laneLReviewCases(system),
+  ...laneNDriveCases(system, dataDir, sealArtifactBlob),
   ...oStreamErrorCases(),
 ];
 

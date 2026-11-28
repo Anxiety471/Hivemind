@@ -11,6 +11,7 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/drive"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/local"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
 )
 
 type nullableString struct {
@@ -32,14 +33,6 @@ func (n *nullableString) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func decodeID(raw string, label string) (string, *orpc.Error) {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" || len(trimmed) > 128 {
-		return "", orpc.InvalidInput(map[string]any{"message": "Invalid " + label})
-	}
-	return trimmed, nil
-}
-
 // Procedures builds the local.Procedure entries for Space Drive and legacy artifacts mutations.
 func Procedures(svc *drive.Service) []local.Procedure {
 	ok := map[string]any{"ok": true}
@@ -51,13 +44,30 @@ func Procedures(svc *drive.Service) []local.Procedure {
 				if svc == nil {
 					return nil, orpc.Unavailable()
 				}
-				var req drive.ListInput
-				if input.HasInput() {
-					if failure := input.DecodeInto(&req); failure != nil {
-						return nil, failure
-					}
+				req, failure := parseList(input)
+				if failure != nil {
+					return nil, failure
 				}
-				return svc.List(ctx, actor, req)
+				result, failure := svc.List(ctx, actor, drive.ListInput{
+					FolderID:   req.FolderID,
+					AllFolders: req.AllFolders,
+					BotID:      req.BotID,
+					MadeByBots: req.MadeByBots,
+					Category:   req.Category,
+					Query:      req.Query,
+					Trashed:    req.Trashed,
+					SortBy:     req.SortBy,
+					SortDir:    req.SortDir,
+					Cursor:     req.Cursor,
+					Limit:      req.Limit,
+				})
+				if failure != nil {
+					return nil, failure
+				}
+				if !validListResult(result) {
+					return nil, shared.OutputInvalid()
+				}
+				return result, nil
 			},
 		},
 		{
@@ -67,17 +77,18 @@ func Procedures(svc *drive.Service) []local.Procedure {
 				if svc == nil {
 					return nil, orpc.Unavailable()
 				}
-				var req struct {
-					FileID string `json:"fileId"`
-				}
-				if failure := input.DecodeInto(&req); failure != nil {
-					return nil, failure
-				}
-				id, failure := decodeID(req.FileID, "fileId")
+				id, failure := parseFileID(input)
 				if failure != nil {
 					return nil, failure
 				}
-				return svc.GetFile(ctx, actor, id)
+				file, failure := svc.GetFile(ctx, actor, id)
+				if failure != nil {
+					return nil, failure
+				}
+				if !validDriveFile(file) {
+					return nil, shared.OutputInvalid()
+				}
+				return file, nil
 			},
 		},
 		{
@@ -91,6 +102,9 @@ func Procedures(svc *drive.Service) []local.Procedure {
 				if failure != nil {
 					return nil, failure
 				}
+				if !validFolderTree(folders) {
+					return nil, shared.OutputInvalid()
+				}
 				return map[string]any{"folders": folders}, nil
 			},
 		},
@@ -101,16 +115,18 @@ func Procedures(svc *drive.Service) []local.Procedure {
 				if svc == nil {
 					return nil, orpc.Unavailable()
 				}
-				var req struct {
-					Cursor string `json:"cursor"`
-					Limit  int    `json:"limit"`
+				req, failure := parseChanges(input)
+				if failure != nil {
+					return nil, failure
 				}
-				if input.HasInput() {
-					if failure := input.DecodeInto(&req); failure != nil {
-						return nil, failure
-					}
+				result, failure := svc.Changes(ctx, actor, req.Cursor, req.Limit)
+				if failure != nil {
+					return nil, failure
 				}
-				return svc.Changes(ctx, actor, req.Cursor, req.Limit)
+				if !validChangesResult(result) {
+					return nil, shared.OutputInvalid()
+				}
+				return result, nil
 			},
 		},
 		{
@@ -400,19 +416,18 @@ func Procedures(svc *drive.Service) []local.Procedure {
 				if svc == nil {
 					return nil, orpc.Unavailable()
 				}
-				var req struct {
-					BotID      *string `json:"botId"`
-					GroupID    *string `json:"groupId"`
-					ArtifactID string  `json:"artifactId"`
-				}
-				if failure := input.DecodeInto(&req); failure != nil {
-					return nil, failure
-				}
-				id, failure := decodeID(req.ArtifactID, "artifactId")
+				req, failure := parseArtifactGet(input)
 				if failure != nil {
 					return nil, failure
 				}
-				return svc.GetBase64Artifact(ctx, actor, id, req.BotID, req.GroupID)
+				item, failure := svc.GetBase64Artifact(ctx, actor, req.ArtifactID, req.BotID, req.GroupID)
+				if failure != nil {
+					return nil, failure
+				}
+				if !validArtifactContent(item) {
+					return nil, shared.OutputInvalid()
+				}
+				return item, nil
 			},
 		},
 		{
@@ -422,17 +437,18 @@ func Procedures(svc *drive.Service) []local.Procedure {
 				if svc == nil {
 					return nil, orpc.Unavailable()
 				}
-				var req struct {
-					ArtifactID string `json:"artifactId"`
-				}
-				if failure := input.DecodeInto(&req); failure != nil {
-					return nil, failure
-				}
-				id, failure := decodeID(req.ArtifactID, "artifactId")
+				id, failure := parseArtifactID(input)
 				if failure != nil {
 					return nil, failure
 				}
-				return svc.GetBase64Artifact(ctx, actor, id, nil, nil)
+				item, failure := svc.GetBase64Artifact(ctx, actor, id, nil, nil)
+				if failure != nil {
+					return nil, failure
+				}
+				if !validArtifactContent(item) {
+					return nil, shared.OutputInvalid()
+				}
+				return item, nil
 			},
 		},
 		{

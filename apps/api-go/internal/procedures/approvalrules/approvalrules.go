@@ -8,12 +8,12 @@ import (
 	"context"
 	"errors"
 	"time"
-	"unicode"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/effects"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/spacesettings"
@@ -167,7 +167,7 @@ func save(ctx context.Context, tx pgx.Tx, actor db.Actor, input setInput) (Rule,
 	if account {
 		owner = "account:" + actor.UserID
 	}
-	value := jsLower(input.MatchValue)
+	value := jstext.Lower(input.MatchValue)
 	var lock string
 	// writeaudit:dynamic transaction-scoped advisory lock; no row payload
 	if err := tx.QueryRow(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))::text AS "lock"`,
@@ -193,7 +193,7 @@ func save(ctx context.Context, tx pgx.Tx, actor db.Actor, input setInput) (Rule,
 			rows.Close()
 			return Rule{}, err
 		}
-		if jsLower(matchValue) == value && (effect != input.Effect || matchValue != input.MatchValue) {
+		if jstext.Lower(matchValue) == value && (effect != input.Effect || matchValue != input.MatchValue) {
 			replaced = append(replaced, id)
 		}
 	}
@@ -233,68 +233,4 @@ func save(ctx context.Context, tx pgx.Tx, actor db.Actor, input setInput) (Rule,
 		}
 	}
 	return rule, err
-}
-
-// jsLower is String.prototype.toLowerCase: the full Unicode lowercase mapping, which
-// differs from the simple one in two places: U+0130 becomes "i" and a combining dot,
-// and a capital sigma at the end of a word becomes the final sigma.
-func jsLower(text string) string {
-	runes := []rune(text)
-	out := make([]rune, 0, len(runes))
-	for index, character := range runes {
-		switch {
-		case character == 0x130:
-			out = append(out, 'i', 0x307)
-		case character == 0x3A3:
-			if finalSigma(runes, index) {
-				out = append(out, 0x3C2)
-			} else {
-				out = append(out, 0x3C3)
-			}
-		default:
-			out = append(out, unicode.ToLower(character))
-		}
-	}
-	return string(out)
-}
-
-// finalSigma is the Final_Sigma condition: a cased letter before (skipping
-// case-ignorable characters) and none after.
-func finalSigma(runes []rune, index int) bool {
-	before := false
-	for i := index - 1; i >= 0; i-- {
-		if caseIgnorable(runes[i]) {
-			continue
-		}
-		before = cased(runes[i])
-		break
-	}
-	if !before {
-		return false
-	}
-	for i := index + 1; i < len(runes); i++ {
-		if caseIgnorable(runes[i]) {
-			continue
-		}
-		return !cased(runes[i])
-	}
-	return true
-}
-
-func cased(r rune) bool {
-	return unicode.IsUpper(r) || unicode.IsLower(r) || unicode.IsTitle(r) ||
-		unicode.Is(unicode.Other_Lowercase, r) || unicode.Is(unicode.Other_Uppercase, r)
-}
-
-// caseIgnorable is Case_Ignorable: nonspacing and enclosing marks, format characters,
-// modifier letters and symbols, and the word-boundary punctuation.
-func caseIgnorable(r rune) bool {
-	if unicode.In(r, unicode.Mn, unicode.Me, unicode.Cf, unicode.Lm, unicode.Sk) {
-		return true
-	}
-	switch r {
-	case '\'', '.', ':', 0xB7, 0x387, 0x55F, 0x5F4, 0x2018, 0x2019, 0x2024, 0x2027, 0xFE13, 0xFE52, 0xFE55, 0xFF07, 0xFF0E, 0xFF1A:
-		return true
-	}
-	return false
 }

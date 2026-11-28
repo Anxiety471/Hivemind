@@ -4,10 +4,11 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
 )
 
-// jsLower must agree with String.prototype.toLowerCase wherever Go's simple mapping does not.
+// jstext.Lower must agree with String.prototype.toLowerCase wherever Go's simple mapping does not.
 func TestJSLowerMatchesToLowerCase(t *testing.T) {
 	for input, want := range map[string]string{
 		"BASH":         "bash",
@@ -26,8 +27,8 @@ func TestJSLowerMatchesToLowerCase(t *testing.T) {
 		"_%":           "_%",
 		"\u03a3\u0301": "σ\u0301",
 	} {
-		if got := jsLower(input); got != want {
-			t.Errorf("jsLower(%q) = %q, want %q", input, got, want)
+		if got := jstext.Lower(input); got != want {
+			t.Errorf("Lower(%q) = %q, want %q", input, got, want)
 		}
 	}
 }
