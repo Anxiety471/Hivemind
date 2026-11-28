@@ -135,7 +135,8 @@ export function laneNDriveCases(
     await folder(seeded, "fdc2", "Cycle B", 0, { parentId: id(seeded, "fdc1") });
     await system.fileFolder.update({
       where: { id: id(seeded, "fdc1") },
-      data: { parentId: id(seeded, "fdc2") },
+      // Prisma refreshes @updatedAt on any write; pin it so both sides seed the same row.
+      data: { parentId: id(seeded, "fdc2"), updatedAt: at(0) },
     });
 
     await file(seeded, "fn1", { name: "a.txt", size: 10, updatedAt: at(10) });
