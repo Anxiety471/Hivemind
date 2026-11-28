@@ -143,6 +143,81 @@ export function lanePSettingsCases(system: System): Case[] {
     ...helperGetCases(system),
     ...breakdownCases(system),
     ...healthCases(),
+    ...messagingStatusCases(system),
+  ];
+}
+
+function messagingStatusCases(system: System): Case[] {
+  return [
+    { name: "p-messaging-status-empty", procedure: "messaging.status", input: {} },
+    {
+      name: "p-messaging-status-identity-with-bot",
+      procedure: "messaging.status",
+      input: {},
+      seed: async (seeded: Seeded) => {
+        await system.bot.create({
+          data: {
+            id: "p-messaging-status-bot",
+            spaceId: seeded.spaces[0],
+            userId: seeded.userId,
+            name: "Linked bot",
+            color: "blue",
+          },
+        });
+        await system.messagingIdentity.create({
+          data: {
+            id: "p-messaging-status-identity",
+            userId: seeded.userId,
+            spaceId: seeded.spaces[0],
+            provider: "telegram",
+            address: "424242",
+            botId: "p-messaging-status-bot",
+          },
+        });
+      },
+    },
+    {
+      name: "p-messaging-status-identity-without-bot-row",
+      procedure: "messaging.status",
+      input: {},
+      seed: async (seeded: Seeded) => {
+        await system.messagingIdentity.create({
+          data: {
+            id: "p-messaging-status-dangling",
+            userId: seeded.userId,
+            spaceId: seeded.spaces[0],
+            provider: "slack",
+            address: "U123",
+            botId: "p-messaging-status-gone-bot",
+          },
+        });
+      },
+    },
+    {
+      name: "p-messaging-status-ignores-another-users-identity",
+      procedure: "messaging.status",
+      input: {},
+      seed: async (seeded: Seeded) => {
+        await system.user.create({
+          data: {
+            id: `${seeded.userId}-other`,
+            name: "Other",
+            email: `${seeded.userId}-other@example.test`,
+            emailVerified: true,
+          },
+        });
+        await system.messagingIdentity.create({
+          data: {
+            id: "p-messaging-status-other",
+            userId: `${seeded.userId}-other`,
+            spaceId: seeded.spaces[0],
+            provider: "slack",
+            address: "UOTHER",
+            botId: "p-messaging-status-other-bot",
+          },
+        });
+      },
+    },
   ];
 }
 

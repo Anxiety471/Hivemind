@@ -293,6 +293,7 @@ await writeFile(
       "messaging.link.start": { mode: "go" },
       "messaging.identities.setBot": { mode: "go" },
       "messaging.identities.unlink": { mode: "go" },
+      "messaging.status": { mode: "go", readOnly: true },
       "messaging.channels.list": { mode: "go", readOnly: true },
       "messaging.channels.respond": { mode: "go" },
       "messaging.channels.leave": { mode: "go" },
