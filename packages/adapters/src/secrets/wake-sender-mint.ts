@@ -48,7 +48,9 @@ export async function mintWakeSenderToken(
   const saved = await deps.prisma.$transaction(async (tx) => {
     // Serialises two mints of one bot: each would otherwise delete nothing and insert, and the
     // second would fail on the unique index where it meant to rotate the first.
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`wake-sender:${bot.userId}:${kind}`})::bigint)`;
+    // `pg_advisory_xact_lock` returns void and the driver adapter cannot deserialise a void
+    // column (P2010), so select a value from the call instead of the call itself (TASK-488).
+    await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext(${`wake-sender:${bot.userId}:${kind}`})::bigint)`;
     const existing = await tx.secret.findMany({
       where: { userId: bot.userId, kind },
       select: { id: true },
