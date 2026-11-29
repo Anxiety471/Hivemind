@@ -457,3 +457,45 @@ describe("ModeResultCard formatted output", () => {
     expect(container.textContent).toContain("<script>alert(1)</script>");
   });
 });
+
+describe("ModeResultCard alignment and prose", () => {
+  it("indents nested keys by depth and keeps every value cell in the same grid", async () => {
+    await render({
+      ...code,
+      status: "truncated",
+      returnPreview: '{"owner":{"team":{"name":"Platform"}},"state":"doing"}',
+      outputPreview: undefined,
+    });
+    const name = [...container.querySelectorAll("dt")].find((dt) => dt.textContent === "Name");
+    const state = [...container.querySelectorAll("dt")].find((dt) => dt.textContent === "State");
+    expect((name as HTMLElement | undefined)?.style.paddingLeft).toBe("1.5rem");
+    expect((state as HTMLElement | undefined)?.style.paddingLeft).toBe("0rem");
+    for (const row of container.querySelectorAll("dl dl, dl > div.grid")) {
+      expect(row.className).not.toMatch(/pl-/);
+    }
+    expect(container.querySelectorAll("div.grid").length).toBeGreaterThan(0);
+  });
+
+  it("draws prose beside a table in the body font, not mono", async () => {
+    await render({
+      ...code,
+      status: "truncated",
+      returnPreview: undefined,
+      outputPreview: "Open tickets:\n\n| id | state |\n| --- | --- |\n| 1 | open |\n| 2 | done |",
+    });
+    const prose = [...container.querySelectorAll("div")].find(
+      (el) => el.textContent === "Open tickets:",
+    );
+    expect(prose?.className).not.toContain("font-mono");
+  });
+
+  it("keeps terminal text in mono when nothing else is in the output", async () => {
+    await render({
+      ...code,
+      status: "truncated",
+      returnPreview: undefined,
+      outputPreview: "plain line one\nplain line two",
+    });
+    expect(container.querySelector("pre")?.className).toContain("font-mono");
+  });
+});

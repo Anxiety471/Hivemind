@@ -327,6 +327,8 @@ function OutputPreview({ label, text }: { label?: string; text: string }) {
     ? [{ kind: "text", text, tone: "normal" }]
     : output.sections;
   const { sections, folded } = foldToolOutput(whole, INITIAL_LINES);
+  // Text beside tables, markdown or data is prose; a text-only output is terminal output.
+  const prose = !showRaw && output.sections.some((section) => section.kind !== "text");
   const shown = expanded ? whole : sections;
   const cut = cutRows(output.sections);
   return (
@@ -335,7 +337,7 @@ function OutputPreview({ label, text }: { label?: string; text: string }) {
       <div className="relative rounded-lg bg-muted/50">
         <div className="max-h-64 space-y-1.5 overflow-auto py-2 pr-16 pl-2.5 text-label leading-5 text-foreground">
           {shown.map((section, index) => (
-            <OutputSection key={index} section={section} />
+            <OutputSection key={index} section={section} prose={prose} />
           ))}
         </div>
         <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
@@ -403,26 +405,38 @@ function cutRows(sections: ToolOutputSection[]): ToolOutputTable | undefined {
 }
 
 /** Markdown, a diff, a table, a data view, TOML or plain text, as one section of the panel. */
-function OutputSection({ section }: { section: ToolOutputSection }) {
+function OutputSection({ section, prose }: { section: ToolOutputSection; prose: boolean }) {
   if (section.kind === "table") return <OutputTable table={section} />;
   if (section.kind === "diff") return <DiffLines lines={section.lines} />;
   if (section.kind === "markdown") return <MarkdownSection text={section.text} />;
   if (section.kind === "data") return <DataBlock view={section.view} />;
   if (section.kind === "toml") return <TomlSection text={section.text} />;
-  return <TextSection text={section.text} tone={section.tone} />;
+  return <TextSection text={section.text} tone={section.tone} prose={prose} />;
 }
 
-/** Plain output as written, mono, with its timestamps drawn compact. */
-function TextSection({ text, tone }: { text: string; tone: "normal" | "error" }) {
-  return (
-    <pre
-      className={cn(
-        "font-mono break-words whitespace-pre-wrap",
-        tone === "error" ? "text-destructive" : "text-foreground",
-      )}
-    >
-      <TimestampedText text={text} />
-    </pre>
+/**
+ * Plain output as written, with its timestamps drawn compact. Terminal text stays mono; prose beside
+ * a table or markdown takes the body font.
+ */
+function TextSection({
+  text,
+  tone,
+  prose = false,
+}: {
+  text: string;
+  tone: "normal" | "error";
+  prose?: boolean;
+}) {
+  const mono = tone === "error" || !prose;
+  const className = cn(
+    "break-words whitespace-pre-wrap",
+    tone === "error" ? "text-destructive" : "text-foreground",
+  );
+  const body = <TimestampedText text={text} />;
+  return mono ? (
+    <pre className={cn(className, "font-mono")}>{body}</pre>
+  ) : (
+    <div className={className}>{body}</div>
   );
 }
 
@@ -453,7 +467,7 @@ function MarkdownSection({ text }: { text: string }) {
   const { i18n } = useLingui();
   const source = compactTimestampsInMarkdown(text, new Date(), i18n.locale);
   return (
-    <div className="text-label leading-5 [&_h1]:text-body-sm [&_h1]:font-semibold [&_h2]:text-body-sm [&_h2]:font-semibold [&_h3]:text-label [&_h3]:font-semibold [&_p]:my-1 [&_li]:my-0.5 [&_pre]:text-caption [&_ul]:my-1 [&_ol]:my-1 [&_img]:h-auto [&_img]:max-w-full">
+    <div className="text-label leading-5 [&_h1]:text-body-sm [&_h1]:font-semibold [&_h2]:text-body-sm [&_h2]:font-semibold [&_h3]:text-label [&_h3]:font-semibold [&_p]:my-1 [&_li]:my-0.5 [&_pre]:text-caption [&_ul]:my-1 [&_ol]:my-1 ">
       <ChatMarkdown>{source}</ChatMarkdown>
     </div>
   );
@@ -496,22 +510,27 @@ function DataBlock({ view }: { view: ValueView }) {
   return <ValueText view={view} />;
 }
 
-function ValueRows({ entries, nested = false }: { entries: DataEntry[]; nested?: boolean }) {
+/**
+ * A group's entries. The value column sits at one x on every depth: nesting indents only the key,
+ * so a deep value lines up with a shallow one.
+ */
+function ValueRows({ entries, depth = 0 }: { entries: DataEntry[]; depth?: number }) {
+  const indent = { paddingLeft: `${depth * 0.75}rem` };
   return (
-    <dl className={cn("space-y-1", nested && "mt-1 border-l border-border pl-3")}>
+    <dl className="space-y-1">
       {entries.map((entry) =>
         entry.value.type === "group" ? (
-          <div key={entry.key}>
-            <dt className="text-muted-foreground" title={entry.key}>
+          <div key={entry.key} className="border-l border-border">
+            <dt className="text-muted-foreground" style={indent} title={entry.key}>
               {entry.label}
             </dt>
             <dd className="min-w-0">
-              <ValueRows entries={entry.value.entries} nested />
+              <ValueRows entries={entry.value.entries} depth={depth + 1} />
             </dd>
           </div>
         ) : (
           <div key={entry.key} className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] gap-x-3">
-            <dt className="min-w-0 truncate text-muted-foreground" title={entry.key}>
+            <dt className="min-w-0 truncate text-muted-foreground" style={indent} title={entry.key}>
               {entry.label}
             </dt>
             <dd className="min-w-0 break-words">
@@ -566,7 +585,7 @@ function ValueText({ view }: { view: ValueView }) {
     case "table":
       return <OutputTable table={view.table} />;
     case "group":
-      return <ValueRows entries={view.entries} nested />;
+      return <ValueRows entries={view.entries} />;
     case "raw":
       return <code className="font-mono break-all text-muted-foreground">{view.text}</code>;
   }

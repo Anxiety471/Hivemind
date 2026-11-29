@@ -401,9 +401,12 @@
 }
 
 /* Shrinks to fit, but not below 80% of its drawn size: past that the card scrolls instead. */
+/* The diagram fits its container; only below 60% of its natural width does it scroll sideways,
+   since smaller text would not be readable. */
 .rk-chat-markdown .rk-chat-markdown-diagram img {
   display: block;
-  max-width: max(100%, calc(var(--rk-diagram-width) * 0.8));
+  max-width: 100%;
+  min-width: calc(var(--rk-diagram-width) * 0.6);
   height: auto;
   margin: 0 auto;
   border-radius: 0;

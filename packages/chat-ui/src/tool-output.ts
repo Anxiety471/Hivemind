@@ -284,6 +284,8 @@ function outputSections(text: string): ToolOutputSection[] {
   const sections: ToolOutputSection[] = [];
   let pending: string[] = [];
   const flush = () => {
+    // Blank lines around a table belong to the layout, not to the text beside it.
+    while (pending.length > 0 && pending[pending.length - 1]?.trim() === "") pending.pop();
     if (pending.length > 0) {
       const body = pending.join("\n");
       sections.push(

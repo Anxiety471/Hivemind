@@ -28,6 +28,8 @@ import { NativeSymbol } from "../native/native-symbol";
 
 /** Column widths for an output table, from its longest cell. */
 const CHAR_WIDTH = 7.5;
+/** Each level of nesting indents a data key by this much. */
+const KEY_INDENT = 12;
 const MIN_CELL_WIDTH = 64;
 const MAX_CELL_WIDTH = 200;
 /** Rows a data-mode preview shows on a phone; the rest stay counted by the footer. */
@@ -308,6 +310,8 @@ function OutputPreview({ label, text, tokens }: { label?: string; text: string; 
     ? [{ kind: "text", text, tone: "normal" }]
     : output.sections;
   const folded = foldToolOutput(whole, PREVIEW_LINES);
+  // Text beside tables, markdown or data is prose; a text-only output is terminal output.
+  const prose = !showRaw && output.sections.some((section) => section.kind !== "text");
   const shown = expanded ? whole : folded.sections;
   const cut = output.sections.find(
     (section): section is ToolOutputTable =>
@@ -326,7 +330,7 @@ function OutputPreview({ label, text, tokens }: { label?: string; text: string; 
         ) : null}
         <ScrollView style={styles.previewScroll} nestedScrollEnabled>
           {shown.map((section, index) => (
-            <OutputSection key={index} section={section} tokens={tokens} />
+            <OutputSection key={index} section={section} tokens={tokens} prose={prose} />
           ))}
         </ScrollView>
       </View>
@@ -368,19 +372,23 @@ function OutputPreview({ label, text, tokens }: { label?: string; text: string; 
 }
 
 /** Markdown, a diff, a table, a data view, TOML or plain text, as one section of the panel. */
-function OutputSection({ section, tokens }: { section: ToolOutputSection; tokens: Tokens }) {
+function OutputSection({
+  section,
+  tokens,
+  prose,
+}: {
+  section: ToolOutputSection;
+  tokens: Tokens;
+  prose: boolean;
+}) {
   if (section.kind === "table") return <OutputTable table={section} tokens={tokens} />;
   if (section.kind === "diff") return <DiffLines lines={section.lines} tokens={tokens} />;
   if (section.kind === "markdown") return <MarkdownSection text={section.text} tokens={tokens} />;
   if (section.kind === "data") return <DataBlock view={section.view} tokens={tokens} />;
   if (section.kind === "toml") return <TomlSection text={section.text} tokens={tokens} />;
+  const color = section.tone === "error" ? tokens.destructive : tokens.foreground;
   return (
-    <Text
-      style={[
-        styles.code,
-        { color: section.tone === "error" ? tokens.destructive : tokens.foreground },
-      ]}
-    >
+    <Text style={[prose && section.tone === "normal" ? styles.value : styles.code, { color }]}>
       <TimestampedText text={section.text} />
     </Text>
   );
@@ -460,26 +468,38 @@ function DataBlock({ view, tokens }: { view: ValueView; tokens: Tokens }) {
   return <DataText view={view} tokens={tokens} />;
 }
 
+/**
+ * A group's entries. Nesting indents only the key, inside a label column of one fixed width, so
+ * every value starts at the same x however deep it sits.
+ */
 function DataRows({
   entries,
   tokens,
-  nested = false,
+  depth = 0,
 }: {
   entries: DataEntry[];
   tokens: Tokens;
-  nested?: boolean;
+  depth?: number;
 }) {
+  const indent = { paddingLeft: depth * KEY_INDENT };
   return (
-    <View style={[styles.dataRows, nested && [styles.nested, { borderColor: tokens.border }]]}>
+    <View style={styles.dataRows}>
       {entries.map((entry) =>
         entry.value.type === "group" ? (
-          <View key={entry.key} style={styles.dataGroup}>
-            <Text style={[styles.caption, { color: tokens.mutedForeground }]}>{entry.label}</Text>
-            <DataRows entries={entry.value.entries} tokens={tokens} nested />
+          <View key={entry.key} style={[styles.dataGroup, { borderColor: tokens.border }]}>
+            <Text
+              style={[styles.caption, styles.dataLabel, indent, { color: tokens.mutedForeground }]}
+            >
+              {entry.label}
+            </Text>
+            <DataRows entries={entry.value.entries} tokens={tokens} depth={depth + 1} />
           </View>
         ) : (
           <View key={entry.key} style={styles.dataRow}>
-            <Text numberOfLines={1} style={[styles.dataLabel, { color: tokens.mutedForeground }]}>
+            <Text
+              numberOfLines={1}
+              style={[styles.dataLabel, indent, { color: tokens.mutedForeground }]}
+            >
               {entry.label}
             </Text>
             <View style={styles.dataValue}>
@@ -548,7 +568,7 @@ function DataText({ view, tokens }: { view: ValueView; tokens: Tokens }) {
     case "table":
       return <OutputTable table={view.table} tokens={tokens} />;
     case "group":
-      return <DataRows entries={view.entries} tokens={tokens} nested />;
+      return <DataRows entries={view.entries} tokens={tokens} />;
     case "raw":
       return <Text style={[styles.code, { color: tokens.mutedForeground }]}>{view.text}</Text>;
   }
@@ -866,8 +886,7 @@ const styles = StyleSheet.create({
   rawToggle: { alignSelf: "flex-end", padding: 4 },
   diffLine: { paddingHorizontal: 6, paddingVertical: 1 },
   dataRows: { gap: 4 },
-  nested: { borderLeftWidth: StyleSheet.hairlineWidth, paddingLeft: 10, marginTop: 2 },
-  dataGroup: { gap: 2 },
+  dataGroup: { gap: 2, borderLeftWidth: StyleSheet.hairlineWidth },
   dataRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   dataLabel: { width: 112, flexShrink: 0, ...typeScale.caption },
   dataValue: { flex: 1, minWidth: 0 },
