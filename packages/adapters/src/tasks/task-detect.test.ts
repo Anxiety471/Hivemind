@@ -228,6 +228,7 @@ describe("detectRunTasks", () => {
     const runtime = {
       run: vi.fn(async function* (request: { model: { id: string } }) {
         models.push(request.model.id);
+        yield { type: "done", text: "" };
       }),
     } as unknown as AgentRuntime;
     const resolveModel = async () => ({ provider: "main-provider", id: "main-model" });
