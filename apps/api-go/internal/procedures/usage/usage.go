@@ -101,14 +101,19 @@ func modelTotals(models []ModelTotals) []Totals {
 	return found
 }
 
-// Totals are the figures of one group: each is null when any counted call lacks it,
-// because a total that skipped rows would understate spend.
+// Totals are one group's UsageTotalsSchema figures. Each token or cost figure is the sum over
+// the calls that have it, and is null only when no counted call has it. inputTokens includes
+// cached input, so a cache hit rate is CacheReadTokens / InputTokens.
 type Totals struct {
-	InputTokens  *float64 `json:"inputTokens"`
-	OutputTokens *float64 `json:"outputTokens"`
-	TotalTokens  *float64 `json:"totalTokens"`
-	CostUSD      *float64 `json:"costUsd"`
-	ModelCalls   int64    `json:"modelCalls"`
+	InputTokens      *float64 `json:"inputTokens"`
+	OutputTokens     *float64 `json:"outputTokens"`
+	CacheReadTokens  *float64 `json:"cacheReadTokens"`
+	CacheWriteTokens *float64 `json:"cacheWriteTokens"`
+	TotalTokens      *float64 `json:"totalTokens"`
+	CostUSD          *float64 `json:"costUsd"`
+	ModelCalls       int64    `json:"modelCalls"`
+	UntrackedCalls   int64    `json:"untrackedCalls"`
+	UnpricedCalls    int64    `json:"unpricedCalls"`
 }
 
 // ModelTotals is one provider and model's figures.
@@ -125,56 +130,60 @@ type Summary struct {
 	Models []ModelTotals `json:"models"`
 }
 
-// aggregate is `_count` and `_sum` of the four figures for one group.
-type aggregate struct {
-	calls                                          int64
-	inputCount, outputCount, totalCount, costCount int64
-	inputSum, outputSum, totalSum                  *int64
-	costSum                                        *float64
-}
-
-// aggregateColumns is the aggregate Prisma issues for `_sum`/`_count` (routes/content.ts summary):
-// a single SQL SUM per figure, not a fold in JavaScript. Keep it SQL, and keep the column set the
-// same, so both sides run the identical operation. A float8 SUM is order-dependent: its value
+// aggregateSelect is usageAggregateSelect in apps/api/src/routes/content.ts: the same columns, in
+// the same order, over alias u. Keep the two in step. A float8 SUM is order-dependent: its value
 // follows the scan order of the heap, which is insertion order here because usage_records is
-// append-only. Two equivalent datasets inserted into different heap layouts can differ in the last
-// bit, which is why the contract harness truncates the table before seeding each side.
-const aggregateColumns = `count(*), count("inputTokens"), count("outputTokens"), count("totalTokens"), count("costUsd"),
-	sum("inputTokens")::bigint, sum("outputTokens")::bigint, sum("totalTokens")::bigint, sum("costUsd")`
+// append-only, so both sides run the identical operation.
+const aggregateSelect = `COUNT(*)::bigint AS "modelCalls",
+	COUNT(*) FILTER (WHERE u."inputTokens" IS NULL OR u."outputTokens" IS NULL)::bigint AS "untrackedCalls",
+	COUNT(*) FILTER (WHERE u."costUsd" IS NULL)::bigint AS "unpricedCalls",
+	SUM(u."inputTokens" + COALESCE(u."cacheReadTokens", 0) + COALESCE(u."cacheWriteTokens", 0))::bigint AS "inputTokens",
+	SUM(u."outputTokens")::bigint AS "outputTokens",
+	SUM(u."cacheReadTokens")::bigint AS "cacheReadTokens",
+	SUM(u."cacheWriteTokens")::bigint AS "cacheWriteTokens",
+	SUM(u."totalTokens")::bigint AS "totalTokens",
+	SUM(u."costUsd")::double precision AS "costUsd"`
+
+// aggregate is one row of aggregateSelect.
+type aggregate struct {
+	calls, untracked, unpriced                  int64
+	input, output, cacheRead, cacheWrite, total *int64
+	cost                                        *float64
+}
 
 func (a *aggregate) targets() []any {
-	return []any{&a.calls, &a.inputCount, &a.outputCount, &a.totalCount, &a.costCount, &a.inputSum, &a.outputSum, &a.totalSum, &a.costSum}
+	return []any{&a.calls, &a.untracked, &a.unpriced, &a.input, &a.output, &a.cacheRead,
+		&a.cacheWrite, &a.total, &a.cost}
 }
 
-// totals is completeSums: a sum is reported only when every call has the figure.
+// totals is usageTotals: a group with no calls reads zero throughout; otherwise a figure is
+// null only when no counted call has it.
 func (a aggregate) totals() Totals {
-	whole := func(count int64, sum *int64) *float64 {
-		if count != a.calls {
-			return nil
-		}
-		value := 0.0
-		if sum != nil {
-			value = float64(*sum)
-		}
-		return &value
-	}
-	cost := func() *float64 {
-		if a.costCount != a.calls {
-			return nil
-		}
-		value := 0.0
-		if a.costSum != nil {
-			value = *a.costSum
-		}
-		return &value
+	if a.calls == 0 {
+		return Totals{InputTokens: floatOf(0), OutputTokens: floatOf(0), CacheReadTokens: floatOf(0),
+			CacheWriteTokens: floatOf(0), TotalTokens: floatOf(0), CostUSD: floatOf(0)}
 	}
 	return Totals{
-		InputTokens:  whole(a.inputCount, a.inputSum),
-		OutputTokens: whole(a.outputCount, a.outputSum),
-		TotalTokens:  whole(a.totalCount, a.totalSum),
-		CostUSD:      cost(),
-		ModelCalls:   a.calls,
+		InputTokens:      wholeOf(a.input),
+		OutputTokens:     wholeOf(a.output),
+		CacheReadTokens:  wholeOf(a.cacheRead),
+		CacheWriteTokens: wholeOf(a.cacheWrite),
+		TotalTokens:      wholeOf(a.total),
+		CostUSD:          a.cost,
+		ModelCalls:       a.calls,
+		UntrackedCalls:   a.untracked,
+		UnpricedCalls:    a.unpriced,
 	}
+}
+
+func floatOf(value float64) *float64 { return &value }
+
+// wholeOf is a token sum as a number, or null when no counted call has the figure.
+func wholeOf(sum *int64) *float64 {
+	if sum == nil {
+		return nil
+	}
+	return floatOf(float64(*sum))
 }
 
 // SummaryOf implements usage.summary: totals over all of the member's records in this
@@ -183,12 +192,12 @@ func SummaryOf(ctx context.Context, database *db.DB, actor db.Actor) (any, *orpc
 	var summary Summary
 	err := database.Tenant(ctx, actor, func(tx pgx.Tx) error {
 		var whole aggregate
-		if err := tx.QueryRow(ctx, `SELECT `+aggregateColumns+` FROM usage_records WHERE "spaceId" = $1 AND "userId" = $2`,
+		if err := tx.QueryRow(ctx, `SELECT `+aggregateSelect+` FROM usage_records u WHERE u."spaceId" = $1 AND u."userId" = $2`,
 			actor.SpaceID, actor.UserID).Scan(whole.targets()...); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT provider, model, `+aggregateColumns+` FROM usage_records
-			WHERE "spaceId" = $1 AND "userId" = $2 GROUP BY provider, model`, actor.SpaceID, actor.UserID)
+		rows, err := tx.Query(ctx, `SELECT u.provider, u.model, `+aggregateSelect+` FROM usage_records u
+			WHERE u."spaceId" = $1 AND u."userId" = $2 GROUP BY u.provider, u.model`, actor.SpaceID, actor.UserID)
 		if err != nil {
 			return err
 		}
@@ -206,7 +215,7 @@ func SummaryOf(ctx context.Context, database *db.DB, actor db.Actor) (any, *orpc
 		if err := rows.Err(); err != nil {
 			return err
 		}
-		runRows, err := tx.Query(ctx, `SELECT "runId", "parentRunId" FROM usage_records WHERE "spaceId" = $1 AND "userId" = $2 GROUP BY "runId", "parentRunId"`,
+		runRows, err := tx.Query(ctx, `SELECT u."runId", u."parentRunId" FROM usage_records u WHERE u."spaceId" = $1 AND u."userId" = $2 GROUP BY u."runId", u."parentRunId"`,
 			actor.SpaceID, actor.UserID)
 		if err != nil {
 			return err

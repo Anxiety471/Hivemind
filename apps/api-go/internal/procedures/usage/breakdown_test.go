@@ -51,46 +51,51 @@ func TestBreakdownDayArithmetic(t *testing.T) {
 }
 
 func TestBreakdownFiguresFollowTheTotalsContract(t *testing.T) {
-	row := aggregateRow{
-		modelCalls:     2,
-		inputSum:       new(10.0),
-		inputComplete:  new(true),
-		outputSum:      new(20.0),
-		outputComplete: new(false),
+	// Two calls: one with a full token count and cost, one untracked and unpriced.
+	row := aggregate{
+		calls: 2, untracked: 1, unpriced: 1,
+		input: new(int64(10)), output: new(int64(4)), cacheRead: new(int64(6)),
+		total: new(int64(14)), cost: new(0.5),
 	}
-	got := row.figures()
-	if got.InputTokens == nil || *got.InputTokens != 10 {
-		t.Errorf("complete input = %v", got.InputTokens)
+	got := row.totals()
+	if got.InputTokens == nil || *got.InputTokens != 10 || got.CacheReadTokens == nil || *got.CacheReadTokens != 6 {
+		t.Errorf("summed input/cache = %+v", got)
 	}
-	if got.OutputTokens != nil {
-		t.Errorf("incomplete output must be null, got %v", *got.OutputTokens)
+	if got.CacheWriteTokens != nil {
+		t.Errorf("no counted call has cache writes, must be null, got %v", *got.CacheWriteTokens)
 	}
-	if got.TotalTokens != nil || got.CostUSD != nil || got.ModelCalls != 2 {
-		t.Errorf("figures = %+v", got)
+	if got.ModelCalls != 2 || got.UntrackedCalls != 1 || got.UnpricedCalls != 1 {
+		t.Errorf("call counts = %+v", got)
 	}
-	zero := zeroFigures()
-	if zero.InputTokens == nil || *zero.InputTokens != 0 || zero.CostUSD == nil {
-		t.Errorf("zero figures = %+v", zero)
+	zero := aggregate{}.totals()
+	if zero.InputTokens == nil || *zero.InputTokens != 0 || zero.CostUSD == nil || zero.CacheWriteTokens == nil {
+		t.Errorf("zero-call totals must read zero, got %+v", zero)
 	}
-	if !zero.finite() {
+	if !finite(zero) {
 		t.Error("zero figures must be finite")
 	}
-	if merged := add(new(1.5), new(2.5)); merged == nil || *merged != 4 {
-		t.Errorf("add = %v", merged)
+	if merged := mergeTotals(Totals{InputTokens: new(1.0), ModelCalls: 1}, Totals{InputTokens: new(2.0), ModelCalls: 1}); merged.InputTokens == nil || *merged.InputTokens != 3 || merged.ModelCalls != 2 {
+		t.Errorf("merge = %+v", merged)
 	}
-	if add(new(1.0), nil) != nil {
-		t.Error("add must propagate null")
+	if merged := mergeTotals(Totals{InputTokens: new(1.0), ModelCalls: 1}, Totals{ModelCalls: 1}); merged.InputTokens == nil || *merged.InputTokens != 1 {
+		t.Errorf("merge must keep a figure only one bucket has, got %+v", merged)
+	}
+	if merged := mergeTotals(Totals{ModelCalls: 1}, Totals{ModelCalls: 1}); merged.InputTokens != nil {
+		t.Errorf("merge must propagate null when neither bucket has it, got %v", *merged.InputTokens)
+	}
+	if merged := mergeTotals(aggregate{}.totals(), Totals{InputTokens: new(7.0), ModelCalls: 1}); merged.InputTokens == nil || *merged.InputTokens != 7 {
+		t.Errorf("an empty bucket must add nothing, got %+v", merged)
 	}
 	sum := new(math.Inf(1))
-	infinite := figures{InputTokens: sum, OutputTokens: new(0.0), TotalTokens: new(0.0), CostUSD: new(0.0)}
-	if infinite.finite() {
+	infinite := Totals{InputTokens: sum, OutputTokens: new(0.0), TotalTokens: new(0.0), CostUSD: new(0.0)}
+	if finite(infinite) {
 		t.Error("Infinity must fail the output schema")
 	}
 }
 
 func TestOutputValidRejectsWhatTheSchemaRejects(t *testing.T) {
 	one, nan, inf := 1.0, math.NaN(), math.Inf(1)
-	valid := breakdownResult{Bots: []botFigures{{ID: "bot-1", figures: figures{CostUSD: &one}}}}
+	valid := breakdownResult{Bots: []botFigures{{ID: "bot-1", Totals: Totals{CostUSD: &one}}}}
 	if !outputValid(valid) {
 		t.Fatalf("valid result rejected: %+v", valid)
 	}
@@ -99,11 +104,11 @@ func TestOutputValidRejectsWhatTheSchemaRejects(t *testing.T) {
 		result breakdownResult
 	}{
 		{"empty bot id", breakdownResult{Bots: []botFigures{{ID: ""}}}},
-		{"nan bot cost", breakdownResult{Bots: []botFigures{{ID: "bot-1", figures: figures{CostUSD: &nan}}}}},
-		{"infinite bot tokens", breakdownResult{Bots: []botFigures{{ID: "bot-1", figures: figures{TotalTokens: &inf}}}}},
-		{"nan totals cost", breakdownResult{Totals: breakdownTotals{figures: figures{CostUSD: &nan}}}},
-		{"infinite model tokens", breakdownResult{Models: []modelFigures{{Provider: "openai", Model: "gpt", figures: figures{TotalTokens: &inf}}}}},
-		{"nan point cost", breakdownResult{OverTime: []pointFigures{{Date: "2026-01-01", figures: figures{CostUSD: &nan}}}}},
+		{"nan bot cost", breakdownResult{Bots: []botFigures{{ID: "bot-1", Totals: Totals{CostUSD: &nan}}}}},
+		{"infinite bot tokens", breakdownResult{Bots: []botFigures{{ID: "bot-1", Totals: Totals{TotalTokens: &inf}}}}},
+		{"nan totals cost", breakdownResult{Totals: breakdownTotals{Totals: Totals{CostUSD: &nan}}}},
+		{"infinite model tokens", breakdownResult{Models: []modelFigures{{Provider: "openai", Model: "gpt", Totals: Totals{TotalTokens: &inf}}}}},
+		{"nan point cost", breakdownResult{OverTime: []pointFigures{{Date: "2026-01-01", Totals: Totals{CostUSD: &nan}}}}},
 	}
 	for _, test := range cases {
 		if outputValid(test.result) {

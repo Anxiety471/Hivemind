@@ -115,12 +115,17 @@ func TestUsageSummaryTotalsAndRuns(t *testing.T) {
 		t.Fatal(failure)
 	}
 	result := summary.(usage.Summary)
-	// totalTokens is null (u3 lacks it) and so is the cost (only u1 has one); input is complete.
-	if result.TotalTokens != nil || result.CostUSD != nil {
+	// Each figure sums the calls that have it: totals 15+30 (u3 has none), cost 0.25 (u1 only),
+	// input 10+20+5 (u4/u5 are other users or spaces). No call has an output count, so it is null.
+	if result.TotalTokens == nil || *result.TotalTokens != 45 || result.CostUSD == nil || *result.CostUSD != 0.25 {
 		t.Fatalf("totals = %+v", result.Totals)
 	}
 	if result.InputTokens == nil || *result.InputTokens != 35 || result.OutputTokens != nil {
 		t.Fatalf("totals = %+v", result.Totals)
+	}
+	// Every call lacks an output count, so all three are untracked; two lack a cost.
+	if result.UntrackedCalls != 3 || result.UnpricedCalls != 2 {
+		t.Fatalf("untracked = %d unpriced = %d", result.UntrackedCalls, result.UnpricedCalls)
 	}
 	if result.ModelCalls != 3 || result.Runs != 2 { // r1 (with r3 folded in) and r2
 		t.Fatalf("calls = %d runs = %d", result.ModelCalls, result.Runs)
