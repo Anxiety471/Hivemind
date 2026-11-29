@@ -6,10 +6,18 @@ export interface DecisionQuestion {
   instructions: string;
   criteria: Record<string, string>;
 }
+/** A PNG or JPEG image, base64 without a data: prefix. Referenced by key from state, instructions or criteria. */
+export interface DecisionImageAsset {
+  type: "image";
+  format: "png" | "jpg";
+  data_base64: string;
+}
 export interface DecisionRequest {
   model: string;
   state: Record<string, unknown>;
   questions: Record<string, DecisionQuestion>;
+  /** Images keyed by reference string; every key must appear in state, instructions or criteria. */
+  assets?: Record<string, DecisionImageAsset>;
 }
 export interface DecisionAnswer {
   type: "choice";

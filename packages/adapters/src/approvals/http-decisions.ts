@@ -31,6 +31,14 @@ const responseSchema = z.object({
     .optional(),
 });
 
+/** Lower bound per image in a request whose usage never arrives; the provider's usage replaces it. */
+const IMAGE_TOKENS_FLOOR = 1_000;
+
+function withoutAssets(request: DecisionRequest): DecisionRequest {
+  const { assets: _assets, ...text } = request;
+  return text;
+}
+
 /** Two implementations of the same decision protocol; endpoint and auth never come from model output. */
 export class HttpDecisionProvider implements DecisionProvider {
   constructor(
@@ -42,10 +50,15 @@ export class HttpDecisionProvider implements DecisionProvider {
 
   async decide(request: DecisionRequest, context: AdapterContext): Promise<DecisionResult> {
     context.signal.throwIfAborted();
-    const body = JSON.stringify(request);
+    // The decisions API documented here takes images only on TypeSafe. OpenRouter gets the text
+    // alone: a reference left in state reads as its own text, so the question still runs.
+    const outgoing: DecisionRequest =
+      this.provider === "openrouter" ? withoutAssets(request) : request;
+    const images = Object.keys(outgoing.assets ?? {}).length;
+    const body = JSON.stringify(outgoing);
     const callId = randomUUID();
     const pricing = decisionModel(this.provider, request.model);
-    // Byte count plus a generous protocol allowance bounds tokenizer expansion.
+    // Byte count plus a generous protocol allowance bounds tokenizer expansion; base64 images count by bytes.
     const inputTokensEstimate = Buffer.byteLength(body, "utf8") + 4096;
     const reservation = await this.options.callObserver?.beforeCall({
       callId,
@@ -63,7 +76,8 @@ export class HttpDecisionProvider implements DecisionProvider {
     const pricingSnapshot = pricing ? { input: pricing.inputUsdPerMillion } : null;
     // Deliberately low, for a sent request whose usage never arrives.
     const countedTokens = {
-      inputTokens: lowTextTokens(body),
+      inputTokens:
+        lowTextTokens(JSON.stringify(withoutAssets(outgoing))) + images * IMAGE_TOKENS_FLOOR,
       outputTokens: 0,
     };
     let sent = false;
@@ -81,6 +95,10 @@ export class HttpDecisionProvider implements DecisionProvider {
             Authorization: `Bearer ${this.options.apiKey}`,
             Accept: "application/json",
             "Content-Type": "application/json",
+            // TypeSafe refuses image requests unless the caller opts in per request.
+            ...(images > 0 && this.provider === "typesafe"
+              ? { "TypeSafe-Danger-Zone-Images": "true" }
+              : {}),
           },
           body,
         },
