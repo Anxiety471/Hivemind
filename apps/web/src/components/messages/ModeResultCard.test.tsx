@@ -335,11 +335,14 @@ describe("ModeResultCard tool counts and tables", () => {
       returnPreview: undefined,
       outputPreview: "done",
     });
-    expect(header()?.textContent).toContain("ticket_get ×6");
+    expect(header()?.textContent).toContain("ticket_get×6");
     await openReceipt();
-    const line = container.querySelector("p.font-mono")?.textContent ?? "";
-    expect(line.indexOf("ticket_get ×6")).toBeLessThan(line.indexOf("memory ×3"));
-    expect(line.indexOf("memory ×3")).toBeLessThan(line.indexOf("shell"));
+    const line =
+      [...container.querySelectorAll("div")].find(
+        (el) => el.className.includes("font-mono") && el.textContent?.includes("ticket_get"),
+      )?.textContent ?? "";
+    expect(line.indexOf("ticket_get×6")).toBeLessThan(line.indexOf("memory×3"));
+    expect(line.indexOf("memory×3")).toBeLessThan(line.indexOf("shell"));
     expect(line).not.toContain("shell ×");
   });
 
@@ -497,5 +500,86 @@ describe("ModeResultCard alignment and prose", () => {
       outputPreview: "plain line one\nplain line two",
     });
     expect(container.querySelector("pre")?.className).toContain("font-mono");
+  });
+});
+
+describe("ModeResultCard failed receipts", () => {
+  const error =
+    "Error: Bot Alpha does not cover this subject; Bot Beta does. Message Bot Beta instead. Nothing was sent.\n" +
+    'Expected: codemode.message_bot({ bot_id?: string; message: string; intent: "request" | "fyi" }) => JSON. Call codemode.describe({ name: "message_bot" }) for full description and schema.';
+
+  it("leads with the sentences and folds the call signature behind a disclosure", async () => {
+    await render({
+      ...code,
+      status: "error",
+      error,
+      returnPreview: undefined,
+      outputPreview: undefined,
+    });
+    const message = container.querySelector("p.text-destructive");
+    expect(message?.textContent).toBe(
+      "Bot Alpha does not cover this subject; Bot Beta does. Message Bot Beta instead. Nothing was sent.",
+    );
+    expect(container.textContent).not.toContain("Error: Bot Alpha");
+    expect(container.textContent).not.toContain("codemode.message_bot(");
+    const disclosure = [...container.querySelectorAll("button")].find(
+      (b) => b.textContent?.includes("Show all") && b.getAttribute("aria-expanded") === "false",
+    );
+    await act(async () => disclosure?.click());
+    expect(container.textContent).toContain("codemode.message_bot({ bot_id?: string;");
+    expect(container.textContent).toContain('Call codemode.describe({ name: "message_bot" })');
+  });
+
+  it("keeps the failed tool visible past the top eight, in the destructive tone", async () => {
+    const names = Array.from({ length: 11 }, (_, index) => `tool_${index}`);
+    await render({
+      ...code,
+      status: "error",
+      tools: names,
+      toolCounts: names.map((_, index) => 20 - index),
+      failedTool: "tool_10",
+      error: "Error: boom",
+      returnPreview: undefined,
+      outputPreview: undefined,
+    });
+    expect(header()?.getAttribute("aria-expanded")).toBe("true");
+    const failed = [...container.querySelectorAll("span")].find(
+      (el) =>
+        el.textContent === "tool_10" && el.parentElement?.className.includes("text-destructive"),
+    );
+    expect(failed).toBeDefined();
+    expect(container.textContent).toContain("+2");
+  });
+
+  it("shows the tools beyond the top eight in place when asked", async () => {
+    const names = Array.from({ length: 11 }, (_, index) => `tool_${index}`);
+    await render({
+      ...code,
+      status: "ok",
+      tools: names,
+      toolCounts: names.map((_, index) => 20 - index),
+      returnPreview: undefined,
+      outputPreview: "done",
+    });
+    await openReceipt();
+    expect(container.textContent).not.toContain("tool_9");
+    const toggle = [...container.querySelectorAll("button")].find(
+      (b) => b.textContent?.includes("Show all") && b.getAttribute("aria-expanded") === "false",
+    );
+    await act(async () => toggle?.click());
+    expect(container.textContent).toContain("tool_9");
+    expect(container.textContent).toContain("Show less");
+  });
+
+  it("draws labeled JSON as a label beside its value", async () => {
+    await render({
+      ...code,
+      status: "truncated",
+      returnPreview: undefined,
+      outputPreview: 'MEM fix: {"ok":true}',
+    });
+    expect(container.textContent).toContain("MEM fix");
+    expect(container.textContent).toContain("Ok");
+    expect(container.textContent).not.toContain('{"ok":true}');
   });
 });

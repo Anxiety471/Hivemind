@@ -1,9 +1,10 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import { stepIconCategory } from "@rakazo/chat-ui/tool-category";
 import { cn } from "@rakazo/ui-web";
 import { RotateCcw, ScrollText } from "lucide-react";
 import { useState } from "react";
 import type { CheckpointGraph, CheckpointNode } from "../../../lib/chat/checkpoint-graph";
-import { formatStepDuration, stepCategory } from "../../../lib/chat/checkpoint-graph";
+import { formatStepDuration } from "../../../lib/chat/checkpoint-graph";
 import { stepCalledSkills, stepDisplayInfo } from "../../../lib/chat/tool-activity-view";
 import { StepIconPlate } from "./step-icons";
 
@@ -200,7 +201,7 @@ export function CheckpointTimeline({
 
       <div className="space-y-0.5">
         {nodes.map((node) => {
-          const category = stepCategory(node.step.label, node.step.detail);
+          const category = stepIconCategory(node.step.label, node.step.detail);
           const durationLabel = formatStepDuration(node.durationMs);
           const isInspected = activeStepIndex === node.index;
           const isHighlighted = highlightedStepIndex === node.index && !isInspected;

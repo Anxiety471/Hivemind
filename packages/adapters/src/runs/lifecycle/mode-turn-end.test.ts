@@ -108,6 +108,24 @@ describe("buildModeTurnEndBlocks", () => {
     expect(preview.endsWith("…")).toBe(true);
   });
 
+  it("names the tool that failed a script, and only on a failed receipt", () => {
+    const failed = createModeTurnState();
+    recordCodeModeTurn(failed, {
+      calls: ["ticket_get", "message_bot"],
+      writesCount: 0,
+      failedTool: "message_bot",
+      error: "Error: the bot does not cover this subject",
+    });
+    expect(modeResult(buildModeTurnEndBlocks(failed, []))).toMatchObject({
+      status: "error",
+      failedTool: "message_bot",
+    });
+
+    const passed = createModeTurnState();
+    recordCodeModeTurn(passed, { calls: ["ticket_get"], writesCount: 0, failedTool: "ticket_get" });
+    expect(modeResult(buildModeTurnEndBlocks(passed, [])).failedTool).toBeUndefined();
+  });
+
   it("caps the tools and saved commands a receipt names", () => {
     const state = createModeTurnState();
     recordCodeModeTurn(state, {

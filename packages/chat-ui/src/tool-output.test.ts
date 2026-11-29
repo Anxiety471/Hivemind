@@ -8,6 +8,7 @@ import {
   reindentJson,
   shortenOpaqueId,
   TABLE_MAX_ROWS,
+  visibleToolLine,
 } from "./tool-output";
 
 const text = (value: string, tone: "normal" | "error" = "normal") => ({
@@ -560,5 +561,28 @@ describe("formatToolOutput on hostile input", () => {
       formatToolOutput(`pie${"\t".repeat(50_000)}x`);
       formatToolOutput(`flowchart${" ".repeat(50_000)}x\ny`);
     });
+  });
+});
+
+describe("visibleToolLine", () => {
+  const tools = Array.from({ length: 12 }, (_, index) => ({
+    name: `tool_${index}`,
+    count: 12 - index,
+  }));
+
+  it("shows the top eight tools by count when collapsed", () => {
+    expect(visibleToolLine(tools, undefined, false).map((tool) => tool.name)).toEqual(
+      tools.slice(0, 8).map((tool) => tool.name),
+    );
+  });
+
+  it("keeps the failed tool visible even when it sits outside the top eight", () => {
+    const shown = visibleToolLine(tools, "tool_10", false).map((tool) => tool.name);
+    expect(shown).toHaveLength(9);
+    expect(shown.at(-1)).toBe("tool_10");
+  });
+
+  it("shows every tool when expanded", () => {
+    expect(visibleToolLine(tools, undefined, true)).toHaveLength(12);
   });
 });

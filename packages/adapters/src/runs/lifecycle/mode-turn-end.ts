@@ -26,6 +26,8 @@ export type CodeModeTurnObservation = {
   durationMs?: number;
   /** Commands the script saved or updated this turn. */
   savedCommands?: string[];
+  /** The tool whose failure ended the script, when the runtime knows it. */
+  failedTool?: string;
   returnValue?: unknown;
   output?: string;
   truncated?: boolean;
@@ -210,6 +212,12 @@ function statusNote(block: ModeResultBlock): string | undefined {
   }
 }
 
+/** The tool that failed the turn's last script, as a name the card can match to its tool line. */
+function failedToolName(runs: readonly CodeModeTurnObservation[]): string | undefined {
+  const name = lastDefined(runs, (run) => run.failedTool);
+  return name ? preview(name, 120) : undefined;
+}
+
 function buildCodeModeResult(
   runs: readonly CodeModeTurnObservation[],
   last: CodeModeTurnObservation,
@@ -258,6 +266,7 @@ function buildCodeModeResult(
     returnPreview,
     outputPreview: outputPreview === returnPreview ? undefined : outputPreview,
     error: status === "error" ? preview(last.error ?? "") : undefined,
+    failedTool: status === "error" ? failedToolName(runs) : undefined,
   });
 }
 

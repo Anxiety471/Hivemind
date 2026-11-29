@@ -189,7 +189,8 @@ describe("ActivityPanel", () => {
     const panel = panelRoot();
     expect(panel.querySelector('[data-testid="tool-rows"]')).toBeNull();
     expect(panel.textContent).toContain("Claude Opus 5.5");
-    expect(panel.textContent).toContain("+2");
+    // Distinct categories, not steps: the repeated calendar and tool steps read as counts.
+    expect(panel.textContent).toContain("×2");
     expect(panel.textContent).toContain("$0.055");
     expect(panel.textContent).toContain("0:12");
 

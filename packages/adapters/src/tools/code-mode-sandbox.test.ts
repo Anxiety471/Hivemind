@@ -44,6 +44,37 @@ describe("runCodeModeScript", () => {
     expect(result.error).toBeUndefined();
   });
 
+  it("names the host call whose failure ended the script", async () => {
+    const result = await runCodeModeScript({
+      code: `await codemode.demo_read({ id: "missing" });`,
+      tools,
+      call: async () => {
+        throw Object.assign(new Error("no such record"), { name: "ToolFailed" });
+      },
+    });
+    expect(result.error?.message).toBe("no such record");
+    expect(result.failedCall).toBe("demo_read");
+  });
+
+  it("names no call when the script failed for its own reason after a caught failure", async () => {
+    const result = await runCodeModeScript({
+      code: `
+        try {
+          await codemode.demo_read({ id: "missing" });
+        } catch (error) {
+          // swallowed
+        }
+        throw new Error("the script gave up");
+      `,
+      tools,
+      call: async () => {
+        throw new Error("no such record");
+      },
+    });
+    expect(result.error?.message).toBe("the script gave up");
+    expect(result.failedCall).toBeUndefined();
+  });
+
   it("refuses a name that is not installed instead of calling it", async () => {
     const call = vi.fn(async () => ({ ok: true }));
     const result = await runCodeModeScript({

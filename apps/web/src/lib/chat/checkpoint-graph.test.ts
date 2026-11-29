@@ -6,7 +6,6 @@ import {
   formatCostUsd,
   formatModelTitle,
   formatStepDuration,
-  stepCategory,
 } from "./checkpoint-graph";
 
 describe("checkpoint formatting helpers", () => {
@@ -26,17 +25,6 @@ describe("checkpoint formatting helpers", () => {
 
     expect(formatModelTitle("provider/claude-opus-5-5-20260101", "Bot")).toBe("Claude Opus 5.5");
     expect(formatModelTitle("", "Release agent")).toBe("Release agent");
-  });
-
-  it("categorizes humanized step labels cleanly", () => {
-    expect(stepCategory("Shell", "pnpm build")).toBe("terminal");
-    expect(stepCategory("Code mode", "cmd.weekly_report")).toBe("terminal");
-    expect(stepCategory("Command save", "cmd.weekly_report")).toBe("terminal");
-    expect(stepCategory("Skill read", "pr-watch")).toBe("skill");
-    expect(stepCategory("Compared commits", "v3.1...main")).toBe("git");
-    expect(stepCategory("Drafted the release notes", "Releases / v3.2")).toBe("docs");
-    expect(stepCategory("Collected 14 issues")).toBe("search");
-    expect(stepCategory("Web fetch", "https://example.com")).toBe("web");
   });
 });
 

@@ -1,4 +1,5 @@
 import { Trans } from "@lingui/react/macro";
+import { stepIconCategory } from "@rakazo/chat-ui/tool-category";
 import { ChatMarkdown } from "@rakazo/chat-ui/web";
 import {
   Button,
@@ -15,7 +16,6 @@ import {
   formatClockDuration,
   formatModelTitle,
   formatStepDuration,
-  stepCategory,
 } from "../../../lib/chat/checkpoint-graph";
 import { stepCalledSkills } from "../../../lib/chat/tool-activity-view";
 import { OdometerCost } from "./OdometerCost";
@@ -118,7 +118,7 @@ export default function RunLogSheet({
             </h3>
             <div className="space-y-2">
               {graph.nodes.map((node) => {
-                const category = stepCategory(node.step.label, node.step.detail);
+                const category = stepIconCategory(node.step.label, node.step.detail);
                 const duration = formatStepDuration(node.durationMs);
                 const isDirectSkillStep = /^skill[ _]read$/i.test(node.step.label.trim());
                 const stepSkills = isDirectSkillStep ? [] : stepCalledSkills(node.step);

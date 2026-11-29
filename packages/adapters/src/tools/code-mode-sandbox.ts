@@ -82,6 +82,26 @@ export interface CodeModeRunResult {
   calls: string[];
   truncated: boolean;
   error?: { name: string; message: string };
+  /** The host call whose failure ended the script, when the final error carries that failure. */
+  failedCall?: string;
+}
+
+/**
+ * The host call a script's final error came from: the latest rejected call whose message the error
+ * carries. A script that caught an earlier failure and then failed for another reason names none.
+ */
+function attributeFailure(
+  error: { message: string } | undefined,
+  failures: readonly { name: string; message: string }[],
+): string | undefined {
+  if (!error) return undefined;
+  for (let index = failures.length - 1; index >= 0; index--) {
+    const failure = failures[index];
+    if (failure && failure.message.trim() !== "" && error.message.includes(failure.message)) {
+      return failure.name;
+    }
+  }
+  return undefined;
 }
 
 class CallLimitReached extends Error {
@@ -175,6 +195,7 @@ export async function runCodeModeScript(options: CodeModeRunOptions): Promise<Co
   const deadline = deadlineSignal(timeoutMs, options.signal);
   const logs: string[] = [];
   const calls: string[] = [];
+  const failedCalls: { name: string; message: string }[] = [];
   let written = 0;
   let returnValue: string | undefined;
   let truncated = false;
@@ -333,6 +354,7 @@ export async function runCodeModeScript(options: CodeModeRunOptions): Promise<Co
       const fail = (error: unknown) => {
         finishDeferred(() => {
           const shape = errorShape(error);
+          failedCalls.push({ name, message: shape.message });
           const handle = vm.newError(shape.message);
           vm.newString(shape.name).consume((code) => vm.setProp(handle, "code", code));
           deferred.reject(handle);
@@ -581,6 +603,8 @@ export async function runCodeModeScript(options: CodeModeRunOptions): Promise<Co
       };
     }
     if (returnValue !== undefined) result.returnValue = returnValue;
+    const failedCall = attributeFailure(result.error, failedCalls);
+    if (failedCall) result.failedCall = failedCall;
     return result;
   } finally {
     disposed = true;

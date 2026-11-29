@@ -1,19 +1,31 @@
-import { Trans } from "@lingui/react/macro";
+import { useLingui } from "@lingui/react/macro";
+import type { StepCategory } from "@rakazo/chat-ui/tool-category";
 import { cn } from "@rakazo/ui-web";
 import {
+  Binary,
+  Bot,
+  Brain,
+  CalendarClock,
+  CalendarDays,
+  Database,
   FileText,
   GitBranch,
   Globe,
+  HardDrive,
+  Image,
   Mail,
   MessageSquare,
   Monitor,
   NotebookPen,
+  Plug,
   ScrollText,
   Search,
+  ShieldCheck,
   Terminal,
+  Ticket,
+  Workflow,
   Wrench,
 } from "lucide-react";
-import type { StepCategory } from "../../../lib/chat/checkpoint-graph";
 
 export function StepCategoryIcon({
   category,
@@ -43,6 +55,30 @@ export function StepCategoryIcon({
       return <MessageSquare className={className} aria-hidden="true" />;
     case "computer":
       return <Monitor className={className} aria-hidden="true" />;
+    case "code":
+      return <Binary className={className} aria-hidden="true" />;
+    case "ticket":
+      return <Ticket className={className} aria-hidden="true" />;
+    case "schedule":
+      return <CalendarClock className={className} aria-hidden="true" />;
+    case "calendar":
+      return <CalendarDays className={className} aria-hidden="true" />;
+    case "memory":
+      return <Brain className={className} aria-hidden="true" />;
+    case "bot":
+      return <Bot className={className} aria-hidden="true" />;
+    case "drive":
+      return <HardDrive className={className} aria-hidden="true" />;
+    case "approval":
+      return <ShieldCheck className={className} aria-hidden="true" />;
+    case "database":
+      return <Database className={className} aria-hidden="true" />;
+    case "media":
+      return <Image className={className} aria-hidden="true" />;
+    case "agent":
+      return <Workflow className={className} aria-hidden="true" />;
+    case "integration":
+      return <Plug className={className} aria-hidden="true" />;
     case "tool":
       return <Wrench className={className} aria-hidden="true" />;
   }
@@ -74,29 +110,62 @@ export function StepIconPlate({
   );
 }
 
+/** The name of each category, as text: a visible name, and an accessible label where a name is needed. */
+export function useCategoryLabel(): (category: StepCategory) => string {
+  const { t } = useLingui();
+  return (category) => {
+    switch (category) {
+      case "terminal":
+        return t`Terminal`;
+      case "files":
+        return t`Files`;
+      case "search":
+        return t`Search`;
+      case "git":
+        return t`Source`;
+      case "skill":
+        return t`Skill`;
+      case "docs":
+        return t`Notes`;
+      case "web":
+        return t`Web`;
+      case "mail":
+        return t`Mail`;
+      case "chat":
+        return t`Messages`;
+      case "computer":
+        return t`Computer`;
+      case "code":
+        return t`Code`;
+      case "ticket":
+        return t`Tickets`;
+      case "schedule":
+        return t`Schedule`;
+      case "calendar":
+        return t`Calendar`;
+      case "memory":
+        return t`Memory`;
+      case "bot":
+        return t`Bots`;
+      case "drive":
+        return t`Drive`;
+      case "approval":
+        return t`Approval`;
+      case "database":
+        return t`Database`;
+      case "media":
+        return t`Media`;
+      case "agent":
+        return t`Agents`;
+      case "integration":
+        return t`Integration`;
+      case "tool":
+        return t`Tool`;
+    }
+  };
+}
+
 export function StepCategoryName({ category }: { category: StepCategory }) {
-  switch (category) {
-    case "terminal":
-      return <Trans>Terminal</Trans>;
-    case "files":
-      return <Trans>Files</Trans>;
-    case "search":
-      return <Trans>Search</Trans>;
-    case "git":
-      return <Trans>Source</Trans>;
-    case "skill":
-      return <Trans>Skill</Trans>;
-    case "docs":
-      return <Trans>Notes</Trans>;
-    case "web":
-      return <Trans>Web</Trans>;
-    case "mail":
-      return <Trans>Mail</Trans>;
-    case "chat":
-      return <Trans>Messages</Trans>;
-    case "computer":
-      return <Trans>Computer</Trans>;
-    case "tool":
-      return <Trans>Tool</Trans>;
-  }
+  const label = useCategoryLabel();
+  return <>{label(category)}</>;
 }

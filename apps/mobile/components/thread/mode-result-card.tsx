@@ -3,6 +3,8 @@ import { useLingui } from "@lingui/react/macro";
 import type { DataEntry, ValueView } from "@rakazo/chat-ui/data-view";
 import { ChatMarkdown, useNativeLinkConfirm } from "@rakazo/chat-ui/native";
 import { useTomlView } from "@rakazo/chat-ui/toml-view";
+import { STEP_CATEGORY_SYMBOLS, toolCategory } from "@rakazo/chat-ui/tool-category";
+import { formatToolError } from "@rakazo/chat-ui/tool-error";
 import type {
   RankedTool,
   ToolOutputDiffLine,
@@ -17,6 +19,8 @@ import {
   rankTools,
   shortenOpaqueId,
   splitTimestamps,
+  TOOL_LINE_MAX,
+  visibleToolLine,
 } from "@rakazo/chat-ui/tool-output";
 import type { ModeResultBlock } from "@rakazo/contracts";
 import { typeScale } from "@rakazo/ui-tokens";
@@ -153,9 +157,7 @@ export function ModeResultCard({ block }: { block: ModeResultBlock }) {
           {block.mode === "data" ? <DataBody block={block} tokens={tokens} /> : null}
         </>
       )}
-      {block.error ? (
-        <Text style={[styles.error, { color: tokens.destructive }]}>{block.error}</Text>
-      ) : null}
+      {block.error ? <ErrorDetail error={block.error} tokens={tokens} /> : null}
     </View>
   );
 }
@@ -234,6 +236,100 @@ function modeMetrics(block: ModeResultBlock, t: ReturnType<typeof useLingui>["t"
   return parts;
 }
 
+/**
+ * A failed run's error: the sentences first, in the destructive tone; the call signature it states
+ * folded behind a disclosure, and a stack trace kept as code.
+ */
+function ErrorDetail({ error, tokens }: { error: string; tokens: Tokens }) {
+  const { t } = useLingui();
+  const [open, setOpen] = useState(false);
+  const view = formatToolError(error);
+  return (
+    <View style={styles.errorBlock}>
+      <Text style={[styles.error, { color: tokens.destructive }]}>{view.message}</Text>
+      {view.signature ? (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open }}
+            onPress={() => setOpen((value) => !value)}
+            hitSlop={8}
+          >
+            <Text style={[styles.caption, { color: tokens.foreground }]}>
+              {open ? t`Show less` : t`Show all`}
+            </Text>
+          </Pressable>
+          {open ? (
+            <View style={styles.errorDetail}>
+              <Text style={[styles.code, { color: tokens.mutedForeground }]}>
+                {view.signature.join("\n")}
+              </Text>
+              {view.hint ? (
+                <Text style={[styles.caption, { color: tokens.mutedForeground }]}>{view.hint}</Text>
+              ) : null}
+            </View>
+          ) : null}
+        </>
+      ) : null}
+      {view.trace ? (
+        <View style={styles.errorDetail}>
+          <Text style={[styles.code, { color: tokens.mutedForeground }]}>
+            {view.trace.join("\n")}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * The tool line: the top tools by count, the failed tool always among them, and a control that
+ * shows the rest in place.
+ */
+function ToolLine({
+  tools,
+  failedTool,
+  tokens,
+}: {
+  tools: RankedTool[];
+  failedTool?: string;
+  tokens: Tokens;
+}) {
+  const { t } = useLingui();
+  const [expanded, setExpanded] = useState(false);
+  const shown = visibleToolLine(tools, failedTool, expanded);
+  const hidden = tools.length - shown.length;
+  return (
+    <View style={[styles.hint, styles.inset]}>
+      {shown.map((tool, index) => (
+        <Fragment key={`${index}-${tool.name}`}>
+          {index > 0 ? <Dot color={tokens.mutedForeground} /> : null}
+          <Text style={[styles.hintTool, { color: tokens.mutedForeground }]}>
+            <ToolName
+              tool={tool}
+              color={tokens.mutedForeground}
+              failed={tool.name === failedTool}
+            />
+          </Text>
+        </Fragment>
+      ))}
+      {tools.length > TOOL_LINE_MAX ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          onPress={() => setExpanded((value) => !value)}
+          hitSlop={8}
+        >
+          <Text style={[styles.caption, { color: tokens.foreground }]}>
+            {expanded ? t`Show less` : t`Show all`}
+            {hidden > 0 ? <Text style={{ color: tokens.mutedForeground }}> +{hidden}</Text> : null}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 function CodeBody({ block, tokens }: { block: ModeResultBlock; tokens: Tokens }) {
   const { t } = useLingui();
   const tools = rankTools(block.tools ?? [], block.toolCounts);
@@ -246,16 +342,7 @@ function CodeBody({ block, tokens }: { block: ModeResultBlock; tokens: Tokens })
   return (
     <View style={styles.body}>
       {tools.length > 0 ? (
-        <View style={[styles.hint, styles.inset]}>
-          {tools.map((tool, index) => (
-            <Fragment key={`${index}-${tool.name}`}>
-              {index > 0 ? <Dot color={tokens.mutedForeground} /> : null}
-              <Text style={[styles.hintTool, { color: tokens.mutedForeground }]}>
-                <ToolName tool={tool} color={tokens.mutedForeground} />
-              </Text>
-            </Fragment>
-          ))}
-        </View>
+        <ToolLine tools={tools} failedTool={block.failedTool} tokens={tokens} />
       ) : null}
       {savedCommands.length > 0 ? (
         <View style={[styles.chips, styles.inset]}>
@@ -289,11 +376,37 @@ function CodeBody({ block, tokens }: { block: ModeResultBlock; tokens: Tokens })
 
 /** A tool's output as people read it; long output folds to a few lines and scrolls inside. */
 /** A tool's name, with its call count when it was called more than once. */
-function ToolName({ tool, color }: { tool: RankedTool; color: string }) {
+/** A tool's category symbol, name and call count when it was called more than once. */
+/**
+ * A tool's category symbol, name and call count when it was called more than once. The tool that
+ * failed the script takes the alert symbol and the destructive tone.
+ */
+function ToolName({
+  tool,
+  color,
+  failed = false,
+}: {
+  tool: RankedTool;
+  color: string;
+  failed?: boolean;
+}) {
+  const tokens = useMobileTokens();
+  const symbol = STEP_CATEGORY_SYMBOLS[toolCategory(tool.name)];
+  const tone = failed ? tokens.destructive : color;
   return (
     <>
-      {tool.name}
-      {tool.count > 1 ? <Text style={{ color, opacity: 0.6 }}> ×{tool.count}</Text> : null}
+      {failed ? (
+        <NativeSymbol
+          ios="exclamationmark.circle"
+          android="alert-circle-outline"
+          size={12}
+          color={tone}
+        />
+      ) : (
+        <NativeSymbol ios={symbol.ios} android={symbol.android as never} size={12} color={color} />
+      )}
+      <Text style={{ color: tone }}> {tool.name}</Text>
+      {tool.count > 1 ? <Text style={{ color: tone, opacity: 0.6 }}> ×{tool.count}</Text> : null}
     </>
   );
 }
@@ -386,6 +499,22 @@ function OutputSection({
   if (section.kind === "markdown") return <MarkdownSection text={section.text} tokens={tokens} />;
   if (section.kind === "data") return <DataBlock view={section.view} tokens={tokens} />;
   if (section.kind === "toml") return <TomlSection text={section.text} tokens={tokens} />;
+  if (section.kind === "labeled") {
+    return (
+      <View style={styles.dataRows}>
+        {section.entries.map((entry, index) => (
+          <View key={index} style={styles.dataRow}>
+            <Text numberOfLines={1} style={[styles.dataLabel, { color: tokens.mutedForeground }]}>
+              {entry.label}
+            </Text>
+            <View style={styles.dataValue}>
+              <DataBlock view={entry.view} tokens={tokens} />
+            </View>
+          </View>
+        ))}
+      </View>
+    );
+  }
   const color = section.tone === "error" ? tokens.destructive : tokens.foreground;
   return (
     <Text style={[prose && section.tone === "normal" ? styles.value : styles.code, { color }]}>
@@ -911,5 +1040,7 @@ const styles = StyleSheet.create({
     ...typeScale.caption,
   },
   headCell: { fontWeight: "500" },
-  error: { paddingHorizontal: 14, paddingBottom: 12, ...typeScale.caption },
+  error: { ...typeScale.caption },
+  errorBlock: { paddingHorizontal: 14, paddingBottom: 12, gap: 4 },
+  errorDetail: { paddingLeft: 4, gap: 2 },
 });

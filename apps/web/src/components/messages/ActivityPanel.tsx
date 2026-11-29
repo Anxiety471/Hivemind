@@ -1,6 +1,7 @@
 import "./activity/monitor-animations.css";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useNow } from "@rakazo/chat-ui/hooks";
+import { stepCategory, stepIconCategory } from "@rakazo/chat-ui/tool-category";
 import type { LoginFieldInput, MessageBlock, ThreadMessage } from "@rakazo/contracts";
 import { BotAvatar, Button, cn, DEFAULT_BOT_AVATAR_COLOR, Kbd } from "@rakazo/ui-web";
 import { ChevronDown, ExternalLink, Minimize2, ScrollText, Square } from "lucide-react";
@@ -10,7 +11,6 @@ import {
   buildCheckpointGraph,
   formatClockDuration,
   formatModelTitle,
-  stepCategory,
 } from "../../lib/chat/checkpoint-graph";
 import type { ActivitySummaryKind } from "../../lib/chat/tool-activity-view";
 import {
@@ -30,6 +30,7 @@ import { CollapsedMonitorPill } from "./activity/CollapsedMonitorPill";
 import { OdometerCost } from "./activity/OdometerCost";
 import { StepInspectorPopover } from "./activity/StepInspectorPopover";
 import { StepIconPlate } from "./activity/step-icons";
+import { receiptToolUses, ToolReceiptContext } from "./activity/tool-receipt";
 
 const RunLogSheet = lazy(() => import("./activity/RunLogSheet"));
 
@@ -311,7 +312,7 @@ function ActivityPanelInner({
   const bannerCategory = pendingApproval
     ? stepCategory(pendingApproval.block.text, pendingApproval.block.detail)
     : activeStepNode
-      ? stepCategory(activeStepNode.step.label, activeStepNode.step.detail)
+      ? stepIconCategory(activeStepNode.step.label, activeStepNode.step.detail)
       : "tool";
 
   const bannerDetail =
@@ -777,7 +778,11 @@ export function ActivityPanel(props: ActivityPanelProps) {
     props.live || props.pendingApproval || props.runMeta?.status === "waiting_input"
       ? "active"
       : "settled";
-  return <ActivityPanelInner key={activePhase} {...props} />;
+  return (
+    <ToolReceiptContext.Provider value={receiptToolUses(props.blocks)}>
+      <ActivityPanelInner key={activePhase} {...props} />
+    </ToolReceiptContext.Provider>
+  );
 }
 
 /** An activity-only message rendered as its own full-width row rather than a chat bubble. */

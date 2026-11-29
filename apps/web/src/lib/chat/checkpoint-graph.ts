@@ -2,19 +2,6 @@ import type { MessageBlock } from "@rakazo/contracts";
 
 export type ToolStep = Extract<MessageBlock, { kind: "steps" }>["steps"][number];
 
-export type StepCategory =
-  | "terminal"
-  | "files"
-  | "search"
-  | "git"
-  | "skill"
-  | "docs"
-  | "web"
-  | "mail"
-  | "chat"
-  | "computer"
-  | "tool";
-
 export type StepVisualState = "running" | "done" | "failed" | "stopped" | "waiting";
 
 export interface CheckpointNode {
@@ -49,65 +36,6 @@ export interface BuildCheckpointGraphOptions {
   runAttempts?: number;
   runStatus?: string;
   nowMs?: number;
-}
-
-/** Maps a humanized step label and detail into a generic UI icon category without vendor rules. */
-export function stepCategory(label: string, detail?: string): StepCategory {
-  const normalized = label.trim().toLowerCase().replace(/\s+/g, " ");
-  const normalizedDetail = detail?.trim().toLowerCase() ?? "";
-
-  if (
-    /\b(browser|web fetch|fetch|open url|navigate)\b/.test(normalized) ||
-    /^https?:\/\//.test(normalizedDetail)
-  ) {
-    if (!/\b(read|write|edit|list|shell|bash|terminal)\b/.test(normalized)) {
-      return /\bcomputer\b/.test(normalized) ? "computer" : "web";
-    }
-  }
-  if (/\b(computer|screen|desktop|screenshot|observe)\b/.test(normalized)) {
-    return "computer";
-  }
-  if (/\bskill\b/.test(normalized)) {
-    return "skill";
-  }
-  if (/\b(draft|drafted|notes|note|doc|document|markdown|page|summary)\b/.test(normalized)) {
-    return "docs";
-  }
-  if (
-    /\b(shell|bash|terminal|run command|execute|build|built|compile|test|code mode|command save|command delete)\b/.test(
-      normalized,
-    ) ||
-    /^(npm|pnpm|yarn|bun|node|python|pytest|cargo|gh|git)\b/.test(normalizedDetail)
-  ) {
-    if (/\b(commit|commits|release|branch|pull request|diff|repo|tag)\b/.test(normalized)) {
-      return "git";
-    }
-    return "terminal";
-  }
-  if (
-    /\b(commit|commits|branch|diff|merge|pull request|release|repository|repo|git|tag)\b/.test(
-      normalized,
-    )
-  ) {
-    return "git";
-  }
-  if (
-    /\b(read file|write file|edit|apply patch|list files|attach file|open path|save page|file|files)\b/.test(
-      normalized,
-    )
-  ) {
-    return "files";
-  }
-  if (/\b(search|find|grep|glob|query|lookup|issues|collect|collected)\b/.test(normalized)) {
-    return "search";
-  }
-  if (/\b(email|mail|inbox)\b/.test(normalized)) {
-    return "mail";
-  }
-  if (/\b(message|chat|reply|thread|channel|post|tweet)\b/.test(normalized)) {
-    return "chat";
-  }
-  return "tool";
 }
 
 /** Formats wall-clock elapsed milliseconds as m:ss (or h:mm:ss). */
