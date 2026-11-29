@@ -105,6 +105,8 @@ export const TICKET_ATTENTION_CATEGORIES = [
   "preference",
   "physical",
   "unsure",
+  /** A bot took the ticket and handed it back; the person decides from here. */
+  "returned",
 ] as const;
 export const TicketAttentionCategorySchema = z.enum(TICKET_ATTENTION_CATEGORIES);
 export type TicketAttentionCategory = z.infer<typeof TicketAttentionCategorySchema>;
@@ -119,6 +121,9 @@ export const TicketAttentionTriageSchema = z.object({
   /** The ticket's updatedAt the verdict was made for; the same version is never triaged twice. */
   ticketUpdatedAt: z.string(),
   triagedAt: z.string(),
+  /** How many times the triage handed the ticket to a bot; carried over every later verdict. */
+  steerCount: z.number().int().nonnegative().optional(),
+  steeredAt: z.string().optional(),
 });
 export type TicketAttentionTriage = z.infer<typeof TicketAttentionTriageSchema>;
 

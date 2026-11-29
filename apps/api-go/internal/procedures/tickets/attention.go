@@ -15,11 +15,13 @@ type TicketAttentionTriage struct {
 	RubricVersion   string             `json:"rubricVersion"`
 	TicketUpdatedAt string             `json:"ticketUpdatedAt"`
 	TriagedAt       string             `json:"triagedAt"`
+	SteerCount      *int               `json:"steerCount,omitempty"`
+	SteeredAt       *string            `json:"steeredAt,omitempty"`
 }
 
 var attentionVerdicts = []string{"needs_person", "bot_can_proceed"}
 var attentionCategories = []string{
-	"bot_can_do", "credential", "payment", "irreversible", "preference", "physical", "unsure",
+	"bot_can_do", "credential", "payment", "irreversible", "preference", "physical", "unsure", "returned",
 }
 
 // readStoredAttentionTriage is the DTO's read of tickets.attentionTriage. A shape this release does

@@ -147,6 +147,35 @@ describe("needs-you triage", () => {
     expect(s.run).toHaveBeenCalledTimes(2);
   });
 
+  it("never steers the same ticket twice: a bot that hands it back stays with the person", async () => {
+    const s = setup('{"choice":"bot_can_do"}');
+    await s.triage.triageTicket("space-1", "ticket-1");
+    expect(wakeTicketAssignee).toHaveBeenCalledTimes(1);
+    expect(s.run).toHaveBeenCalledTimes(1);
+    const steeredAt = s.state.row.updatedAt as Date;
+
+    // The bot could not finish and wrote the ticket back, still waiting on the owner.
+    s.state.row.updatedAt = new Date(steeredAt.getTime() + 60_000);
+    const back = await s.triage.triageTicket("space-1", "ticket-1");
+    expect(back).toEqual({ status: "triaged", verdict: "needs_person", steered: false });
+    expect(s.run).toHaveBeenCalledTimes(1);
+    expect(wakeTicketAssignee).toHaveBeenCalledTimes(1);
+    expect(s.commentCreate).toHaveBeenCalledTimes(1);
+    expect(s.state.row.attentionTriage).toMatchObject({
+      verdict: "needs_person",
+      category: "returned",
+      steerCount: 1,
+      steeredAt: steeredAt.toISOString(),
+    });
+
+    // A later version keeps the count, so the ticket is not steered again either.
+    s.state.row.updatedAt = new Date(steeredAt.getTime() + 120_000);
+    await s.triage.triageTicket("space-1", "ticket-1");
+    expect(s.run).toHaveBeenCalledTimes(1);
+    expect(wakeTicketAssignee).toHaveBeenCalledTimes(1);
+    expect(s.state.row.attentionTriage).toMatchObject({ category: "returned", steerCount: 1 });
+  });
+
   it("skips a ticket that is not waiting on the person", async () => {
     const s = setup('{"choice":"bot_can_do"}', { status: "doing", attentionTriage: null });
     expect(await s.triage.triageTicket("space-1", "ticket-1")).toEqual({ status: "skipped" });

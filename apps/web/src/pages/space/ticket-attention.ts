@@ -14,6 +14,7 @@ export function useAttentionCategoryLabels(): Record<TicketAttentionCategory, st
       preference: t`Your call`,
       physical: t`Needs you in person`,
       unsure: t`Needs a check`,
+      returned: t`Bot handed it back`,
     }),
     [t],
   );

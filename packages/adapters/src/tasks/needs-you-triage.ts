@@ -27,7 +27,7 @@ import { LlmDecisionProvider } from "../decisions/llm-decision-provider.js";
 import type { JudgeModelBot, JudgeModelDeps } from "../models/judge-model.js";
 import { resolveJudgeModel } from "../models/judge-model.js";
 import { effectiveModelRole } from "../models/model-roles.js";
-import { isNeedsYouCandidate, needsYouVerdict } from "./needs-you-rule.js";
+import { isNeedsYouCandidate, NEEDS_YOU_MAX_STEERS, needsYouVerdict } from "./needs-you-rule.js";
 import type { NeedsYouTicketState } from "./needs-you-triage.prompt.js";
 import {
   NEEDS_YOU_QUESTION_NAME,
@@ -74,10 +74,27 @@ export type NeedsYouTriage = {
 type Judged = {
   model: string;
   answer: DecisionAnswer | null;
+  /** The ticket came back after its steer cap; no model judged it. */
+  handedBack?: boolean;
 };
+
+/** The model label of a ticket the triage did not judge because the steer cap was reached. */
+const HANDED_BACK_MODEL = "guard";
+
+function steersSoFar(record: TicketAttentionTriage | null): number {
+  return record?.steerCount ?? 0;
+}
 
 /** The decision the triage stores; a failed judge keeps the ticket with the person. */
 function storedVerdict(judged: Judged) {
+  if (judged.handedBack) {
+    return {
+      verdict: "needs_person" as const,
+      category: "returned" as const,
+      probabilities: null,
+      model: judged.model,
+    };
+  }
   if (!judged.answer) {
     return {
       verdict: "needs_person" as const,
@@ -242,7 +259,9 @@ export function createNeedsYouTriage(deps: NeedsYouTriageDeps): NeedsYouTriage {
     };
 
     let judged: Judged;
-    if (!anchor) {
+    if (stored && steersSoFar(stored) >= NEEDS_YOU_MAX_STEERS) {
+      judged = { model: HANDED_BACK_MODEL, answer: null, handedBack: true };
+    } else if (!anchor) {
       judged = { model: "none", answer: null };
     } else {
       try {
@@ -274,13 +293,19 @@ export function createNeedsYouTriage(deps: NeedsYouTriageDeps): NeedsYouTriage {
       const current = await tx.ticket.findFirst({ where: { id: ticketId, spaceId } });
       // A write that landed while the model was judging owns its own triage.
       if (!current || current.updatedAt.toISOString() !== version) return null;
-      if (steerText && botId) {
+      // The steer count is read under the lock, so two triages cannot both steer the same ticket.
+      const prior = readTicketAttentionTriage(current);
+      const priorSteers = steersSoFar(prior);
+      const steering = Boolean(steerText && botId) && priorSteers < NEEDS_YOU_MAX_STEERS;
+      if (steering && steerText && botId) {
         const steeredAt = new Date();
         const record: TicketAttentionTriage = {
           ...verdict,
           rubricVersion: NEEDS_YOU_TRIAGE_RUBRIC_VERSION,
           ticketUpdatedAt: steeredAt.toISOString(),
           triagedAt,
+          steerCount: priorSteers + 1,
+          steeredAt: steeredAt.toISOString(),
         };
         await tx.ticket.update({
           where: { id: ticketId },
@@ -296,11 +321,18 @@ export function createNeedsYouTriage(deps: NeedsYouTriageDeps): NeedsYouTriage {
         });
         return { steered: true, record };
       }
+      // A bot verdict the cap blocks stays with the person, as a ticket handed back.
+      const next =
+        verdict.verdict === "bot_can_proceed"
+          ? storedVerdict({ model: judged.model, answer: null, handedBack: true })
+          : verdict;
       const record: TicketAttentionTriage = {
-        ...verdict,
+        ...next,
         rubricVersion: NEEDS_YOU_TRIAGE_RUBRIC_VERSION,
         ticketUpdatedAt: version,
         triagedAt,
+        // The steer count outlives every verdict written after it.
+        ...(priorSteers > 0 ? { steerCount: priorSteers, steeredAt: prior?.steeredAt } : {}),
       };
       // The verdict is not a change to the ticket, so its version stays put.
       await tx.ticket.update({
