@@ -404,7 +404,12 @@ function OutputPreview({ label, text, tokens }: { label?: string; text: string; 
         ) : null}
         <ScrollView style={styles.previewScroll} nestedScrollEnabled>
           {shown.map((section, index) => (
-            <OutputSection key={index} section={section} tokens={tokens} prose={prose} />
+            <Fragment key={index}>
+              {index > 0 && section.kind === "data" && shown[index - 1]?.kind === "data" ? (
+                <View style={[styles.divider, { backgroundColor: tokens.border }]} />
+              ) : null}
+              <OutputSection section={section} tokens={tokens} prose={prose} />
+            </Fragment>
           ))}
         </ScrollView>
       </View>
@@ -458,7 +463,16 @@ function OutputSection({
   if (section.kind === "table") return <OutputTable table={section} tokens={tokens} />;
   if (section.kind === "diff") return <DiffLines lines={section.lines} tokens={tokens} />;
   if (section.kind === "markdown") return <MarkdownSection text={section.text} tokens={tokens} />;
-  if (section.kind === "data") return <DataBlock view={section.view} tokens={tokens} />;
+  if (section.kind === "data") {
+    return (
+      <>
+        <DataBlock view={section.view} tokens={tokens} />
+        {section.partial ? (
+          <Text style={[styles.value, { color: tokens.mutedForeground }]}>…</Text>
+        ) : null}
+      </>
+    );
+  }
   if (section.kind === "toml") return <TomlSection text={section.text} tokens={tokens} />;
   if (section.kind === "values") {
     return (
