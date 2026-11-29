@@ -189,6 +189,17 @@ export default function Account() {
           />
         );
       })}
+      {plan.balances?.map((balance) => (
+        <SettingsRow
+          key={balance.currency}
+          accessible
+          title={t`Balance`}
+          value={new Intl.NumberFormat(dateLocaleForUi(locale), {
+            style: "currency",
+            currency: balance.currency,
+          }).format(balance.amount)}
+        />
+      ))}
     </SettingsGroup>
   ));
   const usageModels = usage?.models?.length ? (
