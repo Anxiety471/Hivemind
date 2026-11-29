@@ -312,8 +312,8 @@ async function resolvePriorCostUsd(
   }
   const agg = await tx.usageRecord.aggregate({
     where: { runId },
-    _sum: { costUsd: true },
+    _sum: { modelCostUsd: true },
   });
-  const cost = agg._sum.costUsd;
+  const cost = agg._sum.modelCostUsd;
   return typeof cost === "number" && Number.isFinite(cost) && cost >= 0 ? cost : undefined;
 }
