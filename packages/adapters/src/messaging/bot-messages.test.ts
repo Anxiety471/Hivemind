@@ -688,6 +688,188 @@ describe("declining another bot's message", () => {
   });
 });
 
+describe("a decline and its one redirect", () => {
+  const owner = { id: "bot-owner", name: "Owner", title: "", thread: { id: "thread-owner" } };
+  const target = { id: "bot-target", name: "Analyst", title: "", thread: { id: "thread-target" } };
+  const bots = [
+    target,
+    owner,
+    { id: "bot-sender", name: "Researcher", title: "", thread: { id: "thread-sender" } },
+  ];
+  const request = (hop: number, extra: Record<string, unknown> = {}) => ({
+    kind: "bot_message_received",
+    fromBotId: "bot-sender",
+    fromBotName: "Researcher",
+    text: "deploy the VPS",
+    hop,
+    intent: "request",
+    ...extra,
+  });
+  const wakePrompts = (harness: ReturnType<typeof deps>) =>
+    harness.tx.task.create.mock.calls.map(
+      (call) => (call[0] as { data: { prompt: string } }).data.prompt,
+    );
+  const createdBlocks = (tx: { message: { create: { mock: { calls: unknown[][] } } } }) =>
+    tx.message.create.mock.calls.flatMap(
+      (call) => (call[0] as { data: { blocks: Array<Record<string, unknown>> } }).data.blocks,
+    );
+
+  it("delivers the decline at the request's own hop, names the owner, and wakes the requester with a resend", async () => {
+    const harness = deps({ hopBlocks: [request(3)], bots });
+    const declined = await declineBotMessage(
+      harness.deps,
+      { ...run, sourceMessageId: "message-request" },
+      { id: "bot-target", name: "Analyst" },
+      { reason: "deploys are not mine" },
+    );
+    expect(declined).toMatchObject({ ok: true });
+    const received = createdBlocks(harness.tx).find(
+      (block) => block.kind === "bot_message_received",
+    );
+    expect(received).toMatchObject({ hop: 3, intent: "result", declined: {} });
+    expect(received).not.toHaveProperty("redirected");
+  });
+
+  it("names the owner in the decline and in the requester's wake prompt", async () => {
+    const harness = deps({ hopBlocks: [request(2)], bots });
+    await declineBotMessage(
+      harness.deps,
+      { ...run, sourceMessageId: "message-request" },
+      { id: "bot-target", name: "Analyst" },
+      { reason: "deploys are not mine", owner_bot_id: "bot-owner" },
+    );
+    const received = createdBlocks(harness.tx).find(
+      (block) => block.kind === "bot_message_received",
+    );
+    expect(received).toMatchObject({
+      declined: { ownerBotId: "bot-owner", ownerBotName: "Owner" },
+    });
+    expect(wakePrompts(harness)).toEqual([
+      expect.stringContaining(
+        "send the same request once to Owner with message_bot and bot_id bot-owner",
+      ),
+    ]);
+  });
+
+  it("lets the requester resend once to the owner, at the request's hop and not one further", async () => {
+    // The request sat at hop 6, the cap. Its resend must still go out, not count as hop 8.
+    const decline = {
+      kind: "bot_message_received",
+      fromBotId: "bot-target",
+      fromBotName: "Analyst",
+      text: "Declined",
+      hop: 6,
+      intent: "result",
+      declined: { ownerBotId: "bot-owner", ownerBotName: "Owner" },
+    };
+    const harness = deps({ hopBlocks: [decline], bots });
+    const resent = await messageBot(
+      harness.deps,
+      { ...run, sourceMessageId: "message-decline" },
+      { id: "bot-sender", name: "Researcher" },
+      { bot_id: "bot-owner", message: "deploy the VPS", intent: "request" },
+    );
+    expect(resent).toMatchObject({ ok: true, botId: "bot-owner" });
+    const received = createdBlocks(harness.tx).find(
+      (block) => block.kind === "bot_message_received",
+    );
+    expect(received).toMatchObject({ hop: 6, redirected: true });
+  });
+
+  it("refuses the requester sending the declined request anywhere but the named owner", async () => {
+    const decline = {
+      kind: "bot_message_received",
+      fromBotId: "bot-target",
+      fromBotName: "Analyst",
+      text: "Declined",
+      hop: 2,
+      intent: "result",
+      declined: { ownerBotId: "bot-owner", ownerBotName: "Owner" },
+    };
+    const harness = deps({ hopBlocks: [decline], bots });
+    const sent = await messageBot(
+      harness.deps,
+      { ...run, sourceMessageId: "message-decline" },
+      { id: "bot-sender", name: "Researcher" },
+      { bot_id: "bot-target", message: "again" },
+    );
+    expect(sent).toMatchObject({ ok: false, error: expect.stringContaining("bot-owner") });
+    expect(harness.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("refuses the requester messaging any bot when a decline named no teammate", async () => {
+    const decline = {
+      kind: "bot_message_received",
+      fromBotId: "bot-target",
+      fromBotName: "Analyst",
+      text: "Declined",
+      hop: 2,
+      intent: "result",
+      declined: {},
+    };
+    const harness = deps({ hopBlocks: [decline], bots });
+    const sent = await messageBot(
+      harness.deps,
+      { ...run, sourceMessageId: "message-decline" },
+      { id: "bot-sender", name: "Researcher" },
+      { bot_id: "bot-owner", message: "try anyway" },
+    );
+    expect(sent).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("tell the user instead"),
+    });
+    expect(harness.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("refuses a second decline that names an owner, and the requester then tells the user", async () => {
+    const redirected = request(3, { redirected: true });
+    const harness = deps({ hopBlocks: [redirected], bots });
+    const withOwner = await declineBotMessage(
+      harness.deps,
+      { ...run, sourceMessageId: "message-redirect" },
+      { id: "bot-owner", name: "Owner" },
+      { reason: "still not mine", owner_bot_id: "bot-target" },
+    );
+    expect(withOwner).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("already redirected"),
+    });
+    expect(harness.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("marks the answer to a redirected request final, so its requester redirects no further", async () => {
+    const redirected = request(3, { redirected: true });
+    const harness = deps({ hopBlocks: [redirected], bots });
+    const declined = await declineBotMessage(
+      harness.deps,
+      { ...run, sourceMessageId: "message-redirect" },
+      { id: "bot-owner", name: "Owner" },
+      { reason: "still not mine" },
+    );
+    expect(declined).toMatchObject({ ok: true });
+    const received = createdBlocks(harness.tx).find(
+      (block) => block.kind === "bot_message_received",
+    );
+    expect(received).toMatchObject({ declined: {}, redirected: true, hop: 3 });
+    expect(wakePrompts(harness)).toEqual([
+      expect.stringContaining("Tell the user briefly with message_user"),
+    ]);
+  });
+
+  it("refuses to decline a result, which would send a reply back to its sender", async () => {
+    const harness = deps({ hopBlocks: [request(2, { intent: "result" })], bots });
+    await expect(
+      declineBotMessage(
+        harness.deps,
+        { ...run, sourceMessageId: "message-result" },
+        { id: "bot-target", name: "Analyst" },
+        { reason: "not mine" },
+      ),
+    ).resolves.toEqual({ ok: false, error: "only a request or a question can be declined" });
+    expect(harness.enqueue).not.toHaveBeenCalled();
+  });
+});
+
 describe("hop lookup", () => {
   it("treats a run a person started as the start of a chain", async () => {
     const prisma = { message: { findUnique: vi.fn() } } as unknown as PrismaClient;

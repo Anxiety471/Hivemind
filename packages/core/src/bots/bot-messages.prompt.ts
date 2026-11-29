@@ -109,6 +109,10 @@ export function buildBotMessageWakePrompt(args: {
   from: BotAddress;
   text: string;
   intent?: BotMessageIntent;
+  /** The decline of a request this bot sent, naming the teammate that covers it if one does. */
+  declined?: { ownerBotId?: string; ownerBotName?: string };
+  /** The declined request was already sent to a teammate once; no further redirect. */
+  redirected?: boolean;
 }): string {
   const name = args.from.name.trim() || "bot";
   const id = args.from.id.trim();
@@ -116,8 +120,9 @@ export function buildBotMessageWakePrompt(args: {
   const safeId = escapeDirectoryField(id);
   const label = safeName.replaceAll('"', "");
   const intent = args.intent ?? "request";
-  const action =
-    intent === "result" || intent === "status"
+  const action = args.declined
+    ? declinedAction(safeName, args.declined, args.redirected === true)
+    : intent === "result" || intent === "status"
       ? `This is a ${intent} for work you delegated. Relay it to the user now, and include the actual substance — the real names, dates, numbers, and details ${safeName} sent — not just a note that a ${intent} arrived. A reply like "the summary came through" or "it's done" without repeating what it says is not acceptable. Do not stay silent and do not merely acknowledge it.`
       : intent === "question"
         ? `This is a question about delegated work. Answer it if you can, then continue the coordination and keep the user informed. If it falls outside your own description, call decline_bot_message instead of answering.`
@@ -134,8 +139,26 @@ export function buildBotMessageWakePrompt(args: {
     "",
     action,
     // An FYI may be left unanswered; inviting debate there only adds messages.
-    ...(intent === "fyi" ? [] : [BOT_DELIBERATION_GUIDANCE]),
+    ...(intent === "fyi" || args.declined ? [] : [BOT_DELIBERATION_GUIDANCE]),
   ].join("\n");
+}
+
+/**
+ * What the requester does with a decline. A decline is never relayed: with an owner named it
+ * resends the same request once to that owner; without one, or after a redirect, it tells the
+ * user that no teammate covers the request.
+ */
+function declinedAction(
+  safeName: string,
+  declined: { ownerBotId?: string; ownerBotName?: string },
+  redirected: boolean,
+): string {
+  const owner = declined.ownerBotId;
+  if (owner && !redirected) {
+    const ownerName = escapeDirectoryField(declined.ownerBotName?.trim() || "the owner");
+    return `${safeName} declined this request: that bot's area does not cover it. The owner is ${ownerName} (id: ${escapeDirectoryField(owner)}). If the work is still needed, send the same request once to ${ownerName} with message_bot and bot_id ${escapeDirectoryField(owner)}, keeping the original request. Do not relay this decline to the user, do not reply to ${safeName}, and do not acknowledge it.`;
+  }
+  return `${safeName} declined this request, and no teammate's area covers it. Tell the user briefly with message_user that no teammate covers it. Do not message any bot, and do not relay this decline.`;
 }
 
 /** Status a delegated bot sends its requester the moment it stops to ask the user something. */

@@ -467,6 +467,52 @@ describe("inbound wake prompt", () => {
   });
 });
 
+describe("declined answer wake prompt", () => {
+  const declined = (extra: Record<string, unknown> = {}) =>
+    buildBotMessageWakePrompt({
+      from: { id: "b_1", name: "Analyst" },
+      text: "Declined, outside my area: deploys the VPS.",
+      intent: "result",
+      declined: { ownerBotId: "b_9", ownerBotName: "Potato", ...extra },
+    });
+
+  it("asks the requester to resend once to the named owner, by its id", () => {
+    const prompt = declined();
+    expect(prompt).toContain(
+      "send the same request once to Potato with message_bot and bot_id b_9",
+    );
+    expect(prompt).toContain("Do not relay this decline to the user");
+    expect(prompt).toContain("do not reply to Analyst");
+    expect(prompt).not.toContain("Relay it to the user now");
+  });
+
+  it("tells the user, and messages no bot, when no teammate covers the request", () => {
+    const prompt = buildBotMessageWakePrompt({
+      from: { id: "b_1", name: "Analyst" },
+      text: "Declined, outside my area: no one.",
+      intent: "result",
+      declined: {},
+    });
+    expect(prompt).toContain("no teammate's area covers it");
+    expect(prompt).toContain("Tell the user briefly with message_user");
+    expect(prompt).toContain("Do not message any bot");
+    expect(prompt).not.toContain("bot_id");
+  });
+
+  it("does not redirect a second time: a declined redirect goes to the user", () => {
+    expect(declined()).toContain("send the same request once");
+    const again = buildBotMessageWakePrompt({
+      from: { id: "b_1", name: "Analyst" },
+      text: "Declined, outside my area: still no.",
+      intent: "result",
+      declined: { ownerBotId: "b_9", ownerBotName: "Potato" },
+      redirected: true,
+    });
+    expect(again).not.toContain("bot_id b_9");
+    expect(again).toContain("Tell the user briefly with message_user");
+  });
+});
+
 describe("decline text", () => {
   it("names the owner by name and id, and keeps the reason to one line", () => {
     expect(
