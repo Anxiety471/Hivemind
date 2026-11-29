@@ -2,6 +2,7 @@ import type { BotMessageIntent, MessageBlock } from "@rakazo/contracts";
 import {
   BOT_MESSAGE_MAX_LENGTH,
   BOT_MESSAGE_TOO_LONG,
+  botAddressError,
   botDeclineText,
   botMessageContext,
   botMessageHopExhausted,
@@ -126,11 +127,18 @@ export async function messageBot(
     botId: input.bot_id,
     name: input.confirm_name,
   });
-  if (!target)
+  if (!target) {
     return {
       ok: false as const,
-      error: unknownTeammateError(candidates.filter((bot) => bot.id !== sender.id)),
+      error: botAddressError(
+        candidates.filter((bot) => bot.id !== sender.id),
+        {
+          botId: input.bot_id,
+          name: input.confirm_name,
+        },
+      ),
     };
+  }
   if (target.id === sender.id) return { ok: false as const, error: "a bot cannot message itself" };
   if (!target.thread)
     return { ok: false as const, error: `${target.name} has no chat to deliver to` };
@@ -416,13 +424,6 @@ function declinedSendRefusal(
   return undefined;
 }
 
-/** The refusal for a bot_id that is not a teammate, listing the real ones so a retry uses an id. */
-export function unknownTeammateError(teammates: readonly { id: string; name: string }[]): string {
-  return `no bot found with that id or name. Use a bot_id from your teammate list: ${teammates
-    .map((bot) => `${bot.name} (id: ${bot.id})`)
-    .join("; ")}`;
-}
-
 /**
  * Decline a message another bot woke this run with: one line back to that bot, naming the
  * teammate whose description covers it. The line is a result, so the requester reads it and
@@ -468,7 +469,7 @@ export async function declineBotMessage(
     ? teammates.find((bot) => bot.id === input.owner_bot_id)
     : undefined;
   if (input.owner_bot_id && !owner) {
-    return { ok: false as const, error: unknownTeammateError(teammates) };
+    return { ok: false as const, error: botAddressError(teammates, { botId: input.owner_bot_id }) };
   }
   const sent = await messageBot(
     deps,

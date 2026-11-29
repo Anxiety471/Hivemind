@@ -1,0 +1,663 @@
+import { plural } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
+import type { RankedTool, ToolOutputSection, ToolOutputTable } from "@rakazo/chat-ui/tool-output";
+import {
+  foldToolOutput,
+  formatToolOutput,
+  isNumericCell,
+  rankTools,
+  shortenOpaqueId,
+} from "@rakazo/chat-ui/tool-output";
+import type { ModeResultBlock } from "@rakazo/contracts";
+import { CopyTextFallback, cn, useCopyText } from "@rakazo/ui-web";
+import { Button } from "@rakazo/ui-web/components/ui/button";
+import {
+  AlertCircle,
+  Bookmark,
+  Check,
+  ChevronDown,
+  Copy,
+  FileText,
+  Table2,
+  Terminal,
+} from "lucide-react";
+import { Fragment, useId, useState } from "react";
+import { formatStepDuration } from "../../lib/chat/checkpoint-graph";
+
+/** Rows a data-mode preview shows before the card offers the rest. */
+const INITIAL_ROWS = 8;
+/** Lines of tool output a receipt shows before it offers the rest. */
+const INITIAL_LINES = 8;
+/** Tool names a collapsed code receipt names before it counts the rest. */
+const HINT_TOOLS = 2;
+
+const STATUS_TONE: Record<Exclude<ModeResultBlock["status"], "ok">, string> = {
+  warning: "bg-warning/15 text-warning",
+  paused: "bg-warning/15 text-warning",
+  truncated: "bg-warning/15 text-warning",
+  error: "bg-destructive/15 text-destructive",
+};
+
+/**
+ * What a code, document or data mode turn ended with: the one receipt a run leaves instead of a
+ * transcript of every call, opening what it wrote and folding what is long. A code receipt is a
+ * single row that opens on demand; it starts open only when it did not finish cleanly.
+ */
+export function ModeResultCard({ block }: { block: ModeResultBlock }) {
+  const { t } = useLingui();
+  const bodyId = useId();
+  const label =
+    block.mode === "code" ? t`Code receipt` : block.mode === "doc" ? t`Documents` : t`Data`;
+  const title = block.title?.trim();
+  const metrics = modeMetrics(block, t);
+  const Icon = block.mode === "code" ? Terminal : block.mode === "doc" ? FileText : Table2;
+  const collapsible = block.mode === "code" && hasBody(block);
+  const [open, setOpen] = useState(
+    () => !collapsible || block.status !== "ok" || Boolean(block.error),
+  );
+  const header = (
+    <>
+      <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <span className="min-w-0 truncate text-body-sm font-medium">{title || label}</span>
+      {block.mode !== "code" && title ? (
+        <span className="shrink-0 text-label text-muted-foreground">{label}</span>
+      ) : null}
+      {metrics.length > 0 ? (
+        <span className="flex shrink-0 items-center gap-x-2 text-label whitespace-nowrap text-muted-foreground">
+          {metrics.map((metric, index) => (
+            <Fragment key={metric}>
+              {index > 0 ? <Dot /> : null}
+              <span>{metric}</span>
+            </Fragment>
+          ))}
+        </span>
+      ) : null}
+      {collapsible && !open ? (
+        <>
+          {metrics.length > 0 ? <Dot /> : null}
+          <ToolHint tools={rankTools(block.tools ?? [], block.toolCounts)} />
+        </>
+      ) : (
+        <span className="flex-1" />
+      )}
+      <Status status={block.status} />
+      {collapsible ? (
+        <ChevronDown
+          aria-hidden
+          className={cn(
+            "size-4 shrink-0 text-muted-foreground transition-transform",
+            open && "rotate-180",
+          )}
+        />
+      ) : null}
+    </>
+  );
+  return (
+    <div className="rounded-xl border border-border bg-card text-card-foreground">
+      {collapsible ? (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          onClick={() => setOpen((expanded) => !expanded)}
+          className="flex w-full min-w-0 items-center gap-2 rounded-xl px-3 py-2.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          {header}
+        </button>
+      ) : (
+        <div className="flex min-w-0 items-center gap-2 px-3 py-2.5">{header}</div>
+      )}
+      {hasBody(block) && (!collapsible || open) ? (
+        <div id={bodyId} className="border-t border-border px-3 py-2.5">
+          {block.mode === "code" ? <CodeBody block={block} /> : null}
+          {block.mode === "doc" ? <DocBody block={block} /> : null}
+          {block.mode === "data" ? <DataBody block={block} /> : null}
+          {block.error ? (
+            <p className="mt-2 flex items-start gap-1.5 text-caption text-destructive first:mt-0">
+              <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+              <span className="min-w-0 break-words">{block.error}</span>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Whether the card has anything under its header, so an empty mode never draws a blank strip. */
+function hasBody(block: ModeResultBlock): boolean {
+  if (block.error) return true;
+  if (block.mode === "code") {
+    return Boolean(
+      block.tools?.length ||
+        block.savedCommands?.length ||
+        block.returnPreview ||
+        block.outputPreview,
+    );
+  }
+  if (block.mode === "doc") {
+    return Boolean(block.templateName || block.documents?.length || block.check);
+  }
+  return Boolean(
+    block.sourceName ||
+      block.columns?.length ||
+      block.rows?.length ||
+      block.summary ||
+      block.formulaCheck ||
+      block.files?.length,
+  );
+}
+
+/** The most-called tools a collapsed receipt names, then how many more it ran. */
+function ToolHint({ tools }: { tools: RankedTool[] }) {
+  const more = tools.length - HINT_TOOLS;
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-x-2 font-mono text-label text-muted-foreground/70">
+      {tools.slice(0, HINT_TOOLS).map((tool, index) => (
+        <Fragment key={`${index}-${tool.name}`}>
+          {index > 0 ? <Dot /> : null}
+          <span className="min-w-0 truncate">
+            <ToolName tool={tool} />
+          </span>
+        </Fragment>
+      ))}
+      {more > 0 ? (
+        <>
+          <Dot />
+          <span className="shrink-0">+{more}</span>
+        </>
+      ) : null}
+    </span>
+  );
+}
+
+/** A tool's name, with its call count when it was called more than once. */
+function ToolName({ tool }: { tool: RankedTool }) {
+  return (
+    <>
+      {tool.name}
+      {tool.count > 1 ? <span className="text-muted-foreground/60"> ×{tool.count}</span> : null}
+    </>
+  );
+}
+
+/** The muted separator between items on one line; a dot drawn as an element, not a glyph. */
+function Dot() {
+  return <span aria-hidden className="size-0.75 shrink-0 rounded-full bg-muted-foreground/50" />;
+}
+
+/** A status pill for anything but a clean finish; a finished receipt gets a quiet check. */
+function Status({ status }: { status: ModeResultBlock["status"] }) {
+  const { t } = useLingui();
+  if (status === "ok") {
+    return (
+      <span className="inline-flex shrink-0 items-center text-success">
+        <Check aria-hidden data-testid="mode-done" className="size-3.5" />
+        <span className="sr-only">{t`Done`}</span>
+      </span>
+    );
+  }
+  const label =
+    status === "warning"
+      ? t`Warnings`
+      : status === "paused"
+        ? t`Paused`
+        : status === "truncated"
+          ? t`Cut short`
+          : t`Failed`;
+  return (
+    <span
+      data-testid="mode-status"
+      className={cn(
+        "inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-caption font-medium",
+        STATUS_TONE[status],
+      )}
+    >
+      {label}
+    </span>
+  );
+}
+
+function modeMetrics(block: ModeResultBlock, t: ReturnType<typeof useLingui>["t"]): string[] {
+  const parts: string[] = [];
+  if (block.mode === "code") {
+    parts.push(plural(block.callsCount ?? 0, { one: "# call", other: "# calls" }));
+    if (block.writesCount) {
+      parts.push(plural(block.writesCount, { one: "# write", other: "# writes" }));
+    }
+    const duration = formatStepDuration(block.durationMs);
+    if (duration) parts.push(duration);
+  }
+  if (block.mode === "doc") {
+    parts.push(plural(block.documents?.length ?? 0, { one: "# file", other: "# files" }));
+    if (block.check) {
+      parts.push(
+        block.check.ok
+          ? t`QA passed`
+          : plural(block.check.errors.length, { one: "# QA error", other: "# QA errors" }),
+      );
+    }
+  }
+  if (block.mode === "data") {
+    parts.push(plural(block.totalRows ?? 0, { one: "# row", other: "# rows" }));
+    parts.push(plural(block.columns?.length ?? 0, { one: "# column", other: "# columns" }));
+    if (block.formulaCheck) {
+      parts.push(
+        block.formulaCheck.ok
+          ? t`Formulas pass`
+          : plural(block.formulaCheck.errors.length, {
+              one: "# formula error",
+              other: "# formula errors",
+            }),
+      );
+    }
+  }
+  return parts;
+}
+
+function CodeBody({ block }: { block: ModeResultBlock }) {
+  const { t } = useLingui();
+  const tools = rankTools(block.tools ?? [], block.toolCounts);
+  const savedCommands = block.savedCommands ?? [];
+  const returnPreview = block.returnPreview;
+  const outputPreview =
+    block.outputPreview && block.outputPreview !== returnPreview ? block.outputPreview : undefined;
+  const both = Boolean(returnPreview && outputPreview);
+  return (
+    <>
+      {tools.length > 0 ? (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-2.5 font-mono text-label text-muted-foreground">
+          {tools.map((tool, index) => (
+            <Fragment key={`${index}-${tool.name}`}>
+              {index > 0 ? <Dot /> : null}
+              <span className="break-all">
+                <ToolName tool={tool} />
+              </span>
+            </Fragment>
+          ))}
+        </p>
+      ) : null}
+      {savedCommands.length > 0 ? (
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 text-label text-muted-foreground">
+          <span>{t`Saved`}</span>
+          {savedCommands.map((command) => (
+            <span
+              key={command}
+              className="inline-flex max-w-full items-center gap-1 font-mono break-all"
+            >
+              <Bookmark aria-hidden className="size-3 shrink-0" />
+              {command}
+            </span>
+          ))}
+        </div>
+      ) : null}
+      {returnPreview ? (
+        <OutputPreview label={both ? t`Returned` : undefined} text={returnPreview} />
+      ) : null}
+      {outputPreview ? (
+        <OutputPreview label={both ? t`Output` : undefined} text={outputPreview} />
+      ) : null}
+    </>
+  );
+}
+
+/** A tool's output as people read it, with a copy of the original text and long output folded. */
+function OutputPreview({ label, text }: { label?: string; text: string }) {
+  const { t } = useLingui();
+  const [expanded, setExpanded] = useState(false);
+  const [copied, copy, copyFailed, resetCopy, copyFailedText] = useCopyText();
+  const output = formatToolOutput(text);
+  if (output.sections.length === 0) return null;
+  const { sections, folded } = foldToolOutput(output.sections, INITIAL_LINES);
+  const shown = expanded ? output.sections : sections;
+  const cut = output.sections.find(
+    (section): section is ToolOutputTable =>
+      section.kind === "table" && section.totalRows !== undefined,
+  );
+  return (
+    <div className={label ? "mt-2" : "mt-2 first:mt-0"}>
+      {label ? <p className="mb-1 text-label text-muted-foreground">{label}</p> : null}
+      <div className="relative rounded-lg bg-muted/50">
+        <div className="max-h-64 space-y-1.5 overflow-auto py-2 pr-16 pl-2.5 font-mono text-label leading-5 text-foreground">
+          {shown.map((section, index) => (
+            <OutputSection key={index} section={section} />
+          ))}
+        </div>
+        <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
+          {output.exitCode !== undefined ? (
+            <span className="rounded-md bg-destructive/15 px-1.5 py-0.5 font-mono text-caption text-destructive">
+              {t`Exit ${output.exitCode}`}
+            </span>
+          ) : null}
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={t`Copy`}
+            title={t`Copy`}
+            className="text-muted-foreground"
+            onClick={() => void copy(text)}
+          >
+            {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+          </Button>
+        </div>
+      </div>
+      <CopyTextFallback
+        open={copyFailed}
+        onOpenChange={resetCopy}
+        text={copyFailedText}
+        label={t`Copy`}
+      />
+      {cut && expanded ? (
+        <p className="mt-1 text-label text-muted-foreground">
+          {t`Showing ${cut.rows.length} of ${cut.totalRows} rows`}
+        </p>
+      ) : null}
+      {folded || cut ? (
+        <Button
+          variant="text"
+          size="xs"
+          className="mt-1"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((open) => !open)}
+        >
+          {expanded ? t`Show less` : t`Show all`}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+function OutputSection({ section }: { section: ToolOutputSection }) {
+  if (section.kind === "table") return <OutputTable table={section} />;
+  return (
+    <pre
+      className={cn(
+        "font-mono break-words whitespace-pre-wrap",
+        section.tone === "error" ? "text-destructive" : "text-foreground",
+      )}
+    >
+      {section.text}
+    </pre>
+  );
+}
+
+/** Rows of tool output as a compact grid: id-like cells shortened, numbers right-aligned. */
+function OutputTable({ table }: { table: ToolOutputTable }) {
+  const named = table.columns.some((name) => name !== "");
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse text-left leading-5">
+        {named ? (
+          <thead>
+            <tr>
+              {table.columns.map((name, index) => (
+                <th
+                  key={index}
+                  scope="col"
+                  className={cn(
+                    "px-2 pb-1 text-caption font-normal whitespace-nowrap text-muted-foreground",
+                    index === 0 && "pl-0",
+                  )}
+                >
+                  {name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+        ) : null}
+        <tbody>
+          {table.rows.map((row, rowIndex) => (
+            <tr key={rowIndex} className="border-b border-border/60 last:border-0">
+              {row.map((cell, index) => {
+                const short = shortenOpaqueId(cell);
+                return (
+                  <td
+                    key={index}
+                    title={short ? cell : undefined}
+                    className={cn(
+                      "max-w-72 px-2 py-0.5 align-top break-words",
+                      index === 0 && "pl-0",
+                      isNumericCell(cell) && "text-right tabular-nums",
+                    )}
+                  >
+                    {short ?? cell}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function DocBody({ block }: { block: ModeResultBlock }) {
+  const { t } = useLingui();
+  const documents = block.documents ?? [];
+  return (
+    <>
+      {block.templateName ? (
+        <p className="mb-1.5 flex items-center gap-1.5 text-label text-muted-foreground">
+          <FileText aria-hidden className="size-3.5 shrink-0" />
+          <span className="truncate">{block.templateName}</span>
+        </p>
+      ) : null}
+      {documents.length > 0 ? (
+        <ul className="space-y-1">
+          {documents.map((document) => {
+            const details = [
+              actionLabel(document.action, t),
+              document.version ? `v${document.version}` : "",
+              document.pages ? plural(document.pages, { one: "# page", other: "# pages" }) : "",
+            ].filter(Boolean);
+            return (
+              <li
+                key={document.fileId ?? document.name}
+                className="flex min-w-0 items-baseline gap-2"
+              >
+                <FileText aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                {document.contentUrl ? (
+                  <a
+                    href={document.contentUrl}
+                    className="min-w-0 truncate text-body-sm underline-offset-2 hover:underline"
+                  >
+                    {document.name}
+                  </a>
+                ) : (
+                  <span className="min-w-0 truncate text-body-sm">{document.name}</span>
+                )}
+                <span className="flex shrink-0 items-center gap-x-1.5 text-label text-muted-foreground">
+                  {details.map((detail) => (
+                    <span key={detail}>{detail}</span>
+                  ))}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      {block.check ? <CheckStrip check={block.check} /> : null}
+    </>
+  );
+}
+
+function actionLabel(
+  action: NonNullable<ModeResultBlock["documents"]>[number]["action"],
+  t: ReturnType<typeof useLingui>["t"],
+): string {
+  switch (action) {
+    case "created":
+      return t`Created`;
+    case "patched":
+      return t`Edited`;
+    case "exported":
+      return t`Exported`;
+    case "inspected":
+      return t`Read`;
+    case "checked":
+      return t`Checked`;
+  }
+}
+
+function CheckStrip({ check }: { check: NonNullable<ModeResultBlock["check"]> }) {
+  const { t } = useLingui();
+  const openByDefault = !check.ok || check.warnings.length > 0;
+  const [open, setOpen] = useState(openByDefault);
+  const issues = [...check.errors, ...check.warnings];
+  if (issues.length === 0) {
+    return (
+      <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-label text-success">
+        <Check aria-hidden className="size-3 shrink-0" />
+        {t`QA passed`}
+      </p>
+    );
+  }
+  return (
+    <div className="mt-2">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((expanded) => !expanded)}
+        className="inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-label text-warning"
+      >
+        <AlertCircle aria-hidden className="size-3 shrink-0" />
+        {plural(issues.length, { one: "# QA issue", other: "# QA issues" })}
+        <ChevronDown
+          aria-hidden
+          className={cn("size-3 shrink-0 transition-transform", open && "rotate-180")}
+        />
+      </button>
+      {open ? (
+        <ul className="mt-1 space-y-0.5">
+          {check.errors.map((error) => (
+            <li key={error} className="text-label break-words text-destructive">
+              {error}
+            </li>
+          ))}
+          {check.warnings.map((warning) => (
+            <li key={warning} className="text-label break-words text-warning">
+              {warning}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+function DataBody({ block }: { block: ModeResultBlock }) {
+  const { t } = useLingui();
+  const [showAll, setShowAll] = useState(false);
+  const columns = block.columns ?? [];
+  const rows = block.rows ?? [];
+  const summary = Object.entries(block.summary ?? {});
+  const files = block.files ?? [];
+  const visible = showAll ? rows : rows.slice(0, INITIAL_ROWS);
+  return (
+    <>
+      {block.sourceName ? (
+        <p className="mb-1.5 truncate text-label text-muted-foreground">{block.sourceName}</p>
+      ) : null}
+      {summary.length > 0 ? (
+        <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1">
+          {summary.map(([key, value]) => (
+            <span key={key} className="flex min-w-0 items-baseline gap-1 text-label">
+              <span className="text-muted-foreground">{key}</span>
+              <span className="truncate font-medium text-foreground tabular-nums">{value}</span>
+            </span>
+          ))}
+        </div>
+      ) : null}
+      {columns.length > 0 && rows.length > 0 ? (
+        <div className="overflow-x-auto rounded-lg border border-border">
+          <table className="w-full border-collapse text-left text-label">
+            <thead>
+              <tr className="border-b border-border bg-muted/50 text-muted-foreground">
+                {columns.map((column) => (
+                  <th
+                    key={column}
+                    scope="col"
+                    className="max-w-52 truncate px-2 py-1.5 font-medium"
+                  >
+                    {column}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((row, index) => (
+                <tr key={`row-${index}`} className="border-b border-border/60 last:border-0">
+                  {columns.map((column) => (
+                    <td key={column} className="max-w-52 truncate px-2 py-1 text-foreground">
+                      {cellText(row[column])}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      {rows.length > INITIAL_ROWS ? (
+        <Button
+          variant="text"
+          size="xs"
+          className="mt-1"
+          aria-expanded={showAll}
+          onClick={() => setShowAll((all) => !all)}
+        >
+          {showAll ? t`Show fewer` : t`Show all ${rows.length} preview rows`}
+        </Button>
+      ) : null}
+      {block.totalRows !== undefined && block.totalRows > rows.length ? (
+        <p className="mt-1 text-label text-muted-foreground">
+          {t`Showing ${rows.length} of ${block.totalRows} rows`}
+        </p>
+      ) : null}
+      {block.formulaCheck ? (
+        block.formulaCheck.ok ? (
+          <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-label text-success">
+            <Check aria-hidden className="size-3 shrink-0" />
+            {t`Formulas pass`}
+          </p>
+        ) : (
+          <ul className="mt-2 space-y-0.5">
+            {block.formulaCheck.errors.map((error) => (
+              <li key={error} className="text-label break-words text-destructive">
+                {error}
+              </li>
+            ))}
+          </ul>
+        )
+      ) : null}
+      {files.length > 0 ? (
+        <ul className="mt-2 space-y-1">
+          {files.map((file) => (
+            <li key={file.fileId ?? file.name} className="flex min-w-0 items-baseline gap-2">
+              <Table2 aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+              {file.contentUrl ? (
+                <a
+                  href={file.contentUrl}
+                  className="min-w-0 truncate text-body-sm underline-offset-2 hover:underline"
+                >
+                  {file.name}
+                </a>
+              ) : (
+                <span className="min-w-0 truncate text-body-sm">{file.name}</span>
+              )}
+              {file.version ? (
+                <span className="shrink-0 text-label text-muted-foreground">v{file.version}</span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </>
+  );
+}
+
+function cellText(value: string | number | boolean | null | undefined): string {
+  if (value === null || value === undefined) return "";
+  return String(value);
+}

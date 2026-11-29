@@ -5,20 +5,24 @@ import type {
 } from "@ronradtke/react-native-markdown-display";
 import { renderRules as libraryRenderRules } from "@ronradtke/react-native-markdown-display";
 import type { ReactNode } from "react";
+import { Fragment } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { commitCheckTarget } from "../commit-checks";
 import {
   inlineMarkdownImageSrc,
   isProseFence,
   linkLabel,
   markdownMentionId,
   markdownPageId,
+  markdownTicketRef,
   remoteMarkdownImage,
   sanitizeMarkdownUrl,
 } from "../markdown";
 import { isMermaidFence } from "../mermaid";
 import { astText, cellPlainText, enclosingLink, soleRemoteImage } from "./ast";
-import { MarkdownMention, MarkdownPageChip } from "./chips";
+import { MarkdownMention, MarkdownPageChip, MarkdownTicketChip } from "./chips";
 import { CodeFence, CodeScrollView, MermaidFence, ProseFence } from "./code";
+import { CommitChecksMark } from "./commit-checks-mark";
 import { contraryDirection } from "./direction";
 import { FitImage, LinkedRemoteImage, RemoteMarkdownImage } from "./images";
 import {
@@ -38,20 +42,14 @@ import { TableCell, TableRow, TableScrollView } from "./table";
 // outside the text flow and collapses the bubble height, overlapping later messages.
 export const renderRules: RenderRules = {
   list_item: listItemRule,
-  fence: (node, _children, _parents, styleMap, _onCopyCode, colorScheme) => {
+  fence: (node, _children, _parents, styleMap, _onCopyCode) => {
     const info = typeof node.sourceInfo === "string" ? node.sourceInfo : "";
     const source = node.content.replace(/\n$/, "");
     const language = info.trim().split(/\s+/)[0] ?? "";
     const codeBlock = isProseFence(language) ? (
       <ProseFence key={node.key} code={source} language={language} styleMap={styleMap} />
     ) : (
-      <CodeFence
-        key={node.key}
-        code={source}
-        language={language}
-        colorScheme={colorScheme === "dark" ? "dark" : "light"}
-        styleMap={styleMap}
-      />
+      <CodeFence key={node.key} code={source} language={language} styleMap={styleMap} />
     );
     if (!isMermaidFence(info)) return codeBlock;
     return <MermaidFence key={node.key} source={source} fallback={codeBlock} />;
@@ -172,6 +170,18 @@ function renderMarkdownLink(
       </MarkdownPageChip>
     );
   }
+  const ticketRef = markdownTicketRef(node.attributes.href);
+  if (ticketRef) {
+    return (
+      <MarkdownTicketChip
+        key={node.key}
+        ticketRef={ticketRef}
+        titleStyle={styleMap.page_chip_title}
+      >
+        {children}
+      </MarkdownTicketChip>
+    );
+  }
   const mentionId = markdownMentionId(node.attributes.href);
   if (mentionId) {
     return (
@@ -197,23 +207,26 @@ function renderMarkdownLink(
   }
   if (!block && isWebsiteLink(node)) {
     const text = astText(node);
+    const target = commitCheckTarget(href);
     return (
-      <NativeLink
-        href={href}
-        accessibilityLabel={text === undefined ? undefined : linkLabel(text, href)}
-        key={node.key}
-        style={styleMap.website_link}
-      >
-        <LinkFavicon href={href} plate={styleMap.link_favicon_plate} />
-        {WORD_JOINER}
-        {ISOLATE}
-        {text === undefined ? (
-          children
-        ) : (
-          <Text style={styleMap.website_link_label}>{linkLabel(text, href)}</Text>
-        )}
-        {POP_ISOLATE}
-      </NativeLink>
+      <Fragment key={node.key}>
+        <NativeLink
+          href={href}
+          accessibilityLabel={text === undefined ? undefined : linkLabel(text, href)}
+          style={styleMap.website_link}
+        >
+          <LinkFavicon href={href} plate={styleMap.link_favicon_plate} />
+          {WORD_JOINER}
+          {ISOLATE}
+          {text === undefined ? (
+            children
+          ) : (
+            <Text style={styleMap.website_link_label}>{linkLabel(text, href)}</Text>
+          )}
+          {POP_ISOLATE}
+        </NativeLink>
+        {target ? <CommitChecksMark target={target} /> : null}
+      </Fragment>
     );
   }
   if (!block) {

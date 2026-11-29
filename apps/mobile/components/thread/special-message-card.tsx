@@ -2,11 +2,24 @@ import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { ChatMarkdown } from "@rakazo/chat-ui/native";
 import type { MessageBlock } from "@rakazo/contracts";
-import { cloudAgentHttpsUrl, helperCardState, displayName as safeDisplayName } from "@rakazo/core";
+import {
+  cloudAgentHttpsUrl,
+  helperCardState,
+  helperTextSummary,
+  displayName as safeDisplayName,
+} from "@rakazo/core";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useEffect, useRef, useState } from "react";
 import type { ViewInstance } from "react-native";
-import { Linking, Pressable, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -24,6 +37,7 @@ import { useThreadReadOnly } from "../../lib/thread/thread-read-only";
 import { BotMention } from "../messages/bot-mention";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
+import { JobCard } from "./job-card";
 import type { MessageActionProps } from "./message-bubble";
 import type { MessageRowActions } from "./message-row";
 
@@ -33,11 +47,16 @@ const openHelpers = new Set<string>();
 
 export type SpecialMessageBlock = Extract<
   MessageBlock,
-  { kind: "subagent" | "child_bot" | "cloud_agent" }
+  { kind: "subagent" | "child_bot" | "cloud_agent" | "job" }
 >;
 
 export function isSpecialMessageBlock(block: MessageBlock): block is SpecialMessageBlock {
-  return block.kind === "subagent" || block.kind === "child_bot" || block.kind === "cloud_agent";
+  return (
+    block.kind === "subagent" ||
+    block.kind === "child_bot" ||
+    block.kind === "cloud_agent" ||
+    block.kind === "job"
+  );
 }
 
 type SpecialMessageCardProps = {
@@ -93,23 +112,47 @@ function HelperMessageCard({
   });
   const running = special.status === "running";
   const helperName = safeDisplayName(special.name, t`subagent`);
-  const { stopped, failed, body } = helperCardState(special);
-  const statusLabel = running
-    ? t`Running`
-    : stopped
-      ? t`Stopped`
-      : special.status === "failed"
-        ? t`Failed`
-        : special.status === "completed"
-          ? t`Completed`
-          : special.status;
-  const statusColor = failed
-    ? tokens.destructive
-    : running
-      ? tokens.warning
-      : stopped
-        ? tokens.mutedForeground
-        : tokens.success;
+  const { status, body } = helperCardState(special);
+  // While it works, the line says what it is doing now; otherwise what it was asked.
+  const summary = helperTextSummary(running && special.progress ? special.progress : special.task);
+  // The brief is shown in full only when the one line leaves something out, and the result or
+  // progress only when the line does not already say it.
+  const briefIsLonger = helperTextSummary(special.task) !== special.task.trim();
+  const showBody = Boolean(body) && body.trim() !== summary;
+  const statusLabel =
+    status === "running"
+      ? t`Running`
+      : status === "stopped"
+        ? t`Stopped`
+        : status === "failed"
+          ? t`Failed`
+          : t`Completed`;
+  // One icon per state, read by the row's accessible label, so the word is not drawn twice.
+  const statusIcon =
+    status === "running" ? (
+      <ActivityIndicator size="small" color={tokens.warning} />
+    ) : status === "failed" ? (
+      <NativeSymbol
+        ios="xmark.circle.fill"
+        android="close-circle"
+        size={18}
+        color={tokens.destructive}
+      />
+    ) : status === "stopped" ? (
+      <NativeSymbol
+        ios="minus.circle.fill"
+        android="remove-circle"
+        size={18}
+        color={tokens.mutedForeground}
+      />
+    ) : (
+      <NativeSymbol
+        ios="checkmark.circle.fill"
+        android="checkmark-circle"
+        size={18}
+        color={tokens.success}
+      />
+    );
   // A saved card names its helper's thread; a live card from this turn has none.
   const openTarget =
     stopHelper && onOpenHelper ? helperThreadTarget(stopHelper.messageId, special) : undefined;
@@ -183,6 +226,11 @@ function HelperMessageCard({
                 gap: 8,
               }}
             >
+              <View
+                style={{ width: 20, height: 20, alignItems: "center", justifyContent: "center" }}
+              >
+                {statusIcon}
+              </View>
               <Text
                 style={{
                   flexShrink: 1,
@@ -193,16 +241,7 @@ function HelperMessageCard({
               >
                 {helperName}
               </Text>
-              <Text style={{ color: statusColor, ...typeScale.caption }}>{statusLabel}</Text>
             </View>
-            {special.task ? (
-              <Text
-                numberOfLines={subagentOpen ? undefined : 1}
-                style={{ color: tokens.mutedForeground, marginTop: 8, ...typeScale.secondary }}
-              >
-                {special.task}
-              </Text>
-            ) : null}
           </View>
         </Pressable>
         {openTarget ? (
@@ -236,18 +275,54 @@ function HelperMessageCard({
           </View>
         )}
       </View>
-      {running && stopHelper && !readOnly ? (
-        <NativeActionButton
-          label={t`Stop`}
-          prominence="secondary"
-          size="compact"
-          busy={stop.pending}
-          style={{ marginHorizontal: 16, marginBottom: 14 }}
-          onPress={() => stop.run(stopHelper)}
-        />
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          paddingStart: 16,
+          paddingEnd: 8,
+          paddingBottom: 12,
+          marginTop: -6,
+        }}
+      >
+        <Text
+          numberOfLines={1}
+          style={{ flex: 1, color: tokens.mutedForeground, ...typeScale.secondary }}
+        >
+          {summary}
+        </Text>
+        {running && stopHelper && !readOnly ? (
+          <NativeActionButton
+            label={t`Stop`}
+            prominence="secondary"
+            size="compact"
+            busy={stop.pending}
+            onPress={() => stop.run(stopHelper)}
+          />
+        ) : null}
+      </View>
+      {subagentOpen && briefIsLonger ? (
+        <ScrollView
+          nestedScrollEnabled
+          style={{
+            maxHeight: 240,
+            marginHorizontal: 16,
+            marginBottom: 12,
+            borderRadius: 12,
+            backgroundColor: tokens.background,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: tokens.border,
+          }}
+          contentContainerStyle={{ padding: 12 }}
+        >
+          <Text style={{ color: tokens.mutedForeground, ...typeScale.secondary }}>
+            {special.task.trim()}
+          </Text>
+        </ScrollView>
       ) : null}
-      {subagentOpen && body ? (
-        <View style={{ paddingHorizontal: 16, paddingBottom: 14, marginTop: -6 }}>
+      {subagentOpen && showBody ? (
+        <View style={{ paddingHorizontal: 16, paddingBottom: 14 }}>
           <ChatMarkdown palette={tokens} colorScheme={colorScheme} streaming={running}>
             {body}
           </ChatMarkdown>
@@ -262,6 +337,7 @@ export function SpecialMessageCard(props: SpecialMessageCardProps) {
   const tokens = withUserBubble(mobileTokens(), userBubble);
   const { t } = useLingui();
   if (special.kind === "subagent") return <HelperMessageCard {...props} special={special} />;
+  if (special.kind === "job") return <JobCard block={special} />;
   if (special.kind === "cloud_agent") {
     const title = special.title || t`Cloud agent`;
     const statusLabel =

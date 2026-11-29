@@ -35,7 +35,7 @@ export function renderBotDirectory(bots: readonly BotAddress[]): string | undefi
     "<teammate_directory>",
     ...formatBotRosterLines(bots),
     "</teammate_directory>",
-    "Use message_bot for useful updates, questions, and results, and message only the teammate whose description covers the subject. Never send the same update to several teammates or forward it to a bot outside its subject; if no teammate fits, message no one and tell the user. Delivery is async and does not end your turn. Continue independent work; do not poll or send ack-only messages. Later updates only if they add something new.",
+    'Use message_bot for useful updates, questions, and results, and message only the teammate whose description covers the subject. Never send the same update to several teammates or forward it to a bot outside its subject; if no teammate fits, message no one and tell the user. Use intent "fyi" for a heads-up that needs no action. Delivery is async and does not end your turn. Continue independent work; do not poll or send ack-only messages. Later updates only if they add something new.',
   ].join("\n");
 }
 
@@ -127,7 +127,7 @@ export function buildBotMessageWakePrompt(args: {
       : intent === "question"
         ? `This is a question about delegated work. Answer it if you can, then continue the coordination and keep the user informed. If it falls outside your own description, call decline_bot_message instead of answering.`
         : intent === "fyi"
-          ? "This is an FYI. If it changes the user's outcome, mention it; if there is genuinely nothing to do or report, staying silent is fine. Do not send an acknowledgement."
+          ? `This is an FYI, for information only. Do not run tasks, modify files, ask the user, or message ${safeName} back unless it contains a factual error or blocker you must correct. If it changes the user's outcome, mention it to the user; if not, staying silent is fine. Do not send an acknowledgement.`
           : `This is a request. Complete it unless you believe its premise is wrong; then reply with your objection instead. If it falls outside your own description, do not do the work: call decline_bot_message with a one-line reason and the owner_bot_id of the teammate whose description covers it, then stop. Your final written response is automatically returned to ${safeName}; use message_bot with bot_id ${safeId} only for a useful interim question, status, or FYI. Sending does not end your turn: continue independent work after a useful update.`;
   return [
     `${BOT_MESSAGE_WAKE_CUE} A message just arrived from another of your user's bots: ${safeName} (id: ${safeId}).`,

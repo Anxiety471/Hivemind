@@ -93,8 +93,85 @@ export function redactBlocks(blocks: MessageBlock[], secrets: string[]): Message
         })),
       };
     }
+    if (block.kind === "mode_result") return redactModeResult(block, secrets);
     return block;
   });
+}
+
+/** A mode result previews what a run saw and wrote, so every string it carries is redacted. */
+function redactModeResult(
+  block: Extract<MessageBlock, { kind: "mode_result" }>,
+  secrets: string[],
+): MessageBlock {
+  const redact = (value: string) => redactSecrets(value, secrets);
+  const redactAll = (values: string[]) => values.map(redact);
+  const check = block.check && {
+    ok: block.check.ok,
+    errors: redactAll(block.check.errors),
+    warnings: redactAll(block.check.warnings),
+  };
+  const formulaCheck = block.formulaCheck && {
+    ok: block.formulaCheck.ok,
+    errors: redactAll(block.formulaCheck.errors),
+  };
+  return {
+    ...block,
+    ...(block.title === undefined ? {} : { title: redact(block.title) }),
+    ...(block.error === undefined ? {} : { error: redact(block.error) }),
+    ...(block.returnPreview === undefined ? {} : { returnPreview: redact(block.returnPreview) }),
+    ...(block.outputPreview === undefined ? {} : { outputPreview: redact(block.outputPreview) }),
+    ...(block.templateName === undefined ? {} : { templateName: redact(block.templateName) }),
+    ...(block.sourceName === undefined ? {} : { sourceName: redact(block.sourceName) }),
+    ...(block.tools === undefined ? {} : { tools: redactAll(block.tools) }),
+    ...(block.savedCommands === undefined ? {} : { savedCommands: redactAll(block.savedCommands) }),
+    ...(block.columns === undefined ? {} : { columns: redactAll(block.columns) }),
+    ...(block.documents === undefined
+      ? {}
+      : {
+          documents: block.documents.map((document) => ({
+            ...document,
+            name: redact(document.name),
+            ...(document.mimeType === undefined ? {} : { mimeType: redact(document.mimeType) }),
+            ...(document.contentUrl === undefined
+              ? {}
+              : { contentUrl: redact(document.contentUrl) }),
+          })),
+        }),
+    ...(check ? { check } : {}),
+    ...(block.rows === undefined
+      ? {}
+      : {
+          rows: block.rows.map((row) =>
+            Object.fromEntries(
+              Object.entries(row).map(([column, cell]) => [
+                column,
+                typeof cell === "string" ? redact(cell) : cell,
+              ]),
+            ),
+          ),
+        }),
+    ...(block.summary === undefined
+      ? {}
+      : {
+          summary: Object.fromEntries(
+            Object.entries(block.summary).map(([key, value]) => [
+              key,
+              typeof value === "string" ? redact(value) : value,
+            ]),
+          ),
+        }),
+    ...(formulaCheck ? { formulaCheck } : {}),
+    ...(block.files === undefined
+      ? {}
+      : {
+          files: block.files.map((file) => ({
+            ...file,
+            name: redact(file.name),
+            ...(file.mimeType === undefined ? {} : { mimeType: redact(file.mimeType) }),
+            ...(file.contentUrl === undefined ? {} : { contentUrl: redact(file.contentUrl) }),
+          })),
+        }),
+  };
 }
 
 export async function publishMessage(

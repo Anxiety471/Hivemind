@@ -1,13 +1,13 @@
 import type { JobPublisher, SecretStore } from "@rakazo/adapter-kit";
 import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
-import type { InboundSource } from "@rakazo/adapters";
+import type { InboundSource, TicketChangeNotifier } from "@rakazo/adapters";
 import {
   inboundDeliveryClientNonce,
   inboundRoutineModelPin,
   isPermanentDecryptFailure,
   wakeRun,
 } from "@rakazo/adapters";
-import type { MessageBlock } from "@rakazo/contracts";
+import type { MessageBlock, SpaceChangeKind } from "@rakazo/contracts";
 import { inboundRoutineBlock, messageBlockForArtifact } from "@rakazo/core";
 import type { PrismaClient, SendUserMessageInput } from "@rakazo/db";
 import { accountDeactivated, SpaceDeletionInProgressError } from "@rakazo/db";
@@ -17,6 +17,8 @@ export const WEBHOOK_MAX_BODY_BYTES = 64 * 1024;
 export const WEBHOOK_SECRET_KIND = "webhook";
 
 export type WebhookEvents = {
+  /** Tells the Space's apps to read again, with no content in the signal. Optional for test fakes. */
+  publishSpaceChange?(spaceId: string, kind: SpaceChangeKind): Promise<void>;
   sendUserMessage(input: {
     spaceId: string;
     threadId: string;
@@ -33,6 +35,7 @@ export type WebhookEvents = {
       thinkingLevel: string | null;
     };
   }): Promise<{ messageId: string; runId: string | null; seq: number }>;
+  notify(threadId: string, seq: number): Promise<void>;
 };
 
 export type WebhookDeps = {
@@ -40,6 +43,13 @@ export type WebhookDeps = {
   secrets: SecretStore;
   events: WebhookEvents;
   jobs: Pick<JobPublisher, "enqueue">;
+  /** Tells the board a ticket changed after a delivery updated it. */
+  onTicketChange?: TicketChangeNotifier;
+  /**
+   * Refuse a wake that claims a bot without a sender token (TASK-456). Off by default: while any
+   * run still lacks a token the label is all it has, and enforcement waits for that rollout.
+   */
+  requireWakeSender?: boolean;
 };
 
 export type WebhookTarget = {

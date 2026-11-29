@@ -79,6 +79,7 @@ import { totpCode, totpCodeEnd } from "./vault/totp.js";
 import type { VaultLoginUse } from "./vault/vault-card-use.js";
 import { LOGIN_CODE_FIELD } from "./vault/vault-card-use.js";
 import { openVaultValue, sealVaultValue } from "./vault/vault-values.js";
+import { wakeSenderEnvironment } from "./wake-identity.js";
 
 /**
  * The member a credential call acts for, in one Space. `vault` picks the account's vault or the
@@ -492,8 +493,20 @@ export async function shellCommandEnvironment(input: {
     unsetVariables,
     input.keyOutage,
   );
-  input.registerRedactions(redactions);
-  return { env, unsetEnv: [...unsetVariables], used };
+  // A run's own wake identity travels with its commands, so a wake it sends names the bot whose
+  // run it is rather than whatever the container's shared self file says (TASK-458).
+  const identity = await wakeSenderEnvironment({
+    prisma: input.prisma,
+    secretStore: input.secretStore,
+    scope: input.scope,
+    keyOutage: input.keyOutage,
+  });
+  input.registerRedactions([...redactions, ...(identity?.redactions ?? [])]);
+  return {
+    env: identity ? { ...env, ...identity.env } : env,
+    unsetEnv: [...unsetVariables],
+    used,
+  };
 }
 
 /** Another command credential of this bot that is exported as the same variable. */

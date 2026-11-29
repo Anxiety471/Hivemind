@@ -1,0 +1,661 @@
+import { plural } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
+import type { RankedTool, ToolOutputSection, ToolOutputTable } from "@rakazo/chat-ui/tool-output";
+import {
+  foldToolOutput,
+  formatToolOutput,
+  isNumericCell,
+  rankTools,
+  shortenOpaqueId,
+} from "@rakazo/chat-ui/tool-output";
+import type { ModeResultBlock } from "@rakazo/contracts";
+import { typeScale } from "@rakazo/ui-tokens";
+import { Fragment, useState } from "react";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useMobileTokens } from "../../lib/native/native";
+import { NativeSymbol } from "../native/native-symbol";
+
+/** Column widths for an output table, from its longest cell. */
+const CHAR_WIDTH = 7.5;
+const MIN_CELL_WIDTH = 64;
+const MAX_CELL_WIDTH = 200;
+/** Rows a data-mode preview shows on a phone; the rest stay counted by the footer. */
+const PREVIEW_ROWS = 5;
+/** Lines of tool output a receipt shows before it offers the rest. */
+const PREVIEW_LINES = 8;
+/** Tool names a collapsed code receipt names before it counts the rest. */
+const HINT_TOOLS = 2;
+
+/**
+ * What a code, document or data mode turn ended with, as one card: what ran, what it wrote and
+ * the few rows it kept, with everything long folded to a preview. A code receipt is a single row
+ * that opens on demand; it starts open only when it did not finish cleanly.
+ */
+export function ModeResultCard({ block }: { block: ModeResultBlock }) {
+  const tokens = useMobileTokens();
+  const { t } = useLingui();
+  const title = block.title?.trim();
+  const label =
+    block.mode === "code" ? t`Code receipt` : block.mode === "doc" ? t`Documents` : t`Data`;
+  const metrics = modeMetrics(block, t);
+  const collapsible = block.mode === "code" && hasCodeBody(block);
+  const ranked = rankTools(block.tools ?? [], block.toolCounts);
+  const [open, setOpen] = useState(
+    () => !collapsible || block.status !== "ok" || Boolean(block.error),
+  );
+  const header = (
+    <>
+      {block.mode === "code" ? (
+        <NativeSymbol
+          ios="terminal"
+          android="terminal-outline"
+          size={16}
+          color={tokens.mutedForeground}
+        />
+      ) : null}
+      <Text numberOfLines={1} style={[styles.title, { color: tokens.foreground }]}>
+        {title || label}
+      </Text>
+      {metrics.length > 0 ? (
+        <View style={styles.inline}>
+          {metrics.map((metric, index) => (
+            <Fragment key={metric}>
+              {index > 0 ? <Dot color={tokens.mutedForeground} /> : null}
+              <Text numberOfLines={1} style={[styles.meta, { color: tokens.mutedForeground }]}>
+                {metric}
+              </Text>
+            </Fragment>
+          ))}
+        </View>
+      ) : null}
+      {collapsible && !open ? (
+        <View style={[styles.hint, styles.hintRow]}>
+          {metrics.length > 0 ? <Dot color={tokens.mutedForeground} /> : null}
+          {ranked.slice(0, HINT_TOOLS).map((tool, index) => (
+            <Fragment key={`${index}-${tool.name}`}>
+              {index > 0 ? <Dot color={tokens.mutedForeground} /> : null}
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.hintTool,
+                  styles.shrink,
+                  { color: tokens.mutedForeground, opacity: 0.7 },
+                ]}
+              >
+                <ToolName tool={tool} color={tokens.mutedForeground} />
+              </Text>
+            </Fragment>
+          ))}
+          {ranked.length > HINT_TOOLS ? (
+            <>
+              <Dot color={tokens.mutedForeground} />
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.hintTool,
+                  styles.noShrink,
+                  { color: tokens.mutedForeground, opacity: 0.7 },
+                ]}
+              >
+                +{ranked.length - HINT_TOOLS}
+              </Text>
+            </>
+          ) : null}
+        </View>
+      ) : (
+        <View style={styles.spacer} />
+      )}
+      <Status status={block.status} tokens={tokens} />
+      {collapsible ? (
+        <View style={{ transform: [{ rotate: open ? "180deg" : "0deg" }] }}>
+          <NativeSymbol
+            ios="chevron.down"
+            android="chevron-down"
+            size={12}
+            color={tokens.mutedForeground}
+          />
+        </View>
+      ) : null}
+    </>
+  );
+  return (
+    <View style={[styles.card, { backgroundColor: tokens.card, borderColor: tokens.border }]}>
+      {collapsible ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={title || label}
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen((expanded) => !expanded)}
+          style={styles.header}
+        >
+          {header}
+        </Pressable>
+      ) : (
+        <View style={styles.header}>{header}</View>
+      )}
+      {collapsible && !open ? null : (
+        <>
+          {block.mode === "code" ? <CodeBody block={block} tokens={tokens} /> : null}
+          {block.mode === "doc" ? <DocBody block={block} tokens={tokens} /> : null}
+          {block.mode === "data" ? <DataBody block={block} tokens={tokens} /> : null}
+        </>
+      )}
+      {block.error ? (
+        <Text style={[styles.error, { color: tokens.destructive }]}>{block.error}</Text>
+      ) : null}
+    </View>
+  );
+}
+
+type Tokens = ReturnType<typeof useMobileTokens>;
+
+function hasCodeBody(block: ModeResultBlock): boolean {
+  return Boolean(
+    block.tools?.length ||
+      block.savedCommands?.length ||
+      block.returnPreview ||
+      block.outputPreview,
+  );
+}
+
+/** The muted separator between items on one line; a dot drawn as a view, not a glyph. */
+function Dot({ color }: { color: string }) {
+  return <View accessible={false} style={[styles.dot, { backgroundColor: color }]} />;
+}
+
+function Status({ status, tokens }: { status: ModeResultBlock["status"]; tokens: Tokens }) {
+  const { t } = useLingui();
+  if (status === "ok") {
+    return (
+      <View accessibilityLabel={t`Done`} accessibilityRole="image">
+        <NativeSymbol ios="checkmark" android="checkmark" size={12} color={tokens.success} />
+      </View>
+    );
+  }
+  const label =
+    status === "warning"
+      ? t`Warnings`
+      : status === "paused"
+        ? t`Paused`
+        : status === "truncated"
+          ? t`Cut short`
+          : t`Failed`;
+  const color = status === "error" ? tokens.destructive : tokens.warning;
+  return <Text style={[styles.status, { color }]}>{label}</Text>;
+}
+
+function modeMetrics(block: ModeResultBlock, t: ReturnType<typeof useLingui>["t"]): string[] {
+  const parts: string[] = [];
+  if (block.mode === "code") {
+    parts.push(plural(block.callsCount ?? 0, { one: "# call", other: "# calls" }));
+    if (block.writesCount) {
+      parts.push(plural(block.writesCount, { one: "# write", other: "# writes" }));
+    }
+    const duration = durationText(block.durationMs);
+    if (duration) parts.push(duration);
+  }
+  if (block.mode === "doc") {
+    parts.push(plural(block.documents?.length ?? 0, { one: "# file", other: "# files" }));
+    if (block.check) {
+      parts.push(
+        block.check.ok
+          ? t`QA passed`
+          : plural(block.check.errors.length, { one: "# QA error", other: "# QA errors" }),
+      );
+    }
+  }
+  if (block.mode === "data") {
+    parts.push(plural(block.totalRows ?? 0, { one: "# row", other: "# rows" }));
+    parts.push(plural(block.columns?.length ?? 0, { one: "# column", other: "# columns" }));
+    if (block.formulaCheck) {
+      parts.push(
+        block.formulaCheck.ok
+          ? t`Formulas pass`
+          : plural(block.formulaCheck.errors.length, {
+              one: "# formula error",
+              other: "# formula errors",
+            }),
+      );
+    }
+  }
+  return parts;
+}
+
+function CodeBody({ block, tokens }: { block: ModeResultBlock; tokens: Tokens }) {
+  const { t } = useLingui();
+  const tools = rankTools(block.tools ?? [], block.toolCounts);
+  const savedCommands = block.savedCommands ?? [];
+  const returnPreview = block.returnPreview;
+  const outputPreview =
+    block.outputPreview && block.outputPreview !== returnPreview ? block.outputPreview : undefined;
+  const both = Boolean(returnPreview && outputPreview);
+  if (!hasCodeBody(block)) return null;
+  return (
+    <View style={styles.body}>
+      {tools.length > 0 ? (
+        <View style={[styles.hint, styles.inset]}>
+          {tools.map((tool, index) => (
+            <Fragment key={`${index}-${tool.name}`}>
+              {index > 0 ? <Dot color={tokens.mutedForeground} /> : null}
+              <Text style={[styles.hintTool, { color: tokens.mutedForeground }]}>
+                <ToolName tool={tool} color={tokens.mutedForeground} />
+              </Text>
+            </Fragment>
+          ))}
+        </View>
+      ) : null}
+      {savedCommands.length > 0 ? (
+        <View style={[styles.chips, styles.inset]}>
+          <Text style={[styles.caption, { color: tokens.mutedForeground }]}>{t`Saved`}</Text>
+          {savedCommands.map((command) => (
+            <View key={command} style={styles.savedCommand}>
+              <NativeSymbol
+                ios="bookmark"
+                android="bookmark-outline"
+                size={11}
+                color={tokens.mutedForeground}
+              />
+              <Text style={[styles.code, { color: tokens.mutedForeground }]}>{command}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {returnPreview ? (
+        <OutputPreview
+          label={both ? t`Returned` : undefined}
+          text={returnPreview}
+          tokens={tokens}
+        />
+      ) : null}
+      {outputPreview ? (
+        <OutputPreview label={both ? t`Output` : undefined} text={outputPreview} tokens={tokens} />
+      ) : null}
+    </View>
+  );
+}
+
+/** A tool's output as people read it; long output folds to a few lines and scrolls inside. */
+/** A tool's name, with its call count when it was called more than once. */
+function ToolName({ tool, color }: { tool: RankedTool; color: string }) {
+  return (
+    <>
+      {tool.name}
+      {tool.count > 1 ? <Text style={{ color, opacity: 0.6 }}> ×{tool.count}</Text> : null}
+    </>
+  );
+}
+
+function OutputPreview({ label, text, tokens }: { label?: string; text: string; tokens: Tokens }) {
+  const { t } = useLingui();
+  const [expanded, setExpanded] = useState(false);
+  const output = formatToolOutput(text);
+  if (output.sections.length === 0) return null;
+  const folded = foldToolOutput(output.sections, PREVIEW_LINES);
+  const shown = expanded ? output.sections : folded.sections;
+  const cut = output.sections.find(
+    (section): section is ToolOutputTable =>
+      section.kind === "table" && section.totalRows !== undefined,
+  );
+  return (
+    <View style={styles.preview}>
+      {label ? (
+        <Text style={[styles.caption, { color: tokens.mutedForeground }]}>{label}</Text>
+      ) : null}
+      <View style={[styles.previewBox, { backgroundColor: tokens.muted }]}>
+        {output.exitCode !== undefined ? (
+          <Text style={[styles.exit, { color: tokens.destructive }]}>
+            {t`Exit ${output.exitCode}`}
+          </Text>
+        ) : null}
+        <ScrollView style={styles.previewScroll} nestedScrollEnabled>
+          {shown.map((section, index) => (
+            <OutputSection key={index} section={section} tokens={tokens} />
+          ))}
+        </ScrollView>
+      </View>
+      {cut && expanded ? (
+        <Text style={[styles.caption, { color: tokens.mutedForeground }]}>
+          {t`Showing ${cut.rows.length} of ${cut.totalRows} rows`}
+        </Text>
+      ) : null}
+      {folded.folded || cut ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          onPress={() => setExpanded((open) => !open)}
+          hitSlop={8}
+        >
+          <Text style={[styles.caption, { color: tokens.foreground }]}>
+            {expanded ? t`Show less` : t`Show all`}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+function OutputSection({ section, tokens }: { section: ToolOutputSection; tokens: Tokens }) {
+  if (section.kind === "table") return <OutputTable table={section} tokens={tokens} />;
+  return (
+    <Text
+      style={[
+        styles.code,
+        { color: section.tone === "error" ? tokens.destructive : tokens.foreground },
+      ]}
+    >
+      {section.text}
+    </Text>
+  );
+}
+
+/** Rows of tool output as a grid that scrolls sideways; id-like cells shortened, numbers right. */
+function OutputTable({ table, tokens }: { table: ToolOutputTable; tokens: Tokens }) {
+  const named = table.columns.some((name) => name !== "");
+  const cells = table.rows.map((row) => row.map((cell) => shortenOpaqueId(cell) ?? cell));
+  const widths = table.columns.map((name, column) => {
+    const longest = Math.max(name.length, ...cells.map((row) => (row[column] ?? "").length));
+    return Math.min(MAX_CELL_WIDTH, Math.max(MIN_CELL_WIDTH, longest * CHAR_WIDTH + 16));
+  });
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} nestedScrollEnabled>
+      <View>
+        {named ? (
+          <View style={styles.tableRow}>
+            {table.columns.map((name, column) => (
+              <Text
+                key={column}
+                numberOfLines={1}
+                style={[
+                  styles.cell,
+                  styles.code,
+                  styles.headCell,
+                  {
+                    width: widths[column],
+                    color: tokens.mutedForeground,
+                    borderColor: tokens.border,
+                  },
+                  column === 0 && styles.firstCell,
+                ]}
+              >
+                {name}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+        {cells.map((row, rowIndex) => (
+          <View key={rowIndex} style={styles.tableRow}>
+            {row.map((cell, column) => (
+              <Text
+                key={column}
+                numberOfLines={2}
+                style={[
+                  styles.cell,
+                  styles.code,
+                  {
+                    width: widths[column],
+                    color: tokens.foreground,
+                    borderColor: tokens.border,
+                  },
+                  isNumericCell(cell) && styles.numeric,
+                  column === 0 && styles.firstCell,
+                ]}
+              >
+                {cell}
+              </Text>
+            ))}
+          </View>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
+
+function DocBody({ block, tokens }: { block: ModeResultBlock; tokens: Tokens }) {
+  const { t } = useLingui();
+  const documents = block.documents ?? [];
+  const check = block.check;
+  if (documents.length === 0 && !block.templateName && !check) return null;
+  return (
+    <View style={styles.body}>
+      {block.templateName ? (
+        <Text numberOfLines={1} style={[styles.caption, { color: tokens.mutedForeground }]}>
+          {block.templateName}
+        </Text>
+      ) : null}
+      {documents.map((document) => {
+        const details = [
+          actionLabel(document.action, t),
+          document.version ? `v${document.version}` : "",
+          document.pages ? plural(document.pages, { one: "# page", other: "# pages" }) : "",
+        ].filter(Boolean);
+        return (
+          <View key={document.fileId ?? document.name} style={styles.docRow}>
+            <Text numberOfLines={1} style={[styles.docName, { color: tokens.foreground }]}>
+              {document.name}
+            </Text>
+            <View style={styles.docMeta}>
+              {details.map((detail) => (
+                <Text
+                  key={detail}
+                  numberOfLines={1}
+                  style={[styles.caption, { color: tokens.mutedForeground }]}
+                >
+                  {detail}
+                </Text>
+              ))}
+            </View>
+          </View>
+        );
+      })}
+      {check ? (
+        check.ok && check.warnings.length === 0 ? (
+          <Text style={[styles.caption, { color: tokens.success }]}>{t`QA passed`}</Text>
+        ) : (
+          <View style={styles.issues}>
+            {check.errors.map((error) => (
+              <Text key={error} style={[styles.caption, { color: tokens.destructive }]}>
+                {error}
+              </Text>
+            ))}
+            {check.warnings.map((warning) => (
+              <Text key={warning} style={[styles.caption, { color: tokens.warning }]}>
+                {warning}
+              </Text>
+            ))}
+          </View>
+        )
+      ) : null}
+    </View>
+  );
+}
+
+function DataBody({ block, tokens }: { block: ModeResultBlock; tokens: Tokens }) {
+  const { t } = useLingui();
+  const columns = block.columns ?? [];
+  const rows = (block.rows ?? []).slice(0, PREVIEW_ROWS);
+  const summary = Object.entries(block.summary ?? {});
+  const files = block.files ?? [];
+  if (
+    columns.length === 0 &&
+    rows.length === 0 &&
+    summary.length === 0 &&
+    !block.sourceName &&
+    !block.formulaCheck &&
+    files.length === 0
+  ) {
+    return null;
+  }
+  return (
+    <View style={styles.body}>
+      {block.sourceName ? (
+        <Text numberOfLines={1} style={[styles.caption, { color: tokens.mutedForeground }]}>
+          {block.sourceName}
+        </Text>
+      ) : null}
+      {summary.length > 0 ? (
+        <View style={styles.chips}>
+          {summary.map(([key, value]) => (
+            <Text key={key} style={[styles.caption, { color: tokens.mutedForeground }]}>
+              {key} <Text style={{ color: tokens.foreground }}>{value}</Text>
+            </Text>
+          ))}
+        </View>
+      ) : null}
+      {columns.length > 0 && rows.length > 0 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <View>
+            <View style={styles.tableRow}>
+              {columns.map((column) => (
+                <Text
+                  key={column}
+                  numberOfLines={1}
+                  style={[
+                    styles.cell,
+                    styles.headCell,
+                    { borderColor: tokens.border, color: tokens.mutedForeground },
+                  ]}
+                >
+                  {column}
+                </Text>
+              ))}
+            </View>
+            {rows.map((row, index) => (
+              <View key={`row-${index}`} style={styles.tableRow}>
+                {columns.map((column) => (
+                  <Text
+                    key={column}
+                    numberOfLines={1}
+                    style={[styles.cell, { borderColor: tokens.border, color: tokens.foreground }]}
+                  >
+                    {cellText(row[column])}
+                  </Text>
+                ))}
+              </View>
+            ))}
+          </View>
+        </ScrollView>
+      ) : null}
+      {block.totalRows !== undefined && block.totalRows > rows.length ? (
+        <Text style={[styles.caption, { color: tokens.mutedForeground }]}>
+          {t`Showing ${rows.length} of ${block.totalRows} rows`}
+        </Text>
+      ) : null}
+      {block.formulaCheck ? (
+        block.formulaCheck.ok ? (
+          <Text style={[styles.caption, { color: tokens.success }]}>{t`Formulas pass`}</Text>
+        ) : (
+          <View style={styles.issues}>
+            {block.formulaCheck.errors.map((error) => (
+              <Text key={error} style={[styles.caption, { color: tokens.destructive }]}>
+                {error}
+              </Text>
+            ))}
+          </View>
+        )
+      ) : null}
+      {files.map((file) => (
+        <Text
+          key={file.fileId ?? file.name}
+          numberOfLines={1}
+          style={[styles.docName, { color: tokens.foreground }]}
+        >
+          {file.name}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
+function actionLabel(
+  action: NonNullable<ModeResultBlock["documents"]>[number]["action"],
+  t: ReturnType<typeof useLingui>["t"],
+): string {
+  switch (action) {
+    case "created":
+      return t`Created`;
+    case "patched":
+      return t`Edited`;
+    case "exported":
+      return t`Exported`;
+    case "inspected":
+      return t`Read`;
+    case "checked":
+      return t`Checked`;
+  }
+}
+
+function cellText(value: string | number | boolean | null | undefined): string {
+  if (value === null || value === undefined) return "";
+  return String(value);
+}
+
+function durationText(ms: number | undefined): string {
+  if (ms === undefined || ms <= 0) return "";
+  if (ms < 1_000) return `${ms}ms`;
+  const seconds = ms / 1_000;
+  return `${Number.isInteger(seconds) ? seconds : seconds.toFixed(1)}s`;
+}
+
+const styles = StyleSheet.create({
+  card: { width: "100%", borderRadius: 16, borderWidth: StyleSheet.hairlineWidth },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  title: { flexShrink: 1, ...typeScale.cardTitle },
+  meta: { flexShrink: 0, ...typeScale.caption },
+  inline: { flexDirection: "row", flexShrink: 0, alignItems: "center", gap: 8 },
+  hint: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 8,
+  },
+  hintRow: { flexWrap: "nowrap", overflow: "hidden" },
+  shrink: { flexShrink: 1, minWidth: 0 },
+  noShrink: { flexShrink: 0 },
+  hintTool: {
+    fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }),
+    ...typeScale.caption,
+  },
+  dot: { width: 3, height: 3, borderRadius: 1.5, opacity: 0.5 },
+  inset: { paddingHorizontal: 10 },
+  firstCell: { paddingLeft: 0 },
+  numeric: { textAlign: "right", fontVariant: ["tabular-nums"] },
+  spacer: { flex: 1 },
+  status: { ...typeScale.caption, fontWeight: "500" },
+  body: { paddingHorizontal: 14, paddingBottom: 12, paddingTop: 2, gap: 8 },
+  chips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+  savedCommand: { flexDirection: "row", alignItems: "center", gap: 4 },
+  caption: { ...typeScale.caption },
+  code: {
+    fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }),
+    ...typeScale.footnote,
+  },
+  preview: { gap: 4 },
+  previewBox: { borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, gap: 4 },
+  previewScroll: { maxHeight: 240 },
+  exit: {
+    fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }),
+    ...typeScale.caption,
+  },
+  docRow: { gap: 1 },
+  docMeta: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
+  docName: { ...typeScale.secondary },
+  issues: { gap: 2 },
+  tableRow: { flexDirection: "row" },
+  cell: {
+    width: 116,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 6,
+    paddingVertical: 5,
+    ...typeScale.caption,
+  },
+  headCell: { fontWeight: "500" },
+  error: { paddingHorizontal: 14, paddingBottom: 12, ...typeScale.caption },
+});

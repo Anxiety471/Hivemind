@@ -1,5 +1,6 @@
 import type { RealtimeFanout } from "@rakazo/adapter-kit";
 import type {
+  AskItem,
   BotSecretDestination,
   LoginFieldInput,
   MessageBlock,
@@ -14,7 +15,6 @@ import {
   normalizeOneTimeCode,
 } from "@rakazo/contracts";
 import {
-  ACTIVE_RUN_STATUSES,
   BACKGROUND_HELPER_TRIGGER,
   callIdFromClientNonce,
   instructionUpdateDiff,
@@ -22,11 +22,13 @@ import {
   isConversationalRun,
   isSecretAskBlock,
   messageReaction,
+  parseBatchAskAnswer,
   resolveAskChoice,
   SITE_SENDING_TOOLS,
 } from "@rakazo/core";
 import { urlSite } from "@rakazo/core/egress";
 import { approvalEffectKey } from "@rakazo/core/node/approval-effect-key";
+import { bestEffort } from "@rakazo/logging";
 import { recordSecurityEvent } from "../account/security-events.js";
 import { saveApprovalRule, storedBatchActions } from "../bots/approval-settings.js";
 import { expireComputerExecutionLeases } from "../computers/computers.js";
@@ -35,8 +37,6 @@ import { JsonObject, readJsonColumn } from "../database/json-column.js";
 import { THREAD_LOCK_TRANSACTION_OPTIONS } from "../database/transaction-retry.js";
 import { contentEncryptionOf } from "../encryption/content-encryption.js";
 import { startedHelpersWhere } from "../runs/cancel-runs.js";
-import { deleteRunSecretsInTransaction } from "../runs/run-secrets.js";
-import { RUN_TURN_CHECKPOINT_KIND } from "../runs/run-turn-checkpoint.js";
 import { publishSpaceChange } from "../spaces/space-changes.js";
 import { notifyCommittedEvent, notifyRealtime } from "./event-stream.js";
 import type { FinalizeRunResult } from "./events.js";
@@ -44,6 +44,11 @@ import { appendEventInTransaction, transientRunEventsWhere } from "./events.js";
 import { readMessageBlocks } from "./message-blocks.js";
 import { createThreadMessageInTransaction, loadMessageAuthor } from "./messages.js";
 import { createPendingSteeringRun, releaseUnreadHandovers } from "./thread-steering.js";
+import type { TicketChatAnswer } from "./ticket-chat-answers.js";
+import {
+  cancelWaitingRunWithAnswersInTransaction,
+  resolveTicketDecisionsFromChatAnswer,
+} from "./ticket-chat-answers.js";
 
 export const STRATEGIC_INITIATIVE_NONCE_PREFIX = "strategic-initiative";
 
@@ -71,6 +76,8 @@ export interface PauseRunForInput {
    * (not in message blocks) so clients still see redacted labels.
    */
   offeredActions?: Array<{ id: string; label: string }>;
+  /** Batch items' unredacted choices, kept the same way for a batch ask's resume. */
+  offeredItems?: Array<{ id: string; actions?: Array<{ id: string; label: string }> }>;
   /** Commits with the pause, as a job that must exist once the run waits. */
   onPaused?: (tx: Prisma.TransactionClient) => Promise<void>;
 }
@@ -78,7 +85,78 @@ export interface PauseRunForInput {
 const CHOICE_ASK_CHECKPOINT_KIND = "choice_ask_v1";
 
 function choiceAskCheckpoint(actions: Array<{ id: string; label: string }>): string {
-  return JSON.stringify({ kind: CHOICE_ASK_CHECKPOINT_KIND, actions });
+  // Only id and label resume the run; the card-only fields stay out of the checkpoint.
+  const resume = actions.map(({ id, label }) => ({ id, label }));
+  return JSON.stringify({ kind: CHOICE_ASK_CHECKPOINT_KIND, actions: resume });
+}
+
+const BATCH_ASK_CHECKPOINT_KIND = "batch_ask_v1";
+
+function batchAskCheckpoint(items: NonNullable<PauseRunForInput["offeredItems"]>): string {
+  const resume = items.flatMap(({ id, actions }) =>
+    actions?.length
+      ? [{ id, actions: actions.map((action) => ({ id: action.id, label: action.label })) }]
+      : [],
+  );
+  return JSON.stringify({ kind: BATCH_ASK_CHECKPOINT_KIND, items: resume });
+}
+
+/** The unredacted label of one item's choice; the card's redacted label when none was kept. */
+function resumeBatchChoiceLabel(
+  itemId: string,
+  selected: { id: string; label: string },
+  checkpoint: string | null | undefined,
+): string {
+  if (!checkpoint) return selected.label;
+  try {
+    const parsed = JSON.parse(checkpoint) as {
+      kind?: string;
+      items?: Array<{ id?: unknown; actions?: Array<{ id?: unknown; label?: unknown }> }>;
+    };
+    if (parsed.kind !== BATCH_ASK_CHECKPOINT_KIND || !Array.isArray(parsed.items)) {
+      return selected.label;
+    }
+    const item = parsed.items.find((offered) => offered.id === itemId);
+    const offered = item?.actions?.find((action) => action.id === selected.id);
+    return typeof offered?.label === "string" && offered.label.length > 0
+      ? offered.label
+      : selected.label;
+  } catch {
+    return selected.label;
+  }
+}
+
+/**
+ * Resolves a batch answer (one entry per actionable item) against the card. Null when a key is
+ * not an actionable item or an item is left unanswered, so a batch is decided as a whole.
+ */
+function resolveBatchAnswer(
+  items: readonly AskItem[],
+  answers: Record<string, string>,
+  checkpoint: string | null | undefined,
+): { items: AskItem[]; lines: string[]; labels: Map<string, string> } | null {
+  const actionableIds = new Set(
+    items.filter((item) => item.actions?.length).map((item) => item.id),
+  );
+  if (Object.keys(answers).some((id) => !actionableIds.has(id))) return null;
+  const resolved: AskItem[] = [];
+  const lines: string[] = [];
+  // Each actionable item's answer as the user meant it: the choice's label, or the custom text.
+  const labels = new Map<string, string>();
+  for (const item of items) {
+    if (!item.actions?.length) {
+      resolved.push(item);
+      continue;
+    }
+    const raw = answers[item.id];
+    if (raw === undefined) return null;
+    const choice = resolveAskChoice(raw, item.actions);
+    const label = choice ? resumeBatchChoiceLabel(item.id, choice, checkpoint) : raw;
+    labels.set(item.id, label);
+    resolved.push({ ...item, answer: choice ? choice.id : raw });
+    lines.push(`- ${item.question}: ${choice ? `Selected choice ${choice.id}: ${label}` : raw}`);
+  }
+  return { items: resolved, lines, labels };
 }
 
 function resumeChoiceLabel(
@@ -197,6 +275,7 @@ async function commitAnswerRunInput(
 ): Promise<{
   threadId: string;
   seq: number;
+  ticketAnswers: TicketChatAnswer[];
   approval?: { decision: string; effectKind: string };
 } | null> {
   // Thread row first, then run rows — the same order as clearThread and finalizeRun, so a
@@ -239,6 +318,17 @@ async function commitAnswerRunInput(
   const secretAsk = isSecretAskBlock(pendingAsk);
   const choiceAsk = !approvalAsk && !secretAsk && Boolean(pendingAsk.actions?.length);
   const selectedChoice = choiceAsk ? resolveAskChoice(input.answer, pendingAsk.actions) : undefined;
+  const batchAsk =
+    !approvalAsk && !secretAsk && Boolean(pendingAsk.items?.some((item) => item.actions?.length));
+  // A batch answer decides every actionable item at once. Any other text is a composer reply
+  // that resumes the run as plain text, but a malformed batch payload is refused, not resumed.
+  const batchAnswers = batchAsk ? parseBatchAskAnswer(input.answer) : null;
+  if (batchAsk && !batchAnswers && /^\s*\{\s*"answers"/.test(input.answer)) return null;
+  const batch =
+    batchAnswers && pendingAsk.items
+      ? resolveBatchAnswer(pendingAsk.items, batchAnswers, run.checkpoint)
+      : null;
+  if (batchAnswers && !batch) return null;
   const dismissed = Boolean(input.dismiss);
   // A secret request can be turned down; every other card needs an answer.
   if (dismissed && (!secretAsk || input.answer)) return null;
@@ -335,14 +425,34 @@ async function commitAnswerRunInput(
     data: {
       status: "queued",
       ...(resumedTrigger !== run.trigger ? { trigger: resumedTrigger } : {}),
-      ...(choiceAsk ? { checkpoint: null } : {}),
+      ...(choiceAsk || batchAsk ? { checkpoint: null } : {}),
     },
   });
   if (queued.count !== 1) return null;
 
-  const recordedAnswer = secretAsk ? "" : (selectedChoice?.id ?? approvalAnswer);
+  const recordedAnswer = secretAsk
+    ? ""
+    : batch
+      ? batch.lines.join("\n")
+      : (selectedChoice?.id ?? approvalAnswer);
   const callId = callIdFromClientNonce(input.clientNonce);
   const recordsCallUtterance = Boolean(callId && !secretAsk);
+  const resumeLabel = selectedChoice
+    ? resumeChoiceLabel(selectedChoice, run.checkpoint)
+    : undefined;
+  // Board tickets this answer settles, resolved after the commit. Secret and approval cards never do.
+  const ticketAnswers: TicketChatAnswer[] = [];
+  if (!approvalAsk && !secretAsk) {
+    if (batch && pendingAsk.items) {
+      for (const item of pendingAsk.items) {
+        const answer = batch.labels.get(item.id);
+        if (item.ticketRef && answer) ticketAnswers.push({ ticketRef: item.ticketRef, answer });
+      }
+    } else if (pendingAsk.ticketRef) {
+      const answer = (resumeLabel ?? input.answer).trim();
+      if (answer) ticketAnswers.push({ ticketRef: pendingAsk.ticketRef, answer });
+    }
+  }
 
   // Give spoken answers the same durable, call-scoped user utterance as other voice turns.
   // Secret asks stay out of message history; the call UI requires those answers on screen.
@@ -448,10 +558,19 @@ async function commitAnswerRunInput(
         ...(pendingAsk.credential ? { result: { credentialSaved: pendingAsk.credential } } : {}),
       },
     });
+  } else if (batch) {
+    const task = await tx.task.updateMany({
+      where: { runs: { some: { id: input.runId } } },
+      data: {
+        prompt: resumePrompt(
+          { ...run, trigger: resumedTrigger },
+          pendingAsk.text,
+          batch.lines.join("\n"),
+        ),
+      },
+    });
+    if (task.count !== 1) throw new Error("Run task was not available to answer");
   } else {
-    const resumeLabel = selectedChoice
-      ? resumeChoiceLabel(selectedChoice, run.checkpoint)
-      : undefined;
     const task = await tx.task.updateMany({
       where: { runs: { some: { id: input.runId } } },
       data: {
@@ -474,6 +593,7 @@ async function commitAnswerRunInput(
           ...(!secretAsk && input.answerMessageId
             ? { answerMessageId: input.answerMessageId }
             : {}),
+          ...(batch ? { items: batch.items } : {}),
           ...(dismissed ? { dismissed: true as const } : {}),
           ...(input.remember === false ? { remembered: false as const } : {}),
           ...(editedInstructions !== undefined && pendingAsk.instructionUpdate
@@ -500,6 +620,7 @@ async function commitAnswerRunInput(
   return {
     threadId: updated.threadId,
     seq: updated.seq,
+    ticketAnswers,
     ...(approvalEffect
       ? { approval: { decision: approvalAnswer, effectKind: approvalEffect.kind } }
       : {}),
@@ -526,6 +647,19 @@ export async function answerRunInput(
       : await commit();
 
   if (!committed) return false;
+  if (committed.ticketAnswers.length)
+    await bestEffort(
+      "resolve ticket decisions from chat",
+      resolveTicketDecisionsFromChatAnswer(
+        prisma,
+        {
+          spaceId: input.spaceId,
+          answeredByUserId: input.answeredByUserId,
+          answers: committed.ticketAnswers,
+        },
+        realtime,
+      ),
+    );
   if (committed.approval) {
     await recordSecurityEvent({
       type: "approval.decided",
@@ -588,7 +722,7 @@ export async function retireWaitingQuestionInTransaction(
       questions.push({
         id: message.id,
         blocks: parsed.data.map((block) =>
-          pending.includes(block)
+          block.kind === "ask" && pending.includes(block)
             ? {
                 ...block,
                 status: "answered" as const,
@@ -601,43 +735,16 @@ export async function retireWaitingQuestionInTransaction(
     }
   }
   if (!questions.length) return false;
-  const now = new Date();
-  const retired = await tx.run.updateMany({
-    where,
-    data: {
-      status: "cancelled",
-      completedAt: now,
-      checkpoint: null,
-      leaseOwner: null,
-      leaseExpiresAt: null,
-    },
+  const cancelled = await cancelWaitingRunWithAnswersInTransaction(tx, {
+    spaceId: input.spaceId,
+    threadId: input.threadId,
+    botId: input.botId,
+    runId: input.runId,
+    userId: run.userId,
+    taskId: run.taskId,
+    questions,
   });
-  if (retired.count !== 1) return false;
-  await tx.externalEffect.deleteMany({
-    where: { runId: input.runId, kind: RUN_TURN_CHECKPOINT_KIND, status: RUN_TURN_CHECKPOINT_KIND },
-  });
-  await deleteRunSecretsInTransaction(tx, [
-    { id: input.runId, userId: run.userId, spaceId: input.spaceId },
-  ]);
-  await tx.attempt.updateMany({
-    where: { runId: input.runId, status: "waiting_input" },
-    data: { status: "cancelled", finishedAt: now },
-  });
-  await tx.task.updateMany({
-    where: { id: run.taskId, runs: { none: { status: { in: [...ACTIVE_RUN_STATUSES] } } } },
-    data: { status: "cancelled" },
-  });
-  for (const question of questions) {
-    await tx.message.update({ where: { id: question.id }, data: { blocks: question.blocks } });
-    await appendEventInTransaction(tx, {
-      ...input,
-      type: "thread.message.updated",
-      allowCancelledRun: true,
-      payload: { messageId: question.id, role: "bot", blocks: question.blocks },
-    });
-  }
-  await appendEventInTransaction(tx, { ...input, type: "run.cancelled", payload: {} });
-  return true;
+  return cancelled !== null;
 }
 
 /** Read-only eligibility shared by image admission and composer free-text answers. */
@@ -690,11 +797,14 @@ export async function eligibleWaitingTextAnswer(
   return found.messageId;
 }
 
-/** Commit only answers that pass the same read-only composer eligibility check. */
+/**
+ * Commit only answers that pass the same read-only composer eligibility check. The board tickets
+ * the answer settles are returned for the caller to resolve once its transaction commits.
+ */
 export async function answerWaitingRunWithTextInTransaction(
   tx: Prisma.TransactionClient,
   input: Parameters<typeof eligibleWaitingTextAnswer>[1],
-): Promise<{ threadId: string; seq: number } | null> {
+): Promise<{ threadId: string; seq: number; ticketAnswers: TicketChatAnswer[] } | null> {
   const messageId = await eligibleWaitingTextAnswer(tx, input);
   return messageId
     ? commitAnswerRunInput(tx, { ...input, messageId, answer: input.answer.trim() })
@@ -735,9 +845,11 @@ export async function pauseRunForInput(
         status: "waiting_input",
         leaseOwner: null,
         leaseExpiresAt: null,
-        ...(input.offeredActions?.length
-          ? { checkpoint: choiceAskCheckpoint(input.offeredActions) }
-          : {}),
+        ...(input.offeredItems?.length
+          ? { checkpoint: batchAskCheckpoint(input.offeredItems) }
+          : input.offeredActions?.length
+            ? { checkpoint: choiceAskCheckpoint(input.offeredActions) }
+            : {}),
       },
     });
     if (paused.count !== 1) return null;

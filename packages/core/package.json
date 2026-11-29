@@ -24,6 +24,16 @@
       "development": "./src/computers/screen-reconnect.ts",
       "default": "./src/computers/screen-reconnect.ts"
     },
+    "./documents": {
+      "types": "./src/documents/extract-document-text.ts",
+      "development": "./src/documents/extract-document-text.ts",
+      "default": "./src/documents/extract-document-text.ts"
+    },
+    "./documents/tabular-data": {
+      "types": "./src/documents/tabular-data.ts",
+      "development": "./src/documents/tabular-data.ts",
+      "default": "./src/documents/tabular-data.ts"
+    },
     "./test-async": {
       "types": "./src/primitives/async.test-support.ts",
       "development": "./src/primitives/async.test-support.ts",

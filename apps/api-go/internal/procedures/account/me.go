@@ -20,13 +20,11 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/local"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/labs"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/modelcredentials"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/models"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
 )
-
-// labFeatures is LAB_FEATURES (packages/contracts/src/labs.ts:4).
-var labFeatures = []string{"board"}
 
 // MeView is MeSchema (packages/contracts/src/account/me.ts:14) as meDto fills it. Fields the
 // schema makes optional are always sent, as meDto sends them.
@@ -38,6 +36,8 @@ type MeView struct {
 	TicketBoardEnabled       bool             `json:"ticketBoardEnabled"`
 	PhoneCallsEnabled        bool             `json:"phoneCallsEnabled"`
 	NavLinks                 []shared.NavLink `json:"navLinks"`
+	DriveURL                 string           `json:"driveUrl,omitempty"`
+	AppURL                   string           `json:"appUrl,omitempty"`
 	UserID                   string           `json:"userId"`
 	Email                    string           `json:"email"`
 	Name                     string           `json:"name"`
@@ -118,7 +118,7 @@ func Me(
 			return err
 		}
 		settings = loaded
-		admin = isAdmin(config.AdminEmails, row.email, row.emailVerified)
+		admin = shared.IsAdmin(config.AdminEmails, row.email, row.emailVerified)
 		primary, err := models.AppliedPrimary(ctx, tx, actor, "main")
 		if err != nil {
 			return err
@@ -157,7 +157,7 @@ func Me(
 		return nil, local.ErrDecline
 	}
 
-	labs := resolveLabs(row.labs, config.DeploymentLabs)
+	resolvedLabs := labs.Resolve(row.labs, config.DeploymentLabs)
 	sandboxProvider := effectiveSandboxProvider(settings, config.SandboxProvider)
 
 	provider, model := defaultModel(main, settings, config)
@@ -166,11 +166,13 @@ func Me(
 	me := MeView{
 		MaxUploadSizeBytes:       config.MaxUploadBytes,
 		MaxAttachmentsPerMessage: config.MaxAttachmentsPerMessage,
-		Labs:                     labs,
-		LabsAvailable:            labsAvailable(config.DeploymentLabs),
-		TicketBoardEnabled:       contains(labs, "board"),
+		Labs:                     resolvedLabs,
+		LabsAvailable:            labs.Available(config.DeploymentLabs),
+		TicketBoardEnabled:       labs.Has(resolvedLabs, "board"),
 		PhoneCallsEnabled:        deployment.PhoneCallsEnabled,
 		NavLinks:                 config.NavLinks,
+		DriveURL:                 config.DriveURL,
+		AppURL:                   config.AppURL,
 		UserID:                   actor.UserID,
 		Email:                    row.email,
 		Name:                     row.name,
@@ -218,21 +220,6 @@ func readDeploymentSettings(ctx context.Context, tx pgx.Tx) (*deploymentRow, err
 		return nil, err
 	}
 	return &row, nil
-}
-
-// isAdmin is isAdmin (apps/api/src/auth/admins.ts:7): listed in RAKAZO_ADMIN_EMAILS with a
-// verified address.
-func isAdmin(admins []string, email string, verified bool) bool {
-	if len(admins) == 0 || !verified {
-		return false
-	}
-	lowered := strings.ToLower(email)
-	for _, admin := range admins {
-		if admin == lowered {
-			return true
-		}
-	}
-	return false
 }
 
 // defaultModel is meDto's defaultProvider/defaultModel: the member's connected main model,
@@ -319,28 +306,6 @@ func computerHostFor(settings *deploymentRow, sandboxProvider string) *string {
 	return nil
 }
 
-// resolveLabs is resolveLabs: known features the account stored, plus the deployment's.
-func resolveLabs(stored, deployment []string) []string {
-	labs := []string{}
-	for _, feature := range labFeatures {
-		if contains(deployment, feature) || contains(stored, feature) {
-			labs = append(labs, feature)
-		}
-	}
-	return labs
-}
-
-// labsAvailable is LAB_FEATURES the deployment does not turn on for everyone.
-func labsAvailable(deployment []string) []string {
-	available := []string{}
-	for _, feature := range labFeatures {
-		if !contains(deployment, feature) {
-			available = append(available, feature)
-		}
-	}
-	return available
-}
-
 func paymentWallet(kind string) *PaymentWallet {
 	switch kind {
 	case "link":
@@ -378,15 +343,6 @@ func resolveAvatarSet(value string) string {
 		return "rakazo"
 	}
 	return "organic"
-}
-
-func contains(values []string, want string) bool {
-	for _, value := range values {
-		if value == want {
-			return true
-		}
-	}
-	return false
 }
 
 // emailPattern is MeSchema's z.string().email() for the values a deployment stores: an

@@ -6,6 +6,7 @@ import {
   assertTransition,
   canTransition,
   helperCardState,
+  helperTextSummary,
   isActive,
   isBackgroundRunTrigger,
   isConversationalRun,
@@ -157,19 +158,36 @@ describe("run state machine", () => {
   });
 });
 
+describe("helperTextSummary", () => {
+  it("keeps the first sentence of the first line, and any first line without one", () => {
+    expect(helperTextSummary("Review a git diff for bugs. Repo checkout: /x.\nMore.")).toBe(
+      "Review a git diff for bugs.",
+    );
+    expect(helperTextSummary("\n\n  Constraints that must hold\nmore")).toBe(
+      "Constraints that must hold",
+    );
+    expect(helperTextSummary("no ending punctuation at all")).toBe("no ending punctuation at all");
+    expect(helperTextSummary("   ")).toBe("");
+  });
+});
+
 describe("helperCardState", () => {
   it("reads a stopped helper as neither failed nor showing its result", () => {
     expect(helperCardState({ status: "failed", result: STOPPED_HELPER_RESULT })).toEqual({
+      status: "stopped",
       stopped: true,
       failed: false,
       body: "",
     });
     expect(helperCardState({ status: "failed", result: "no access" })).toEqual({
+      status: "failed",
       stopped: false,
       failed: true,
       body: "no access",
     });
+    expect(helperCardState({ status: "completed", result: "done" }).status).toBe("completed");
     expect(helperCardState({ status: "running", progress: "reading" })).toEqual({
+      status: "running",
       stopped: false,
       failed: false,
       body: "reading",

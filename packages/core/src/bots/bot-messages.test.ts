@@ -2,7 +2,9 @@ import { BOT_DECLINE_REASON_MAX_LENGTH, BOT_DESCRIPTION_MAX_LENGTH } from "@raka
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH,
+  BOT_ID_NAME_MISMATCH_ERROR,
   BOT_MESSAGE_MAX_LENGTH,
+  botAddressError,
   botDeclineText,
   botMessageAllowsSilence,
   botMessageHopExhausted,
@@ -87,43 +89,55 @@ describe("hop bounding", () => {
     expect(nextBotMessageHop(5)).toBe(6);
   });
 
-  it("refuses only past the limit", () => {
-    expect(botMessageHopExhausted(DEFAULT_BOT_MESSAGE_MAX_HOPS)).toBe(false);
-    expect(botMessageHopExhausted(DEFAULT_BOT_MESSAGE_MAX_HOPS + 1)).toBe(true);
+  it("caps chains at 6 by default", () => {
+    expect(DEFAULT_BOT_MESSAGE_MAX_HOPS).toBe(6);
+    expect(botMessageMaxHops()).toBe(6);
+    expect(botMessageHopExhausted(6)).toBe(false);
+    expect(botMessageHopExhausted(7)).toBe(true);
   });
 
-  it("defaults to six hops when BOT_MESSAGE_MAX_HOPS is unset", () => {
-    vi.stubEnv("BOT_MESSAGE_MAX_HOPS", undefined);
+  it.each([undefined, "", " "])("defaults to 6 for BOT_MESSAGE_MAX_HOPS=%j", (value) => {
+    vi.stubEnv("BOT_MESSAGE_MAX_HOPS", value);
     expect(botMessageMaxHops()).toBe(6);
+    expect(botMessageHopExhausted(7)).toBe(true);
+  });
+
+  it.each(["-1", "0.5", "NaN", "Infinity", "ten", "8hops"])(
+    "defaults to 6 for an invalid BOT_MESSAGE_MAX_HOPS=%j",
+    (value) => {
+      vi.stubEnv("BOT_MESSAGE_MAX_HOPS", value);
+      expect(botMessageMaxHops()).toBe(6);
+      expect(botMessageHopExhausted(7)).toBe(true);
+    },
+  );
+
+  it.each(["0", "0.0"])("is unlimited when BOT_MESSAGE_MAX_HOPS=%j opts out", (value) => {
+    vi.stubEnv("BOT_MESSAGE_MAX_HOPS", value);
+    expect(botMessageMaxHops()).toBe(0);
+    expect(botMessageHopExhausted(100)).toBe(false);
   });
 
   it.each([
     ["1", 1],
     ["10", 10],
     [" 12 ", 12],
-  ])("reads BOT_MESSAGE_MAX_HOPS=%j", (value, expected) => {
+    ["12.9", 12],
+    ["2.5", 2],
+  ])("caps chains at BOT_MESSAGE_MAX_HOPS=%j when set", (value, expected) => {
     vi.stubEnv("BOT_MESSAGE_MAX_HOPS", value);
     expect(botMessageMaxHops()).toBe(expected);
     expect(botMessageHopExhausted(expected)).toBe(false);
     expect(botMessageHopExhausted(expected + 1)).toBe(true);
   });
 
-  it.each(["", " ", "0", "-1", "2.5", "NaN", "Infinity", "ten", "8hops"])(
-    "falls back to the default for BOT_MESSAGE_MAX_HOPS=%j",
-    (value) => {
-      vi.stubEnv("BOT_MESSAGE_MAX_HOPS", value);
-      expect(botMessageMaxHops()).toBe(DEFAULT_BOT_MESSAGE_MAX_HOPS);
-    },
-  );
-
-  it("stops a two-bot volley in a bounded number of deliveries", () => {
+  it("stops a two-bot volley at the default fuse", () => {
     let hop = nextBotMessageHop(undefined);
     let delivered = 0;
     while (!botMessageHopExhausted(hop)) {
       delivered += 1;
       hop = nextBotMessageHop(hop);
     }
-    expect(delivered).toBe(DEFAULT_BOT_MESSAGE_MAX_HOPS);
+    expect(delivered).toBe(6);
   });
 });
 
@@ -172,6 +186,26 @@ describe("addressing", () => {
     expect(resolveBotAddress(twins, { botId: "b_404", name: "Reviewer" })).toBeUndefined();
   });
 
+  it("refuses a bot_id and name that name different bots instead of routing to the id", () => {
+    expect(resolveBotAddress(bots, { botId: "b_1", name: "Analyst" })).toBeUndefined();
+    expect(resolveBotAddress(bots, { botId: "b_1", name: "Analyst " })).toBeUndefined();
+    expect(resolveBotAddress(bots, { botId: "b_2", name: "  analyst" })?.id).toBe("b_2");
+    expect(resolveBotAddress(bots, { botId: "b_2", name: "" })?.id).toBe("b_2");
+  });
+
+  it("explains a mismatch separately from an unknown target", () => {
+    expect(botAddressError(bots, { botId: "b_1", name: "Analyst" })).toBe(
+      BOT_ID_NAME_MISMATCH_ERROR,
+    );
+    expect(botAddressError(bots, { botId: "b_404", name: "Analyst" })).toContain(
+      "Analyst (id: b_2)",
+    );
+    expect(botAddressError(bots, { name: "Nobody" })).toContain(
+      "no bot found with that id or name",
+    );
+    expect(botAddressError([], { name: "Nobody" })).toBe("no bot found with that id or name");
+  });
+
   it("returns nothing for an unknown target", () => {
     expect(resolveBotAddress(bots, { botId: "b_404" })).toBeUndefined();
     expect(resolveBotAddress(bots, {})).toBeUndefined();
@@ -179,6 +213,13 @@ describe("addressing", () => {
 });
 
 describe("directory", () => {
+  it("tells bots to message only the teammate whose description covers the subject, and to use fyi for heads-ups", () => {
+    const directory = renderBotDirectory(bots) ?? "";
+    expect(directory).toContain("message only the teammate whose description covers the subject");
+    expect(directory).toContain('intent "fyi"');
+    expect(directory).toContain("needs no action");
+  });
+
   it("lists teammates with ids and says delivery is asynchronous", () => {
     const directory =
       renderBotDirectory([
@@ -464,6 +505,23 @@ describe("inbound wake prompt", () => {
   it("leaves an FYI free to go unanswered", () => {
     const wake = buildBotMessageWakePrompt({ from: bots[0]!, text: "Deploy done.", intent: "fyi" });
     expect(wake).not.toContain(BOT_DELIBERATION_GUIDANCE);
+  });
+
+  it("tells the recipient an FYI is information only, with no action or reply", () => {
+    const wake = buildBotMessageWakePrompt({ from: bots[0]!, text: "Deploy done.", intent: "fyi" });
+    expect(wake).toContain("for information only");
+    expect(wake).toContain("Do not run tasks, modify files, ask the user");
+    expect(wake).toContain(`message Researcher back unless it contains a factual error or blocker`);
+  });
+
+  it("has a request outside the recipient's description declined back to its sender", () => {
+    const wake = buildBotMessageWakePrompt({
+      from: bots[0]!,
+      text: "Book the venue.",
+      intent: "request",
+    });
+    expect(wake).toContain("falls outside your own description");
+    expect(wake).toContain("call decline_bot_message");
   });
 });
 

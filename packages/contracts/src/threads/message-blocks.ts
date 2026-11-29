@@ -9,6 +9,7 @@ import { Id, ThinkingLevelSchema } from "../ids.js";
 import { AgentImportSetupItemSchema } from "../integrations/agent-import-setup.js";
 import { McpTransportSchema } from "../integrations/mcp.js";
 import { McpAppCspSchema } from "../integrations/mcp-app.js";
+import { ToolCardSchema } from "../integrations/tool-card.js";
 
 export const MessageRole = z.enum(["user", "bot", "system"]);
 export const BotMessageIntent = z.enum(["request", "result", "question", "status", "fyi"]);
@@ -78,6 +79,158 @@ export const AskReceipt = z.object({
 });
 export type AskReceipt = z.infer<typeof AskReceipt>;
 
+/** One choice on an ask; a short line under the label explains what choosing it means. */
+export const AskActionSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  /** A short line under the label, such as what choosing this option means. */
+  description: z.string().optional(),
+  outcome: z.enum(["created", "cancelled"]).optional(),
+  recommended: z.boolean().optional(),
+});
+export type AskAction = z.infer<typeof AskActionSchema>;
+
+/** One independent item of a batch ask. Actionable items carry `actions`; FYI rows omit them. */
+export const AskItemSchema = z.object({
+  id: z.string(),
+  question: z.string(),
+  detail: z.string().optional(),
+  ticketRef: z.string().optional(),
+  /** Present on actionable items; omitted on read-only FYI rows. */
+  actions: z.array(AskActionSchema).optional(),
+  /** Selected choice id or custom Other text once answered. */
+  answer: z.string().optional(),
+});
+export type AskItem = z.infer<typeof AskItemSchema>;
+
+/** Rows a data-mode result keeps as its preview; `totalRows` still counts the whole table. */
+export const MODE_RESULT_PREVIEW_ROWS = 50;
+/** Tools a code-mode result names; the rest stay counted by `callsCount`. */
+export const MODE_RESULT_MAX_TOOLS = 32;
+/** Names a result lists beside its rows, such as a saved command or an error. */
+const MODE_RESULT_LIST_MAX = 20;
+
+export const ModeResultMode = z.enum(["code", "doc", "data"]);
+export type ModeResultMode = z.infer<typeof ModeResultMode>;
+
+/** How a mode's turn ended: done, done with something to look at, failed, paused for input, or cut short. */
+const ModeResultStatus = z.enum(["ok", "warning", "error", "paused", "truncated"]);
+export type ModeResultStatus = z.infer<typeof ModeResultStatus>;
+
+type ModeResultRequiredField =
+  | "callsCount"
+  | "writesCount"
+  | "tools"
+  | "documents"
+  | "columns"
+  | "rows"
+  | "totalRows";
+
+/** The statuses a mode can end in, and what its card says beyond the shared fields. */
+const MODE_RESULT_RULES: Record<
+  ModeResultMode,
+  { statuses: readonly ModeResultStatus[]; fields: readonly ModeResultRequiredField[] }
+> = {
+  code: {
+    statuses: ["ok", "error", "paused", "truncated"],
+    fields: ["callsCount", "writesCount", "tools"],
+  },
+  doc: { statuses: ["ok", "warning", "error"], fields: ["documents"] },
+  data: { statuses: ["ok", "warning", "error"], fields: ["columns", "rows", "totalRows"] },
+};
+
+/** One file a document-mode result made, changed, read or checked. */
+const ModeResultDocumentSchema = z.object({
+  fileId: Id.optional(),
+  name: z.string(),
+  mimeType: z.string().optional(),
+  version: z.number().int().positive().optional(),
+  pages: z.number().int().positive().optional(),
+  size: z.number().int().nonnegative().optional(),
+  contentUrl: z.string().optional(),
+  action: z.enum(["created", "patched", "exported", "inspected", "checked"]),
+});
+
+/** One file a data-mode result wrote beside its preview table. */
+const ModeResultFileSchema = z.object({
+  fileId: Id.optional(),
+  name: z.string(),
+  mimeType: z.string().optional(),
+  version: z.number().int().positive().optional(),
+  contentUrl: z.string().optional(),
+});
+
+/** A spreadsheet cell as the sheet holds it: text, a number, a flag, or empty. */
+const ModeResultCell = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+
+/**
+ * The card that ends a document or data mode turn, and a code-mode turn's own summary. Each mode
+ * fills its own fields, so a `mode` switch gives the card its shape; `superRefine` requires the
+ * fields that mode cannot end without.
+ */
+export const ModeResultBlockSchema = z
+  .object({
+    kind: z.literal("mode_result"),
+    mode: ModeResultMode,
+    /** The card's heading; clients word one from the mode when it is absent. */
+    title: z.string().optional(),
+    status: ModeResultStatus,
+    /** The code-mode script's own counters, and its saved and returned output. */
+    callsCount: z.number().int().nonnegative().optional(),
+    writesCount: z.number().int().nonnegative().optional(),
+    durationMs: z.number().int().nonnegative().optional(),
+    tools: z.array(z.string()).max(MODE_RESULT_MAX_TOOLS).optional(),
+    /** The calls each of `tools` made, in the same order; absent on results stored before counts. */
+    toolCounts: z.array(z.number().int().positive()).max(MODE_RESULT_MAX_TOOLS).optional(),
+    savedCommands: z.array(z.string()).max(MODE_RESULT_LIST_MAX).optional(),
+    returnPreview: z.string().optional(),
+    outputPreview: z.string().optional(),
+    error: z.string().optional(),
+    /** The document-mode template it followed and the files it touched. */
+    templateName: z.string().optional(),
+    documents: z.array(ModeResultDocumentSchema).max(MODE_RESULT_LIST_MAX).optional(),
+    /** The template and content checks the document passed, failed, or was warned about. */
+    check: z
+      .object({
+        ok: z.boolean(),
+        errors: z.array(z.string()).max(MODE_RESULT_LIST_MAX),
+        warnings: z.array(z.string()).max(MODE_RESULT_LIST_MAX),
+      })
+      .optional(),
+    /** The data-mode source it read and the columns and rows it kept. */
+    sourceName: z.string().optional(),
+    columns: z.array(z.string()).max(MODE_RESULT_LIST_MAX).optional(),
+    rows: z.array(z.record(z.string(), ModeResultCell)).max(MODE_RESULT_PREVIEW_ROWS).optional(),
+    totalRows: z.number().int().nonnegative().optional(),
+    truncated: z.boolean().optional(),
+    summary: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+    /** The formula check a spreadsheet passed, and the errors it reported. */
+    formulaCheck: z
+      .object({ ok: z.boolean(), errors: z.array(z.string()).max(MODE_RESULT_LIST_MAX) })
+      .optional(),
+    files: z.array(ModeResultFileSchema).max(MODE_RESULT_LIST_MAX).optional(),
+  })
+  .superRefine((block, ctx) => {
+    const rules = MODE_RESULT_RULES[block.mode];
+    if (!rules.statuses.includes(block.status)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["status"],
+        message: `a ${block.mode} result ends as ${rules.statuses.join(", ")}`,
+      });
+    }
+    for (const field of rules.fields) {
+      if (block[field] === undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: [field],
+          message: `a ${block.mode} result carries ${field}`,
+        });
+      }
+    }
+  });
+export type ModeResultBlock = z.infer<typeof ModeResultBlockSchema>;
+
 export const MessageBlock = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("text"), text: z.string() }),
   z.object({
@@ -103,6 +256,8 @@ export const MessageBlock = z.discriminatedUnion("kind", [
       .optional(),
     detail: z.string().optional(),
     detailFormat: z.enum(["text", "code"]).optional(),
+    /** The board ticket this single decision is about; answering it resolves the ticket too. */
+    ticketRef: z.string().optional(),
     /** On a payment card, the order as the page shows it, drawn as a receipt in place of `detail`. */
     receipt: AskReceipt.optional(),
     input: z.enum(["text", "secret"]).optional(),
@@ -130,16 +285,9 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     dismissed: z.literal(true).optional(),
     /** A login the user used for this run only instead of saving it. */
     remembered: z.literal(false).optional(),
-    actions: z
-      .array(
-        z.object({
-          id: z.string(),
-          label: z.string(),
-          outcome: z.enum(["created", "cancelled"]).optional(),
-          recommended: z.boolean().optional(),
-        }),
-      )
-      .optional(),
+    actions: z.array(AskActionSchema).optional(),
+    /** Batch triage: independent decisions in one ask; answered together with one `threads.answer`. */
+    items: z.array(AskItemSchema).optional(),
   }),
   z.object({
     kind: z.literal("choice"),
@@ -218,6 +366,7 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     activity: z.literal(true).optional(),
     pendingToolNames: z.array(z.string()).optional(),
     pendingToolDetails: z.array(z.string().nullable()).optional(),
+    pendingToolSkills: z.array(z.array(z.string()).nullable()).optional(),
     pendingToolTimings: z
       .array(
         z
@@ -245,6 +394,8 @@ export const MessageBlock = z.discriminatedUnion("kind", [
         count: z.number().int().positive(),
         /** Short redacted summary of what the call targeted (URL, path, query, command). */
         detail: z.string().optional(),
+        /** Skill names read or invoked by this step. */
+        skills: z.array(z.string()).optional(),
         /** What the bot wrote just before this step, kept out of its reply. */
         note: z.string().optional(),
         /** Elapsed duration of this step in milliseconds. */
@@ -278,6 +429,8 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     attempts: z.number().int().positive().optional(),
     /** Terminal run outcome recorded on the steps block. */
     status: z.enum(["completed", "stopped", "failed"]).optional(),
+    /** Deduplicated skill names read or invoked during this run. */
+    skills: z.array(z.string()).optional(),
   }),
   z.object({
     kind: z.literal("subagent"),
@@ -294,6 +447,8 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     name: z.string(),
     status: z.enum(["created", "archived", "deleted"]),
   }),
+  /** A job a tool started elsewhere, from the card the tool's own result carried. */
+  ToolCardSchema,
   z.object({
     /** Compact card for a remote cloud coding agent (not the bot computer). */
     kind: z.literal("cloud_agent"),
@@ -322,6 +477,7 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     status: z.enum(["draft", "saved"]),
   }),
   ChartBlock,
+  ModeResultBlockSchema,
   z.object({
     /** Approval card for an agent-created MCP server. The user completes the
         OAuth popup (or confirms no authorization is needed) in the UI. The
@@ -404,6 +560,15 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     toBotName: z.string(),
     text: z.string(),
     intent: BotMessageIntent.optional(),
+  }),
+  z.object({
+    /**
+     * A message from an agent outside the Space (a coding agent, a script) that reached this bot
+     * over its webhook: shown as a chip naming that agent, never as one of the Space's bots.
+     */
+    kind: z.literal("agent_message_received"),
+    agentName: z.string().max(80),
+    text: z.string(),
   }),
   z.object({
     /** Delivered into the receiving bot's own chat as the prompt that woke it. */

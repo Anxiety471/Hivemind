@@ -27,15 +27,20 @@ var NotFound = orpc.NotFound("Resource not found")
 
 // Failure turns an error out of a database call into the response the API gives:
 // a failure raised on purpose as is, an unreachable database as 503, anything else 500.
+// The error is kept on the failure so the server's log can name what went wrong.
 func Failure(err error) *orpc.Error {
 	var failure *orpc.Error
 	if errors.As(err, &failure) {
 		return failure
 	}
 	if db.IsUnavailable(err) {
-		return orpc.Unavailable()
+		answer := orpc.Unavailable()
+		answer.Cause = err
+		return answer
 	}
-	return orpc.Internal()
+	answer := orpc.Internal()
+	answer.Cause = err
+	return answer
 }
 
 // OutputInvalid is the failure the router answers when a procedure's result breaks its
@@ -76,7 +81,7 @@ type Deployment struct {
 	// stream). nil when no listener is wired: a stream then stays open and quiet.
 	Realtime *events.Fanout
 	// BoardLab is TICKET_BOARD_ENABLED: the board feature this deployment turns on for every
-	// account (packages/adapters/src/labs-env.ts:4-11).
+	// account (packages/adapters/src/runs/labs-env.ts).
 	BoardLab bool
 	// PhoneCallsEnabled is PHONE_CALLS_ENABLED (phoneCallSettings, call-request.ts:5): the
 	// roster shows a bot's incoming call only when calls are opted in.
@@ -100,6 +105,10 @@ type Deployment struct {
 	// Me is the deployment configuration `me` (account.Me) answers from: the same env.ts
 	// values the TypeScript API reads. config.MeEnv fills it at startup.
 	Me MeConfig
+	// Messaging is the deps.messaging snapshot messaging.status reports: the chat platforms
+	// this unit's environment mounts, their line addresses, and open signup. Filled from
+	// config.MessagingConfig at startup, as TypeScript composes it once in app.ts.
+	Messaging MessagingConfig
 	// Waker wakes a ticket's worker bots through the task queue (retries, backoff, coalescing).
 	// nil in tests that never wake one.
 	Waker TicketWaker
@@ -122,12 +131,16 @@ type MeConfig struct {
 	// does not carry; `me` declines while it is set.
 	DeploymentModelHostCredentialsUnknown bool
 	// DeploymentLabs is env.deploymentLabs (deploymentLabsFromEnv): Labs features this
-	// deployment turns on for everyone. Only "board" exists today.
+	// deployment turns on for everyone.
 	DeploymentLabs []string
 	// NavLinks is env.navLinks (parseNavLinks); NavLinksUnknown marks a value this port
 	// cannot confirm, so `me` declines.
 	NavLinks        []NavLink
 	NavLinksUnknown bool
+	// DriveURL is env.driveUrl: where the Files menu item opens, when a Drive app runs.
+	DriveURL string
+	// AppURL is the web origin, sent only with DriveURL so the Drive app can link back.
+	AppURL string
 	// ComputerSettingsEnabled is COMPUTER_SETTINGS_ENABLED === "true".
 	ComputerSettingsEnabled bool
 	// DesktopHostChoiceEnabled is Boolean(env.desktopStackToken).
@@ -158,6 +171,17 @@ type NavLink struct {
 	Label   string `json:"label"`
 	Path    string `json:"path"`
 	Trusted bool   `json:"trusted"`
+}
+
+// MessagingConfig is deps.messaging, read by messaging.status: which chat platforms this
+// deployment mounts (in mount order), the line each is reached through where there is one, and
+// whether unknown senders provision accounts. config.MessagingStatus computes it with the same
+// rules as apps/api/src/app.ts:417-432.
+type MessagingConfig struct {
+	Enabled    bool
+	Providers  []string
+	Addresses  map[string]string
+	OpenSignup bool
 }
 
 // TicketWaker queues a wake for each bot, with a short note saying what changed on the ticket.

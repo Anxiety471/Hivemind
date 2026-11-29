@@ -7,6 +7,7 @@
     "./hooks": "./src/hooks.ts",
     "./mermaid": "./src/mermaid.ts",
     "./native": "./src/markdown.native.tsx",
+    "./tool-output": "./src/tool-output.ts",
     "./web": "./src/markdown.web.tsx"
   },
   "scripts": {
