@@ -110,6 +110,7 @@ var modeResultBlock = object(
 	optional("writesCount", nonNegative),
 	optional("durationMs", nonNegative),
 	optional("tools", arrayMax(32, str)),
+	optional("toolCounts", arrayMax(32, positive)),
 	optional("savedCommands", arrayMax(20, str)),
 	optional("returnPreview", str),
 	optional("outputPreview", str),

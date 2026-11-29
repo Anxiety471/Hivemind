@@ -85,12 +85,12 @@ describe("ModeResultCard code receipt", () => {
     expect(container.textContent).toContain("Output");
   });
 
-  it("names the extra tools in the collapsed hint", async () => {
+  it("counts the tools the collapsed hint leaves out", async () => {
     await render({ ...code, tools: ["shell", "drive_search", "docs_write", "memory", "web"] });
     expect(header()?.textContent).toContain("shell");
-    expect(header()?.textContent).toContain("docs_write");
-    expect(header()?.textContent).toContain("+2");
-    expect(header()?.textContent).not.toContain("memory");
+    expect(header()?.textContent).toContain("drive_search");
+    expect(header()?.textContent).toContain("+3");
+    expect(header()?.textContent).not.toContain("docs_write");
   });
 
   it("shows a shell result's stdout as text, not its JSON envelope", async () => {
@@ -316,5 +316,57 @@ describe("ModeResultCard data receipt", () => {
     expect(container.textContent).toContain("2 columns");
     expect(container.textContent).toContain("North 1");
     expect(status()).toBeUndefined();
+  });
+});
+
+describe("ModeResultCard tool counts and tables", () => {
+  const owner = "cmwdd554dyp97k8o9jiw4pruf";
+  const ticketRows = [
+    `TASK-484 | doing | decision: none | owner: ${owner} | workers: ${owner} | comments: 2`,
+    `TASK-486 | doing | decision: none | owner: ${owner} | workers: ${owner} | comments: 10`,
+  ].join("\n");
+
+  it("names the most-called tools first, with their counts", async () => {
+    await render({
+      ...code,
+      tools: ["shell", "ticket_get", "memory"],
+      toolCounts: [1, 6, 3],
+      returnPreview: undefined,
+      outputPreview: "done",
+    });
+    expect(header()?.textContent).toContain("ticket_get ×6");
+    await openReceipt();
+    const line = container.querySelector("p.font-mono")?.textContent ?? "";
+    expect(line.indexOf("ticket_get ×6")).toBeLessThan(line.indexOf("memory ×3"));
+    expect(line.indexOf("memory ×3")).toBeLessThan(line.indexOf("shell"));
+    expect(line).not.toContain("shell ×");
+  });
+
+  it("shows pipe rows as a table with id-like cells shortened and numbers right-aligned", async () => {
+    await render({ ...code, returnPreview: undefined, outputPreview: ticketRows });
+    await openReceipt();
+    const headers = [...container.querySelectorAll("th")].map((cell) => cell.textContent);
+    expect(headers).toEqual(["", "", "decision", "owner", "workers", "comments"]);
+    const cell = [...container.querySelectorAll("td")].find(
+      (td) => td.textContent === "cmwdd5…pruf",
+    );
+    expect(cell?.getAttribute("title")).toBe(owner);
+    expect(container.textContent).not.toContain(owner);
+    const count = [...container.querySelectorAll("td")].find((td) => td.textContent === "10");
+    expect(count?.className).toContain("text-right");
+  });
+
+  it("shows a JSON array of objects as a table", async () => {
+    await render({
+      ...code,
+      returnPreview: '[{"id":"a1","state":"open"},{"id":"b2","state":"closed"}]',
+      outputPreview: undefined,
+    });
+    await openReceipt();
+    expect([...container.querySelectorAll("th")].map((cell) => cell.textContent)).toEqual([
+      "id",
+      "state",
+    ]);
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(2);
   });
 });

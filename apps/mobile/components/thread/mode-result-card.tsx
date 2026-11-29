@@ -1,6 +1,13 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { foldToolOutput, formatToolOutput } from "@rakazo/chat-ui/tool-output";
+import type { RankedTool, ToolOutputSection, ToolOutputTable } from "@rakazo/chat-ui/tool-output";
+import {
+  foldToolOutput,
+  formatToolOutput,
+  isNumericCell,
+  rankTools,
+  shortenOpaqueId,
+} from "@rakazo/chat-ui/tool-output";
 import type { ModeResultBlock } from "@rakazo/contracts";
 import { typeScale } from "@rakazo/ui-tokens";
 import { Fragment, useState } from "react";
@@ -8,12 +15,16 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-n
 import { useMobileTokens } from "../../lib/native/native";
 import { NativeSymbol } from "../native/native-symbol";
 
+/** Column widths for an output table, from its longest cell. */
+const CHAR_WIDTH = 7.5;
+const MIN_CELL_WIDTH = 64;
+const MAX_CELL_WIDTH = 200;
 /** Rows a data-mode preview shows on a phone; the rest stay counted by the footer. */
 const PREVIEW_ROWS = 5;
 /** Lines of tool output a receipt shows before it offers the rest. */
 const PREVIEW_LINES = 8;
 /** Tool names a collapsed code receipt names before it counts the rest. */
-const HINT_TOOLS = 3;
+const HINT_TOOLS = 2;
 
 /**
  * What a code, document or data mode turn ended with, as one card: what ran, what it wrote and
@@ -28,6 +39,7 @@ export function ModeResultCard({ block }: { block: ModeResultBlock }) {
     block.mode === "code" ? t`Code receipt` : block.mode === "doc" ? t`Documents` : t`Data`;
   const metrics = modeMetrics(block, t);
   const collapsible = block.mode === "code" && hasCodeBody(block);
+  const ranked = rankTools(block.tools ?? [], block.toolCounts);
   const [open, setOpen] = useState(
     () => !collapsible || block.status !== "ok" || Boolean(block.error),
   );
@@ -57,27 +69,35 @@ export function ModeResultCard({ block }: { block: ModeResultBlock }) {
         </View>
       ) : null}
       {collapsible && !open ? (
-        <View style={styles.hint}>
+        <View style={[styles.hint, styles.hintRow]}>
           {metrics.length > 0 ? <Dot color={tokens.mutedForeground} /> : null}
-          {(block.tools ?? []).slice(0, HINT_TOOLS).map((tool, index) => (
-            <Fragment key={`${index}-${tool}`}>
+          {ranked.slice(0, HINT_TOOLS).map((tool, index) => (
+            <Fragment key={`${index}-${tool.name}`}>
               {index > 0 ? <Dot color={tokens.mutedForeground} /> : null}
               <Text
                 numberOfLines={1}
-                style={[styles.hintTool, { color: tokens.mutedForeground, opacity: 0.7 }]}
+                style={[
+                  styles.hintTool,
+                  styles.shrink,
+                  { color: tokens.mutedForeground, opacity: 0.7 },
+                ]}
               >
-                {tool}
+                <ToolName tool={tool} color={tokens.mutedForeground} />
               </Text>
             </Fragment>
           ))}
-          {(block.tools?.length ?? 0) > HINT_TOOLS ? (
+          {ranked.length > HINT_TOOLS ? (
             <>
               <Dot color={tokens.mutedForeground} />
               <Text
                 numberOfLines={1}
-                style={[styles.hintTool, { color: tokens.mutedForeground, opacity: 0.7 }]}
+                style={[
+                  styles.hintTool,
+                  styles.noShrink,
+                  { color: tokens.mutedForeground, opacity: 0.7 },
+                ]}
               >
-                +{(block.tools?.length ?? 0) - HINT_TOOLS}
+                +{ranked.length - HINT_TOOLS}
               </Text>
             </>
           ) : null}
@@ -203,7 +223,7 @@ function modeMetrics(block: ModeResultBlock, t: ReturnType<typeof useLingui>["t"
 
 function CodeBody({ block, tokens }: { block: ModeResultBlock; tokens: Tokens }) {
   const { t } = useLingui();
-  const tools = block.tools ?? [];
+  const tools = rankTools(block.tools ?? [], block.toolCounts);
   const savedCommands = block.savedCommands ?? [];
   const returnPreview = block.returnPreview;
   const outputPreview =
@@ -213,17 +233,19 @@ function CodeBody({ block, tokens }: { block: ModeResultBlock; tokens: Tokens })
   return (
     <View style={styles.body}>
       {tools.length > 0 ? (
-        <View style={styles.hint}>
+        <View style={[styles.hint, styles.inset]}>
           {tools.map((tool, index) => (
-            <Fragment key={`${index}-${tool}`}>
+            <Fragment key={`${index}-${tool.name}`}>
               {index > 0 ? <Dot color={tokens.mutedForeground} /> : null}
-              <Text style={[styles.hintTool, { color: tokens.mutedForeground }]}>{tool}</Text>
+              <Text style={[styles.hintTool, { color: tokens.mutedForeground }]}>
+                <ToolName tool={tool} color={tokens.mutedForeground} />
+              </Text>
             </Fragment>
           ))}
         </View>
       ) : null}
       {savedCommands.length > 0 ? (
-        <View style={styles.chips}>
+        <View style={[styles.chips, styles.inset]}>
           <Text style={[styles.caption, { color: tokens.mutedForeground }]}>{t`Saved`}</Text>
           {savedCommands.map((command) => (
             <View key={command} style={styles.savedCommand}>
@@ -253,6 +275,16 @@ function CodeBody({ block, tokens }: { block: ModeResultBlock; tokens: Tokens })
 }
 
 /** A tool's output as people read it; long output folds to a few lines and scrolls inside. */
+/** A tool's name, with its call count when it was called more than once. */
+function ToolName({ tool, color }: { tool: RankedTool; color: string }) {
+  return (
+    <>
+      {tool.name}
+      {tool.count > 1 ? <Text style={{ color, opacity: 0.6 }}> ×{tool.count}</Text> : null}
+    </>
+  );
+}
+
 function OutputPreview({ label, text, tokens }: { label?: string; text: string; tokens: Tokens }) {
   const { t } = useLingui();
   const [expanded, setExpanded] = useState(false);
@@ -260,6 +292,10 @@ function OutputPreview({ label, text, tokens }: { label?: string; text: string; 
   if (output.sections.length === 0) return null;
   const folded = foldToolOutput(output.sections, PREVIEW_LINES);
   const shown = expanded ? output.sections : folded.sections;
+  const cut = output.sections.find(
+    (section): section is ToolOutputTable =>
+      section.kind === "table" && section.totalRows !== undefined,
+  );
   return (
     <View style={styles.preview}>
       {label ? (
@@ -272,20 +308,17 @@ function OutputPreview({ label, text, tokens }: { label?: string; text: string; 
           </Text>
         ) : null}
         <ScrollView style={styles.previewScroll} nestedScrollEnabled>
-          <Text style={[styles.code, { color: tokens.foreground }]}>
-            {shown.map((section, index) => (
-              <Text
-                key={index}
-                style={section.tone === "error" ? { color: tokens.destructive } : undefined}
-              >
-                {index > 0 ? "\n" : ""}
-                {section.text}
-              </Text>
-            ))}
-          </Text>
+          {shown.map((section, index) => (
+            <OutputSection key={index} section={section} tokens={tokens} />
+          ))}
         </ScrollView>
       </View>
-      {folded.folded ? (
+      {cut && expanded ? (
+        <Text style={[styles.caption, { color: tokens.mutedForeground }]}>
+          {t`Showing ${cut.rows.length} of ${cut.totalRows} rows`}
+        </Text>
+      ) : null}
+      {folded.folded || cut ? (
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded }}
@@ -298,6 +331,82 @@ function OutputPreview({ label, text, tokens }: { label?: string; text: string; 
         </Pressable>
       ) : null}
     </View>
+  );
+}
+
+function OutputSection({ section, tokens }: { section: ToolOutputSection; tokens: Tokens }) {
+  if (section.kind === "table") return <OutputTable table={section} tokens={tokens} />;
+  return (
+    <Text
+      style={[
+        styles.code,
+        { color: section.tone === "error" ? tokens.destructive : tokens.foreground },
+      ]}
+    >
+      {section.text}
+    </Text>
+  );
+}
+
+/** Rows of tool output as a grid that scrolls sideways; id-like cells shortened, numbers right. */
+function OutputTable({ table, tokens }: { table: ToolOutputTable; tokens: Tokens }) {
+  const named = table.columns.some((name) => name !== "");
+  const cells = table.rows.map((row) => row.map((cell) => shortenOpaqueId(cell) ?? cell));
+  const widths = table.columns.map((name, column) => {
+    const longest = Math.max(name.length, ...cells.map((row) => (row[column] ?? "").length));
+    return Math.min(MAX_CELL_WIDTH, Math.max(MIN_CELL_WIDTH, longest * CHAR_WIDTH + 16));
+  });
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} nestedScrollEnabled>
+      <View>
+        {named ? (
+          <View style={styles.tableRow}>
+            {table.columns.map((name, column) => (
+              <Text
+                key={column}
+                numberOfLines={1}
+                style={[
+                  styles.cell,
+                  styles.code,
+                  styles.headCell,
+                  {
+                    width: widths[column],
+                    color: tokens.mutedForeground,
+                    borderColor: tokens.border,
+                  },
+                  column === 0 && styles.firstCell,
+                ]}
+              >
+                {name}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+        {cells.map((row, rowIndex) => (
+          <View key={rowIndex} style={styles.tableRow}>
+            {row.map((cell, column) => (
+              <Text
+                key={column}
+                numberOfLines={2}
+                style={[
+                  styles.cell,
+                  styles.code,
+                  {
+                    width: widths[column],
+                    color: tokens.foreground,
+                    borderColor: tokens.border,
+                  },
+                  isNumericCell(cell) && styles.numeric,
+                  column === 0 && styles.firstCell,
+                ]}
+              >
+                {cell}
+              </Text>
+            ))}
+          </View>
+        ))}
+      </View>
+    </ScrollView>
   );
 }
 
@@ -507,11 +616,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
+  hintRow: { flexWrap: "nowrap", overflow: "hidden" },
+  shrink: { flexShrink: 1, minWidth: 0 },
+  noShrink: { flexShrink: 0 },
   hintTool: {
     fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }),
     ...typeScale.caption,
   },
-  dot: { width: 4, height: 4, borderRadius: 2, opacity: 0.6 },
+  dot: { width: 3, height: 3, borderRadius: 1.5, opacity: 0.5 },
+  inset: { paddingHorizontal: 10 },
+  firstCell: { paddingLeft: 0 },
+  numeric: { textAlign: "right", fontVariant: ["tabular-nums"] },
   spacer: { flex: 1 },
   status: { ...typeScale.caption, fontWeight: "500" },
   body: { paddingHorizontal: 14, paddingBottom: 12, paddingTop: 2, gap: 8 },
