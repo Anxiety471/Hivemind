@@ -229,8 +229,11 @@ export function rankTools(tools: readonly string[], counts?: readonly number[]):
  * `mcp__docs__search_files` reads as `search_files` from `docs`. Other names stay whole.
  */
 export function splitToolName(name: string): { name: string; source?: string } {
-  const match = /^mcp__(.+?)__(.+)$/.exec(name);
-  return match?.[1] && match[2] ? { name: match[2], source: match[1] } : { name };
+  if (!name.startsWith("mcp__")) return { name };
+  const end = name.indexOf("__", 6);
+  const source = name.slice(5, end);
+  const own = name.slice(end + 2);
+  return end < 0 || own === "" ? { name } : { name: own, source };
 }
 
 /**
