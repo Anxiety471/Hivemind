@@ -109,7 +109,16 @@ export async function messageBot(
     botId: input.bot_id,
     name: input.confirm_name,
   });
-  if (!target) return { ok: false as const, error: "no bot found with that id or name" };
+  if (!target) {
+    // Name the teammates the model may pick from, so a retry uses a real bot_id instead of a guess.
+    const teammates = candidates
+      .filter((bot) => bot.id !== sender.id)
+      .map((bot) => `${bot.name} (id: ${bot.id})`);
+    return {
+      ok: false as const,
+      error: `no bot found with that id or name. Use a bot_id from your teammate list: ${teammates.join("; ")}`,
+    };
+  }
   if (target.id === sender.id) return { ok: false as const, error: "a bot cannot message itself" };
   if (!target.thread)
     return { ok: false as const, error: `${target.name} has no chat to deliver to` };

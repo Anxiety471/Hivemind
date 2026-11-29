@@ -20,8 +20,11 @@ export function botMessageMaxHops(): number {
   return Number.isInteger(raw) && raw >= 1 ? raw : DEFAULT_BOT_MESSAGE_MAX_HOPS;
 }
 
-/** Cap total description characters across the rendered teammate directory. */
-export const BOT_DIRECTORY_DESCRIPTIONS_MAX_LENGTH = 8_000;
+/**
+ * Longest description a teammate line carries. Each teammate is capped on its own, so one long
+ * description cannot leave the teammates after it with no description to pick them by.
+ */
+export const BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH = 400;
 
 export interface BotAddress {
   id: string;

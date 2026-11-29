@@ -1,7 +1,7 @@
 import { BOT_DESCRIPTION_MAX_LENGTH } from "@rakazo/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  BOT_DIRECTORY_DESCRIPTIONS_MAX_LENGTH,
+  BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH,
   BOT_MESSAGE_MAX_LENGTH,
   botMessageAllowsSilence,
   botMessageHopExhausted,
@@ -48,7 +48,7 @@ describe("Unicode boundaries", () => {
     expect(clampBotMessage("a".repeat(7998) + "  xx")).toBe("a".repeat(7998) + "\u2026");
   });
 
-  it("keeps descriptions well formed at individual and shared roster limits", () => {
+  it("keeps descriptions well formed at the per-teammate roster limit", () => {
     const emoji = "\u{1f600}";
     const lines = formatBotRosterLines([
       { id: "a", name: "A", description: "a".repeat(4000) },
@@ -56,11 +56,12 @@ describe("Unicode boundaries", () => {
       { id: "c", name: "C", description: emoji },
       { id: "d", name: "D", description: "z" },
     ]);
-    expect(lines[2]).toBe("- C (id: c)");
+    // Each teammate is capped on its own, so a long neighbour cannot take the next one's description.
+    expect(lines[2]).toBe(`- C (id: c): ${emoji}`);
     expect(lines[3]).toBe("- D (id: d): z");
     expect(
       formatBotRosterLines([{ id: "a", name: "A", description: "a".repeat(3999) + emoji }])[0],
-    ).toBe("- A (id: a): " + "a".repeat(3999));
+    ).toBe("- A (id: a): " + "a".repeat(BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH));
   });
 });
 
@@ -230,41 +231,57 @@ describe("directory", () => {
     expect(body.trim().split("\n")).toHaveLength(1);
   });
 
-  it("caps each description and the aggregate description budget", () => {
+  it("caps each description on its own line, so every teammate keeps one", () => {
     const oversized = "D".repeat(BOT_DESCRIPTION_MAX_LENGTH + 200);
+    const single = renderBotDirectory([{ id: "b_1", name: "Solo", description: oversized }]) ?? "";
+    expect(single).toContain(`: ${"D".repeat(BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH)}`);
+    expect(single).not.toContain("D".repeat(BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH + 1));
+
     const many = Array.from({ length: 40 }, (_, index) => ({
       id: `b_${index}`,
       name: `Bot${index}`,
-      description: "x".repeat(BOT_DESCRIPTION_MAX_LENGTH),
+      description: `Owns area ${index}. ${"x".repeat(BOT_DESCRIPTION_MAX_LENGTH)}`,
     }));
-    const single = renderBotDirectory([{ id: "b_1", name: "Solo", description: oversized }]) ?? "";
-    expect(single).toContain(`: ${"D".repeat(BOT_DESCRIPTION_MAX_LENGTH)}`);
-    expect(single).not.toContain("D".repeat(BOT_DESCRIPTION_MAX_LENGTH + 1));
-
     const directory = renderBotDirectory(many) ?? "";
-    const descriptionChars = [...directory.matchAll(/: (x+)/g)].reduce(
-      (total, match) => total + (match[1]?.length ?? 0),
-      0,
-    );
-    expect(descriptionChars).toBe(BOT_DIRECTORY_DESCRIPTIONS_MAX_LENGTH);
-    expect(directory).toContain("Bot0 (id: b_0)");
-    expect(directory).toContain("Bot39 (id: b_39)");
+    for (const index of [0, 20, 39]) {
+      const line = directory.split("\n").find((text) => text.startsWith(`- Bot${index} (id: `));
+      expect(line?.startsWith(`- Bot${index} (id: b_${index}): Owns area ${index}. `)).toBe(true);
+      expect(line!.length).toBeLessThanOrEqual(
+        `- Bot${index} (id: b_${index}): `.length + BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH,
+      );
+    }
+    expect(directory.split("\n").filter((text) => text.includes("Owns area"))).toHaveLength(40);
   });
 
-  it("charges the aggregate budget against escaped description size", () => {
+  it("gives a teammate its full short description even after many long ones", () => {
+    const long = "L".repeat(BOT_DESCRIPTION_MAX_LENGTH);
+    const teammates = [
+      ...Array.from({ length: 30 }, (_, index) => ({
+        id: `b_${index}`,
+        name: `Long${index}`,
+        description: long,
+      })),
+      { id: "b_last", name: "Last", description: "Does the last job, and not the others." },
+    ];
+    expect(renderBotDirectory(teammates)).toContain(
+      "- Last (id: b_last): Does the last job, and not the others.",
+    );
+  });
+
+  it("caps escaped description size per line", () => {
     const expanding = "&".repeat(3_000);
     const directory =
       renderBotDirectory([
         { id: "b_1", name: "A", description: expanding },
         { id: "b_2", name: "B", description: expanding },
       ]) ?? "";
-    const escapedChars = [...directory.matchAll(/: ((&amp;)+)/g)].reduce(
-      (total, match) => total + (match[1]?.length ?? 0),
-      0,
-    );
-    expect(escapedChars).toBeLessThanOrEqual(BOT_DIRECTORY_DESCRIPTIONS_MAX_LENGTH);
-    expect(escapedChars).toBe(BOT_DIRECTORY_DESCRIPTIONS_MAX_LENGTH);
-    expect(escapedChars).toBeLessThan(expanding.length * 5 * 2);
+    const lines = directory.split("\n").filter((text) => text.startsWith("- "));
+    expect(lines).toHaveLength(2);
+    for (const line of lines) {
+      const escaped = line.slice(line.indexOf("): ") + 3);
+      expect(escaped.length).toBeLessThanOrEqual(BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH);
+      expect(escaped.startsWith("&amp;&amp;")).toBe(true);
+    }
   });
 
   it("says nothing when a bot has no teammates", () => {
@@ -376,7 +393,7 @@ describe("group members roster", () => {
     expect(body.trim().split("\n")).toHaveLength(1);
   });
 
-  it("caps each description and the aggregate description budget on the group roster", () => {
+  it("caps each description on its own line on the group roster", () => {
     const oversized = "D".repeat(BOT_DESCRIPTION_MAX_LENGTH + 200);
     const many = Array.from({ length: 40 }, (_, index) => ({
       id: `b_${index}`,
@@ -388,36 +405,17 @@ describe("group members roster", () => {
       [{ id: "b_1", name: "Solo", description: oversized }],
       { id: "b_1", name: "Solo" },
     );
-    expect(single).toContain(`: ${"D".repeat(BOT_DESCRIPTION_MAX_LENGTH)}`);
-    expect(single).not.toContain("D".repeat(BOT_DESCRIPTION_MAX_LENGTH + 1));
+    expect(single).toContain(`: ${"D".repeat(BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH)}`);
+    expect(single).not.toContain("D".repeat(BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH + 1));
 
     const context = renderGroupMembersContext("Ops", many, many[0]!);
     const descriptionChars = [...context.matchAll(/: (x+)/g)].reduce(
       (total, match) => total + (match[1]?.length ?? 0),
       0,
     );
-    expect(descriptionChars).toBe(BOT_DIRECTORY_DESCRIPTIONS_MAX_LENGTH);
+    expect(descriptionChars).toBe(BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH * 40);
     expect(context).toContain("Bot0 (id: b_0)");
     expect(context).toContain("Bot39 (id: b_39)");
-  });
-
-  it("charges the aggregate budget against escaped description size on the group roster", () => {
-    const expanding = "&".repeat(3_000);
-    const context = renderGroupMembersContext(
-      "Ops",
-      [
-        { id: "b_1", name: "A", description: expanding },
-        { id: "b_2", name: "B", description: expanding },
-      ],
-      { id: "b_1", name: "A" },
-    );
-    const escapedChars = [...context.matchAll(/: ((&amp;)+)/g)].reduce(
-      (total, match) => total + (match[1]?.length ?? 0),
-      0,
-    );
-    expect(escapedChars).toBeLessThanOrEqual(BOT_DIRECTORY_DESCRIPTIONS_MAX_LENGTH);
-    expect(escapedChars).toBe(BOT_DIRECTORY_DESCRIPTIONS_MAX_LENGTH);
-    expect(escapedChars).toBeLessThan(expanding.length * 5 * 2);
   });
 });
 

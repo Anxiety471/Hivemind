@@ -259,13 +259,22 @@ describe("messaging another bot", () => {
     expect(harness.enqueue).not.toHaveBeenCalled();
   });
 
-  it("refuses an unknown target without starting a run", async () => {
-    const harness = deps();
+  it("refuses an unknown target without starting a run, listing the real teammates", async () => {
+    const harness = deps({
+      bots: [
+        { id: "bot-sender", name: "Researcher", title: "", thread: { id: "thread-sender" } },
+        { id: "bot-target", name: "Analyst", title: "", thread: { id: "thread-target" } },
+      ],
+    });
     const sent = await messageBot(harness.deps, run, sender, {
-      bot_id: "bot-missing",
+      bot_id: "potato",
       message: "hello",
     });
-    expect(sent).toEqual({ ok: false, error: "no bot found with that id or name" });
+    expect(sent).toEqual({
+      ok: false,
+      error:
+        "no bot found with that id or name. Use a bot_id from your teammate list: Analyst (id: bot-target)",
+    });
     expect(harness.tx.run.create).not.toHaveBeenCalled();
   });
 

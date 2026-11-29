@@ -1,32 +1,25 @@
 import type { BotMessageIntent } from "@rakazo/contracts";
-import { BOT_DESCRIPTION_MAX_LENGTH } from "@rakazo/contracts";
 import { truncatePlainText } from "../messages/markdown-plain.js";
 import { escapePromptData } from "../primitives/prompt-data.js";
 import type { BotAddress } from "./bot-messages.js";
-import { BOT_DIRECTORY_DESCRIPTIONS_MAX_LENGTH } from "./bot-messages.js";
+import { BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH } from "./bot-messages.js";
 
 /**
- * Format `- name (id: …)` roster lines with the same escaping and description
- * budget used by the teammate directory and group member list.
+ * Format `- name (id: …)` roster lines with the same escaping as the teammate directory and
+ * group member list. Every teammate keeps its own description, bounded per line.
  */
 export function formatBotRosterLines(bots: readonly BotAddress[]): string[] {
-  let descriptionBudget = BOT_DIRECTORY_DESCRIPTIONS_MAX_LENGTH;
   return bots.map((bot) => {
     const name = escapeDirectoryField(bot.name.trim());
     const rawDescription = bot.description?.trim();
-    let description: string | undefined;
-    if (rawDescription && descriptionBudget > 0) {
-      // Charge the budget after escaping — &/< /> / newlines expand.
-      let escaped = escapeDirectoryField(
-        truncatePlainText(rawDescription, BOT_DESCRIPTION_MAX_LENGTH),
-      );
-      if (escaped.length > descriptionBudget)
-        escaped = truncatePlainText(escaped, descriptionBudget);
-      if (escaped.length > 0) {
-        descriptionBudget -= escaped.length;
-        description = escaped;
-      }
-    }
+    let description = rawDescription
+      ? escapeDirectoryField(
+          truncatePlainText(rawDescription, BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH),
+        )
+      : "";
+    // Escaping expands &, < and >; the line stays within its own cap after that.
+    if (description.length > BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH)
+      description = truncatePlainText(description, BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH);
     return `- ${name} (id: ${bot.id})${description ? `: ${description}` : ""}`;
   });
 }
