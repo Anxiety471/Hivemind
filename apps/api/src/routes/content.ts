@@ -47,18 +47,19 @@ import type { RouterContext } from "./context.js";
 /**
  * The figures of a group of usage_records, each summed over the calls that have it. Input is
  * uncached input plus both cache buckets, so cached input counts once. The Go usage.summary runs
- * the same columns (apps/api-go/internal/procedures/usage/usage.go); keep them in step.
+ * the same columns (apps/api-go/internal/procedures/usage/usage.go); keep them in step. The cost
+ * is the model-priced cost (modelCostUsd), not the provider's reported costUsd.
  */
 const usageAggregateSelect = Prisma.sql`
   COUNT(*)::bigint AS "modelCalls",
   COUNT(*) FILTER (WHERE u."inputTokens" IS NULL OR u."outputTokens" IS NULL)::bigint AS "untrackedCalls",
-  COUNT(*) FILTER (WHERE u."costUsd" IS NULL)::bigint AS "unpricedCalls",
+  COUNT(*) FILTER (WHERE u."modelCostUsd" IS NULL)::bigint AS "unpricedCalls",
   SUM(u."inputTokens" + COALESCE(u."cacheReadTokens", 0) + COALESCE(u."cacheWriteTokens", 0))::bigint AS "inputTokens",
   SUM(u."outputTokens")::bigint AS "outputTokens",
   SUM(u."cacheReadTokens")::bigint AS "cacheReadTokens",
   SUM(u."cacheWriteTokens")::bigint AS "cacheWriteTokens",
   SUM(u."totalTokens")::bigint AS "totalTokens",
-  SUM(u."costUsd")::double precision AS "costUsd"
+  SUM(u."modelCostUsd")::double precision AS "costUsd"
 `;
 
 type UsageAggregate = {

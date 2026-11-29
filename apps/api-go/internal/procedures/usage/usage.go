@@ -136,13 +136,13 @@ type Summary struct {
 // append-only, so both sides run the identical operation.
 const aggregateSelect = `COUNT(*)::bigint AS "modelCalls",
 	COUNT(*) FILTER (WHERE u."inputTokens" IS NULL OR u."outputTokens" IS NULL)::bigint AS "untrackedCalls",
-	COUNT(*) FILTER (WHERE u."costUsd" IS NULL)::bigint AS "unpricedCalls",
+	COUNT(*) FILTER (WHERE u."modelCostUsd" IS NULL)::bigint AS "unpricedCalls",
 	SUM(u."inputTokens" + COALESCE(u."cacheReadTokens", 0) + COALESCE(u."cacheWriteTokens", 0))::bigint AS "inputTokens",
 	SUM(u."outputTokens")::bigint AS "outputTokens",
 	SUM(u."cacheReadTokens")::bigint AS "cacheReadTokens",
 	SUM(u."cacheWriteTokens")::bigint AS "cacheWriteTokens",
 	SUM(u."totalTokens")::bigint AS "totalTokens",
-	SUM(u."costUsd")::double precision AS "costUsd"`
+	SUM(u."modelCostUsd")::double precision AS "costUsd"`
 
 // aggregate is one row of aggregateSelect.
 type aggregate struct {

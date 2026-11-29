@@ -3981,6 +3981,8 @@ function seedUsage(
           provider: "openai",
           model: "gpt-a",
           createdAt: new Date(SETTINGS_BASE + offset * 1000),
+          // The summary sums the model-priced cost; these fixtures price the call at the cost given.
+          ...("costUsd" in data ? { modelCostUsd: data.costUsd as number | null } : {}),
           ...data,
         },
       });

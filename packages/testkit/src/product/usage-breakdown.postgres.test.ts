@@ -90,6 +90,7 @@ describeBreakdown("usage.breakdown", () => {
       outputTokens: tokens.output,
       totalTokens: tokens.input + tokens.output,
       costUsd: tokens.cost,
+      modelCostUsd: tokens.cost,
       createdAt: new Date(dayStart - ageMs + 1000),
       ...extra,
     });
@@ -135,6 +136,7 @@ describeBreakdown("usage.breakdown", () => {
         outputTokens: 1,
         totalTokens: 1_000_000,
         costUsd: 99,
+        modelCostUsd: 99,
       },
     });
 
@@ -283,6 +285,7 @@ describeBreakdown("usage.breakdown", () => {
       outputTokens: 1,
       totalTokens: 2,
       costUsd: 0.001,
+      modelCostUsd: 0.001,
       createdAt: new Date(createdAt),
     });
     await prisma.usageRecord.createMany({

@@ -286,6 +286,7 @@ describe.skipIf(!enabled)("persisted Pi usage accounting", () => {
         modelCalls: number;
         runs: number;
         costUsd: number | null;
+        unpricedCalls: number;
         models: {
           model: string;
           modelCalls: number;
@@ -295,15 +296,17 @@ describe.skipIf(!enabled)("persisted Pi usage accounting", () => {
       };
       const summary = await rpc<Summary>("usage/summary");
       expect(summary).toMatchObject({ totalTokens: 1170, modelCalls: 9, runs: 5 });
-      expect(summary.costUsd).toBeCloseTo(0.00108);
+      // The fixture model is not in the catalog, so no call has a model price: the cost is unknown
+      // and every call counts as unpriced, while the provider's reported cost stays on each row.
+      expect(summary.costUsd).toBeNull();
+      expect(summary.unpricedCalls).toBe(9);
       expect(summary.models).toHaveLength(1);
       expect(summary.models[0]).toMatchObject({
         model: delivered.model,
         modelCalls: 9,
         totalTokens: 1170,
       });
-      expect(summary.models[0]?.costUsd).toBeCloseTo(0.00108);
-      // A call without a price is left out of the cost sum and counted as unpriced; its own model reads unknown.
+      expect(summary.models[0]?.costUsd).toBeNull();
       await db.usageRecord.create({
         data: {
           spaceId: delivered.spaceId,
@@ -316,15 +319,16 @@ describe.skipIf(!enabled)("persisted Pi usage accounting", () => {
         },
       });
       const mixed = await rpc<Summary>("usage/summary");
-      expect(mixed).toMatchObject({ totalTokens: 1172, modelCalls: 10, runs: 5, unpricedCalls: 1 });
-      expect(mixed.costUsd).toBeCloseTo(0.00108);
+      expect(mixed).toMatchObject({ totalTokens: 1172, modelCalls: 10, runs: 5 });
+      expect(mixed.costUsd).toBeNull();
+      expect(mixed.unpricedCalls).toBe(10);
       expect(
         mixed.models.map(({ model, modelCalls, totalTokens }) => [model, modelCalls, totalTokens]),
       ).toEqual([
         [delivered.model, 9, 1170],
         ["unpriced-model", 1, 2],
       ]);
-      expect(mixed.models[0]?.costUsd).toBeCloseTo(0.00108);
+      expect(mixed.models[0]?.costUsd).toBeNull();
       expect(mixed.models[1]?.costUsd).toBeNull();
 
       for (const row of rows)

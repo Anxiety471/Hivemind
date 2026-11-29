@@ -100,8 +100,8 @@ func TestUsageSummaryTotalsAndRuns(t *testing.T) {
 	actor := db.Actor{UserID: s.UserID, SpaceID: s.Space1}
 	record := func(id, spaceID, userID string, input *int32, total *int32, cost *float64, runID, parentRunID *string) {
 		t.Helper()
-		exec(t, database, `INSERT INTO usage_records (id, "spaceId", "userId", provider, model, "inputTokens", "totalTokens", "costUsd", "runId", "parentRunId")
-			VALUES ($1, $2, $3, 'openai', 'gpt-a', $4, $5, $6, $7, $8)`,
+		exec(t, database, `INSERT INTO usage_records (id, "spaceId", "userId", provider, model, "inputTokens", "totalTokens", "costUsd", "modelCostUsd", "runId", "parentRunId")
+			VALUES ($1, $2, $3, 'openai', 'gpt-a', $4, $5, $6, $6, $7, $8)`,
 			id, spaceID, userID, input, total, cost, runID, parentRunID)
 	}
 	record("u1-"+s.UserID, s.Space1, s.UserID, new(int32(10)), new(int32(15)), new(0.25), new("r1-"+s.UserID), nil)

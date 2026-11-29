@@ -257,6 +257,8 @@ function breakdownCases(system: System): Case[] {
         provider: "openai",
         model: "gpt",
         createdAt,
+        // The summary sums the model-priced cost; these fixtures price the call at the cost given.
+        ...("costUsd" in extra ? { modelCostUsd: extra.costUsd as number | null } : {}),
         ...extra,
       },
     });
