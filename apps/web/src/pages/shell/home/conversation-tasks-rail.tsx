@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot, Ticket, TicketStatus } from "@rakazo/contracts";
+import type { Bot, Ticket, TicketStatus, TriageNeedsYouInput } from "@rakazo/contracts";
 import { TICKET_STATUSES } from "@rakazo/contracts";
 import {
   Button,
@@ -20,6 +20,7 @@ import {
   CircleDashed,
   CircleDot,
   Columns3,
+  ListChecks,
   LoaderCircle,
   PanelRightClose,
   PanelRightOpen,
@@ -33,6 +34,7 @@ import { createStoredPreference } from "../../../lib/preferences/stored-preferen
 import { useSave, useSpaceQueries } from "../../../lib/query/query";
 import { errorText } from "../../../lib/query/user-error";
 import type { KanbanModalTarget } from "../../space/KanbanModal";
+import { useAttentionCategoryLabels } from "../../space/ticket-attention";
 import { ticketMentionsMe } from "../../space/ticket-people";
 import { useTicketStatusLabels } from "../../space/ticket-status";
 import { useBotActiveRun, useBotTickets } from "../../space/use-board-stream";
@@ -138,6 +140,14 @@ export function ConversationTasksRail({ bot, bots }: { bot: Bot; bots: Bot[] }) 
     },
     stale: [queries.tickets.list.key()],
   });
+  const checking = useSave({
+    save: async (input: TriageNeedsYouInput, rpc) => {
+      await rpc.tickets.triageNeedsYou(input);
+    },
+    stale: [queries.tickets.list.key()],
+  });
+  const attentionLabels = useAttentionCategoryLabels();
+  const railError = moving.error ?? checking.error;
 
   const needsYou = tickets.filter((item) => ticketMentionsMe(item)).sort(newestFirst);
   const inStatus = (status: TicketStatus) =>
@@ -170,12 +180,19 @@ export function ConversationTasksRail({ bot, bots }: { bot: Bot; bots: Bot[] }) 
     return names.length > 0 ? t`Waiting on ${names.join(", ")}` : null;
   };
 
-  const section = (key: RailSectionKey, title: string, children: ReactNode, count: number) => (
+  const section = (
+    key: RailSectionKey,
+    title: string,
+    children: ReactNode,
+    count: number,
+    action?: ReactNode,
+  ) => (
     <RailSection
       key={key}
       id={key}
       title={title}
       count={count}
+      action={action}
       open={!collapsed.has(key)}
       onOpenChange={(open) => {
         const next = new Set(collapsed);
@@ -187,6 +204,8 @@ export function ConversationTasksRail({ bot, bots }: { bot: Bot; bots: Bot[] }) 
       {children}
     </RailSection>
   );
+  const needsYouNote = (ticket: Ticket) =>
+    ticket.attentionTriage ? attentionLabels[ticket.attentionTriage.category] : null;
   const rows = (list: Ticket[], options: { working?: boolean; meta?: typeof waitingOn } = {}) => (
     <RailTicketRows
       tickets={list}
@@ -285,9 +304,9 @@ export function ConversationTasksRail({ bot, bots }: { bot: Bot; bots: Bot[] }) 
           </div>
         ) : null}
 
-        {moving.error ? (
+        {railError ? (
           <p role="alert" className="mb-2 text-label text-destructive">
-            {errorText(moving.error)}
+            {errorText(railError)}
           </p>
         ) : null}
 
@@ -305,7 +324,29 @@ export function ConversationTasksRail({ bot, bots }: { bot: Bot; bots: Bot[] }) 
               </span>
             </div>
 
-            {section("needsYou", t`Needs you`, rows(needsYou), needsYou.length)}
+            {section(
+              "needsYou",
+              t`Needs you`,
+              rows(needsYou, { meta: needsYouNote }),
+              needsYou.length,
+              <IconTooltip label={t`Check what needs you`}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={t`Check what needs you`}
+                  data-testid="tasks-rail-check-needs-you"
+                  disabled={checking.pending}
+                  onClick={() => checking.run({ spaceId: bot.spaceId })}
+                >
+                  {checking.pending ? (
+                    <LoaderCircle className="size-3.5 animate-spin" aria-hidden />
+                  ) : (
+                    <ListChecks className="size-3.5" strokeWidth={1.75} aria-hidden />
+                  )}
+                </Button>
+              </IconTooltip>,
+            )}
             {section("doing", t`Doing`, rows(doing, { working }), doing.length)}
             {section("review", t`Review`, rows(review), review.length)}
             {section("blocked", t`Blocked`, rows(blocked, { meta: waitingOn }), blocked.length)}
@@ -364,6 +405,7 @@ function RailSection({
   count,
   open,
   onOpenChange,
+  action,
   children,
 }: {
   id: RailSectionKey;
@@ -371,6 +413,8 @@ function RailSection({
   count: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** A control beside the section title, such as a re-check. */
+  action?: ReactNode;
   children: ReactNode;
 }) {
   if (count === 0) return null;
@@ -381,14 +425,17 @@ function RailSection({
       data-testid={`tasks-rail-section-${id}`}
       className="mb-2.5"
     >
-      <CollapsibleTrigger className="group flex w-full items-center gap-1.5 rounded-md px-1 py-1 text-label text-muted-foreground hover:text-foreground">
-        <ChevronDown
-          className="size-3.5 -rotate-90 transition-transform group-data-[panel-open]:rotate-0"
-          aria-hidden
-        />
-        <span>{title}</span>
-        <span className="ms-auto text-faint-foreground">{count}</span>
-      </CollapsibleTrigger>
+      <div className="flex items-center gap-1">
+        <CollapsibleTrigger className="group flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 py-1 text-label text-muted-foreground hover:text-foreground">
+          <ChevronDown
+            className="size-3.5 -rotate-90 transition-transform group-data-[panel-open]:rotate-0"
+            aria-hidden
+          />
+          <span>{title}</span>
+          <span className="ms-auto text-faint-foreground">{count}</span>
+        </CollapsibleTrigger>
+        {action}
+      </div>
       <CollapsibleContent>{children}</CollapsibleContent>
     </Collapsible>
   );

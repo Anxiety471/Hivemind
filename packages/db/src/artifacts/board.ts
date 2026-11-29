@@ -2,6 +2,7 @@ import type {
   Board,
   BoardRepository,
   Ticket,
+  TicketAttentionTriage,
   TicketComment,
   TicketDecision,
   TicketIssue,
@@ -13,6 +14,7 @@ import {
   BoardRepositorySchema,
   parseTicketRef,
   TICKET_ARCHIVE_AFTER_DAYS,
+  TicketAttentionTriageSchema,
   TicketDecisionSchema,
   TicketIssueSchema,
   TicketPrioritySchema,
@@ -145,6 +147,19 @@ export function readTicketDecision(row: Pick<TicketRow, "id" | "decision">): Tic
   );
 }
 
+/** The stored Needs-you verdict; a shape this release does not know reads as not triaged. */
+export function readTicketAttentionTriage(
+  row: Pick<TicketRow, "id" | "attentionTriage">,
+): TicketAttentionTriage | null {
+  if (row.attentionTriage == null) return null;
+  return readJsonColumn(
+    TicketAttentionTriageSchema.nullable(),
+    row.attentionTriage,
+    { table: "tickets", column: "attentionTriage", id: row.id },
+    { fallback: null },
+  );
+}
+
 const StoredPullRequestsSchema = TicketPullRequestSchema.array();
 
 /** A shape this release does not know shows no links rather than failing the ticket. */
@@ -218,6 +233,7 @@ export function toTicketDto(row: TicketRow, ticketPrefix: string): Ticket {
     updatedAt: row.updatedAt.toISOString(),
     completedAt: row.completedAt ? row.completedAt.toISOString() : null,
     ...(decision ? { decision } : {}),
+    attentionTriage: readTicketAttentionTriage(row),
     pullRequests: readTicketPullRequests(row),
     issues: readTicketIssues(row),
     repository: row.repository ?? null,

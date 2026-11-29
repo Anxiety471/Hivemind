@@ -23,6 +23,7 @@ import {
   createConnectorRuntime,
   createDeadJobPruner,
   createMediaGenerationProvider,
+  createNeedsYouTriage,
   createPaymentWalletProvider,
   createPostgresReconciliationLeadership,
   createProductAnalytics,
@@ -204,12 +205,27 @@ async function main() {
     legacyMessaging,
     jobs,
   );
+  const needsYou = createNeedsYouTriage({
+    prisma,
+    jobs,
+    runtime,
+    secrets,
+    boardEvents,
+    deploymentLabs: env.deploymentLabs,
+    judge: {
+      deploymentProvider: env.defaultProvider,
+      deploymentModel: env.defaultModel,
+      deploymentModelKey: env.deploymentModelKey,
+      allowPrivateEndpoint: env.mcpAllowPrivateEndpoint,
+    },
+  });
   const ticketChanges = createTicketChangeNotifier({
     boardEvents,
     realtime,
     jobs,
     prisma,
     deploymentLabs: env.deploymentLabs,
+    needsYou,
   });
   // One provider instance so emulator launches and polls share the same Map.
   const cloudAgent = createCloudAgentConnection();
@@ -246,6 +262,7 @@ async function main() {
     jobs,
     events,
     onTicketChange: ticketChanges,
+    needsYou,
     // Bots use a separate sending connection from account email.
     email,
     messaging,

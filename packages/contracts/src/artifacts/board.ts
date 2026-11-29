@@ -92,6 +92,36 @@ export function hasPendingTicketDecision(ticket: { decision?: TicketDecision | n
   return Boolean(ticket.decision && !ticket.decision.answer);
 }
 
+/**
+ * What a decision model says a ticket needs: `bot_can_do` leaves it with the bots, every other
+ * category keeps it with the person and names what they must provide. Stored on the ticket by the
+ * triage that answered it.
+ */
+export const TICKET_ATTENTION_CATEGORIES = [
+  "bot_can_do",
+  "credential",
+  "payment",
+  "irreversible",
+  "preference",
+  "physical",
+  "unsure",
+] as const;
+export const TicketAttentionCategorySchema = z.enum(TICKET_ATTENTION_CATEGORIES);
+export type TicketAttentionCategory = z.infer<typeof TicketAttentionCategorySchema>;
+
+export const TicketAttentionTriageSchema = z.object({
+  verdict: z.enum(["needs_person", "bot_can_proceed"]),
+  category: TicketAttentionCategorySchema,
+  /** Calibrated probability per category, when the decision model reports them. */
+  probabilities: z.record(z.string(), z.number().min(0).max(1)).nullable(),
+  model: z.string(),
+  rubricVersion: z.string(),
+  /** The ticket's updatedAt the verdict was made for; the same version is never triaged twice. */
+  ticketUpdatedAt: z.string(),
+  triagedAt: z.string(),
+});
+export type TicketAttentionTriage = z.infer<typeof TicketAttentionTriageSchema>;
+
 export const TICKET_PULL_REQUEST_STATES = ["open", "merged", "closed"] as const;
 export const TicketPullRequestStateSchema = z.enum(TICKET_PULL_REQUEST_STATES);
 export type TicketPullRequestState = z.infer<typeof TicketPullRequestStateSchema>;
@@ -399,6 +429,8 @@ export const TicketSchema = z.object({
   /** Repository the ticket's work lives in. */
   repository: z.string().nullable(),
   mentionsMe: z.boolean().optional(),
+  /** The stored Needs-you verdict; absent or null until the ticket is triaged. */
+  attentionTriage: TicketAttentionTriageSchema.nullable().optional(),
   /**
    * Bots a blocked ticket waits on, from the @mentions in its title, description and latest
    * comment, leaving out its own workers. Set by tickets.list.
@@ -419,6 +451,18 @@ export const ListTicketsInput = z.object({
   archived: z.boolean().optional(),
 });
 export type ListTicketsInput = z.infer<typeof ListTicketsInput>;
+
+export const TriageNeedsYouInput = z.object({ spaceId: Id });
+export type TriageNeedsYouInput = z.infer<typeof TriageNeedsYouInput>;
+export const TriageNeedsYouOutput = z.object({
+  /** Open tickets the triage looked at. */
+  checked: z.number().int().nonnegative(),
+  /** Tickets left with the person. */
+  needsYou: z.number().int().nonnegative(),
+  /** Tickets handed back to their bots. */
+  steered: z.number().int().nonnegative(),
+});
+export type TriageNeedsYouOutput = z.infer<typeof TriageNeedsYouOutput>;
 
 export const ListTicketsOutput = z.object({ tickets: z.array(TicketSchema) });
 export type ListTicketsOutput = z.infer<typeof ListTicketsOutput>;

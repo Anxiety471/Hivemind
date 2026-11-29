@@ -1,21 +1,12 @@
 import { randomUUID } from "node:crypto";
-import type { AgentRunModel, AgentRuntime, SecretStore } from "@rakazo/adapter-kit";
+import type { AgentRuntime, SecretStore } from "@rakazo/adapter-kit";
 import { redactSecrets } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
-import { findModelCredential, recordUsage } from "@rakazo/db";
+import { recordUsage } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
-import { hostedModelCreditObserver } from "../../models/credits/model-credit-observer.js";
-import {
-  persistRefreshedModelCredential,
-  refreshStoredModelCredential,
-  resolveStoredModelAuth,
-  retireToReconnectMarker,
-} from "../../models/model-credential-refresh.js";
+import { resolveJudgeModel } from "../../models/judge-model.js";
 import { outermostJsonObject } from "../../models/model-json.js";
-import { deploymentModelRole, resolveMemberMainModel } from "../../models/model-roles.js";
 import { secretValuesToRedact } from "../../models/model-secret.js";
-import { hasHostedModelCredits } from "../../models/model-selection.js";
-import { connectionModelSettings } from "../../models/model-settings.js";
 import {
   cleanLine,
   renderTeamChatEngagementPrompt,
@@ -185,136 +176,8 @@ export class ModelTeamChatEngagementJudge implements TeamChatEngagementJudge {
     }
   }
 
-  private async resolveModel(bot: TeamChatEngagementInput["bot"]): Promise<{
-    model: AgentRunModel;
-  } | null> {
-    const settings = await this.deps.prisma.deploymentSettings.findUnique({
-      where: { id: "default" },
-    });
-    const scope = { userId: bot.userId, spaceId: bot.spaceId };
-    const member = await resolveMemberMainModel(
-      { prisma: this.deps.prisma, secretStore: this.deps.secrets },
-      scope,
-    );
-    const requestedProvider = this.deps.providerOverride ?? bot.modelProvider;
-    const requestedModel = this.deps.modelOverride ?? bot.modelId;
-    const overrideCredential = requestedProvider
-      ? await findModelCredential(this.deps.prisma, scope, requestedProvider)
-      : null;
-    const explicitJudgeOverride = Boolean(this.deps.providerOverride && this.deps.modelOverride);
-    const useOverride = Boolean(
-      requestedProvider && requestedModel && (explicitJudgeOverride || overrideCredential),
-    );
-    // The member's main model runs on its connection, or on funded deployment credits.
-    const main =
-      member &&
-      (member.credential ||
-        (settings?.modelCreditsEnabled &&
-          (await hasHostedModelCredits(this.deps.prisma, scope, member.provider))))
-        ? member
-        : null;
-    const fallback = deploymentModelRole("main", {
-      settings,
-      deployment: { provider: this.deps.deploymentProvider, model: this.deps.deploymentModel },
-    }).primary;
-    const credential = useOverride ? overrideCredential : (main?.credential ?? null);
-    const provider = useOverride ? requestedProvider : (main ?? fallback)?.provider;
-    const modelId = useOverride ? requestedModel : (main ?? fallback)?.modelId;
-    if (!provider || !modelId) return null;
-
-    const hosted =
-      settings?.modelCreditsEnabled &&
-      (await hasHostedModelCredits(this.deps.prisma, scope, provider));
-    if (!credential || hosted) {
-      const apiKey =
-        provider === this.deps.deploymentProvider ? this.deps.deploymentModelKey : undefined;
-      const callObserver = settings?.modelCreditsEnabled
-        ? await hostedModelCreditObserver(this.deps.prisma, scope)
-        : undefined;
-      return { model: { provider, id: modelId, ...(apiKey ? { apiKey } : {}), callObserver } };
-    }
-
-    const secret = await this.deps.prisma.secret.findFirst({
-      where: { id: credential.secretId, userId: bot.userId, spaceId: null },
-    });
-    if (!secret) return null;
-    const plaintext = await this.deps.secrets.load(secret.ciphertext, secret.id);
-    const retire = retireToReconnectMarker(
-      this.deps.prisma,
-      this.deps.secrets,
-      { userId: bot.userId, spaceId: bot.spaceId },
-      credential,
-    );
-    const auth = await resolveStoredModelAuth(
-      this.deps.prisma,
-      this.deps.secrets,
-      scope,
-      credential,
-      plaintext,
-      provider,
-    );
-    const parsed = auth.secret;
-    const modelSettings = connectionModelSettings(parsed, provider, modelId, credential);
-    const limit = {
-      ...(modelSettings.maxTokens !== undefined ? { maxTokens: modelSettings.maxTokens } : {}),
-      ...(modelSettings.contextWindow !== undefined
-        ? { contextWindow: modelSettings.contextWindow }
-        : {}),
-      ...(modelSettings.reasoning !== undefined ? { reasoning: modelSettings.reasoning } : {}),
-    };
-    const context = parsed.kind === "oauth" ? {} : { cacheCapabilities: parsed.cacheCapabilities };
-    if (parsed.kind === "oauth") {
-      return {
-        model: {
-          provider,
-          id: modelId,
-          ...limit,
-          oauth: {
-            credential: { ...parsed.credential },
-            persist: persistRefreshedModelCredential(
-              this.deps.prisma,
-              this.deps.secrets,
-              scope,
-              secret.id,
-            ),
-            refresh: refreshStoredModelCredential(
-              this.deps.prisma,
-              this.deps.secrets,
-              scope,
-              credential,
-              provider,
-            ),
-            retire,
-          },
-        },
-      };
-    }
-    if (parsed.kind === "openai_compatible") {
-      return {
-        model: {
-          provider,
-          id: modelId,
-          apiKey: parsed.apiKey,
-          baseUrl: parsed.baseUrl,
-          headers: parsed.headers,
-          allowPrivateEndpoint: this.deps.allowPrivateEndpoint === true,
-
-          ...limit,
-          ...context,
-        },
-      };
-    }
-    return {
-      model: {
-        provider,
-        id: modelId,
-        apiKey: auth.apiKey,
-        projectId: parsed.projectId,
-        region: parsed.region,
-        ...limit,
-        ...context,
-      },
-    };
+  private resolveModel(bot: TeamChatEngagementInput["bot"]) {
+    return resolveJudgeModel(this.deps, bot);
   }
 }
 

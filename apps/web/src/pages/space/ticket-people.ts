@@ -93,8 +93,13 @@ export function textMentionsCurrentUser(
   return false;
 }
 
+/**
+ * Whether a ticket waits on the person. A stored triage verdict decides once the ticket is triaged;
+ * until then the text and decision heuristics stand in for it.
+ */
 export function ticketMentionsMe(ticket: Ticket, currentUserName?: string | null): boolean {
   if (ticket.status !== "blocked" && ticket.status !== "review") return false;
+  if (ticket.attentionTriage) return ticket.attentionTriage.verdict === "needs_person";
   if (hasPendingTicketDecision(ticket)) return true;
   if (ticket.mentionsMe !== undefined) return ticket.mentionsMe;
   return (

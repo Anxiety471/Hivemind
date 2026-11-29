@@ -98,6 +98,7 @@ const payloadSchemas = {
   }),
   "team_chat.engage": z.object({ externalMessageId: z.string().min(1) }),
   "team_chat.ambient": z.object({ conversationId: z.string().min(1) }),
+  "ticket.needs-you-triage": z.object({ spaceId: z.string().min(1), ticketId: z.string().min(1) }),
   "cloud_agent.poll": z.object({ agentId: z.string().min(1) }),
   "purchase.poll": z.object({ purchaseId: z.string().min(1) }),
   "media.poll": z.object({ jobId: z.string().min(1) }),
@@ -314,6 +315,25 @@ export function teamChatAmbientJob(conversationId: string, availableAt: Date): B
     availableAt,
     replaceKey: `team_chat.ambient:${conversationId}`,
     queueName: `team_chat.ambient:${conversationId}`,
+  };
+}
+
+/** Key of the one triage backup per ticket; a later write replaces it with a fresh due time. */
+export function needsYouTriageJobKey(ticketId: string): string {
+  return `needs-you-triage:${ticketId}`;
+}
+
+/** Backup triage, due after the direct triage's own timeout plus a margin. */
+export function needsYouTriageJob(
+  payload: { spaceId: string; ticketId: string },
+  availableAt: Date,
+): BackgroundJob {
+  return {
+    name: "ticket.needs-you-triage",
+    payload,
+    availableAt,
+    replaceKey: needsYouTriageJobKey(payload.ticketId),
+    maxAttempts: 3,
   };
 }
 

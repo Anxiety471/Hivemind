@@ -22,6 +22,8 @@ import {
   RenameBoardInput,
   TicketCommentSchema,
   TicketSchema,
+  TriageNeedsYouInput,
+  TriageNeedsYouOutput,
   UpdateTicketInput,
 } from "./board.js";
 import {
@@ -48,6 +50,7 @@ export const artifactsRpc = {
     comment: oc.input(CommentTicketInput).output(TicketCommentSchema),
     decide: oc.input(DecideTicketInput).output(DecideTicketOutput),
     comments: oc.input(z.object({ ticketId: Id })).output(z.array(TicketCommentSchema)),
+    triageNeedsYou: oc.input(TriageNeedsYouInput).output(TriageNeedsYouOutput),
   },
   artifacts: {
     list: oc.input(botId).output(z.array(ArtifactSchema)),

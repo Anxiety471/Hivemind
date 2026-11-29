@@ -56,6 +56,7 @@ import { pollPurchase } from "../../payments/purchase-poll.js";
 import { compactHistory } from "../../runtime/context/history-compaction.js";
 import { expireRunSecrets } from "../../secrets/run-secrets-expiry.js";
 import { retrySecretCleanup } from "../../secrets/secret-cleanup.js";
+import type { NeedsYouTriage } from "../../tasks/needs-you-triage.js";
 import { detectRunTasks } from "../../tasks/task-detect.js";
 import type { createRunExecutor } from "../executor/executor.js";
 
@@ -109,6 +110,8 @@ export function createBackgroundJobHandlers(deps: {
   deploymentModelConfigured?: boolean;
   messagingDelivery?: MessagingDelivery;
   teamChat?: TeamChat;
+  /** Triages a ticket whose backup job fired; absent makes that job a no-op. */
+  needsYou?: NeedsYouTriage;
   connectors?: Pick<ConnectorRegistry, "managed">;
   cloudAgent?: CloudAgentConnection | null;
   userCloudAgents?: UserCloudAgents;
@@ -209,6 +212,9 @@ export function createBackgroundJobHandlers(deps: {
     },
     "team_chat.ambient": async ({ conversationId }) => {
       await deps.teamChat?.ambientJob(conversationId);
+    },
+    "ticket.needs-you-triage": async ({ spaceId, ticketId }) => {
+      await deps.needsYou?.triageTicket(spaceId, ticketId);
     },
     "routine.wakeup": asOwner(routine, async (payload, _execution, { spaceId }) => {
       try {

@@ -21,6 +21,7 @@ import type {
   MemoryProviderResolver,
   MessagingDelivery,
   MessagingInstallations,
+  NeedsYouTriage,
   PiOAuthLogins,
   PlanLimitsReader,
   PluginRepoFetcher,
@@ -83,6 +84,8 @@ export interface RouterDeps {
   events: ThreadEvents;
   boardEvents: BoardEvents;
   ticketChanges: TicketChangeNotifier;
+  /** Triages tickets that wait on the person; the same instance the ticket writes trigger. */
+  needsYou: NeedsYouTriage;
   auth: Auth;
   jobs: JobPublisher;
   sandbox: SandboxProvider;
