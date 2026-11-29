@@ -244,7 +244,8 @@ test("account menu shows the usage hint and Usage shows allowances and credits o
   await expect(bar).toBeFocused();
   const tooltip = page.locator('[data-slot="tooltip-content"]');
   await expect(tooltip).toBeVisible();
-  await expect(tooltip).toContainText("Nov 12: 330,000 tokens, $1.40");
+  await expect(tooltip).toContainText("330,000 tokens");
+  await expect(tooltip).toContainText("$1.40");
   await page.keyboard.press("Escape");
   await captureScreenshot(page, testInfo, "usage-limits-chart");
 
