@@ -1,13 +1,23 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type { RankedTool, ToolOutputSection, ToolOutputTable } from "@rakazo/chat-ui/tool-output";
+import type { DataEntry, ValueView } from "@rakazo/chat-ui/data-view";
+import { useTomlView } from "@rakazo/chat-ui/toml-view";
+import type {
+  RankedTool,
+  ToolOutputDiffLine,
+  ToolOutputSection,
+  ToolOutputTable,
+} from "@rakazo/chat-ui/tool-output";
 import {
+  compactTimestampsInMarkdown,
   foldToolOutput,
   formatToolOutput,
   isNumericCell,
   rankTools,
   shortenOpaqueId,
+  splitTimestamps,
 } from "@rakazo/chat-ui/tool-output";
+import { ChatMarkdown, useExternalLinkOpener } from "@rakazo/chat-ui/web";
 import type { ModeResultBlock } from "@rakazo/contracts";
 import { CopyTextFallback, cn, useCopyText } from "@rakazo/ui-web";
 import { Button } from "@rakazo/ui-web/components/ui/button";
@@ -16,10 +26,12 @@ import {
   Bookmark,
   Check,
   ChevronDown,
+  Code,
   Copy,
   FileText,
   Table2,
   Terminal,
+  X,
 } from "lucide-react";
 import { Fragment, useId, useState } from "react";
 import { formatStepDuration } from "../../lib/chat/checkpoint-graph";
@@ -305,22 +317,27 @@ function CodeBody({ block }: { block: ModeResultBlock }) {
 function OutputPreview({ label, text }: { label?: string; text: string }) {
   const { t } = useLingui();
   const [expanded, setExpanded] = useState(false);
+  const [raw, setRaw] = useState(false);
   const [copied, copy, copyFailed, resetCopy, copyFailedText] = useCopyText();
   const output = formatToolOutput(text);
   if (output.sections.length === 0) return null;
-  const { sections, folded } = foldToolOutput(output.sections, INITIAL_LINES);
-  const shown = expanded ? output.sections : sections;
-  const cut = output.sections.find(
-    (section): section is ToolOutputTable =>
-      section.kind === "table" && section.totalRows !== undefined,
-  );
+  // The raw view is the text as written, one section, so folding and the copy stay the same.
+  const showRaw = raw && output.formatted;
+  const whole: ToolOutputSection[] = showRaw
+    ? [{ kind: "text", text, tone: "normal" }]
+    : output.sections;
+  const { sections, folded } = foldToolOutput(whole, INITIAL_LINES);
+  // Text beside tables, markdown or data is prose; a text-only output is terminal output.
+  const prose = !showRaw && output.sections.some((section) => section.kind !== "text");
+  const shown = expanded ? whole : sections;
+  const cut = cutRows(output.sections);
   return (
     <div className={label ? "mt-2" : "mt-2 first:mt-0"}>
       {label ? <p className="mb-1 text-label text-muted-foreground">{label}</p> : null}
       <div className="relative rounded-lg bg-muted/50">
-        <div className="max-h-64 space-y-1.5 overflow-auto py-2 pr-16 pl-2.5 font-mono text-label leading-5 text-foreground">
+        <div className="max-h-64 space-y-1.5 overflow-auto py-2 pr-16 pl-2.5 text-label leading-5 text-foreground">
           {shown.map((section, index) => (
-            <OutputSection key={index} section={section} />
+            <OutputSection key={index} section={section} prose={prose} />
           ))}
         </div>
         <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
@@ -328,6 +345,18 @@ function OutputPreview({ label, text }: { label?: string; text: string }) {
             <span className="rounded-md bg-destructive/15 px-1.5 py-0.5 font-mono text-caption text-destructive">
               {t`Exit ${output.exitCode}`}
             </span>
+          ) : null}
+          {output.formatted ? (
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={showRaw ? t`Show formatted` : t`Show raw`}
+              title={showRaw ? t`Show formatted` : t`Show raw`}
+              className="text-muted-foreground"
+              onClick={() => setRaw((value) => !value)}
+            >
+              <Code aria-hidden />
+            </Button>
           ) : null}
           <Button
             variant="ghost"
@@ -349,7 +378,7 @@ function OutputPreview({ label, text }: { label?: string; text: string }) {
       />
       {cut && expanded ? (
         <p className="mt-1 text-label text-muted-foreground">
-          {t`Showing ${cut.rows.length} of ${cut.totalRows} rows`}
+          {t`Showing ${cut.rows.length} of ${cut.totalRows ?? cut.rows.length} rows`}
         </p>
       ) : null}
       {folded || cut ? (
@@ -367,17 +396,220 @@ function OutputPreview({ label, text }: { label?: string; text: string }) {
   );
 }
 
-function OutputSection({ section }: { section: ToolOutputSection }) {
+/** The first table that was cut to its row cap, if any. */
+function cutRows(sections: ToolOutputSection[]): ToolOutputTable | undefined {
+  return sections.find(
+    (section): section is ToolOutputTable =>
+      section.kind === "table" && section.totalRows !== undefined,
+  );
+}
+
+/** Markdown, a diff, a table, a data view, TOML or plain text, as one section of the panel. */
+function OutputSection({ section, prose }: { section: ToolOutputSection; prose: boolean }) {
   if (section.kind === "table") return <OutputTable table={section} />;
+  if (section.kind === "diff") return <DiffLines lines={section.lines} />;
+  if (section.kind === "markdown") return <MarkdownSection text={section.text} />;
+  if (section.kind === "data") return <DataBlock view={section.view} />;
+  if (section.kind === "toml") return <TomlSection text={section.text} />;
+  return <TextSection text={section.text} tone={section.tone} prose={prose} />;
+}
+
+/**
+ * Plain output as written, with its timestamps drawn compact. Terminal text stays mono; prose beside
+ * a table or markdown takes the body font.
+ */
+function TextSection({
+  text,
+  tone,
+  prose = false,
+}: {
+  text: string;
+  tone: "normal" | "error";
+  prose?: boolean;
+}) {
+  const mono = tone === "error" || !prose;
+  const className = cn(
+    "break-words whitespace-pre-wrap",
+    tone === "error" ? "text-destructive" : "text-foreground",
+  );
+  const body = <TimestampedText text={text} />;
+  return mono ? (
+    <pre className={cn(className, "font-mono")}>{body}</pre>
+  ) : (
+    <div className={className}>{body}</div>
+  );
+}
+
+/** Text with each ISO timestamp drawn compact and its full value kept in the element. */
+function TimestampedText({ text }: { text: string }) {
+  const { i18n } = useLingui();
+  const now = new Date();
   return (
-    <pre
-      className={cn(
-        "font-mono break-words whitespace-pre-wrap",
-        section.tone === "error" ? "text-destructive" : "text-foreground",
+    <>
+      {splitTimestamps(text, now, i18n.locale).map((part, index) =>
+        typeof part === "string" ? (
+          <Fragment key={index}>{part}</Fragment>
+        ) : (
+          <time key={index} dateTime={part.full} title={part.full}>
+            {part.display}
+          </time>
+        ),
       )}
-    >
-      {section.text}
-    </pre>
+    </>
+  );
+}
+
+/**
+ * Markdown from a tool or bot, drawn by the same renderer as a chat reply: raw HTML is not drawn,
+ * remote images wait for a tap, and links ask first. Compacted to fit the receipt.
+ */
+function MarkdownSection({ text }: { text: string }) {
+  const { i18n } = useLingui();
+  const source = compactTimestampsInMarkdown(text, new Date(), i18n.locale);
+  return (
+    <div className="text-label leading-5 [&_h1]:text-body-sm [&_h1]:font-semibold [&_h2]:text-body-sm [&_h2]:font-semibold [&_h3]:text-label [&_h3]:font-semibold [&_p]:my-1 [&_li]:my-0.5 [&_pre]:text-caption [&_ul]:my-1 [&_ol]:my-1 ">
+      <ChatMarkdown>{source}</ChatMarkdown>
+    </div>
+  );
+}
+
+/** TOML drawn as a view once its parser loads; the text stays until then and on any failure. */
+function TomlSection({ text }: { text: string }) {
+  const view = useTomlView(text);
+  if (!view) return <TextSection text={text} tone="normal" />;
+  return <DataBlock view={view} />;
+}
+
+/** A unified diff: added and removed lines tinted, hunk and file headers muted. */
+function DiffLines({ lines }: { lines: ToolOutputDiffLine[] }) {
+  return (
+    <div className="overflow-x-auto font-mono">
+      {lines.map((line, index) => (
+        <div
+          key={index}
+          className={cn("-mx-2.5 px-2.5 break-words whitespace-pre-wrap", DIFF_TONE[line.kind])}
+        >
+          {line.text || " "}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const DIFF_TONE: Record<ToolOutputDiffLine["kind"], string> = {
+  add: "bg-success/15 text-foreground",
+  remove: "bg-destructive/15 text-foreground",
+  hunk: "text-muted-foreground",
+  meta: "text-muted-foreground",
+  context: "text-foreground",
+};
+
+/** A parsed value: groups as labelled rows, a list inline, a table as a grid, scalars as text. */
+function DataBlock({ view }: { view: ValueView }) {
+  if (view.type === "group") return <ValueRows entries={view.entries} />;
+  return <ValueText view={view} />;
+}
+
+/**
+ * A group's entries. The value column sits at one x on every depth: nesting indents only the key,
+ * so a deep value lines up with a shallow one.
+ */
+function ValueRows({ entries, depth = 0 }: { entries: DataEntry[]; depth?: number }) {
+  const indent = { paddingLeft: `${depth * 0.75}rem` };
+  return (
+    <dl className="space-y-1">
+      {entries.map((entry) =>
+        entry.value.type === "group" ? (
+          <div key={entry.key} className="relative">
+            {/* The group's rule is drawn beside it, so it takes no width and values stay aligned. */}
+            <span aria-hidden className="absolute top-1 bottom-1 left-0 w-px bg-border" />
+            <dt className="text-muted-foreground" style={indent} title={entry.key}>
+              {entry.label}
+            </dt>
+            <dd className="min-w-0">
+              <ValueRows entries={entry.value.entries} depth={depth + 1} />
+            </dd>
+          </div>
+        ) : (
+          <div key={entry.key} className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] gap-x-3">
+            <dt className="min-w-0 truncate text-muted-foreground" style={indent} title={entry.key}>
+              {entry.label}
+            </dt>
+            <dd className="min-w-0 break-words">
+              <ValueText view={entry.value} />
+            </dd>
+          </div>
+        ),
+      )}
+    </dl>
+  );
+}
+
+function ValueText({ view }: { view: ValueView }) {
+  const { t } = useLingui();
+  switch (view.type) {
+    case "empty":
+      return <span className="text-muted-foreground">—</span>;
+    case "boolean":
+      return view.value ? (
+        <Check aria-label={t`Yes`} className="size-3.5 text-success" />
+      ) : (
+        <X aria-label={t`No`} className="size-3.5 text-muted-foreground" />
+      );
+    case "number":
+      return <span className="tabular-nums">{view.text}</span>;
+    case "time":
+      return <TimestampedText text={view.full} />;
+    case "link":
+      return <LinkValue href={view.href} />;
+    case "text": {
+      const short = shortenOpaqueId(view.text);
+      return short ? (
+        <span className="font-mono" title={view.text}>
+          {short}
+        </span>
+      ) : (
+        <TimestampedText text={view.text} />
+      );
+    }
+    case "list":
+      if (view.items.length === 0) return <span className="text-muted-foreground">—</span>;
+      return (
+        <span>
+          {view.items.map((item, index) => (
+            <Fragment key={index}>
+              {index > 0 ? ", " : null}
+              <ValueText view={item} />
+            </Fragment>
+          ))}
+        </span>
+      );
+    case "table":
+      return <OutputTable table={view.table} />;
+    case "group":
+      return <ValueRows entries={view.entries} />;
+    case "raw":
+      return <code className="font-mono break-all text-muted-foreground">{view.text}</code>;
+  }
+}
+
+/** A link in data, opened through the same prompt as a link in a reply. */
+function LinkValue({ href }: { href: string }) {
+  const { open, dialog } = useExternalLinkOpener();
+  return (
+    <>
+      <a
+        href={href}
+        className="break-all underline-offset-2 hover:underline"
+        onClick={(event) => {
+          event.preventDefault();
+          open(href);
+        }}
+      >
+        {href}
+      </a>
+      {dialog}
+    </>
   );
 }
 
@@ -420,7 +652,7 @@ function OutputTable({ table }: { table: ToolOutputTable }) {
                       isNumericCell(cell) && "text-right tabular-nums",
                     )}
                   >
-                    {short ?? cell}
+                    {short ? short : <TimestampedText text={cell} />}
                   </td>
                 );
               })}

@@ -1,3 +1,7 @@
+import { parse as parseYaml } from "yaml";
+import type { ValueView } from "./data-view";
+import { dataViewFromValue, dataViewLines, limitDataView } from "./data-view";
+
 /** A run of output text; `error` tones stderr so a client can colour it apart from stdout. */
 export type ToolOutputText = { kind: "text"; text: string; tone: "normal" | "error" };
 
@@ -13,12 +17,40 @@ export type ToolOutputTable = {
   totalRows?: number;
 };
 
-export type ToolOutputSection = ToolOutputText | ToolOutputTable;
+/** Markdown a bot or tool wrote; a client renders it with its markdown renderer. */
+export type ToolOutputMarkdown = { kind: "markdown"; text: string };
+
+export type ToolOutputDiffLine = {
+  kind: "add" | "remove" | "hunk" | "meta" | "context";
+  text: string;
+};
+
+/** A unified diff, one line per entry, so a client can tint added and removed lines. */
+export type ToolOutputDiff = { kind: "diff"; lines: ToolOutputDiffLine[] };
+
+/** A JSON or YAML document as a readable view of its values. */
+export type ToolOutputData = { kind: "data"; format: "json" | "yaml"; view: ValueView };
+
+/** A TOML document, drawn once a client has loaded its parser; `text` shows until then. */
+export type ToolOutputToml = { kind: "toml"; text: string };
+
+export type ToolOutputSection =
+  | ToolOutputText
+  | ToolOutputTable
+  | ToolOutputMarkdown
+  | ToolOutputDiff
+  | ToolOutputData
+  | ToolOutputToml;
 
 export type ToolOutput = {
   sections: ToolOutputSection[];
   /** Set only for a shell result that exited non-zero. */
   exitCode?: number;
+  /**
+   * Whether the sections differ from the output as written (a table, markdown, a diff, a shell
+   * envelope, JSON, or a timestamp shown compact). A client offers the raw text only then.
+   */
+  formatted: boolean;
 };
 
 /** Most rows a table keeps; a longer one says how many it left out. */
@@ -29,31 +61,53 @@ const SHELL_KEYS = new Set(["stdout", "stderr", "code", "exitCode"]);
 /**
  * Turns a tool's text output into what a person reads: a shell result's stdout and stderr as
  * terminal text, a JSON array of objects as a table, JSON pretty-printed (also when the server
- * cut it short), delimited rows as a table, and anything else as is.
+ * cut it short), markdown, diffs, delimited rows as tables, and anything else as is. Unsure
+ * output stays text.
  */
 export function formatToolOutput(text: string): ToolOutput {
   const shell = parseShellEnvelope(text);
   if (shell) {
-    const sections = [
-      ...outputSections(withoutFinalNewline(shell.stdout), "normal"),
-      ...outputSections(withoutFinalNewline(shell.stderr), "error"),
+    const sections: ToolOutputSection[] = [
+      ...outputSections(withoutFinalNewline(shell.stdout)),
+      ...(shell.stderr ? [textSection(withoutFinalNewline(shell.stderr), "error")] : []),
     ];
-    return shell.exitCode !== undefined && shell.exitCode !== 0
-      ? { sections, exitCode: shell.exitCode }
-      : { sections };
+    const exitCode =
+      shell.exitCode !== undefined && shell.exitCode !== 0 ? shell.exitCode : undefined;
+    return {
+      sections: nonEmpty(sections),
+      formatted: true,
+      ...(exitCode === undefined ? {} : { exitCode }),
+    };
   }
-  const objects = jsonObjectRows(text);
-  if (objects) return { sections: [objects] };
+  const mermaid = mermaidFence(text);
+  if (mermaid) return { sections: [{ kind: "markdown", text: mermaid }], formatted: true };
+  const json = parseJsonValue(text);
+  if (json !== undefined) {
+    return {
+      sections: [{ kind: "data", format: "json", view: dataViewFromValue(json) }],
+      formatted: true,
+    };
+  }
   if (looksLikeJson(text)) {
-    return { sections: [textSection(reindentJson(text.trim()), "normal")] };
+    return { sections: [textSection(reindentJson(text.trim()), "normal")], formatted: true };
   }
-  return { sections: outputSections(text, "normal") };
+  const lines = text.split("\n");
+  if (looksLikeToml(lines)) return { sections: [{ kind: "toml", text }], formatted: true };
+  const yaml = parseYamlDocument(text, lines);
+  if (yaml !== undefined) {
+    return {
+      sections: [{ kind: "data", format: "yaml", view: dataViewFromValue(yaml) }],
+      formatted: true,
+    };
+  }
+  const sections = outputSections(text);
+  return { sections, formatted: isFormatted(text, sections) };
 }
 
 /**
  * Keeps the first `maxLines` lines across the sections, dropping the rest. A table counts its
- * header and rows. `folded` says whether anything was dropped, so the client knows to offer the
- * full output.
+ * header and rows, a diff its lines. `folded` says whether anything was dropped, so the client
+ * knows to offer the full output.
  */
 export function foldToolOutput(
   sections: ToolOutputSection[],
@@ -73,6 +127,16 @@ export function foldToolOutput(
       budget -= header + Math.min(rows, section.rows.length);
       continue;
     }
+    if (section.kind === "diff") {
+      kept.push({ ...section, lines: section.lines.slice(0, budget) });
+      budget -= Math.min(section.lines.length, budget);
+      continue;
+    }
+    if (section.kind === "data") {
+      kept.push({ ...section, view: limitDataView(section.view, budget) });
+      budget -= dataViewLines(section.view);
+      continue;
+    }
     const lines = section.text.split("\n");
     kept.push({ ...section, text: lines.slice(0, budget).join("\n") });
     budget -= lines.length;
@@ -90,6 +154,11 @@ export function shortenOpaqueId(value: string): string | undefined {
   return `${value.slice(0, 6)}…${value.slice(-4)}`;
 }
 
+/** A cell that is only a number, so a client can set it right-aligned. */
+export function isNumericCell(value: string): boolean {
+  return /^-?\d+(\.\d+)?$/.test(value);
+}
+
 /** A tool with the calls it made; `count` is 1 when the receipt carries no counts. */
 export type RankedTool = { name: string; count: number };
 
@@ -104,15 +173,101 @@ export function rankTools(tools: readonly string[], counts?: readonly number[]):
     .map(({ name, count }) => ({ name, count }));
 }
 
-/** A cell that is only a number, so a client can set it right-aligned. */
-export function isNumericCell(value: string): boolean {
-  return /^-?\d+(\.\d+)?$/.test(value);
+/** A piece of text, or an ISO-8601 timestamp shown as `display`, with the value it stands for. */
+export type TextPart = string | { display: string; full: string };
+
+const ISO_TIMESTAMP =
+  /(?<![\w(/=.:-])\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?(?![\w:])/g;
+
+/**
+ * The compact form of an ISO timestamp in the reader's local time: `14:05:54` when it is today,
+ * `Nov 29, 14:05` otherwise. Undefined when the value is not a date.
+ */
+export function compactTimestamp(
+  iso: string,
+  now = new Date(),
+  locale?: string,
+): string | undefined {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return undefined;
+  if (date.toDateString() === now.toDateString()) {
+    return timeFormat(locale, {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    }).format(date);
+  }
+  return timeFormat(locale, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(date);
+}
+
+/** A time formatter for the locale, or the device's when the locale is not one Intl knows. */
+function timeFormat(
+  locale: string | undefined,
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
+  try {
+    return new Intl.DateTimeFormat(locale, options);
+  } catch {
+    return new Intl.DateTimeFormat(undefined, options);
+  }
+}
+
+/** Splits text at its ISO timestamps, so each can be drawn compact with its full value kept. */
+export function splitTimestamps(text: string, now = new Date(), locale?: string): TextPart[] {
+  const parts: TextPart[] = [];
+  let last = 0;
+  for (const match of text.matchAll(ISO_TIMESTAMP)) {
+    const display = compactTimestamp(match[0], now, locale);
+    if (display === undefined) continue;
+    const start = match.index ?? 0;
+    if (start > last) parts.push(text.slice(last, start));
+    parts.push({ display, full: match[0] });
+    last = start + match[0].length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts;
+}
+
+/** Markdown with each ISO timestamp replaced by its compact form (its full value is in the raw view). */
+export function compactTimestampsInMarkdown(
+  text: string,
+  now = new Date(),
+  locale?: string,
+): string {
+  return text.replace(ISO_TIMESTAMP, (value) => compactTimestamp(value, now, locale) ?? value);
+}
+
+function containsTimestamp(text: string): boolean {
+  return new RegExp(ISO_TIMESTAMP.source).test(text);
+}
+
+function isFormatted(text: string, sections: ToolOutputSection[]): boolean {
+  if (text.trim() === "") return false;
+  const plain =
+    sections.length === 1 &&
+    sections[0]?.kind === "text" &&
+    sections[0].tone === "normal" &&
+    sections[0].text === text;
+  return !plain || containsTimestamp(text);
+}
+
+function nonEmpty(sections: ToolOutputSection[]): ToolOutputSection[] {
+  return sections.filter((section) => section.kind !== "text" || section.text.length > 0);
 }
 
 function sectionLines(section: ToolOutputSection): number {
   if (section.kind === "table") {
     return section.rows.length + (section.columns.some((name) => name !== "") ? 1 : 0);
   }
+  if (section.kind === "diff") return section.lines.length;
+  if (section.kind === "data") return dataViewLines(section.view);
   return section.text.split("\n").length;
 }
 
@@ -121,46 +276,253 @@ function textSection(text: string, tone: ToolOutputText["tone"]): ToolOutputText
 }
 
 /**
- * Plain output split into text and tables: a run of two or more lines that each split on `|` into
- * the same number of cells becomes a table; any other line stays text.
+ * Output split into its parts, in order: fenced code and markdown, unified diffs, delimited rows,
+ * and text. A run of text becomes markdown only when it carries a clear markdown signal.
  */
-function outputSections(text: string, tone: ToolOutputText["tone"]): ToolOutputSection[] {
+function outputSections(text: string): ToolOutputSection[] {
   const lines = text.split("\n");
   const sections: ToolOutputSection[] = [];
   let pending: string[] = [];
   const flush = () => {
-    if (pending.length > 0) sections.push(textSection(pending.join("\n"), tone));
+    // Blank lines around a table belong to the layout, not to the text beside it.
+    while (pending.length > 0 && pending[pending.length - 1]?.trim() === "") pending.pop();
+    if (pending.length > 0) {
+      const body = pending.join("\n");
+      sections.push(
+        hasMarkdownSignal(pending) ? { kind: "markdown", text: body } : textSection(body, "normal"),
+      );
+    }
     pending = [];
   };
   let index = 0;
   while (index < lines.length) {
-    const run = pipeRunEnd(lines, index);
-    if (run === index) {
-      pending.push(lines[index] ?? "");
-      index++;
+    const fenceEnd = fenceRunEnd(lines, index);
+    if (fenceEnd !== undefined) {
+      flush();
+      sections.push({ kind: "markdown", text: lines.slice(index, fenceEnd).join("\n") });
+      index = fenceEnd;
       continue;
     }
-    const table = pipeTable(lines.slice(index, run).map((line) => pipeCells(line) ?? []));
-    if (table) {
+    const diffEnd = diffRunEnd(lines, index);
+    if (diffEnd !== undefined) {
       flush();
-      sections.push(table);
-    } else {
-      pending.push(...lines.slice(index, run));
+      sections.push(diffSection(lines.slice(index, diffEnd)));
+      index = diffEnd;
+      continue;
     }
-    index = run;
+    const run = delimitedTable(lines, index);
+    if (run) {
+      if (run.table) {
+        flush();
+        sections.push(run.table);
+      } else {
+        pending.push(...lines.slice(index, run.end));
+      }
+      index = run.end;
+      continue;
+    }
+    pending.push(lines[index] ?? "");
+    index++;
   }
   flush();
-  return sections.filter((section) => section.kind === "table" || section.text.length > 0);
+  return mergeMarkdown(nonEmpty(sections));
 }
 
-/** The index after the last line from `start` that splits into cells; `start` when none does. */
+/** Adjacent markdown sections become one, so the renderer reads them as one document. */
+function mergeMarkdown(sections: ToolOutputSection[]): ToolOutputSection[] {
+  const merged: ToolOutputSection[] = [];
+  for (const section of sections) {
+    const previous = merged[merged.length - 1];
+    if (section.kind === "markdown" && previous?.kind === "markdown") {
+      merged[merged.length - 1] = { kind: "markdown", text: `${previous.text}\n${section.text}` };
+    } else {
+      merged.push(section);
+    }
+  }
+  return merged;
+}
+
+const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})/;
+
+/**
+ * The index after a fenced block that opens at `start`, or undefined when no fence opens there.
+ * A fence the server cut short runs to the end of the text, which the renderer closes.
+ */
+function fenceRunEnd(lines: readonly string[], start: number): number | undefined {
+  const open = FENCE_OPEN.exec(lines[start] ?? "");
+  if (!open?.[1]) return undefined;
+  const marker = open[1][0];
+  const length = open[1].length;
+  for (let index = start + 1; index < lines.length; index++) {
+    const close = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(lines[index] ?? "");
+    if (close?.[1] && close[1][0] === marker && close[1].length >= length) return index + 1;
+  }
+  return lines.length;
+}
+
+const HUNK_HEADER = /^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/;
+const DIFF_LINE = /^(?:diff |index |--- |\+\+\+ |@@|[+\- \\])/;
+
+/**
+ * The index after a unified diff that starts at `start`, or undefined. A diff needs a hunk header
+ * (`@@ -a,b +c,d @@`) and starts at `diff --git`, a hunk, or a `---`/`+++` pair.
+ */
+function diffRunEnd(lines: readonly string[], start: number): number | undefined {
+  const line = lines[start] ?? "";
+  const starts =
+    line.startsWith("diff --git ") ||
+    HUNK_HEADER.test(line) ||
+    (line.startsWith("--- ") && (lines[start + 1] ?? "").startsWith("+++ "));
+  if (!starts) return undefined;
+  let end = start;
+  while (end < lines.length && DIFF_LINE.test(lines[end] ?? "")) end++;
+  const hasHunk = lines.slice(start, end).some((value) => HUNK_HEADER.test(value));
+  return hasHunk ? end : undefined;
+}
+
+function diffSection(lines: string[]): ToolOutputDiff {
+  return {
+    kind: "diff",
+    lines: lines.map((text) => ({ kind: diffKind(text), text })),
+  };
+}
+
+function diffKind(line: string): ToolOutputDiffLine["kind"] {
+  if (line.startsWith("@@")) return "hunk";
+  if (
+    line.startsWith("+++ ") ||
+    line.startsWith("--- ") ||
+    line.startsWith("diff ") ||
+    line.startsWith("index ")
+  ) {
+    return "meta";
+  }
+  if (line.startsWith("+")) return "add";
+  if (line.startsWith("-")) return "remove";
+  return "context";
+}
+
+/**
+ * A table that starts at `start`: a run of pipe rows, or of tab- or comma-separated rows. Returns
+ * the index after the run, and the table when the run reads as one (ragged runs stay text).
+ */
+function delimitedTable(
+  lines: readonly string[],
+  start: number,
+): { end: number; table?: ToolOutputTable } | undefined {
+  const line = lines[start] ?? "";
+  if (line.includes("|")) {
+    const end = pipeRunEnd(lines, start);
+    if (end - start < 2) return undefined;
+    const rows = lines.slice(start, end).map((value) => pipeCells(value) ?? []);
+    return { end, table: pipeTable(rows) };
+  }
+  if (line.includes("\t")) {
+    const end = tabRunEnd(lines, start);
+    if (end - start < 2) return undefined;
+    const rows = lines
+      .slice(start, end)
+      .map((value) => value.split("\t").map((cell) => cell.trim()));
+    return { end, table: headedTable(rows) };
+  }
+  if (line.includes(",")) {
+    const end = csvRunEnd(lines, start);
+    if (end - start < 2) return undefined;
+    const parsed = lines.slice(start, end).map((value) => parseCsvLine(value));
+    const rows = parsed.filter((cells): cells is string[] => cells !== undefined);
+    if (rows.length !== end - start || !readsAsCsv(rows, lines.slice(start, end))) return undefined;
+    return { end, table: headedTable(rows) };
+  }
+  return undefined;
+}
+
+/** Pipe rows and the table they make; a markdown divider row names the columns above it. */
 function pipeRunEnd(lines: readonly string[], start: number): number {
   let end = start;
   while (end < lines.length && pipeCells(lines[end] ?? "") !== undefined) end++;
   return end;
 }
 
-/** The cells of a line that splits on `|` into two or more, ignoring one outer bar on each side. */
+function tabRunEnd(lines: readonly string[], start: number): number {
+  const width = (lines[start] ?? "").split("\t").length;
+  let end = start;
+  while (
+    end < lines.length &&
+    (lines[end] ?? "").includes("\t") &&
+    (lines[end] ?? "").split("\t").length === width
+  ) {
+    end++;
+  }
+  return end;
+}
+
+function csvRunEnd(lines: readonly string[], start: number): number {
+  let end = start;
+  while (
+    end < lines.length &&
+    (lines[end] ?? "").includes(",") &&
+    !(lines[end] ?? "").includes("|")
+  ) {
+    end++;
+  }
+  return end;
+}
+
+/** Quoted CSV fields and identifier-like cells read as a table; prose with commas does not. */
+function readsAsCsv(rows: string[][], raw: string[]): boolean {
+  const width = rows[0]?.length ?? 0;
+  if (width < 2 || rows.some((row) => row.length !== width)) return false;
+  if (raw.some((line) => line.includes('"'))) return true;
+  return rows.every((row) =>
+    row.every((cell) => /^[A-Za-z_][A-Za-z0-9_.:-]*$/.test(cell) || cell === ""),
+  );
+}
+
+/** One CSV line's cells, honouring quotes with doubled-quote escapes; undefined when unbalanced. */
+function parseCsvLine(line: string): string[] | undefined {
+  const cells: string[] = [];
+  let cell = "";
+  let quoted = false;
+  for (let index = 0; index < line.length; index++) {
+    const char = line[index] ?? "";
+    if (quoted) {
+      if (char === '"' && line[index + 1] === '"') {
+        cell += '"';
+        index++;
+      } else if (char === '"') {
+        quoted = false;
+      } else {
+        cell += char;
+      }
+    } else if (char === '"' && cell.trim() === "") {
+      quoted = true;
+      cell = "";
+    } else if (char === ",") {
+      cells.push(cell.trim());
+      cell = "";
+    } else {
+      cell += char;
+    }
+  }
+  if (quoted) return undefined;
+  cells.push(cell.trim());
+  return cells;
+}
+
+/** A table whose first row names the columns. */
+function headedTable(rows: string[][]): ToolOutputTable | undefined {
+  const [header, ...body] = rows;
+  if (!header || body.length === 0) return undefined;
+  const kept = body.slice(0, TABLE_MAX_ROWS);
+  return {
+    kind: "table",
+    columns: header,
+    rows: kept,
+    ...(body.length > kept.length ? { totalRows: body.length } : {}),
+  };
+}
+
+/** Pipe cells of a line that splits on `|` into two or more, ignoring one outer bar on each side. */
 function pipeCells(line: string): string[] | undefined {
   const trimmed = line.trim();
   if (!trimmed.includes("|")) return undefined;
@@ -227,34 +589,81 @@ function keyedValues(rows: string[][], width: number): string[][] {
   );
 }
 
-/** A JSON array of objects, as a table with the union of their keys in first-seen order. */
-function jsonObjectRows(text: string): ToolOutputTable | undefined {
-  const trimmed = text.trim();
-  if (!trimmed.startsWith("[") || !isValidJson(trimmed)) return undefined;
-  const value: unknown = JSON.parse(trimmed);
-  if (!Array.isArray(value) || value.length === 0 || !value.every(isRecord)) return undefined;
-  const records = value as Record<string, unknown>[];
-  const columns: string[] = [];
-  for (const record of records) {
-    for (const key of Object.keys(record)) if (!columns.includes(key)) columns.push(key);
-  }
-  if (columns.length === 0) return undefined;
-  const rows = records
-    .slice(0, TABLE_MAX_ROWS)
-    .map((record) => columns.map((column) => cellText(record[column])));
-  return {
-    kind: "table",
-    columns,
-    rows,
-    ...(records.length > rows.length ? { totalRows: records.length } : {}),
-  };
+/**
+ * Markdown is only read as markdown when a clear signal is present: a closed bold span, an inline
+ * code span, a link with a known scheme, two or more list items (not YAML), two or more quoted
+ * lines, or a heading that opens a run of lines. A lone asterisk, a lone `#` comment or a lone
+ * dash does not count, so source code and plain logs stay text.
+ */
+function hasMarkdownSignal(lines: readonly string[]): boolean {
+  const text = lines.join("\n");
+  if (/\*\*(?=\S)[^\n]*?\S\*\*/.test(text)) return true;
+  if (/(^|[^`])`[^`\n]+`(?!`)/.test(text)) return true;
+  if (/\[[^\]\n]{1,200}\]\((?:https?:|page:|rakazo-ticket:|mailto:)[^\s)]{1,2000}\)/.test(text))
+    return true;
+  const yamlLike = lines.some((line) => /^\s*[\w.-]+:(\s|$)/.test(line));
+  const listItems = lines.filter((line) => /^ {0,3}(?:[-+]|\d{1,3}[.)])\s+\S/.test(line)).length;
+  if (listItems >= 2 && !yamlLike) return true;
+  if (lines.filter((line) => /^>\s?\S/.test(line)).length >= 2) return true;
+  return lines.length >= 2 && /^#{1,6}\s+\S/.test(lines[0] ?? "");
 }
 
-function cellText(value: unknown): string {
-  if (value === undefined) return "";
-  if (typeof value === "string") return value;
-  if (typeof value === "object" && value !== null) return JSON.stringify(value);
-  return String(value);
+/** The parsed value of a whole output that is valid JSON with an object or array at its top. */
+function parseJsonValue(text: string): unknown {
+  const trimmed = text.trim();
+  if (!/^[[{]/.test(trimmed)) return undefined;
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return undefined;
+  }
+}
+
+/** A diagram's first line, already trimmed: its keyword and, for graphs, a direction. */
+const MERMAID_START =
+  /^(?:(?:graph|flowchart) (?:TB|TD|BT|RL|LR)(?: .*)?|pie(?: title .*)?|sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|journey|mindmap|timeline|gantt|gitGraph|quadrantChart|requirementDiagram)$/;
+
+/**
+ * The whole output as a Mermaid diagram, fenced for the markdown renderer (which draws the
+ * diagram, or the code when it cannot). Undefined unless the first line starts a diagram and the
+ * output has a body after it.
+ */
+function mermaidFence(text: string): string | undefined {
+  const lines = text.trim().split("\n");
+  if (lines.length < 2 || !MERMAID_START.test((lines[0] ?? "").trim())) return undefined;
+  const fence = text.includes("```") ? "````" : "```";
+  return `${fence}mermaid\n${text.trim()}\n${fence}`;
+}
+
+/** TOML: `[section]` headers and `key = value` lines, with comments; nothing else. */
+function looksLikeToml(lines: readonly string[]): boolean {
+  const content = lines.filter((line) => line.trim() !== "");
+  const headers = content.filter((line) =>
+    /^\s*\[\[?[A-Za-z0-9_.\- "]+\]\]?\s*$/.test(line),
+  ).length;
+  const keys = content.filter((line) => /^\s*[A-Za-z0-9_.\-"]+\s*=\s*\S/.test(line)).length;
+  const comments = content.filter((line) => /^\s*#/.test(line)).length;
+  if (headers < 1 || keys < 1 || headers + keys + comments !== content.length) return false;
+  return !hasMarkdownSignal(lines);
+}
+
+/**
+ * YAML: several `key: value` lines (or a list of mappings, or a `---` document start) that parse
+ * to a mapping or sequence. Markdown wins when both read; a list of words or one colon does not.
+ */
+function parseYamlDocument(text: string, lines: readonly string[]): unknown {
+  const keyLines = lines.filter((line) =>
+    /^\s*(?:-\s+)?[A-Za-z_][\w.-]*:(?:\s|$)/.test(line),
+  ).length;
+  const documentStart = /^---\s*$/.test((lines[0] ?? "").trim());
+  if (keyLines < 2 && !documentStart) return undefined;
+  if (lines.some((line) => line.startsWith("\t")) || hasMarkdownSignal(lines)) return undefined;
+  try {
+    const value: unknown = parseYaml(text);
+    return typeof value === "object" && value !== null ? value : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 type ShellEnvelope = { stdout: string; stderr: string; exitCode?: number };

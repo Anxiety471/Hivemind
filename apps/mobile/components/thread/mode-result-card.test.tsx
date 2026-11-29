@@ -12,15 +12,21 @@ vi.mock("react-native", async () => {
       select: (options: { ios?: unknown; default?: unknown }) => options.ios ?? options.default,
     },
     Pressable: ({
+      accessibilityLabel,
       accessibilityState,
       children,
     }: {
+      accessibilityLabel?: string;
       accessibilityState?: { expanded?: boolean };
       children?: ReactNode;
     }) =>
       create(
         "button",
-        { type: "button", "aria-expanded": accessibilityState?.expanded ? "true" : "false" },
+        {
+          type: "button",
+          "aria-label": accessibilityLabel,
+          "aria-expanded": accessibilityState?.expanded ? "true" : "false",
+        },
         children,
       ),
     ScrollView: "div",
@@ -30,7 +36,17 @@ vi.mock("react-native", async () => {
   };
 });
 
+vi.mock("@rakazo/chat-ui/native", async () => {
+  const { createElement: create } = await import("react");
+  return {
+    ChatMarkdown: ({ children }: { children?: string }) =>
+      create("div", { "data-markdown": "true" }, children),
+    useNativeLinkConfirm: () => () => undefined,
+  };
+});
+
 vi.mock("../../lib/native/native", () => ({
+  useResolvedAppearance: () => "dark",
   useMobileTokens: () => ({
     card: "#202020",
     border: "#383838",
@@ -202,5 +218,33 @@ describe("ModeResultCard tool counts and tables", () => {
     expect(html).not.toContain(owner);
     expect(html).toContain("owner");
     expect(html).toContain("TASK-484");
+  });
+});
+
+describe("ModeResultCard formatted output", () => {
+  const open = { ...code, status: "truncated" as const, returnPreview: undefined };
+
+  it("hands a markdown report to the markdown renderer", () => {
+    const html = render({ ...open, outputPreview: "**Keep** the decision\n- one\n- two" });
+    expect(html).toContain('data-markdown="true"');
+    expect(html).toContain("**Keep** the decision");
+  });
+
+  it("labels YAML values and offers the raw view", () => {
+    const html = render({ ...open, outputPreview: "name: rakazo\nport: 3100" });
+    expect(html).toContain("Name");
+    expect(html).toContain("rakazo");
+    expect(html).toContain("Show raw");
+  });
+
+  it("offers no raw view for plain output", () => {
+    const html = render({ ...open, outputPreview: "created the draft" });
+    expect(html).not.toContain("Show raw");
+  });
+
+  it("shows a diff's removed and added lines", () => {
+    const html = render({ ...open, outputPreview: "@@ -1 +1 @@\n-old line\n+new line" });
+    expect(html).toContain("-old line");
+    expect(html).toContain("+new line");
   });
 });

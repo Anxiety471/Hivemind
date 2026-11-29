@@ -79,7 +79,8 @@ describe("ModeResultCard code receipt", () => {
     expect(header()?.getAttribute("aria-expanded")).toBe("true");
     expect(container.textContent).toContain("drive_search");
     expect(container.textContent).toContain("weekly-report");
-    expect(container.textContent).toContain('{\n  "fileId": "file-1"\n}');
+    expect(container.textContent).toContain("File id");
+    expect(container.textContent).toContain("file-1");
     expect(container.textContent).toContain("created the draft");
     expect(container.textContent).toContain("Returned");
     expect(container.textContent).toContain("Output");
@@ -368,5 +369,133 @@ describe("ModeResultCard tool counts and tables", () => {
       "state",
     ]);
     expect(container.querySelectorAll("tbody tr")).toHaveLength(2);
+  });
+});
+
+describe("ModeResultCard formatted output", () => {
+  const open = { ...code, status: "truncated" as const, returnPreview: undefined };
+  const report = [
+    "**Keep — decision closed.**",
+    "",
+    "- `WAKE_SENDER_REQUIRED=1`",
+    "- checked at 2000-01-01T12:00:00.000Z",
+  ].join("\n");
+
+  function rawToggle(): HTMLButtonElement | undefined {
+    return [...container.querySelectorAll("button")].find((button) =>
+      ["Show raw", "Show formatted"].includes(button.getAttribute("aria-label") ?? ""),
+    );
+  }
+
+  it("draws a markdown report with its markup, not its asterisks", async () => {
+    await render({ ...open, outputPreview: report });
+    expect(container.querySelector("strong")?.textContent).toContain("Keep");
+    expect(container.querySelectorAll("li")).toHaveLength(2);
+    expect(container.textContent).not.toContain("**Keep");
+  });
+
+  it("shows the exact text when the raw view is on, and offers the formatted view back", async () => {
+    await render({ ...open, outputPreview: report });
+    await act(async () => rawToggle()?.click());
+    expect(rawToggle()?.getAttribute("aria-label")).toBe("Show formatted");
+    expect(container.textContent).toContain("**Keep");
+  });
+
+  it("offers no raw view for plain output", async () => {
+    await render({ ...open, outputPreview: "created the draft" });
+    expect(rawToggle()).toBeUndefined();
+  });
+
+  it("tints added and removed diff lines and mutes the hunk header", async () => {
+    await render({
+      ...open,
+      outputPreview: ["@@ -1,2 +1,2 @@", "-old line", "+new line"].join("\n"),
+    });
+    const added = [...container.querySelectorAll("div")].find(
+      (el) => el.textContent === "+new line",
+    );
+    const removed = [...container.querySelectorAll("div")].find(
+      (el) => el.textContent === "-old line",
+    );
+    expect(added?.className).toContain("bg-success/15");
+    expect(removed?.className).toContain("bg-destructive/15");
+  });
+
+  it("draws a quoted CSV with its header as the table's columns", async () => {
+    await render({
+      ...open,
+      outputPreview: 'id,name\n1,"Ada, Lovelace"\n2,Grace',
+    });
+    expect([...container.querySelectorAll("th")].map((cell) => cell.textContent)).toEqual([
+      "id",
+      "name",
+    ]);
+    expect(container.textContent).toContain("Ada, Lovelace");
+  });
+
+  it("reads YAML as labelled rows", async () => {
+    await render({
+      ...open,
+      outputPreview: "name: rakazo\nhost: example.internal\nport: 3100",
+    });
+    const labels = [...container.querySelectorAll("dt")].map((dt) => dt.textContent);
+    expect(labels).toEqual(["Name", "Host", "Port"]);
+    expect(container.querySelector("dt")?.getAttribute("title")).toBe("name");
+  });
+
+  it("draws an ISO timestamp compact, with the full value in its title", async () => {
+    const stamp = "2000-01-01T12:00:00.000Z";
+    await render({ ...open, outputPreview: `done ${stamp} | ok\nsecond ${stamp} | ok` });
+    const time = container.querySelector("time");
+    expect(time?.getAttribute("title")).toBe(stamp);
+    expect(time?.textContent).not.toBe(stamp);
+  });
+
+  it("keeps HTML as text, never as elements", async () => {
+    await render({ ...open, outputPreview: "<script>alert(1)</script>" });
+    expect(container.querySelector("script")).toBeNull();
+    expect(container.textContent).toContain("<script>alert(1)</script>");
+  });
+});
+
+describe("ModeResultCard alignment and prose", () => {
+  it("indents nested keys by depth and keeps every value cell in the same grid", async () => {
+    await render({
+      ...code,
+      status: "truncated",
+      returnPreview: '{"owner":{"team":{"name":"Platform"}},"state":"doing"}',
+      outputPreview: undefined,
+    });
+    const name = [...container.querySelectorAll("dt")].find((dt) => dt.textContent === "Name");
+    const state = [...container.querySelectorAll("dt")].find((dt) => dt.textContent === "State");
+    expect((name as HTMLElement | undefined)?.style.paddingLeft).toBe("1.5rem");
+    expect((state as HTMLElement | undefined)?.style.paddingLeft).toBe("0rem");
+    for (const row of container.querySelectorAll("dl dl, dl > div.grid")) {
+      expect(row.className).not.toMatch(/pl-/);
+    }
+    expect(container.querySelectorAll("div.grid").length).toBeGreaterThan(0);
+  });
+
+  it("draws prose beside a table in the body font, not mono", async () => {
+    await render({
+      ...code,
+      status: "truncated",
+      returnPreview: undefined,
+      outputPreview: "Open tickets:\n\n| id | state |\n| --- | --- |\n| 1 | open |\n| 2 | done |",
+    });
+    const prose = [...container.querySelectorAll("div")].find(
+      (el) => el.textContent === "Open tickets:",
+    );
+    expect(prose?.className).not.toContain("font-mono");
+  });
+
+  it("keeps terminal text in mono when nothing else is in the output", async () => {
+    await render({
+      ...code,
+      status: "truncated",
+      returnPreview: undefined,
+      outputPreview: "plain line one\nplain line two",
+    });
+    expect(container.querySelector("pre")?.className).toContain("font-mono");
   });
 });

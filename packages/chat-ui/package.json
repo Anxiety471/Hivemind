@@ -7,7 +7,9 @@
     "./hooks": "./src/hooks.ts",
     "./mermaid": "./src/mermaid.ts",
     "./native": "./src/markdown.native.tsx",
+    "./data-view": "./src/data-view.ts",
     "./tool-output": "./src/tool-output.ts",
+    "./toml-view": "./src/toml-view.ts",
     "./web": "./src/markdown.web.tsx"
   },
   "scripts": {
@@ -25,7 +27,9 @@
     "react-markdown": "10.1.0",
     "remark-gfm": "4.0.1",
     "remark-parse": "11.0.0",
-    "unified": "11.0.5"
+    "smol-toml": "1.9.1",
+    "unified": "11.0.5",
+    "yaml": "2.9.1"
   },
   "peerDependencies": {
     "react": "19.3.1",
