@@ -37,6 +37,13 @@ export async function recordUsage(
     costUsd: event.costUsd ?? null,
     costSource: event.costSource ?? null,
     pricingVersion: event.pricingVersion ?? null,
+    // Only an event that priced the call sets these, so a later reconciliation keeps the price.
+    ...(event.modelCostUsd !== undefined
+      ? {
+          modelCostUsd: event.modelCostUsd,
+          modelPricingVersion: event.modelPricingVersion ?? null,
+        }
+      : {}),
     pricingSnapshot: event.pricingSnapshot
       ? JSON.parse(JSON.stringify(event.pricingSnapshot))
       : undefined,

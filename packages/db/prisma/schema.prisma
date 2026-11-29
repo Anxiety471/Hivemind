@@ -2232,6 +2232,12 @@ model UsageRecord {
   reasoningTokens    Int?
   totalTokens        Int?
   costUsd            Float?
+  /// What the call costs at the model's own catalog rates, whichever provider served it. The
+  /// usage panel shows this figure; `costUsd` (what the provider reported) still settles credits.
+  /// Null when the catalog has no price for the model id.
+  modelCostUsd       Float?
+  /// The catalog revision that priced `modelCostUsd`, for example `pi-ai-1.5.0`.
+  modelPricingVersion String?
   providerRequestId  String?
   currency           String   @default("usd")
   auditRevision      Int      @default(0)
