@@ -1,0 +1,16 @@
+fix(checks): read the Go Labs list from labs.Features, allowlist fixture imports
+
+TASK-555. Two checks in "Script tests" failed on every PR, so Checks was red
+and nothing could merge.
+
+modes.test.mjs looked for labFeatures in internal/procedures/account/me.go, but
+the list moved to internal/procedures/labs (Features) when the account and the
+memory prompt began sharing it. The values are unchanged: the check now reads
+labs.go and asserts the declaration exists instead of silently getting an empty
+match.
+
+import-boundaries flagged eight relative imports from apps/api-go/tools/*.mts
+into packages/. Those tools are dev fixtures run through tsx from the repo root
+and apps/api-go is not a workspace package, so a bare specifier would not
+resolve there; the other 139 of the same shape are already allowlisted. This
+adds the eight new lines in sorted order.

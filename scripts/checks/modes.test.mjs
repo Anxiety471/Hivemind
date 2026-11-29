@@ -28,8 +28,11 @@ test("contracts and the Go API publish the same Labs in the same order", () => {
 
   // The Go API answers `labs` and `labsAvailable` itself, in this order; a feature added on one
   // side alone changes what a client sees depending on which API serves the request.
-  const go = read("apps/api-go/internal/procedures/account/me.go");
-  const goFeatures = quotedList(declaration(go, "labFeatures").split("}")[0]);
+  // The list lives in the Labs package (labs.Features) since it was lifted out of me.go.
+  const go = read("apps/api-go/internal/procedures/labs/labs.go");
+  const start = go.search(/\bvar Features\s*=/);
+  assert.ok(start >= 0, "Missing Features in the Go Labs package");
+  const goFeatures = quotedList(go.slice(start).split("}")[0]);
   assert.deepEqual(goFeatures, features);
 });
 
