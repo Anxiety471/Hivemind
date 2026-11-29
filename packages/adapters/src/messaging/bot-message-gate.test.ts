@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { BotMessageCard, BotMessageGateInput } from "./bot-message-gate.js";
 import {
   BOT_MESSAGE_GATE_MAX_IMAGE_BYTES,
+  botMessageGateKey,
   botMessageImageAssets,
   createBotMessageGate,
   DecisionBotMessageGate,
@@ -33,6 +34,7 @@ const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]);
 
 function input(overrides: Partial<BotMessageGateInput> = {}): BotMessageGateInput {
   return {
+    apiKey: "fake",
     sender: potato,
     recipient: docs,
     roster: [potato, docs, crumb, engineer],
@@ -89,10 +91,7 @@ function fakeTypesafe(
 describe("bot message gate", () => {
   it("delivers a message the recipient's role covers", async () => {
     const api = fakeTypesafe({ role_fit: { choice: "on_role", confidence: 0.92 } });
-    const result = await new DecisionBotMessageGate({ apiKey: "fake", fetch: api.fetch }).check(
-      input(),
-      context,
-    );
+    const result = await new DecisionBotMessageGate({ fetch: api.fetch }).check(input(), context);
     expect(result).toEqual({ refused: false, gate: { verdict: "on_role", confidence: 0.92 } });
   });
 
@@ -101,7 +100,7 @@ describe("bot message gate", () => {
       role_fit: { choice: "off_role", confidence: 0.91 },
       owner: { choice: "t2", confidence: 0.85 },
     });
-    const result = await new DecisionBotMessageGate({ apiKey: "fake", fetch: api.fetch }).check(
+    const result = await new DecisionBotMessageGate({ fetch: api.fetch }).check(
       input({ message: "The Jev decision is final; record it." }),
       context,
     );
@@ -120,10 +119,7 @@ describe("bot message gate", () => {
       role_fit: { choice: "off_role", confidence: 0.9 },
       owner: { choice: "none", confidence: 0.95 },
     });
-    const result = await new DecisionBotMessageGate({ apiKey: "fake", fetch: api.fetch }).check(
-      input(),
-      context,
-    );
+    const result = await new DecisionBotMessageGate({ fetch: api.fetch }).check(input(), context);
     expect(result).toEqual({ refused: true, confidence: 0.9, teammate: undefined });
   });
 
@@ -132,10 +128,7 @@ describe("bot message gate", () => {
       role_fit: { choice: "off_role", confidence: 0.4 },
       owner: { choice: "t1", confidence: 0.9 },
     });
-    const result = await new DecisionBotMessageGate({ apiKey: "fake", fetch: api.fetch }).check(
-      input(),
-      context,
-    );
+    const result = await new DecisionBotMessageGate({ fetch: api.fetch }).check(input(), context);
     expect(result).toEqual({ refused: false, gate: { verdict: "unsure", confidence: 0.4 } });
   });
 
@@ -144,19 +137,13 @@ describe("bot message gate", () => {
       role_fit: { choice: "off_role", confidence: 0.9 },
       owner: { choice: "t1", confidence: 0.2 },
     });
-    const result = await new DecisionBotMessageGate({ apiKey: "fake", fetch: api.fetch }).check(
-      input(),
-      context,
-    );
+    const result = await new DecisionBotMessageGate({ fetch: api.fetch }).check(input(), context);
     expect(result).toEqual({ refused: true, confidence: 0.9, teammate: undefined });
   });
 
   it("delivers unchecked when the provider fails, without throwing", async () => {
     const api = fakeTypesafe("unavailable");
-    const result = await new DecisionBotMessageGate({ apiKey: "fake", fetch: api.fetch }).check(
-      input(),
-      context,
-    );
+    const result = await new DecisionBotMessageGate({ fetch: api.fetch }).check(input(), context);
     expect(result).toEqual({ refused: false, gate: { verdict: "unchecked" } });
   });
 
@@ -168,7 +155,6 @@ describe("bot message gate", () => {
         }),
     );
     const result = await new DecisionBotMessageGate({
-      apiKey: "fake",
       fetch: fetchMock,
       timeoutMs: 1,
     }).check(input(), context);
@@ -177,7 +163,7 @@ describe("bot message gate", () => {
 
   it("asks only the recipient's role question when no other teammate exists", async () => {
     const api = fakeTypesafe({ role_fit: { choice: "on_role", confidence: 0.9 } });
-    await new DecisionBotMessageGate({ apiKey: "fake", fetch: api.fetch }).check(
+    await new DecisionBotMessageGate({ fetch: api.fetch }).check(
       input({ roster: [potato, docs] }),
       context,
     );
@@ -186,7 +172,7 @@ describe("bot message gate", () => {
 
   it("sends the roster without the sender and recipient, the message and the sender's task", async () => {
     const api = fakeTypesafe({ role_fit: { choice: "on_role", confidence: 0.9 } });
-    await new DecisionBotMessageGate({ apiKey: "fake", fetch: api.fetch }).check(
+    await new DecisionBotMessageGate({ fetch: api.fetch }).check(
       input({ senderTask: "Ship the release notes" }),
       context,
     );
@@ -205,10 +191,7 @@ describe("bot message gate", () => {
 
   it("sends a PNG attachment as an asset referenced from the message, with the images header", async () => {
     const api = fakeTypesafe({ role_fit: { choice: "on_role", confidence: 0.9 } });
-    await new DecisionBotMessageGate({ apiKey: "fake", fetch: api.fetch }).check(
-      input({ images: [PNG] }),
-      context,
-    );
+    await new DecisionBotMessageGate({ fetch: api.fetch }).check(input({ images: [PNG] }), context);
     const sent = api.sent();
     const [reference] = Object.keys(sent.assets ?? {});
     expect(Object.keys(sent.assets ?? {})).toHaveLength(1);
@@ -238,17 +221,29 @@ describe("bot message gate", () => {
     expect(references).toHaveLength(3);
   });
 
-  it("is not configured without a TypeSafe key, or when switched off", () => {
-    expect(createBotMessageGate({})).toBeUndefined();
-    expect(createBotMessageGate({ TYPESAFE_API_KEY: "  " })).toBeUndefined();
-    expect(
-      createBotMessageGate({ TYPESAFE_API_KEY: "fake", RAKAZO_BOT_MESSAGE_GATE: "off" }),
-    ).toBeUndefined();
-    expect(createBotMessageGate({ TYPESAFE_API_KEY: "fake" })).toBeInstanceOf(
+  it("sends the key the check was given as the bearer, and no other", async () => {
+    const api = fakeTypesafe({ role_fit: { choice: "on_role", confidence: 0.9 } });
+    await new DecisionBotMessageGate({ fetch: api.fetch }).check(
+      input({ apiKey: "saved-member-key" }),
+      context,
+    );
+    expect(api.headers().Authorization).toBe("Bearer saved-member-key");
+  });
+
+  it("prefers a member's saved key over the deployment's, and uses the deployment's alone", () => {
+    expect(botMessageGateKey("saved-member-key", { TYPESAFE_API_KEY: "deployment-key" })).toBe(
+      "saved-member-key",
+    );
+    expect(botMessageGateKey("  ", { TYPESAFE_API_KEY: "deployment-key" })).toBe("deployment-key");
+    expect(botMessageGateKey(undefined, {})).toBeUndefined();
+    expect(botMessageGateKey(undefined, { TYPESAFE_API_KEY: "  " })).toBeUndefined();
+  });
+
+  it("is built unless switched off; a check runs only when a key exists", () => {
+    expect(createBotMessageGate({})).toBeInstanceOf(DecisionBotMessageGate);
+    expect(createBotMessageGate({ RAKAZO_BOT_MESSAGE_GATE: "on" })).toBeInstanceOf(
       DecisionBotMessageGate,
     );
-    expect(
-      createBotMessageGate({ TYPESAFE_API_KEY: "fake", RAKAZO_BOT_MESSAGE_GATE: "on" }),
-    ).toBeInstanceOf(DecisionBotMessageGate);
+    expect(createBotMessageGate({ RAKAZO_BOT_MESSAGE_GATE: "off" })).toBeUndefined();
   });
 });

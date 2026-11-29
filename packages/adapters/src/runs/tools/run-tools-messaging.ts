@@ -8,6 +8,8 @@ import {
   resolveBotAddress,
 } from "@rakazo/core";
 import { recordUsage } from "@rakazo/db";
+import { bestEffort } from "@rakazo/logging";
+import { savedDecisionApiKey } from "../../approvals/decision-key.js";
 import {
   connectAgent,
   messageConnectedAgent,
@@ -21,7 +23,11 @@ import {
   resolveBotWorkspacePath,
 } from "../../computers/screens/computer-support.js";
 import type { BotMessageGateRecord } from "../../messaging/bot-message-gate.js";
-import { BOT_MESSAGE_GATE_MAX_IMAGES } from "../../messaging/bot-message-gate.js";
+import {
+  BOT_MESSAGE_GATE_MAX_IMAGES,
+  BOT_MESSAGE_GATE_PROVIDER,
+  botMessageGateKey,
+} from "../../messaging/bot-message-gate.js";
 import { messageBot } from "../../messaging/bot-messages.js";
 import { startBackgroundHelper } from "../../tasks/background-helpers.js";
 import type { RunContext } from "../assembly/run-context.js";
@@ -163,6 +169,18 @@ async function gateBotSend(
   const { deps, run, bot } = ctx;
   const gate = deps.botMessageGate;
   if (!gate || (!recipient.botId && !recipient.name)) return {};
+  // A saved connection outranks the deployment's key; with neither there is nothing to check with.
+  const apiKey = botMessageGateKey(
+    await bestEffort(
+      "bot message gate saved key",
+      savedDecisionApiKey(
+        deps,
+        { userId: run.userId, spaceId: run.spaceId },
+        BOT_MESSAGE_GATE_PROVIDER,
+      ),
+    ),
+  );
+  if (!apiKey) return {};
   const target = await findRecipient(ctx, recipient);
   if (!target) return {};
   const listed = filePaths(call);
@@ -179,6 +197,7 @@ async function gateBotSend(
   if (!recipientCard) return {};
   const checked = await gate.check(
     {
+      apiKey,
       sender: { id: bot.id, name: bot.name, description: bot.description },
       recipient: recipientCard,
       roster,

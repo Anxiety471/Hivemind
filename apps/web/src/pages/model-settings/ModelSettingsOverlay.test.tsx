@@ -20,6 +20,7 @@ const models = vi.hoisted(() => ({
   setRole: vi.fn(),
   credentials: vi.fn(),
   connect: vi.fn(),
+  probeCatalog: vi.fn(),
   disconnect: vi.fn(),
   rename: vi.fn(),
   saveModelSettings: vi.fn(),
@@ -154,6 +155,18 @@ const compatibleEntry = {
   authHint: "Custom server",
   placeholder: true,
   endpointPresets: [{ name: "Ollama Cloud", baseUrl: "https://ollama.com/v1" }],
+};
+/** A decisions-only provider: its key is tested here and runs Auto Review and message checks. */
+const typesafeEntry = {
+  provider: "typesafe",
+  providerName: "TypeSafe",
+  id: "jev-1.14.0",
+  label: "Jev 1.14 (TypeSafe)",
+  billing: "Uses your API key",
+  auth: "api-key" as const,
+  authHint: "API key",
+  protocol: "decisions" as const,
+  catalogProbe: true,
 };
 const deepseekCredential = {
   id: "cred-deepseek",
@@ -1812,6 +1825,47 @@ it("shows what a disconnect left, not a read sent before it", async () => {
     await act(async () => releaseStale());
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     expect(providerNames()).not.toContain("DeepSeek (Work)");
+  } finally {
+    await view.unmount();
+  }
+});
+
+it("tests a TypeSafe key against its models list and names the models it returns", async () => {
+  models.list.mockResolvedValue([deepseekEntry, typesafeEntry]);
+  models.probeCatalog.mockResolvedValue({ models: ["jev-latest", "jev-preview"] });
+  const view = await renderSettings();
+  try {
+    await click(buttons(providersSection() as HTMLElement, "Add provider")[0]);
+    await choose("TypeSafe");
+    expect(titles(view.container)).toEqual(["Connect TypeSafe"]);
+    await typeInto(keyField(view.container), "ts-fixture-key-0000");
+    await click(buttons(view.container, "Test API key")[0]);
+    expect(models.probeCatalog).toHaveBeenCalledWith({
+      provider: "typesafe",
+      apiKey: "ts-fixture-key-0000",
+    });
+    expect(view.container.querySelector('[role="status"]')?.textContent).toContain(
+      "Key works. Models: jev-latest, jev-preview. No decision was run.",
+    );
+    expect(models.connect).not.toHaveBeenCalled();
+  } finally {
+    await view.unmount();
+  }
+});
+
+it("says a TypeSafe key was rejected, with the next step, and saves nothing", async () => {
+  models.list.mockResolvedValue([deepseekEntry, typesafeEntry]);
+  models.probeCatalog.mockRejectedValue(new Error("TypeSafe rejected this API key (HTTP 401)."));
+  const view = await renderSettings();
+  try {
+    await click(buttons(providersSection() as HTMLElement, "Add provider")[0]);
+    await choose("TypeSafe");
+    await typeInto(keyField(view.container), "ts-fixture-key-0000");
+    await click(buttons(view.container, "Test API key")[0]);
+    const alert = view.container.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain("TypeSafe rejected this API key (HTTP 401).");
+    expect(alert?.textContent).toContain("Check the API key or sign-in, then test again.");
+    expect(models.connect).not.toHaveBeenCalled();
   } finally {
     await view.unmount();
   }

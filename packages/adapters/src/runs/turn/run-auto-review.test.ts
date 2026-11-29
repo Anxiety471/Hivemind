@@ -1,4 +1,5 @@
 import type { AgentRunRequest } from "@rakazo/adapter-kit";
+import type * as Db from "@rakazo/db";
 import { expect, it, vi } from "vitest";
 import type * as ModelSelection from "../../models/model-selection.js";
 import { resolveRuntimeModel } from "../../runtime/pi/pi-runtime-models.js";
@@ -9,6 +10,10 @@ import type * as RunModel from "./run-model.js";
 vi.mock("../../models/model-selection.js", async (importOriginal) => ({
   ...(await importOriginal<typeof ModelSelection>()),
   findConnectedModelCredential: vi.fn(async () => ({ id: "fixture-credential" })),
+}));
+vi.mock("@rakazo/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof Db>()),
+  recordUsage: vi.fn(async () => undefined),
 }));
 vi.mock("./run-model.js", async (importOriginal) => ({
   ...(await importOriginal<typeof RunModel>()),
@@ -67,4 +72,57 @@ it("keeps project routing from the saved checker connection through the runtime 
     region: "global",
     apiKey: "fixture-model-key",
   });
+});
+
+it("checks an action with the saved TypeSafe key through the decisions API", async () => {
+  const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json({
+      model: "jev-1.14.0",
+      answers: { decision: { type: "choice", choice: "pass", confidence: 0.95 } },
+    }),
+  );
+  try {
+    const deps = {
+      prisma: {},
+      secretStore: {},
+      runtime: { describe: () => ({ capabilities: { scripted: false } }), run: vi.fn() },
+    } as unknown as ExecutorDeps;
+    const provider = await autoReviewCheckerProvider(
+      deps,
+      {
+        runId: "run-fixture",
+        spaceId: "space-fixture",
+        userId: "user-fixture",
+        botId: "bot-fixture",
+        threadId: "thread-fixture",
+      },
+      { memberChecker: false, registerSecrets: vi.fn() },
+      { provider: "typesafe", model: "jev-1.14.0" },
+    );
+    const result = await provider.review(
+      {
+        toolName: "fixture_action",
+        connectorKind: "fixture",
+        args: {},
+        userTask: "Review this action",
+        botDescription: "Test bot",
+        matchingRules: [],
+      },
+      {
+        operationId: "review-fixture",
+        traceId: "review-fixture",
+        spaceId: "space-fixture",
+        userId: "user-fixture",
+        signal: new AbortController().signal,
+      },
+    );
+    expect(result).toMatchObject({ decision: "pass", model: "typesafe/jev-1.14.0" });
+    expect(fetchSpy).toHaveBeenCalledOnce();
+    const [url, init] = fetchSpy.mock.calls[0]!;
+    expect(url).toBe("https://api.typesafe.ai/v1/systemone");
+    expect(init?.headers).toMatchObject({ Authorization: "Bearer fixture-model-key" });
+    expect(JSON.parse(String(init?.body)).model).toBe("jev-1.14.0");
+  } finally {
+    fetchSpy.mockRestore();
+  }
 });

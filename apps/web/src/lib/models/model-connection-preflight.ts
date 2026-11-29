@@ -175,6 +175,15 @@ export async function runModelConnectionPreflight(
   }
 }
 
+/**
+ * A decisions-only key's models list: the names it can send. No decision was run to test it, so
+ * the message says so the way the chat check does.
+ */
+export function decisionModelsSuccessMessage(models: string[]): string {
+  if (models.length === 0) return t`Key works. No models listed.`;
+  return t`Key works. Models: ${models.join(", ")}. No decision was run.`;
+}
+
 /** Catalog models-list result. Custom servers use `openAiCompatibleProbeSuccessMessage`. */
 export function modelPreflightSuccessMessage(modelCount: number): string {
   if (modelCount === 0) {

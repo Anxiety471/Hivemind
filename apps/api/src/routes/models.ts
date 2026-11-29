@@ -7,6 +7,7 @@ import {
 import type { PiOAuthPersist } from "@rakazo/adapters";
 import {
   compatibleEndpointPreset,
+  decisionModelCatalog,
   listPiCatalog,
   ModelSignInError,
   modelCredentialDto,
@@ -142,9 +143,14 @@ export function modelsRoutes(ctx: RouterContext) {
     };
   return {
     models: {
-      list: authed.models.list.handler(async ({ context }) =>
-        withServingConnections(context.actor, await chatCatalog(context.actor)),
-      ),
+      list: authed.models.list.handler(async ({ context, input }) => {
+        const catalog = await chatCatalog(context.actor);
+        // Settings lists every provider a key can be saved for; chat pickers never see the decision models.
+        return withServingConnections(
+          context.actor,
+          input?.includeDecisions ? [...catalog, ...decisionModelCatalog()] : catalog,
+        );
+      }),
       credentials: authed.models.credentials.handler(async ({ context }) => {
         const [rows, main] = await Promise.all([
           deps.prisma.userModelCredential.findMany({

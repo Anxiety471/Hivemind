@@ -4,7 +4,7 @@ import type { Actor } from "@rakazo/contracts";
 import { ModelConnectInputSchema, OPENAI_COMPATIBLE_PROVIDER_ID } from "@rakazo/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
-import { createModelConnector } from "./model-credentials.js";
+import { createModelConnector, prepareModelCredential } from "./model-credentials.js";
 
 const compatibleKeyCheck = vi.hoisted(() => vi.fn());
 vi.mock("@rakazo/adapters", async (importOriginal) => {
@@ -214,5 +214,78 @@ describe("failed connection messages", () => {
     await expect(verify({ apiKey: "replacement-fixture-key" })).rejects.toThrow(
       "Incorrect API key provided: •••. Check the key.",
     );
+  });
+});
+
+describe("decisions-only connections", () => {
+  function typesafeConnector(answer: Response) {
+    const check = vi.fn(async () => undefined);
+    const modelConnectionFetch = vi.fn(async () => answer);
+    const deps = {
+      env: {},
+      prisma: {
+        userModelCredential: {
+          findFirst: vi.fn(async () => null),
+          findMany: vi.fn(async () => []),
+        },
+        secret: { findFirst: vi.fn(async () => null) },
+      },
+      secrets: { load: vi.fn() },
+      modelConnectionFetch,
+      modelConnectionCheck: check,
+    } as unknown as RouterDeps;
+    const { verifyModelConnection } = createModelConnector(deps, {} as CodexLiveCatalog);
+    const verify = (input: Record<string, unknown>) =>
+      verifyModelConnection(
+        { userId: "user-fixture", spaceId: "space-fixture" } as Actor,
+        ModelConnectInputSchema.parse({ provider: "typesafe", ...input }),
+        undefined,
+      );
+    return { verify, check, modelConnectionFetch };
+  }
+
+  it("checks a new key against TypeSafe's models list, and never runs a chat check", async () => {
+    const { verify, check, modelConnectionFetch } = typesafeConnector(
+      Response.json({ models: [] }),
+    );
+    await verify({ apiKey: "ts-fixture-key-0000", modelId: "jev-1.14.0" });
+    expect(modelConnectionFetch).toHaveBeenCalledWith(
+      "https://api.typesafe.ai/v1/models",
+      expect.anything(),
+    );
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it("refuses a key TypeSafe rejects, before anything is saved", async () => {
+    const { verify, check } = typesafeConnector(new Response("{}", { status: 401 }));
+    await expect(verify({ apiKey: "ts-fixture-key-0000", modelId: "jev-1.14.0" })).rejects.toThrow(
+      "API key was rejected by the provider.",
+    );
+    expect(check).not.toHaveBeenCalled();
+  });
+});
+
+describe("decisions-only default model", () => {
+  it("never picks a chat model for a decisions-only key, even with a deployment default", async () => {
+    const deps = {
+      env: { defaultModel: "deployment-chat-model" },
+      prisma: {},
+      secrets: {
+        put: vi.fn(async () => ({ id: "secret-fixture", ciphertext: "sealed" })),
+      },
+    } as unknown as RouterDeps;
+    const prepared = await prepareModelCredential(
+      deps,
+      { userId: "user-fixture", spaceId: "space-fixture" } as Actor,
+      {
+        provider: "typesafe",
+        credentialId: null,
+        plaintext: "ts-fixture-key-0000",
+        modelId: "jev-1.14.0",
+      },
+      {} as CodexLiveCatalog,
+    );
+    expect(prepared.defaultModel).toBeUndefined();
+    expect(prepared.allowedThinking).toBeUndefined();
   });
 });

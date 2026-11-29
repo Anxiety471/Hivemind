@@ -8,6 +8,7 @@ import {
   compatibleThinkingLevels,
   defaultCatalogModelId,
   enabledOpenAiCompatibleModelIds,
+  isDecisionsOnlyProvider,
   keptModelSettings,
   listPiCatalog,
   liveCatalogEntry,
@@ -144,7 +145,9 @@ export async function prepareModelCredential(
 ) {
   throwIfAborted(input.signal);
   const parsedSecret = parseModelSecret(input.plaintext);
-  const requestedModelId = usableModelId(input.modelId);
+  // A decisions-only provider has no chat model to default to, so a save never picks one.
+  const decisionsOnly = isDecisionsOnlyProvider(input.provider);
+  const requestedModelId = decisionsOnly ? undefined : usableModelId(input.modelId);
   const resolvedCodexModelId =
     canonicalPiProviderId(input.provider) === CHATGPT_OAUTH_PROVIDER &&
     parsedSecret.kind === "oauth"
@@ -167,10 +170,11 @@ export async function prepareModelCredential(
   ) {
     throw new ORPCError("BAD_REQUEST", { message: authError });
   }
-  const defaultModel =
-    resolvedCodexModelId ??
-    defaultCatalogModelId(input.provider, input.plaintext) ??
-    usableModelId(deps.env.defaultModel);
+  const defaultModel = decisionsOnly
+    ? undefined
+    : (resolvedCodexModelId ??
+      defaultCatalogModelId(input.provider, input.plaintext) ??
+      usableModelId(deps.env.defaultModel));
   // A compatible connect may enable its new default, so judge it by the secret being saved.
   const allowedThinking = !defaultModel
     ? undefined
@@ -527,7 +531,13 @@ export function createModelConnector(deps: RouterDeps, codexCatalog: CodexLiveCa
         );
         const modelId =
           usableModelId(input.modelId) ?? defaultCatalogModelId(input.provider, plaintext);
-        if (saved.kind === "api_key" && modelId && deps.modelConnectionCheck) {
+        // A decisions-only key is checked by its models list above; no chat model is run.
+        if (
+          saved.kind === "api_key" &&
+          modelId &&
+          deps.modelConnectionCheck &&
+          !isDecisionsOnlyProvider(input.provider)
+        ) {
           await deps.modelConnectionCheck(
             {
               provider: input.provider,

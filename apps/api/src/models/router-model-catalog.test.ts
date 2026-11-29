@@ -73,6 +73,22 @@ describe("codex catalog auth", () => {
     return { load, prisma, handler: new RPCHandler(createRouter(deps)) };
   }
 
+  it("lists decision-only models for settings, and never for a chat picker", async () => {
+    const { handler } = catalogDeps();
+
+    const chat = (await (await call(handler, "models/list", null)).json()) as {
+      json: Array<{ provider: string; protocol?: string }>;
+    };
+    expect(chat.json.some((entry) => entry.provider === "typesafe")).toBe(false);
+
+    const settings = (await (
+      await call(handler, "models/list", { includeDecisions: true })
+    ).json()) as { json: Array<{ provider: string; protocol?: string; catalogProbe?: boolean }> };
+    expect(settings.json).toContainEqual(
+      expect.objectContaining({ provider: "typesafe", protocol: "decisions", catalogProbe: true }),
+    );
+  });
+
   it("hides Codex Spark for the preferred ChatGPT credential when a newer key exists", async () => {
     const { load, prisma, handler } = catalogDeps();
 

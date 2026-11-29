@@ -39,7 +39,12 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 export type BotMessageCard = { id: string; name: string; description: string };
 
+/** The decisions provider the gate checks with; a member's saved key for it runs the check. */
+export const BOT_MESSAGE_GATE_PROVIDER = "typesafe";
+
 export type BotMessageGateInput = {
+  /** The key that runs this check: the member's saved connection, else the deployment's. */
+  apiKey: string;
   sender: BotMessageCard;
   recipient: BotMessageCard;
   /** Every active bot in the Space, the sender and recipient included. */
@@ -106,7 +111,6 @@ export function botMessageImageAssets(images: readonly Uint8Array[]): {
 export class DecisionBotMessageGate implements BotMessageGate {
   constructor(
     private readonly options: {
-      apiKey: string;
       fetch?: typeof fetch;
       timeoutMs?: number;
       minConfidence?: number;
@@ -149,8 +153,8 @@ export class DecisionBotMessageGate implements BotMessageGate {
     let answers: Record<string, DecisionAnswer>;
     let model: string;
     try {
-      const provider = new HttpDecisionProvider("typesafe", {
-        apiKey: this.options.apiKey,
+      const provider = new HttpDecisionProvider(BOT_MESSAGE_GATE_PROVIDER, {
+        apiKey: input.apiKey,
         fetch: this.options.fetch,
         onUsage: input.usage,
       });
@@ -204,18 +208,26 @@ export class DecisionBotMessageGate implements BotMessageGate {
 }
 
 /**
- * The gate for this deployment: TypeSafe Jev when TYPESAFE_API_KEY is set. `RAKAZO_BOT_MESSAGE_GATE=off`
- * turns it off; without a key there is no checker and nothing is gated.
+ * The key a check runs with: the member's saved connection first, then the deployment's
+ * TYPESAFE_API_KEY. Undefined means there is no checker, and the message is not checked.
+ */
+export function botMessageGateKey(
+  savedKey: string | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+  return savedKey?.trim() || typesafeApiKey(env);
+}
+
+/**
+ * The gate for this deployment. It runs only when a key is available for a check (see
+ * botMessageGateKey); `RAKAZO_BOT_MESSAGE_GATE=off` turns it off altogether.
  */
 export function createBotMessageGate(
   env: NodeJS.ProcessEnv = process.env,
   options: { fetch?: typeof fetch } = {},
 ): BotMessageGate | undefined {
   if (env.RAKAZO_BOT_MESSAGE_GATE?.trim().toLowerCase() === "off") return undefined;
-  const apiKey = typesafeApiKey(env);
-  if (!apiKey) return undefined;
   return new DecisionBotMessageGate({
-    apiKey,
     fetch: options.fetch,
     timeoutMs: autoReviewTimeoutMs(env),
   });

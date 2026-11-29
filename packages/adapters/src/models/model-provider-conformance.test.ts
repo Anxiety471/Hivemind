@@ -29,6 +29,7 @@ const rejections = {
     new Response(JSON.stringify({ error: { details: [{ reason: "API_KEY_INVALID" }] } }), {
       status: 400,
     }),
+  typesafe: () => new Response("{}", { status: 401 }),
 } satisfies Record<KeyCheckedProvider, () => Response>;
 
 const entries = Object.entries(modelProviders) as [ProviderId, ModelProviderDefinition][];
@@ -51,10 +52,18 @@ function catalogHosts(provider: string) {
 
 describe.each(entries)("%s model provider", (id, definition) => {
   it("is a provider the model registry lists, or one Rakazo runs itself", () => {
-    expect(catalogIds(id).length > 0 || outsideCatalog.includes(id)).toBe(true);
+    expect(
+      catalogIds(id).length > 0 || outsideCatalog.includes(id) || definition.decisionsOnly === true,
+    ).toBe(true);
   });
 
-  if (definition.displayName) {
+  if (definition.decisionsOnly) {
+    it("serves no chat model, so its key never backs one", () => {
+      expect(catalogIds(id)).toEqual([]);
+    });
+  }
+
+  if (definition.displayName && !definition.decisionsOnly) {
     it("keeps its display name in the catalog", () => {
       const names = new Set(
         catalog.filter((entry) => entry.provider === id).map((entry) => entry.providerName),
@@ -120,10 +129,13 @@ describe.each(entries)("%s model provider", (id, definition) => {
       };
     };
 
-    it("checks keys on a host the catalog sends this provider's requests to", () => {
-      expect(new URL(check.url).protocol).toBe("https:");
-      expect([...catalogHosts(id)]).toContain(new URL(check.url).host);
-    });
+    it.skipIf(definition.decisionsOnly)(
+      "checks keys on a host the catalog sends this provider's requests to",
+      () => {
+        expect(new URL(check.url).protocol).toBe("https:");
+        expect([...catalogHosts(id)]).toContain(new URL(check.url).host);
+      },
+    );
 
     it("refuses a key the provider rejects, sending it only to its own endpoint", async () => {
       const { sent, result } = verify(async () => rejection());

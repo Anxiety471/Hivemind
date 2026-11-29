@@ -3,6 +3,9 @@ import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall } from "./run-tool-gate.js";
 
 const mocks = vi.hoisted(() => ({
+  savedDecisionApiKey: vi.fn(
+    async (..._args: unknown[]): Promise<string | undefined> => "saved-member-key",
+  ),
   messageBot: vi.fn(async (..._args: unknown[]) => ({
     ok: true as const,
     botId: "bot-servo",
@@ -37,6 +40,9 @@ const mocks = vi.hoisted(() => ({
   })),
 }));
 vi.mock("../../messaging/bot-messages.js", () => ({ messageBot: mocks.messageBot }));
+vi.mock("../../approvals/decision-key.js", () => ({
+  savedDecisionApiKey: mocks.savedDecisionApiKey,
+}));
 vi.mock("../../bots/group-handoff.js", () => ({ handoffToGroupBot: mocks.handoffToGroupBot }));
 vi.mock("../../bots/group-post.js", () => ({
   findPostableGroup: mocks.findPostableGroup,
@@ -518,6 +524,42 @@ describe("bot message gate on message_bot and handoff_to_bot", () => {
     );
     expect(result).toHaveProperty("error");
     expect(mocks.handoffToGroupBot).not.toHaveBeenCalled();
+  });
+
+  it("checks with the member's saved TypeSafe key", async () => {
+    const check = vi.fn(async () => ({
+      refused: false as const,
+      gate: { verdict: "on_role" as const },
+    }));
+    await messagingTools.message_bot!(
+      gatedContext(check),
+      callWith("message_bot", { message: "review this" }),
+    );
+    expect(mocks.savedDecisionApiKey).toHaveBeenCalledWith(
+      expect.anything(),
+      { userId: "user-1", spaceId: "space-1" },
+      "typesafe",
+    );
+    expect(check).toHaveBeenCalledWith(
+      expect.objectContaining({ apiKey: "saved-member-key" }),
+      expect.anything(),
+    );
+  });
+
+  it("delivers unchecked when no key is saved or configured", async () => {
+    mocks.savedDecisionApiKey.mockResolvedValueOnce(undefined);
+    const check = vi.fn();
+    await messagingTools.message_bot!(
+      gatedContext(check),
+      callWith("message_bot", { message: "hi" }),
+    );
+    expect(check).not.toHaveBeenCalled();
+    expect(mocks.messageBot).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.not.objectContaining({ gate: expect.anything() }),
+    );
   });
 
   it("delivers without a checker, as before", async () => {

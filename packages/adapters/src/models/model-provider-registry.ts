@@ -1,9 +1,11 @@
 import type { ModelOAuthSignInMode, ModelRoutingField } from "@rakazo/contracts";
+import { canonicalPiProviderId } from "@rakazo/contracts";
 import { bestEffort } from "@rakazo/logging";
 import {
   CLAUDE_CODE_CREDENTIAL_SOURCE,
   CLAUDE_CODE_PROVIDER_ID,
 } from "../providers/cli-model/claude-code/provider-id.js";
+import { listTypesafeModels } from "../providers/decision/typesafe/typesafe-models.js";
 
 /**
  * What Rakazo knows about a model provider beyond the model registry it runs on. A provider
@@ -34,6 +36,14 @@ export interface ModelProviderDefinition {
   signIn?: { mode: ModelOAuthSignInMode; loginLabel: string; hint: string; billing: string };
   /** Ids each connection supplies to route its requests. */
   routingFields?: ModelRoutingField[];
+  /** Serves decision models only (approval checks, message checks), never a chat model. */
+  decisionsOnly?: boolean;
+  /** Lists the model names a key can use, to test the key. Throws a ConnectionSetupError on failure. */
+  modelsProbe?: (
+    apiKey: string,
+    fetchImpl?: typeof fetch,
+    signal?: AbortSignal,
+  ) => Promise<string[]>;
 }
 
 const bearer = (apiKey: string) => ({ Authorization: `Bearer ${apiKey}` });
@@ -119,6 +129,17 @@ export const modelProviders = {
     deployment: { keyEnv: "DEEPSEEK_API_KEY", defaultModel: "deepseek-flash" },
   },
   "cloudflare-workers-ai": { recommendedModel: "@cf/openai/gpt-oss-20b" },
+  // Jev, TypeSafe's decision model: its key runs the approval checker and bot message checks.
+  typesafe: {
+    displayName: "TypeSafe",
+    decisionsOnly: true,
+    keyCheck: {
+      url: "https://api.typesafe.ai/v1/models",
+      headers: bearer,
+      rejected: unauthorized,
+    },
+    modelsProbe: listTypesafeModels,
+  },
   azure: { displayName: "Azure OpenAI" },
   // Also resolves EC2 instance roles through IMDS at request time.
   "amazon-bedrock": { hostCredentials: { source: "AWS IAM", resolvedAtRequest: true } },
@@ -131,6 +152,11 @@ export function modelProviderDefinition(id: string): ModelProviderDefinition | u
   return Object.hasOwn(modelProviders, id)
     ? (modelProviders as Record<string, ModelProviderDefinition>)[id]
     : undefined;
+}
+
+/** A provider whose key runs decision models only; it never backs a chat model. */
+export function isDecisionsOnlyProvider(id: string): boolean {
+  return modelProviderDefinition(canonicalPiProviderId(id))?.decisionsOnly === true;
 }
 
 async function googleKeyWasRejected(response: Response): Promise<boolean> {
