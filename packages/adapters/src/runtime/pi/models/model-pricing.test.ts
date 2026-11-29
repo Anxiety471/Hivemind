@@ -54,17 +54,22 @@ describe("model pricing by model id", () => {
       rates: { input: 0.3, output: 1.2, cacheRead: 0.006, cacheWrite: 0 },
       pricingVersion: SUPPLEMENTARY_PRICING_VERSION,
     });
-    expect(SUPPLEMENTARY_PRICING_VERSION).toMatch(/^pi-ai-\d+\.\d+\.\d+\+table-\d{4}-\d{2}-\d{2}$/);
+    expect(SUPPLEMENTARY_PRICING_VERSION).toMatch(
+      /^pi-ai-\d+\.\d+\.\d+\+table-\d{4}-\d{2}-\d{2}-\d+$/,
+    );
   });
 
-  it("converts the CNY prices at the cited rate and reads a missing cache rate as the input rate", () => {
+  it("converts the CNY prices at the cited rate, with cache read at 20% and cache write at the input rate", () => {
     expect(modelPriceFor("qwen4-max")?.rates).toEqual({
-      input: 10 / CNY_PER_USD,
-      output: 30 / CNY_PER_USD,
-      cacheRead: 10 / CNY_PER_USD,
-      cacheWrite: 0,
+      input: 10.938 / CNY_PER_USD,
+      output: 32.813 / CNY_PER_USD,
+      cacheRead: 2.1876 / CNY_PER_USD,
+      cacheWrite: 10.938 / CNY_PER_USD,
     });
-    expect(modelPriceFor("qwen3.7-max")?.rates.output).toBeCloseTo(36 / CNY_PER_USD);
+    expect(modelPriceFor("qwen4-max")?.rates.cacheRead).toBeCloseTo(
+      0.2 * (modelPriceFor("qwen4-max")?.rates.input ?? 0),
+    );
+    expect(modelPriceFor("qwen3.7-max")?.rates.output).toBeCloseTo(56.207 / CNY_PER_USD);
     expect(modelPriceFor("LongCat-2.5")?.rates).toEqual({
       input: 0.3,
       output: 1.2,
