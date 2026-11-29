@@ -599,7 +599,8 @@ function hasMarkdownSignal(lines: readonly string[]): boolean {
   const text = lines.join("\n");
   if (/\*\*(?=\S)[^\n]*?\S\*\*/.test(text)) return true;
   if (/(^|[^`])`[^`\n]+`(?!`)/.test(text)) return true;
-  if (/\[[^\]\n]+\]\((?:https?:|page:|rakazo-ticket:|mailto:)[^\s)]+\)/.test(text)) return true;
+  if (/\[[^\]\n]{1,200}\]\((?:https?:|page:|rakazo-ticket:|mailto:)[^\s)]{1,2000}\)/.test(text))
+    return true;
   const yamlLike = lines.some((line) => /^\s*[\w.-]+:(\s|$)/.test(line));
   const listItems = lines.filter((line) => /^ {0,3}(?:[-+]|\d{1,3}[.)])\s+\S/.test(line)).length;
   if (listItems >= 2 && !yamlLike) return true;
@@ -618,8 +619,9 @@ function parseJsonValue(text: string): unknown {
   }
 }
 
+/** A diagram's first line, already trimmed: its keyword and, for graphs, a direction. */
 const MERMAID_START =
-  /^(?:(?:graph|flowchart)\s+(?:TB|TD|BT|RL|LR)\b|(?:sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|journey|mindmap|timeline|gantt|gitGraph|quadrantChart|requirementDiagram)\s*$|pie(?:\s+title\b.*)?\s*$)/;
+  /^(?:(?:graph|flowchart) (?:TB|TD|BT|RL|LR)(?: .*)?|pie(?: title .*)?|sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|journey|mindmap|timeline|gantt|gitGraph|quadrantChart|requirementDiagram)$/;
 
 /**
  * The whole output as a Mermaid diagram, fenced for the markdown renderer (which draws the

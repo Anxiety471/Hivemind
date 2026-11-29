@@ -1,3 +1,4 @@
+import { expectLinearTime } from "@rakazo/contracts/test-timing";
 import { describe, expect, it } from "vitest";
 import {
   foldToolOutput,
@@ -548,5 +549,16 @@ describe("rankTools", () => {
       { name: "b", count: 1 },
       { name: "a", count: 1 },
     ]);
+  });
+});
+
+describe("formatToolOutput on hostile input", () => {
+  it("reads long runs of brackets, dashes and tabs in linear time", () => {
+    expectLinearTime(() => {
+      formatToolOutput(`${"[".repeat(50_000)}](`);
+      formatToolOutput(`${"- ".repeat(20_000)}\t`);
+      formatToolOutput(`pie${"\t".repeat(50_000)}x`);
+      formatToolOutput(`flowchart${" ".repeat(50_000)}x\ny`);
+    });
   });
 });
