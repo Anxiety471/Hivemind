@@ -191,6 +191,8 @@ export interface CreateThreadMessageInput {
   blocks: MessageBlock[];
   /** A bot reply's tool calls as sent and returned, for its later runs only. */
   toolHistory?: ToolHistory;
+  /** The wake reply token that woke the run this message starts; only that run's shell reads it. */
+  wakeReplyToken?: string;
   botId?: string;
   /** The signed-in person who wrote a user message; null when the sender is not a known user. */
   authorUserId?: string;
@@ -246,6 +248,7 @@ export async function createThreadMessageInTransaction(
       role: input.role,
       blocks: split.blocks as Prisma.InputJsonValue,
       ...(toolHistory ? { toolHistory: JSON.stringify(toolHistory) } : {}),
+      ...(input.wakeReplyToken ? { wakeReplyToken: input.wakeReplyToken } : {}),
       botId: input.botId,
       authorUserId: input.authorUserId,
       replyToMessageId: input.replyToMessageId,

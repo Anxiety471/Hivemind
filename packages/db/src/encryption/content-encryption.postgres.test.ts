@@ -274,15 +274,12 @@ describePostgres("content encryption (PostgreSQL)", () => {
 
   it("keeps a wake's reply token encrypted, out of ordinary reads, readable by a selecting read", () =>
     runAsSystem("test fixture", async () => {
+      // The send's own create path: the token is written with the message, not after it.
       const message = await createThreadMessage(prisma, {
         threadId,
         role: "user",
         blocks: [{ kind: "text", text: "wake" }],
-      });
-      await prisma.message.update({
-        where: { id: message.id },
-        data: { wakeReplyToken: "fake-reply-token-1" },
-        select: { id: true },
+        wakeReplyToken: "fake-reply-token-1",
       });
       const {
         rows: [stored],

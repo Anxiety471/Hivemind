@@ -477,6 +477,18 @@ export async function loadCommandVariables(
 export const WAKE_REPLY_TOKEN_VARIABLE = "WAKE_REPLY_TOKEN";
 
 /**
+ * The reply token a wake carried, if it is usable: a string of at least 16 characters with no
+ * whitespace or control characters, and never trimmed (a padded value counts as absent). The
+ * shape check is the only guard on the value: once stored it is registered as a run-wide
+ * redaction, and a short value would hide every match of that text from the whole run's output.
+ * Format-agnostic on purpose, so the doorbell's token format can change without a code change.
+ */
+export function usableWakeReplyToken(value: unknown): string | undefined {
+  if (typeof value !== "string" || value.length < 16) return undefined;
+  return /[\s\p{Cc}]/u.test(value) ? undefined : value;
+}
+
+/**
  * The environment for one shell command: the command variables of the vault this Space uses,
  * loaded fresh. The values are handed to `registerRedactions` before this returns, so the
  * command's output is redacted. The caller records `used` once the command is sent with them.
@@ -507,7 +519,7 @@ export async function shellCommandEnvironment(input: {
     keyOutage: input.keyOutage,
   });
   // The reply token is a credential for the thread, so its output is redacted like a vault value.
-  const replyToken = input.wakeReplyToken || undefined;
+  const replyToken = usableWakeReplyToken(input.wakeReplyToken);
   input.registerRedactions([
     ...redactions,
     ...(identity?.redactions ?? []),

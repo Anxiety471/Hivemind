@@ -237,6 +237,11 @@ export interface SendUserMessageInput {
   createRun?: boolean;
   /** When true, start a new run even if the bot is already busy (team-chat delivery). */
   allowParallelRun?: boolean;
+  /**
+   * The wake's reply token, written with the message in the send's transaction so the run never
+   * starts before it is stored. The caller has already applied the usable-token rule.
+   */
+  wakeReplyToken?: string;
   /** Model every routine in an inbound delivery agreed on. */
   modelPin?: {
     modelProvider: string;
@@ -504,6 +509,7 @@ export async function sendUserMessage(
         blocks: input.blocks,
         authorUserId: input.authorUserId,
         clientNonce: input.clientNonce,
+        wakeReplyToken: input.wakeReplyToken,
       });
       if (
         input.crossSpaceSenderBotId &&

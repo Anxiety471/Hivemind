@@ -4,10 +4,15 @@ import type { WebhookDeps } from "./webhook.js";
 import { mountWebhookHttpRoutes, WEBHOOK_SECRET_KIND } from "./webhook.js";
 
 const SECRET = "webhook-test-secret-value-32chars!!";
+const TOKEN = `fake-reply-token-${"0123456789abcdefghijklmnopqrstuvwxyz".slice(0, 33)}`;
 
-/** One recipient bot whose delivery starts a run; the message write is observable. */
+/** One recipient bot whose delivery starts a run. A message write would be a second, racing one. */
 function deps() {
-  const sendUserMessage = vi.fn(async () => ({ messageId: "msg-1", runId: "run-1", seq: 3 }));
+  const sendUserMessage = vi.fn(async (_input: Record<string, unknown>) => ({
+    messageId: "msg-1",
+    runId: "run-1",
+    seq: 3,
+  }));
   const messageUpdate = vi.fn(async () => ({ id: "msg-1" }));
   const prisma = {
     user: { findUnique: vi.fn(async () => ({ deactivatedAt: null })) },
@@ -63,45 +68,37 @@ async function post(deps: WebhookDeps, payload: Record<string, unknown>) {
 }
 
 describe("a wake's reply token on the message it delivers", () => {
-  it("stores the payload's replyToken on the delivered message, after it is sent", async () => {
+  it("hands a usable token to the send, which writes it with the message", async () => {
     const { deps: fake, sendUserMessage, messageUpdate } = deps();
-    const res = await post(fake, {
-      source: "bot:engineer",
-      message: "ready",
-      replyToken: "fake-reply-token-1",
-    });
+    const res = await post(fake, { source: "bot:engineer", message: "ready", replyToken: TOKEN });
     expect(res.status).toBe(200);
-    expect(messageUpdate).toHaveBeenCalledTimes(1);
-    expect(messageUpdate).toHaveBeenCalledWith({
-      where: { id: "msg-1" },
-      data: { wakeReplyToken: "fake-reply-token-1" },
-      select: { id: true },
-    });
-    expect(messageUpdate.mock.invocationCallOrder[0]).toBeGreaterThan(
-      sendUserMessage.mock.invocationCallOrder[0]!,
+    expect(sendUserMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ wakeReplyToken: TOKEN }),
     );
+    expect(messageUpdate).not.toHaveBeenCalled();
   });
 
-  it("stores nothing when the payload has no reply token or an empty one", async () => {
+  it("sends no token when the payload has none, an empty one, or a non-string", async () => {
     for (const replyToken of [undefined, "", "   ", 42, null]) {
       const { deps: fake, sendUserMessage, messageUpdate } = deps();
       const res = await post(fake, { source: "bot:engineer", message: "ready", replyToken });
       expect(res.status).toBe(200);
       expect(sendUserMessage).toHaveBeenCalledTimes(1);
+      expect(sendUserMessage.mock.calls[0]![0]).not.toHaveProperty("wakeReplyToken");
       expect(messageUpdate).not.toHaveBeenCalled();
     }
   });
 
-  it("keeps the delivery when the token write fails", async () => {
-    const { deps: fake, sendUserMessage, messageUpdate } = deps();
-    messageUpdate.mockRejectedValueOnce(new Error("fake write outage"));
-    const res = await post(fake, {
-      source: "bot:engineer",
-      message: "ready",
-      replyToken: "fake-reply-token-1",
-    });
-    expect(res.status).toBe(200);
-    expect(sendUserMessage).toHaveBeenCalledTimes(1);
-    expect(await res.json()).toEqual({ ok: true, messageId: "msg-1", runId: "run-1", seq: 3 });
+  it("treats a token that fails the shape rule as absent, and still delivers", async () => {
+    const padded = ` ${TOKEN} `;
+    const withSpace = `${TOKEN.slice(0, 20)} ${TOKEN.slice(20)}`;
+    for (const replyToken of ["e", "short-token-123", padded, withSpace, `${TOKEN}\n`]) {
+      const { deps: fake, sendUserMessage, messageUpdate } = deps();
+      const res = await post(fake, { source: "bot:engineer", message: "ready", replyToken });
+      expect(res.status).toBe(200);
+      expect(sendUserMessage).toHaveBeenCalledTimes(1);
+      expect(sendUserMessage.mock.calls[0]![0]).not.toHaveProperty("wakeReplyToken");
+      expect(messageUpdate).not.toHaveBeenCalled();
+    }
   });
 });

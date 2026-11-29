@@ -252,6 +252,7 @@ export {
   storeBotSecret,
   UNKNOWN_BOTS,
   UNSUPPORTED_ACCESS,
+  usableWakeReplyToken,
   VAULT_CHANGED,
   VaultFullError,
   VaultItemRefusedError,
