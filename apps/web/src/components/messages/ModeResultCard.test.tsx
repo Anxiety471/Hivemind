@@ -125,9 +125,10 @@ describe("ModeResultCard code receipt", () => {
       outputPreview: undefined,
     });
     await openReceipt();
-    expect(container.querySelector("pre")?.textContent).toBe(
-      '{\n  "comment": {\n    "id": "cmx0p",\n    "body": "02:05 PH…',
-    );
+    expect(container.querySelector("pre")).toBeNull();
+    expect(container.textContent).toContain("cmx0p");
+    expect(container.textContent).toContain("02:05 PH");
+    expect(container.textContent).toContain("…");
   });
 
   it("copies the original output from its icon button", async () => {
@@ -642,5 +643,61 @@ describe("ModeResultCard overflow and JSON Lines", () => {
     expect(scroller?.className).toContain("overflow-x-auto");
     expect(scroller?.className).toContain("min-w-0");
     expect(container.querySelector("div.rounded-xl")?.className).toContain("max-w-full");
+  });
+});
+
+describe("ModeResultCard live receipt shapes", () => {
+  const note = "Sent to Engineer Bot · Software. Delivery is async; a reply wakes you later.";
+  const result = (id: string, name: string) => JSON.stringify({ ok: true, botId: id, name, note });
+  // Three results from one console.log(a, b, c): one line, joined by spaces, no ellipsis.
+  const joined = [
+    result("cmx0example0000000000001", "Engineer Bot · Software"),
+    result("cmx0example0000000000002", "Engineer Bot · Research"),
+    result("cmx0example0000000000003", "Engineer Bot · Review"),
+  ].join(" ");
+
+  it("draws joined JSON values as data with the raw toggle, not as plain text", async () => {
+    await render({ ...code, status: "ok", returnPreview: undefined, outputPreview: joined });
+    await openReceipt();
+    expect(container.querySelector("button[aria-label='Show raw']")).not.toBeNull();
+    expect(container.querySelector("pre")).toBeNull();
+    expect(container.textContent).toContain("Engineer Bot · Research");
+    expect(container.textContent).toContain("Bot id");
+    expect(container.textContent).toContain("cmx0ex…0001");
+  });
+
+  it("draws a value the output cut mid-string as a partial view with an ellipsis", async () => {
+    await render({
+      ...code,
+      status: "truncated",
+      returnPreview: undefined,
+      outputPreview: joined.slice(0, 250),
+    });
+    expect(container.querySelector("pre")).toBeNull();
+    expect(container.textContent).toContain("cmx0ex…0002");
+    expect(container.textContent).toContain("…");
+  });
+
+  it("keeps every text path wrapping inside the card", async () => {
+    const long = "y".repeat(2_000);
+    await render({
+      ...code,
+      status: "truncated",
+      returnPreview: undefined,
+      outputPreview: [
+        `id | body | state\n1 | ${long} | open`,
+        long,
+        `MEM fix: {"ok":true,"detail":"${long}"}`,
+        `{"detail":"${long}"}`,
+      ].join("\n"),
+    });
+    const scroller = container.querySelector("div.max-h-64");
+    expect(scroller?.className).toContain("wrap-anywhere");
+    expect(container.querySelectorAll(".wrap-anywhere").length).toBeGreaterThanOrEqual(4);
+    expect(container.querySelector("dl dd.wrap-anywhere")).not.toBeNull();
+    expect(container.querySelector("dd.wrap-anywhere")).not.toBeNull();
+    const cell = container.querySelector("td.wrap-anywhere");
+    expect(cell).not.toBeNull();
+    expect(cell?.closest("div.overflow-x-auto")?.className).toContain("min-w-0");
   });
 });

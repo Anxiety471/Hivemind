@@ -164,20 +164,45 @@ describe("formatToolOutput JSON", () => {
     });
   });
 
-  it("indents a truncated object that ends in an ellipsis", () => {
+  it("reads a truncated object that ends in an ellipsis as a partial data view", () => {
     const value = '{"comment":{"id":"cmx0p","ticketId":"t-9","body":"02:05 PH…';
-    expect(formatToolOutput(value).sections[0]).toEqual(
-      text('{\n  "comment": {\n    "id": "cmx0p",\n    "ticketId": "t-9",\n    "body": "02:05 PH…'),
-    );
+    expect(formatToolOutput(value).sections[0]).toEqual({
+      kind: "data",
+      format: "json",
+      partial: true,
+      view: {
+        type: "group",
+        entries: [
+          {
+            key: "comment",
+            label: "Comment",
+            value: {
+              type: "group",
+              entries: [
+                { key: "id", label: "Id", value: { type: "text", text: "cmx0p" } },
+                { key: "ticketId", label: "Ticket id", value: { type: "text", text: "t-9" } },
+                { key: "body", label: "Body", value: { type: "text", text: "02:05 PH" } },
+              ],
+            },
+          },
+        ],
+      },
+    });
   });
 
-  it("keeps a truncated array as JSON text, not a table", () => {
+  it("reads a truncated array as a partial table of the objects that arrived", () => {
     const result = formatToolOutput('[{"id":"a1"},{"id":"b2"},{"id":');
-    expect(result.sections[0]?.kind).toBe("text");
+    expect(result.sections[0]).toMatchObject({ kind: "data", partial: true });
+    expect(JSON.stringify(result.sections[0])).toContain("b2");
+    expect(JSON.stringify(result.sections[0])).not.toContain('"id":"');
   });
 
-  it("indents a truncated value cut right after a colon", () => {
-    expect(formatToolOutput('{"a":1,"b":…').sections[0]).toEqual(text('{\n  "a": 1,\n  "b": …'));
+  it("reads a value cut right after a colon as the members before it", () => {
+    expect(formatToolOutput('{"a":1,"b":…').sections[0]).toMatchObject({
+      kind: "data",
+      partial: true,
+      view: { type: "group", entries: [{ key: "a", value: { type: "number", text: "1" } }] },
+    });
   });
 
   it("keeps braces, commas, colons and escaped quotes inside a string value", () => {
@@ -630,9 +655,10 @@ describe("JSON Lines output", () => {
     expect(table?.sizeColumns).toEqual([2]);
   });
 
-  it("falls back to text when one line is not a JSON value", () => {
-    const result = formatToolOutput('["a","b"]\nthis line is prose');
-    expect(result.sections[0]?.kind).toBe("text");
+  it("keeps JSON Lines off when one line is not a JSON value, and keeps that line as text", () => {
+    const result = formatToolOutput('["a","b"]\n{"id":"c3",\nthis line is prose');
+    expect(result.sections.map((section) => section.kind)).not.toContain("values");
+    expect(JSON.stringify(result.sections)).toContain("this line is prose");
   });
 
   it("leaves a single JSON value on its own path", () => {

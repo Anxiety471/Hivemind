@@ -1,6 +1,8 @@
 import { parse as parseYaml } from "yaml";
 import type { ValueView } from "./data-view";
 import { dataViewFromValue, dataViewLines, limitDataView } from "./data-view";
+import type { JsonSegment } from "./json-segments";
+import { jsonSegments, stripCutMarker } from "./json-segments";
 
 /** A run of output text; `error` tones stderr so a client can colour it apart from stdout. */
 export type ToolOutputText = { kind: "text"; text: string; tone: "normal" | "error" };
@@ -31,7 +33,13 @@ export type ToolOutputDiffLine = {
 export type ToolOutputDiff = { kind: "diff"; lines: ToolOutputDiffLine[] };
 
 /** A JSON or YAML document as a readable view of its values. */
-export type ToolOutputData = { kind: "data"; format: "json" | "yaml"; view: ValueView };
+/** `partial` marks a JSON value the output cut short: the view shows what arrived, then an ellipsis. */
+export type ToolOutputData = {
+  kind: "data";
+  format: "json" | "yaml";
+  view: ValueView;
+  partial?: boolean;
+};
 
 /** A TOML document, drawn once a client has loaded its parser; `text` shows until then. */
 export type ToolOutputToml = { kind: "toml"; text: string };
@@ -101,13 +109,15 @@ export function formatToolOutput(text: string): ToolOutput {
       formatted: true,
     };
   }
-  if (looksLikeJson(text)) {
-    return { sections: [textSection(reindentJson(text.trim()), "normal")], formatted: true };
-  }
   const values = jsonLinesValues(text);
   if (values) return { sections: [{ kind: "values", items: values }], formatted: true };
   const labeled = labeledJsonLines(text);
   if (labeled) return { sections: [{ kind: "labeled", entries: labeled }], formatted: true };
+  const segments = jsonSegments(text);
+  if (segments) return { sections: segments.flatMap(segmentSections), formatted: true };
+  if (looksLikeJson(text)) {
+    return { sections: [textSection(reindentJson(text.trim()), "normal")], formatted: true };
+  }
   const lines = text.split("\n");
   if (looksLikeToml(lines)) return { sections: [{ kind: "toml", text }], formatted: true };
   const yaml = parseYamlDocument(text, lines);
@@ -673,18 +683,6 @@ function hasMarkdownSignal(lines: readonly string[]): boolean {
 }
 
 /**
- * A tool's own cut-off marker at the end of a value, `, …]` or `…}`, which is not JSON: taken off,
- * with the comma before it. A check on the last characters, so a long run of spaces costs nothing.
- */
-function stripCutMarker(line: string): string {
-  const last = line.at(-1);
-  if (last !== "]" && last !== "}") return line;
-  const head = line.slice(0, -1).trimEnd();
-  if (!head.endsWith("…")) return line;
-  return `${head.slice(0, -1).trimEnd().replace(/,$/, "")}${last}`;
-}
-
-/**
  * Several JSON values, one per line: every line an object or an array, after a cut-off marker the
  * tool wrote at its end is taken off. One line that is not one of these, or a single line, is not
  * this shape and stays text.
@@ -731,6 +729,19 @@ function labeledJsonLines(text: string): ToolOutputLabeled["entries"] | undefine
     entries.push({ label: match[1].trim(), view: dataViewFromValue(value) });
   }
   return entries;
+}
+
+/** One piece of mixed output as sections: prose keeps its table and markdown, a JSON value is its data view. */
+function segmentSections(segment: JsonSegment): ToolOutputSection[] {
+  if (segment.kind === "text") return outputSections(segment.text);
+  return [
+    {
+      kind: "data",
+      format: "json",
+      view: dataViewFromValue(segment.value),
+      ...(segment.partial ? { partial: true } : {}),
+    },
+  ];
 }
 
 function parseJsonValue(text: string): unknown {

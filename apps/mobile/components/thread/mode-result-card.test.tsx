@@ -298,3 +298,21 @@ describe("ModeResultCard JSON Lines and sizes", () => {
     expect(html).toContain("file-c.pdf");
   });
 });
+
+describe("ModeResultCard values joined on one line", () => {
+  it("draws three joined JSON values as data, the last one cut short", () => {
+    const note = "Sent to Engineer Bot · Software. Delivery is async; a reply wakes you later.";
+    const value = (id: string) =>
+      JSON.stringify({ ok: true, botId: id, name: "Engineer Bot", note });
+    const html = render({
+      ...code,
+      status: "truncated",
+      returnPreview: undefined,
+      outputPreview: `${value("cmx0example0000000000001")} ${value("cmx0example0000000000002")} ${value("cmx0example0000000000003").slice(0, 80)}`,
+    });
+    expect(html).toContain("cmx0ex…0001");
+    expect(html).toContain("cmx0ex…0002");
+    expect(html).not.toContain("{&quot;ok&quot;");
+    expect(html).toContain("…");
+  });
+});

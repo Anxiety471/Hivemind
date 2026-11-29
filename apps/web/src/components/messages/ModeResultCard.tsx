@@ -311,7 +311,7 @@ function ErrorDetail({ error }: { error: string }) {
           </Button>
           {open ? (
             <div className="mt-1 min-w-0 space-y-1 font-mono text-caption leading-5 wrap-anywhere text-muted-foreground">
-              <pre className="whitespace-pre-wrap">{view.signature.join("\n")}</pre>
+              <pre className="wrap-anywhere whitespace-pre-wrap">{view.signature.join("\n")}</pre>
               {view.hint ? <p className="font-sans">{view.hint}</p> : null}
             </div>
           ) : null}
@@ -418,9 +418,14 @@ function OutputPreview({ label, text }: { label?: string; text: string }) {
     <div className={label ? "mt-2" : "mt-2 first:mt-0"}>
       {label ? <p className="mb-1 text-label text-muted-foreground">{label}</p> : null}
       <div className="relative min-w-0 rounded-lg bg-muted/50">
-        <div className="max-h-64 min-w-0 space-y-1.5 overflow-auto py-2 pr-16 pl-2.5 text-label leading-5 text-foreground">
+        <div className="max-h-64 min-w-0 space-y-1.5 overflow-auto py-2 pr-16 pl-2.5 text-label leading-5 wrap-anywhere text-foreground">
           {shown.map((section, index) => (
-            <OutputSection key={index} section={section} prose={prose} />
+            <Fragment key={index}>
+              {isAdjacentValue(shown, index) ? (
+                <hr aria-hidden className="border-border/60" />
+              ) : null}
+              <OutputSection section={section} prose={prose} />
+            </Fragment>
           ))}
         </div>
         <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
@@ -488,11 +493,23 @@ function cutRows(sections: ToolOutputSection[]): ToolOutputTable | undefined {
 }
 
 /** Markdown, a diff, a table, a data view, TOML or plain text, as one section of the panel. */
+/** Two JSON values in a row are separated by a divider, so one value's rows do not run into the next. */
+function isAdjacentValue(sections: readonly ToolOutputSection[], index: number): boolean {
+  return index > 0 && sections[index]?.kind === "data" && sections[index - 1]?.kind === "data";
+}
+
 function OutputSection({ section, prose }: { section: ToolOutputSection; prose: boolean }) {
   if (section.kind === "table") return <OutputTable table={section} />;
   if (section.kind === "diff") return <DiffLines lines={section.lines} />;
   if (section.kind === "markdown") return <MarkdownSection text={section.text} />;
-  if (section.kind === "data") return <DataBlock view={section.view} />;
+  if (section.kind === "data") {
+    return (
+      <>
+        <DataBlock view={section.view} />
+        {section.partial ? <span className="text-muted-foreground">…</span> : null}
+      </>
+    );
+  }
   if (section.kind === "toml") return <TomlSection text={section.text} />;
   if (section.kind === "labeled") return <LabeledEntries entries={section.entries} />;
   if (section.kind === "values") {
@@ -576,7 +593,7 @@ function LabeledEntries({ entries }: { entries: { label: string; view: ValueView
       {entries.map((entry, index) => (
         <div key={index} className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] gap-x-3">
           <dt className="min-w-0 truncate text-muted-foreground">{entry.label}</dt>
-          <dd className="min-w-0">
+          <dd className="min-w-0 wrap-anywhere">
             <LabeledValue view={entry.view} />
           </dd>
         </div>
@@ -777,7 +794,7 @@ function OutputTable({ table }: { table: ToolOutputTable }) {
   const named = table.columns.some((name) => name !== "");
   return (
     <div className="min-w-0 max-w-full overflow-x-auto">
-      <table className="w-full border-collapse text-left leading-5">
+      <table className="w-max min-w-full border-collapse text-left leading-5">
         {named ? (
           <thead>
             <tr>
