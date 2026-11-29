@@ -11,7 +11,7 @@
  * only rows with a null modelCostUsd are touched. Rows with no tokens stay unpriced.
  */
 import { createRequire } from "node:module";
-import { MODEL_PRICING_VERSION, modelRatesFor } from "../src/runtime/pi/models/model-pricing.ts";
+import { modelPriceFor } from "../src/runtime/pi/models/model-pricing.ts";
 
 interface PgResult {
   rows: Record<string, unknown>[];
@@ -74,7 +74,8 @@ try {
   for (const row of models) {
     const model = String(row.model);
     const rows = Number(row.rows);
-    const rates = modelRatesFor(model);
+    const price = modelPriceFor(model);
+    const rates = price?.rates ?? null;
     if (!rates) {
       report.push({
         model,
@@ -109,7 +110,7 @@ try {
           rates.output,
           rates.cacheRead,
           rates.cacheWrite,
-          MODEL_PRICING_VERSION,
+          price?.pricingVersion ?? "",
         ],
       );
       priced += result.rowCount ?? 0;

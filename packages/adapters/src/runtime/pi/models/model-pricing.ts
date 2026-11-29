@@ -1,4 +1,5 @@
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
+import { MODEL_PRICE_TABLE_REVISION, supplementaryRatesFor } from "./model-price-table.js";
 
 /** Dollars per million tokens, as the model catalog lists them. */
 export interface ModelRates {
@@ -10,6 +11,14 @@ export interface ModelRates {
 
 /** The catalog revision these rates come from: the pi-ai version this package pins. */
 export const MODEL_PRICING_VERSION = "pi-ai-1.5.0";
+/** A price from the supplementary table: the pinned catalog plus the table's revision. */
+export const SUPPLEMENTARY_PRICING_VERSION = `${MODEL_PRICING_VERSION}+table-${MODEL_PRICE_TABLE_REVISION}`;
+
+/** A model's price and the revision that supplied it. */
+export interface ModelPrice {
+  rates: ModelRates;
+  pricingVersion: string;
+}
 
 /**
  * The provider that makes each model family. Its own listing is the list price; other providers
@@ -59,7 +68,7 @@ function catalogListings() {
  * such listing has no price. When several listings remain, the model family's creator wins; with
  * no creator listing, the lowest input-plus-output price wins, ties broken by provider id.
  */
-export function modelRatesFor(modelId: string): ModelRates | null {
+function catalogRatesFor(modelId: string): ModelRates | null {
   const { byId, byName } = catalogListings();
   const exact = byId.get(modelId);
   if (!exact) return null;
@@ -75,6 +84,17 @@ export function modelRatesFor(modelId: string): ModelRates | null {
       a.provider.localeCompare(b.provider),
   );
   return lowest?.rates ?? null;
+}
+
+/**
+ * The price for a model id: the catalog when it lists one, else the supplementary table, else
+ * null (unpriced). The catalog always wins when it has a real price.
+ */
+export function modelPriceFor(modelId: string): ModelPrice | null {
+  const catalog = catalogRatesFor(modelId);
+  if (catalog) return { rates: catalog, pricingVersion: MODEL_PRICING_VERSION };
+  const table = supplementaryRatesFor(modelId);
+  return table ? { rates: table, pricingVersion: SUPPLEMENTARY_PRICING_VERSION } : null;
 }
 
 /** Dollars for one call's measured tokens, or null when input or output was never counted. */

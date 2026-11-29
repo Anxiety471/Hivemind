@@ -331,7 +331,7 @@ function messagesWithLiveEvents(
   return [...persisted, ...live];
 }
 
-async function loadRunCostMap(
+export async function loadRunCostMap(
   tx: { usageRecord?: PrismaClient["usageRecord"] },
   runIds: string[],
 ): Promise<Map<string, number>> {
@@ -341,10 +341,10 @@ async function loadRunCostMap(
   const rows = await tx.usageRecord.groupBy({
     by: ["runId"],
     where: { runId: { in: uniqueIds } },
-    _sum: { costUsd: true },
+    _sum: { modelCostUsd: true },
   });
   for (const row of rows) {
-    const cost = row._sum.costUsd;
+    const cost = row._sum.modelCostUsd;
     if (row.runId && typeof cost === "number" && Number.isFinite(cost) && cost >= 0) {
       costs.set(row.runId, cost);
     }
