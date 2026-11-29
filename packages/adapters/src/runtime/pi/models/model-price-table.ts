@@ -9,7 +9,7 @@
  */
 
 /** Revision of this table, carried into each price's pricingVersion so a backfill can name it. */
-export const MODEL_PRICE_TABLE_REVISION = "2026-11-30";
+export const MODEL_PRICE_TABLE_REVISION = "2026-11-30-2";
 
 /**
  * Chinese yuan per US dollar, the Federal Reserve's H.10 daily rate on Nov. 20, 2026 (release of
@@ -40,19 +40,25 @@ export const SUPPLEMENTARY_PRICES: Readonly<Record<string, TablePrice>> = {
     currency: "USD",
     source: "https://api-docs.deepseek.com/quick_start/pricing",
   },
-  // Alibaba Cloud Model Studio pricing, https://help.aliyun.com/en/model-studio/model-pricing
-  // (checked 2026-11-30). Global deployment, the lowest input-length tier (0 < tokens <= 1M). The
-  // page lists CNY only and no cache rates; the CNY prices convert at CNY_PER_USD.
+  // Alibaba Cloud Model Studio, International (Singapore) deployment, lowest input-length tier
+  // (0 < tokens <= 1M), CNY only, https://help.aliyun.com/en/model-studio/model-pricing (checked
+  // 2026-11-30). Context cache, https://www.alibabacloud.com/help/en/model-studio/context-cache:
+  // implicit-cache hits bill at 20% of the input price, and implicit cache creation bills at 100%
+  // of the input price (no surcharge), so the creation rate here is the input rate.
   "qwen4-max": {
-    input: 10,
-    output: 30,
+    input: 10.938,
+    output: 32.813,
+    cacheRead: 2.1876,
+    cacheWrite: 10.938,
     currency: "CNY",
     source: "https://help.aliyun.com/en/model-studio/model-pricing",
   },
-  // Same page as qwen4-max (checked 2026-11-30); qwen3.7-max, the 0 < tokens <= 1M tier.
+  // Same page and cache rules as qwen4-max; the International deployment's qwen3.7-max rates.
   "qwen3.7-max": {
-    input: 12,
-    output: 36,
+    input: 18.736,
+    output: 56.207,
+    cacheRead: 3.7472,
+    cacheWrite: 18.736,
     currency: "CNY",
     source: "https://help.aliyun.com/en/model-studio/model-pricing",
   },
