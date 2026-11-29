@@ -5,6 +5,7 @@
 package wallclock
 
 import (
+	"strings"
 	"sync"
 	"time"
 
@@ -80,6 +81,11 @@ func ZoneOrUTC(name string) *time.Location {
 // usage.ts:319-322 does, so a legacy or hand-written column value cannot raise there when the
 // TypeScript answer reads it as UTC.
 func ValidTimezoneOrUTC(name string) string {
+	// Intl rejects tzdata's Factory zone in every casing, though the embedded release carries
+	// it; validTimezoneOrUtc reads those names as UTC.
+	if strings.EqualFold(name, "Factory") {
+		return "UTC"
+	}
 	if _, ok := fixedOffset(name); ok {
 		return name
 	}

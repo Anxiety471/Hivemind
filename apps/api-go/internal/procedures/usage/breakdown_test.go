@@ -87,3 +87,27 @@ func TestBreakdownFiguresFollowTheTotalsContract(t *testing.T) {
 		t.Error("Infinity must fail the output schema")
 	}
 }
+
+func TestOutputValidRejectsWhatTheSchemaRejects(t *testing.T) {
+	one, nan, inf := 1.0, math.NaN(), math.Inf(1)
+	valid := breakdownResult{Bots: []botFigures{{ID: "bot-1", figures: figures{CostUSD: &one}}}}
+	if !outputValid(valid) {
+		t.Fatalf("valid result rejected: %+v", valid)
+	}
+	cases := []struct {
+		name   string
+		result breakdownResult
+	}{
+		{"empty bot id", breakdownResult{Bots: []botFigures{{ID: ""}}}},
+		{"nan bot cost", breakdownResult{Bots: []botFigures{{ID: "bot-1", figures: figures{CostUSD: &nan}}}}},
+		{"infinite bot tokens", breakdownResult{Bots: []botFigures{{ID: "bot-1", figures: figures{TotalTokens: &inf}}}}},
+		{"nan totals cost", breakdownResult{Totals: breakdownTotals{figures: figures{CostUSD: &nan}}}},
+		{"infinite model tokens", breakdownResult{Models: []modelFigures{{Provider: "openai", Model: "gpt", figures: figures{TotalTokens: &inf}}}}},
+		{"nan point cost", breakdownResult{OverTime: []pointFigures{{Date: "2026-01-01", figures: figures{CostUSD: &nan}}}}},
+	}
+	for _, test := range cases {
+		if outputValid(test.result) {
+			t.Fatalf("%s accepted: %+v", test.name, test.result)
+		}
+	}
+}

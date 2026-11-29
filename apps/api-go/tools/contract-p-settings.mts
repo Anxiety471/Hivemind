@@ -227,8 +227,9 @@ function healthCases(): Case[] {
     { name: "p-health-signed-in", procedure: "health", input: {} },
     {
       // The TypeScript /rpc middleware resolves the session's membership for every request
-      // before dispatch (app.ts:1119-1126); a stale space header throws there even though the
-      // route is public, and handleHttpError answers 500 text.
+      // before dispatch (app.ts:1119-1126); a space header with no membership makes
+      // requireMembership throw IsolationError, which actorFromMembership turns into a null
+      // actor (app.ts:1339-1347), so health still answers 200 with the actor ignored.
       name: "p-health-stale-space-header",
       procedure: "health",
       input: {},

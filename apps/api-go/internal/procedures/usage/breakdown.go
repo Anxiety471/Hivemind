@@ -273,10 +273,13 @@ func Breakdown(ctx context.Context, database *db.DB, actor db.Actor, raw orpc.In
 			since = &instant
 		}
 
+		// pgx encodes a `timestamp` argument from the value's wall clock. The column stores UTC
+		// walls, and TypeScript's Date parameters reach it through Prisma's timestamptz -> timestamp
+		// cast under the session timezone, so the instant must be bound as its UTC wall.
 		where := `u."spaceId" = $1 AND u."userId" = $2 AND u."createdAt" <= $3::timestamp(3)`
-		args := []any{actor.SpaceID, actor.UserID, now}
+		args := []any{actor.SpaceID, actor.UserID, now.UTC()}
 		if since != nil {
-			args = append(args, time.UnixMilli(*since))
+			args = append(args, time.UnixMilli(*since).UTC())
 			where += fmt.Sprintf(` AND u."createdAt" >= $%d::timestamp(3)`, len(args))
 		}
 		// modelFilter and botFilter apply to totals, models and overTime; bots and modelOptions
@@ -481,17 +484,8 @@ func Breakdown(ctx context.Context, database *db.DB, actor db.Actor, raw orpc.In
 			OverTimeUnit: unit,
 			OverTime:     overTime,
 		}
-		for _, bot := range result.Bots {
-			// UsageBreakdownBotSchema.id is Id (z.string().min(1)): a row written with an empty
-			// bot id answers a 500 from the router's output validation, not a 200.
-			if bot.ID == "" {
-				return shared.OutputInvalid()
-			}
-		}
-		for _, group := range allFigures(result) {
-			if !group.finite() {
-				return shared.OutputInvalid()
-			}
+		if !outputValid(result) {
+			return shared.OutputInvalid()
 		}
 		return nil
 	})
@@ -499,6 +493,24 @@ func Breakdown(ctx context.Context, database *db.DB, actor db.Actor, raw orpc.In
 		return nil, shared.Failure(err)
 	}
 	return result, nil
+}
+
+// outputValid is what the router's output validation enforces on UsageBreakdownSchema: every
+// bot id is an Id (z.string().min(1)) and every shared figure is a finite number. A stored row
+// that violates either is a 500 in TypeScript, never a 200 with a value the schema rejects.
+func outputValid(result breakdownResult) bool {
+	for _, bot := range result.Bots {
+		// UsageBreakdownBotSchema.id is Id (z.string().min(1)).
+		if bot.ID == "" {
+			return false
+		}
+	}
+	for _, group := range allFigures(result) {
+		if !group.finite() {
+			return false
+		}
+	}
+	return true
 }
 
 func allFigures(result breakdownResult) []figures {

@@ -142,8 +142,9 @@ export type Case = {
   anonymous?: boolean;
   /**
    * Send `x-rakazo-space-id` naming a space the user is not a member of. The TypeScript /rpc
-   * middleware resolves the actor before dispatch and answers a 500 there, even for a public
-   * procedure; Go must not skip that resolution.
+   * middleware resolves membership through actorFromMembership, which turns the IsolationError
+   * into a null actor (apps/api/src/app.ts:1339-1347), so the request still dispatches; this
+   * flag pins that a public procedure answers as it does without the header.
    */
   staleSpace?: boolean;
   /** Call repeatedly, feeding each nextCursor back in, and compare every page. */

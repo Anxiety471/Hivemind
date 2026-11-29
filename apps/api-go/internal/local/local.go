@@ -339,6 +339,15 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, procedure string)
 		if session.ViaCookie && renewal != nil {
 			status.Header().Add("Set-Cookie", renewal.String())
 		}
+	} else {
+		// TypeScript's /rpc/* middleware reads the session (and may renew its cookie) for every
+		// request before dispatch, including the public builder (app.ts:895-919,1125-1127). The
+		// body ignores the actor, so an absent or failed session stays anonymous; a renewal is
+		// still appended. Membership is not resolved again: it cannot change the answer.
+		session, renewal, failure := s.auth.Authenticate(r.Context(), r)
+		if failure == nil && session.ViaCookie && renewal != nil {
+			status.Header().Add("Set-Cookie", renewal.String())
+		}
 	}
 
 	if !known {

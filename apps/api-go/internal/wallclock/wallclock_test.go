@@ -93,6 +93,10 @@ func TestValidTimezoneOrUTC(t *testing.T) {
 		{"Local", "UTC"},
 		{"No/Such_Zone", "UTC"},
 		{"Not/AZone", "UTC"},
+		// tzdata carries Factory, but Intl rejects it in every casing, so TS reads UTC.
+		{"Factory", "UTC"},
+		{"factory", "UTC"},
+		{"FACTORY", "UTC"},
 		{"+24", "UTC"},
 	} {
 		if got := ValidTimezoneOrUTC(c.name); got != c.want {
