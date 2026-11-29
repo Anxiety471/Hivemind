@@ -1069,6 +1069,7 @@ export class PiAgentRuntime implements AgentRuntime {
               turnIndex,
               messageText,
               finalTurnText,
+              userMessageText: request.requestText,
               streamed: streamed.trim() !== "",
               hasToolCalls,
               hasToolResults,
@@ -1088,6 +1089,13 @@ export class PiAgentRuntime implements AgentRuntime {
             });
             if (followUp) {
               const { decision } = followUp;
+              // A corrected reply replaces the text it retracts; the draft is dropped from the
+              // delivered reply, not just followed by the correction.
+              const retracted = decision.retractText?.trim();
+              if (retracted && streamed.trimEnd().endsWith(retracted)) {
+                queue.push({ type: "retract", text: retracted });
+                streamed = streamed.trimEnd().slice(0, -retracted.length);
+              }
               // The nudged reply is a new stretch of text: match it only against what follows.
               if (decision.resetPendingFinalBoundary) streamedBeforePendingFinal = streamed.length;
               getLogger().info(decision.logEvent ?? "agent.post_turn_hook_follow_up", {

@@ -40,3 +40,8 @@ export function cutReplyAtLimitPrompt(cut: string): string {
 export const SILENT_ALLOWED_TOOL_CONTINUATION_PROMPT = automated(
   "Your last turn ended right after a tool result, without a reply. Continue the original task from the latest tool result. If you need information or a decision from the user, ask them instead of guessing, even if you were told to stay silent. Otherwise, if you were instructed to stay silent when there is nothing to report, follow that instruction for the entire final assistant reply; if not, use any remaining tools needed, then give the user the final answer.",
 );
+// Sent once when a reply is written in a language the person did not write in. The corrected
+// turn replaces the drifted text, so it must carry the same reply, only in their language.
+export const LANGUAGE_DRIFT_CORRECTION_PROMPT = automated(
+  "Your last reply was written in a language the person did not write in. Send the complete same reply again in the language of their latest message: keep the same content, facts, IDs, file names, links and formatting. Do not apologize or mention the change; send only the reply.",
+);

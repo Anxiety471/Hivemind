@@ -22,7 +22,9 @@ import {
   publishMidTurnNarration,
   recordExplicitNoResponse,
   recordLiveRunUsage,
+  retractStreamedText,
   showNarrationStatus,
+  showRetractedText,
   streamThinking,
   thinkingCaptureEnabled,
   tryFlushPendingTools,
@@ -138,6 +140,9 @@ export async function consumeRunEvents(
         await streamText(ctx, event);
       } else if (event.type === "turn") {
         reply.assistantTurnBreakPending = true;
+      } else if (event.type === "retract") {
+        retractStreamedText(ctx.state.reply, event.text);
+        await showRetractedText(ctx);
       } else if (event.type === "steered") {
         await onSteered(ctx, event);
       } else if (event.type === "progress") {
