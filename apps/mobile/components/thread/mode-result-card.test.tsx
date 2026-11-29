@@ -169,3 +169,38 @@ describe("ModeResultCard", () => {
     expect(html).not.toContain("Failed");
   });
 });
+
+describe("ModeResultCard tool counts and tables", () => {
+  const owner = "cmwdd554dyp97k8o9jiw4pruf";
+
+  it("names the most-called tools first, with their counts", () => {
+    const html = render({
+      ...code,
+      status: "truncated",
+      tools: ["shell", "ticket_get", "memory"],
+      toolCounts: [1, 6, 3],
+      returnPreview: undefined,
+      outputPreview: "done",
+    });
+    expect(html).toContain("ticket_get");
+    expect(html).toContain("×6");
+    expect(html.indexOf("ticket_get")).toBeLessThan(html.indexOf("memory"));
+    expect(html.indexOf("memory")).toBeLessThan(html.lastIndexOf("shell"));
+  });
+
+  it("shows pipe rows as a grid with id-like cells shortened", () => {
+    const html = render({
+      ...code,
+      status: "truncated",
+      returnPreview: undefined,
+      outputPreview: [
+        `TASK-484 | doing | owner: ${owner} | comments: 2`,
+        `TASK-486 | done | owner: ${owner} | comments: 10`,
+      ].join("\n"),
+    });
+    expect(html).toContain("cmwdd5…pruf");
+    expect(html).not.toContain(owner);
+    expect(html).toContain("owner");
+    expect(html).toContain("TASK-484");
+  });
+});

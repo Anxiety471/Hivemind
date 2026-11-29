@@ -1,6 +1,13 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { foldToolOutput, formatToolOutput } from "@rakazo/chat-ui/tool-output";
+import type { RankedTool, ToolOutputSection, ToolOutputTable } from "@rakazo/chat-ui/tool-output";
+import {
+  foldToolOutput,
+  formatToolOutput,
+  isNumericCell,
+  rankTools,
+  shortenOpaqueId,
+} from "@rakazo/chat-ui/tool-output";
 import type { ModeResultBlock } from "@rakazo/contracts";
 import { CopyTextFallback, cn, useCopyText } from "@rakazo/ui-web";
 import { Button } from "@rakazo/ui-web/components/ui/button";
@@ -22,7 +29,7 @@ const INITIAL_ROWS = 8;
 /** Lines of tool output a receipt shows before it offers the rest. */
 const INITIAL_LINES = 8;
 /** Tool names a collapsed code receipt names before it counts the rest. */
-const HINT_TOOLS = 3;
+const HINT_TOOLS = 2;
 
 const STATUS_TONE: Record<Exclude<ModeResultBlock["status"], "ok">, string> = {
   warning: "bg-warning/15 text-warning",
@@ -68,7 +75,7 @@ export function ModeResultCard({ block }: { block: ModeResultBlock }) {
       {collapsible && !open ? (
         <>
           {metrics.length > 0 ? <Dot /> : null}
-          <ToolHint tools={block.tools ?? []} />
+          <ToolHint tools={rankTools(block.tools ?? [], block.toolCounts)} />
         </>
       ) : (
         <span className="flex-1" />
@@ -141,15 +148,17 @@ function hasBody(block: ModeResultBlock): boolean {
   );
 }
 
-/** The first tools a collapsed receipt names, then how many more it ran. */
-function ToolHint({ tools }: { tools: string[] }) {
+/** The most-called tools a collapsed receipt names, then how many more it ran. */
+function ToolHint({ tools }: { tools: RankedTool[] }) {
   const more = tools.length - HINT_TOOLS;
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-x-2 overflow-hidden font-mono text-label text-muted-foreground/70">
+    <span className="flex min-w-0 flex-1 items-center gap-x-2 font-mono text-label text-muted-foreground/70">
       {tools.slice(0, HINT_TOOLS).map((tool, index) => (
-        <Fragment key={`${index}-${tool}`}>
+        <Fragment key={`${index}-${tool.name}`}>
           {index > 0 ? <Dot /> : null}
-          <span className="shrink-0">{tool}</span>
+          <span className="min-w-0 truncate">
+            <ToolName tool={tool} />
+          </span>
         </Fragment>
       ))}
       {more > 0 ? (
@@ -162,9 +171,19 @@ function ToolHint({ tools }: { tools: string[] }) {
   );
 }
 
+/** A tool's name, with its call count when it was called more than once. */
+function ToolName({ tool }: { tool: RankedTool }) {
+  return (
+    <>
+      {tool.name}
+      {tool.count > 1 ? <span className="text-muted-foreground/60"> ×{tool.count}</span> : null}
+    </>
+  );
+}
+
 /** The muted separator between items on one line; a dot drawn as an element, not a glyph. */
 function Dot() {
-  return <span aria-hidden className="size-1 shrink-0 rounded-full bg-muted-foreground/60" />;
+  return <span aria-hidden className="size-0.75 shrink-0 rounded-full bg-muted-foreground/50" />;
 }
 
 /** A status pill for anything but a clean finish; a finished receipt gets a quiet check. */
@@ -238,7 +257,7 @@ function modeMetrics(block: ModeResultBlock, t: ReturnType<typeof useLingui>["t"
 
 function CodeBody({ block }: { block: ModeResultBlock }) {
   const { t } = useLingui();
-  const tools = block.tools ?? [];
+  const tools = rankTools(block.tools ?? [], block.toolCounts);
   const savedCommands = block.savedCommands ?? [];
   const returnPreview = block.returnPreview;
   const outputPreview =
@@ -247,17 +266,19 @@ function CodeBody({ block }: { block: ModeResultBlock }) {
   return (
     <>
       {tools.length > 0 ? (
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-label text-muted-foreground">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-2.5 font-mono text-label text-muted-foreground">
           {tools.map((tool, index) => (
-            <Fragment key={`${index}-${tool}`}>
+            <Fragment key={`${index}-${tool.name}`}>
               {index > 0 ? <Dot /> : null}
-              <span className="break-all">{tool}</span>
+              <span className="break-all">
+                <ToolName tool={tool} />
+              </span>
             </Fragment>
           ))}
         </p>
       ) : null}
       {savedCommands.length > 0 ? (
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-label text-muted-foreground">
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 text-label text-muted-foreground">
           <span>{t`Saved`}</span>
           {savedCommands.map((command) => (
             <span
@@ -288,20 +309,20 @@ function OutputPreview({ label, text }: { label?: string; text: string }) {
   const output = formatToolOutput(text);
   if (output.sections.length === 0) return null;
   const { sections, folded } = foldToolOutput(output.sections, INITIAL_LINES);
+  const shown = expanded ? output.sections : sections;
+  const cut = output.sections.find(
+    (section): section is ToolOutputTable =>
+      section.kind === "table" && section.totalRows !== undefined,
+  );
   return (
     <div className={label ? "mt-2" : "mt-2 first:mt-0"}>
       {label ? <p className="mb-1 text-label text-muted-foreground">{label}</p> : null}
       <div className="relative rounded-lg bg-muted/50">
-        <pre className="max-h-64 overflow-auto py-2 pr-16 pl-2.5 font-mono text-label leading-5 break-words whitespace-pre-wrap text-foreground">
-          {(expanded ? output.sections : sections).map((section, index) => (
-            <Fragment key={index}>
-              {index > 0 ? "\n" : null}
-              <span className={section.tone === "error" ? "text-destructive" : undefined}>
-                {section.text}
-              </span>
-            </Fragment>
+        <div className="max-h-64 space-y-1.5 overflow-auto py-2 pr-16 pl-2.5 font-mono text-label leading-5 text-foreground">
+          {shown.map((section, index) => (
+            <OutputSection key={index} section={section} />
           ))}
-        </pre>
+        </div>
         <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
           {output.exitCode !== undefined ? (
             <span className="rounded-md bg-destructive/15 px-1.5 py-0.5 font-mono text-caption text-destructive">
@@ -326,7 +347,12 @@ function OutputPreview({ label, text }: { label?: string; text: string }) {
         text={copyFailedText}
         label={t`Copy`}
       />
-      {folded ? (
+      {cut && expanded ? (
+        <p className="mt-1 text-label text-muted-foreground">
+          {t`Showing ${cut.rows.length} of ${cut.totalRows} rows`}
+        </p>
+      ) : null}
+      {folded || cut ? (
         <Button
           variant="text"
           size="xs"
@@ -337,6 +363,71 @@ function OutputPreview({ label, text }: { label?: string; text: string }) {
           {expanded ? t`Show less` : t`Show all`}
         </Button>
       ) : null}
+    </div>
+  );
+}
+
+function OutputSection({ section }: { section: ToolOutputSection }) {
+  if (section.kind === "table") return <OutputTable table={section} />;
+  return (
+    <pre
+      className={cn(
+        "font-mono break-words whitespace-pre-wrap",
+        section.tone === "error" ? "text-destructive" : "text-foreground",
+      )}
+    >
+      {section.text}
+    </pre>
+  );
+}
+
+/** Rows of tool output as a compact grid: id-like cells shortened, numbers right-aligned. */
+function OutputTable({ table }: { table: ToolOutputTable }) {
+  const named = table.columns.some((name) => name !== "");
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse text-left leading-5">
+        {named ? (
+          <thead>
+            <tr>
+              {table.columns.map((name, index) => (
+                <th
+                  key={index}
+                  scope="col"
+                  className={cn(
+                    "px-2 pb-1 text-caption font-normal whitespace-nowrap text-muted-foreground",
+                    index === 0 && "pl-0",
+                  )}
+                >
+                  {name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+        ) : null}
+        <tbody>
+          {table.rows.map((row, rowIndex) => (
+            <tr key={rowIndex} className="border-b border-border/60 last:border-0">
+              {row.map((cell, index) => {
+                const short = shortenOpaqueId(cell);
+                return (
+                  <td
+                    key={index}
+                    title={short ? cell : undefined}
+                    className={cn(
+                      "max-w-72 px-2 py-0.5 align-top break-words",
+                      index === 0 && "pl-0",
+                      isNumericCell(cell) && "text-right tabular-nums",
+                    )}
+                  >
+                    {short ?? cell}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

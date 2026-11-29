@@ -212,7 +212,7 @@ function buildCodeModeResult(
   runs: readonly CodeModeTurnObservation[],
   last: CodeModeTurnObservation,
 ): ModeResultBlock {
-  const tools: string[] = [];
+  const callsByTool = new Map<string, number>();
   const savedCommands: string[] = [];
   let callsCount = 0;
   let writesCount = 0;
@@ -223,13 +223,19 @@ function buildCodeModeResult(
     callsCount += run.calls.length;
     writesCount += run.writesCount;
     durationMs += run.durationMs ?? 0;
-    pushNames(tools, run.calls, MODE_RESULT_MAX_TOOLS);
+    for (const call of run.calls) {
+      const name = preview(call, 120);
+      if (name) callsByTool.set(name, (callsByTool.get(name) ?? 0) + 1);
+    }
     pushNames(savedCommands, run.savedCommands ?? [], LIST_MAX);
     const returned = returnValueText(run.returnValue);
     if (returned) returnPreview = preview(returned);
     const output = run.output?.trim();
     if (output) outputPreview = preview(output);
   }
+  // Tools keep the order they were first called in, and the counts stay aligned with them.
+  const tools = [...callsByTool.keys()].slice(0, MODE_RESULT_MAX_TOOLS);
+  const toolCounts = tools.map((tool) => callsByTool.get(tool) ?? 0);
   const status = last.error
     ? "error"
     : last.paused
@@ -245,6 +251,7 @@ function buildCodeModeResult(
     writesCount,
     durationMs: durationMs || undefined,
     tools,
+    toolCounts: tools.length > 0 ? toolCounts : undefined,
     savedCommands: savedCommands.length > 0 ? savedCommands : undefined,
     returnPreview,
     outputPreview: outputPreview === returnPreview ? undefined : outputPreview,

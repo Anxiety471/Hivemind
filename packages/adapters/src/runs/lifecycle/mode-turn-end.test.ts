@@ -56,11 +56,41 @@ describe("buildModeTurnEndBlocks", () => {
       writesCount: 3,
       durationMs: 1_200,
       tools: ["drive_search", "shell", "doc_create"],
+      toolCounts: [2, 1, 1],
       savedCommands: ["weekly-report", "tidy-thread"],
       returnPreview: '{"fileId":"file-1","ok":true}',
       outputPreview: "created the draft",
     });
     expect(ModeResultBlockSchema.parse(block)).toBeTruthy();
+  });
+
+  it("counts the calls to each tool, in the order the tools were first called", () => {
+    const state = createModeTurnState();
+    recordCodeModeTurn(state, {
+      calls: ["ticket_get", "ticket_get", "ticket_get", "shell", "ticket_get"],
+      writesCount: 0,
+    });
+    recordCodeModeTurn(state, { calls: ["shell", "message_bot"], writesCount: 0 });
+    const block = modeResult(buildModeTurnEndBlocks(state, []));
+    expect(block.tools).toEqual(["ticket_get", "shell", "message_bot"]);
+    expect(block.toolCounts).toEqual([4, 2, 1]);
+    expect(block.toolCounts).toHaveLength(block.tools?.length ?? 0);
+  });
+
+  it("keeps the counts aligned with the tools it caps", () => {
+    const state = createModeTurnState();
+    recordCodeModeTurn(state, {
+      calls: [
+        ...Array.from({ length: MODE_RESULT_MAX_TOOLS + 3 }, (_, index) => `tool-${index}`),
+        "tool-0",
+      ],
+      writesCount: 0,
+    });
+    const block = modeResult(buildModeTurnEndBlocks(state, []));
+    expect(block.tools).toHaveLength(MODE_RESULT_MAX_TOOLS);
+    expect(block.toolCounts).toHaveLength(MODE_RESULT_MAX_TOOLS);
+    expect(block.toolCounts?.[0]).toBe(2);
+    expect(block.toolCounts?.[1]).toBe(1);
   });
 
   it("caps the tools and saved commands a receipt names", () => {

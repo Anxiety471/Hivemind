@@ -91,6 +91,20 @@ describe("mode result blocks", () => {
     ).toBe(false);
   });
 
+  it("reads a code result stored before tool counts, and refuses a zero count", () => {
+    const block = {
+      kind: "mode_result",
+      mode: "code",
+      status: "ok",
+      callsCount: 1,
+      writesCount: 0,
+      tools: ["shell"],
+    };
+    expect(MessageBlock.safeParse(block).success).toBe(true);
+    expect(MessageBlock.safeParse({ ...block, toolCounts: [1] }).success).toBe(true);
+    expect(MessageBlock.safeParse({ ...block, toolCounts: [0] }).success).toBe(false);
+  });
+
   it("refuses a code result that names more tools than the cap", () => {
     const tools = Array.from({ length: 33 }, (_, index) => `tool_${index}`);
     expect(

@@ -180,6 +180,8 @@ export const ModeResultBlockSchema = z
     writesCount: z.number().int().nonnegative().optional(),
     durationMs: z.number().int().nonnegative().optional(),
     tools: z.array(z.string()).max(MODE_RESULT_MAX_TOOLS).optional(),
+    /** The calls each of `tools` made, in the same order; absent on results stored before counts. */
+    toolCounts: z.array(z.number().int().positive()).max(MODE_RESULT_MAX_TOOLS).optional(),
     savedCommands: z.array(z.string()).max(MODE_RESULT_LIST_MAX).optional(),
     returnPreview: z.string().optional(),
     outputPreview: z.string().optional(),
