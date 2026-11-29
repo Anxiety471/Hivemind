@@ -323,6 +323,8 @@ export function createBackgroundJobHandlers(deps: {
           deploymentModelKey: deps.deploymentModelKey,
           deploymentModelConfigured: deps.deploymentModelConfigured,
           ...(deps.executor.resolveModel ? { resolveModel: deps.executor.resolveModel } : {}),
+          resolveConnectedModel: (scope, provider, modelId) =>
+            deps.executor.resolveConnectedModel(scope, provider, modelId),
         },
         payload.runId,
         payload.messageIds,
