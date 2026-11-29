@@ -1,6 +1,7 @@
 import type { ConnectorTool } from "@rakazo/adapter-kit";
 import {
   ATTACHMENT_MAX_COUNT,
+  BOT_DECLINE_REASON_MAX_LENGTH,
   BOT_DESCRIPTION_MAX_LENGTH,
   BOT_INSTRUCTIONS_MAX_LENGTH,
   FEEDBACK_DESCRIPTION_MAX_LENGTH,
@@ -381,11 +382,15 @@ export const fleetTools: ConnectorTool[] = [
   {
     name: "message_bot",
     description:
-      'Send a useful update, question, or result to another of the user\'s bots. You must call this tool to actually deliver it — writing the message in your own reply text (e.g. "[to Comms] ...") does not send anything and the recipient never sees it. Delivery is async and does not end your turn. Continue independent work; do not poll or send ack-only messages. Later updates only if they add something new.',
+      'Send a useful update, question, or result to the one teammate whose description covers its subject. Never send the same message to several bots or to a bot outside its subject. You must call this tool to actually deliver it — writing the message in your own reply text (e.g. "[to Comms] ...") does not send anything and the recipient never sees it. Delivery is async and does not end your turn. Continue independent work; do not poll or send ack-only messages. Later updates only if they add something new.',
     inputSchema: {
       type: "object",
       properties: {
-        bot_id: { type: "string", description: "Target bot id from your teammate list." },
+        bot_id: {
+          type: "string",
+          description:
+            "Target bot id from your teammate list: the one whose description covers the subject.",
+        },
         confirm_name: {
           type: "string",
           description: "Exact name of the target bot when bot_id is omitted.",
@@ -409,6 +414,27 @@ export const fleetTools: ConnectorTool[] = [
         },
       },
       required: ["message", "intent"],
+    },
+  },
+  {
+    name: "decline_bot_message",
+    description:
+      "Decline a message from another bot that is outside your area, instead of doing its work. Sends one short line back to the bot that woke this run, naming the teammate whose description covers it (owner_bot_id from your teammate list). This run ends after the call: no more tools, only a short final reply.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        owner_bot_id: {
+          type: "string",
+          description:
+            "Bot id from your teammate list of the teammate whose description covers the request. Omit when no teammate fits.",
+        },
+        reason: {
+          type: "string",
+          maxLength: BOT_DECLINE_REASON_MAX_LENGTH,
+          description: "One short line: why the request is outside your area.",
+        },
+      },
+      required: ["reason"],
     },
   },
   {

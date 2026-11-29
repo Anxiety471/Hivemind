@@ -164,6 +164,14 @@ export async function gateToolCall(
   commandTimeoutMs?: number,
 ): Promise<GateOutcome> {
   const { deps, run, runId, context } = ctx;
+  if (ctx.state.botMessageDeclined) {
+    return {
+      result: refusal(
+        "bot_message_declined",
+        "This run already declined the message it was woken by. Write your short final reply now and call no more tools.",
+      ),
+    };
+  }
   const { name, executionId, connectorCall, resolvedTool, nextApprovedTool, approvedEffectKey } =
     request;
   const { replayEffectToolName } = request;
