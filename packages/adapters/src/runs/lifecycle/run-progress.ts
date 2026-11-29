@@ -577,3 +577,33 @@ export async function showNarrationStatus(ctx: RunContext, note: string | undefi
     payload: { reset: true, text: narrationStatusLine(note), activity: true },
   });
 }
+
+/**
+ * Drops text the model streamed and then superseded with a corrected reply, so the draft never
+ * reaches the delivered message. Only the text's own trailing copy is removed.
+ */
+export function retractStreamedText(reply: ReplyState, text: string) {
+  const dropped = (value: string) => {
+    const body = value.trimEnd();
+    return body.endsWith(text) ? body.slice(0, body.length - text.length).trimEnd() : value;
+  };
+  reply.assembled = dropped(reply.assembled);
+  reply.assistantTurnText = dropped(reply.assistantTurnText);
+  reply.textSinceLastStep = dropped(reply.textSinceLastStep);
+  reply.pendingProgress = dropped(reply.pendingProgress);
+  // Text the redactor still holds back is the draft's tail.
+  reply.redactor.skip();
+  const current = dropped(reply.currentTextSegment);
+  if (current !== reply.currentTextSegment) {
+    reply.currentTextSegment = current;
+    return;
+  }
+  // A pending tool step may already have moved the draft's text into the steps.
+  const last = reply.messageSegments.at(-1);
+  if (last?.kind === "text") {
+    const rest = dropped(last.text);
+    reply.messageSegments = rest
+      ? [...reply.messageSegments.slice(0, -1), { kind: "text", text: rest }]
+      : reply.messageSegments.slice(0, -1);
+  }
+}

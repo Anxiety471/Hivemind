@@ -3,7 +3,10 @@ import type { AssistantMessage, Model } from "@earendil-works/pi-ai";
 import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
 import type { AgentRunRequest, AgentRuntimeEvent } from "@rakazo/adapter-kit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { UNFINISHED_WORK_CONTINUATION_PROMPT } from "../../runs/assembly/continuation.prompt.js";
+import {
+  LANGUAGE_DRIFT_CORRECTION_PROMPT,
+  UNFINISHED_WORK_CONTINUATION_PROMPT,
+} from "../../runs/assembly/continuation.prompt.js";
 import { UNDECIDED_ASK_CORRECTION_PROMPT } from "../../runs/assembly/final-reply-decision.prompt.js";
 
 const providerState = vi.hoisted(() => ({
@@ -177,6 +180,35 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+});
+
+describe("language drift correction hook", () => {
+  const drifted = "已核实——重命名已生效，v22 现在是最终版本。\n\n- `1mTxTH5Ypmj` 现在是最终版本";
+  const corrected = "Verified: the rename took effect and v22 is now the final version.";
+
+  it("retracts the drifted reply and delivers the corrected one only", async () => {
+    providerState.stream
+      .mockImplementationOnce(() => stream(prose(drifted)))
+      .mockImplementationOnce(() => stream(prose(corrected)));
+
+    const events = await run(request());
+
+    expect(providerState.stream).toHaveBeenCalledTimes(2);
+    expect(sentTo(1)).toContain(LANGUAGE_DRIFT_CORRECTION_PROMPT);
+    expect(events).toContainEqual({ type: "retract", text: drifted });
+    expect(events.at(-1)).toEqual({ type: "done", text: corrected });
+  });
+
+  it("corrects a drifted reply at most once per run", async () => {
+    providerState.stream
+      .mockImplementationOnce(() => stream(prose(drifted)))
+      .mockImplementationOnce(() => stream(prose(drifted)));
+
+    const events = await run(request());
+
+    expect(providerState.stream).toHaveBeenCalledTimes(2);
+    expect(events.at(-1)).toEqual({ type: "done", text: drifted });
+  });
 });
 
 describe("final reply decision hook", () => {

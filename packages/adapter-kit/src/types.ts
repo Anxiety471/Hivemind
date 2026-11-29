@@ -881,6 +881,11 @@ export type AgentRuntimeEvent =
   | { type: "thinking_delta"; text: string }
   /** A new assistant message starts; its text does not continue the previous text. */
   | { type: "turn" }
+  /**
+   * The text streamed since the last tool step is superseded by what follows: the consumer drops
+   * it from the reply, so only the text after this event is the final answer.
+   */
+  | { type: "retract"; text: string }
   /** Messages sent while the bot worked were handed to the model before this turn. */
   | {
       type: "steered";

@@ -3,6 +3,7 @@ import { bestEffort, getLogger } from "@rakazo/logging";
 import {
   EMPTY_RESPONSE_OPTIONAL_REMINDER_PROMPT,
   EMPTY_RESPONSE_REMINDER_PROMPT,
+  LANGUAGE_DRIFT_CORRECTION_PROMPT,
   SILENT_ALLOWED_TOOL_CONTINUATION_PROMPT,
   SILENT_TOOL_CONTINUATION_PROMPT,
   UNFINISHED_WORK_CONTINUATION_PROMPT,
@@ -10,6 +11,7 @@ import {
 import { UNDECIDED_ASK_CORRECTION_PROMPT } from "../../runs/assembly/final-reply-decision.prompt.js";
 import { detectPrematureStopReason } from "../../runs/assembly/premature-stop.js";
 import { isExactNoResponse } from "../../runs/assembly/silent-reply.js";
+import { detectLanguageDrift } from "./language-drift.js";
 
 /** Snapshot of the turn that just ended, read by post-turn hooks. */
 export interface PiPostTurnContext {
@@ -20,6 +22,8 @@ export interface PiPostTurnContext {
   readonly messageText: string;
   /** Final-reply text: the message text, or text streamed after the last tool turn. */
   readonly finalTurnText: string;
+  /** The run's request text from the person (its prompt); absent when the run has none. */
+  readonly userMessageText?: string;
   /** Whether any reply text was streamed in this run (non-blank). */
   readonly streamed: boolean;
   readonly hasToolCalls: boolean;
@@ -53,6 +57,11 @@ export type PiPostTurnDecision =
       readonly meta?: Record<string, unknown>;
       /** Move the final-reply boundary to the end of what is streamed so far. */
       readonly resetPendingFinalBoundary?: boolean;
+      /**
+       * Text this turn streamed that the follow-up replaces: it is dropped from the delivered
+       * reply, so the corrected turn is the only text of the final answer.
+       */
+      readonly retractText?: string;
     };
 
 /**
@@ -197,10 +206,45 @@ export const undecidedAskCorrectionHook: PiPostTurnHook = {
   },
 };
 
+// One corrective turn when a final reply is written in a language the person did not write in
+// (a model drifting into Chinese). The corrected reply replaces the drifted text, so it runs
+// before the judge: the judge sees the reply the person gets.
+export const languageDriftCorrectionHook: PiPostTurnHook = {
+  name: "language_drift_correction",
+  maxTriggers: 1,
+  evaluate(ctx) {
+    if (
+      ctx.hasToolCalls ||
+      ctx.hasToolResults ||
+      ctx.toolWorkPendingFinal ||
+      ctx.pausePending ||
+      ctx.aborted ||
+      !ctx.isAssistant ||
+      ctx.stopReason !== "stop" ||
+      ctx.hasProviderFailure
+    ) {
+      return ALLOW;
+    }
+    const reply = ctx.finalTurnText.trim();
+    if (!reply || isExactNoResponse(reply)) return ALLOW;
+    const drift = detectLanguageDrift(reply, ctx.userMessageText);
+    if (!drift) return ALLOW;
+    return {
+      action: "follow_up",
+      prompt: LANGUAGE_DRIFT_CORRECTION_PROMPT,
+      logEvent: "agent.language_drift_correction",
+      meta: { cjkUnits: drift.cjkUnits, cjkShare: Number(drift.cjkShare.toFixed(3)) },
+      resetPendingFinalBoundary: true,
+      retractText: reply,
+    };
+  },
+};
+
 export const DEFAULT_PI_POST_TURN_HOOKS: readonly PiPostTurnHook[] = [
   silentToolContinuationHook,
   emptyResponseReminderHook,
   unfinishedWorkContinuationHook,
+  languageDriftCorrectionHook,
   undecidedAskCorrectionHook,
 ];
 

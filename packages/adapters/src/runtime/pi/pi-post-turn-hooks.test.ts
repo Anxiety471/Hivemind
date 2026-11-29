@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   EMPTY_RESPONSE_OPTIONAL_REMINDER_PROMPT,
   EMPTY_RESPONSE_REMINDER_PROMPT,
+  LANGUAGE_DRIFT_CORRECTION_PROMPT,
   SILENT_ALLOWED_TOOL_CONTINUATION_PROMPT,
   SILENT_TOOL_CONTINUATION_PROMPT,
   UNFINISHED_WORK_CONTINUATION_PROMPT,
@@ -13,6 +14,7 @@ import {
   createPostTurnHookRunner,
   DEFAULT_PI_POST_TURN_HOOKS,
   emptyResponseReminderHook,
+  languageDriftCorrectionHook,
   silentToolContinuationHook,
   undecidedAskCorrectionHook,
   unfinishedWorkContinuationHook,
@@ -150,14 +152,84 @@ describe("unfinishedWorkContinuationHook", () => {
   });
 });
 
+const ALLOW_DECISION = { action: "allow" };
+
 describe("DEFAULT_PI_POST_TURN_HOOKS", () => {
   it("runs the built-in guards in their order", () => {
     expect(DEFAULT_PI_POST_TURN_HOOKS).toEqual([
       silentToolContinuationHook,
       emptyResponseReminderHook,
       unfinishedWorkContinuationHook,
+      languageDriftCorrectionHook,
       undecidedAskCorrectionHook,
     ]);
+  });
+});
+
+describe("languageDriftCorrectionHook", () => {
+  const drifted =
+    "已核实——重命名已生效，v22 现在是最终版本。\n\n**文件夹**\n- `1mTxTH5Ypmj` 现在是名为 “Progress Report” 的文件夹";
+  const englishUser = "Did the rename go through? Which version is final?";
+  const drift = (overrides: Partial<PiPostTurnContext> = {}) =>
+    finalTurn({
+      messageText: drifted,
+      finalTurnText: drifted,
+      userMessageText: englishUser,
+      ...overrides,
+    });
+
+  it("asks for the same reply in the user's language, replacing the drifted text", () => {
+    expect(languageDriftCorrectionHook.evaluate(drift())).toEqual({
+      action: "follow_up",
+      prompt: LANGUAGE_DRIFT_CORRECTION_PROMPT,
+      logEvent: "agent.language_drift_correction",
+      meta: expect.objectContaining({ cjkUnits: expect.any(Number), cjkShare: expect.any(Number) }),
+      resetPendingFinalBoundary: true,
+      retractText: drifted,
+    });
+  });
+
+  it("allows an English reply that quotes a Chinese name", () => {
+    const reply = "The folder is named “张伟的报告” and the rename went through.";
+    expect(
+      languageDriftCorrectionHook.evaluate(drift({ messageText: reply, finalTurnText: reply })),
+    ).toEqual(ALLOW_DECISION);
+  });
+
+  it("allows a Chinese reply when the user wrote Chinese", () => {
+    expect(
+      languageDriftCorrectionHook.evaluate(drift({ userMessageText: "重命名成功了吗？" })),
+    ).toEqual(ALLOW_DECISION);
+  });
+
+  it("allows when the user's text is unknown (no human message on the run)", () => {
+    expect(languageDriftCorrectionHook.evaluate(drift({ userMessageText: undefined }))).toEqual(
+      ALLOW_DECISION,
+    );
+  });
+
+  it("skips turns with tool work, a pause, an abort, a provider failure or an exact NO_RESPONSE", () => {
+    for (const overrides of [
+      { hasToolCalls: true },
+      { hasToolResults: true },
+      { toolWorkPendingFinal: true },
+      { pausePending: true },
+      { aborted: true },
+      { isAssistant: false },
+      { stopReason: "length" },
+      { hasProviderFailure: true },
+      { messageText: "NO_RESPONSE", finalTurnText: "NO_RESPONSE" },
+    ]) {
+      expect(languageDriftCorrectionHook.evaluate(drift(overrides))).toEqual(ALLOW_DECISION);
+    }
+  });
+
+  it("fires once per run, and the corrected reply is then left alone", async () => {
+    const runner = createPostTurnHookRunner(DEFAULT_PI_POST_TURN_HOOKS);
+    expect(await runner.evaluate(drift())).toMatchObject({
+      hookName: "language_drift_correction",
+    });
+    expect(await runner.evaluate(drift())).toBeUndefined();
   });
 });
 
