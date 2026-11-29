@@ -1233,6 +1233,9 @@ model Message {
   /// A bot reply's tool calls as sent and returned (JSON, see ToolHistorySchema), encrypted like
   /// the blocks. Only the bot's runs read it: message reads leave it out unless they select it.
   toolHistory      String?
+  /// The reply token a wake's doorbell carried for this message, encrypted like toolHistory. Only
+  /// the run it woke reads it (its shell gets it as WAKE_REPLY_TOKEN); message reads leave it out.
+  wakeReplyToken   String?
   sourceRuns            Run[]             @relation("RunSourceMessage")
   externalTranscriptFor  ExternalMessage?
   steeringMessages SteeringMessage[]

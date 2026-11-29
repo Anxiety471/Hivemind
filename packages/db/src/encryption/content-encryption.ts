@@ -56,7 +56,11 @@ interface ModelSpec {
 export const ENCRYPTED_MODELS: Record<string, ModelSpec> = {
   Message: {
     table: "messages",
-    fields: { blocks: { plainKeys: MESSAGE_BLOCK_PLAIN_KEYS }, toolHistory: { hidden: true } },
+    fields: {
+      blocks: { plainKeys: MESSAGE_BLOCK_PLAIN_KEYS },
+      toolHistory: { hidden: true },
+      wakeReplyToken: { hidden: true },
+    },
     space: { parent: "threads" },
     ownerRelation: "thread",
     searchTokens: true,

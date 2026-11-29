@@ -404,7 +404,7 @@ export async function wakeMessageRoutines(
   const externalMessageId = options?.externalMessageId;
   try {
     await deliverWebhookEvent(
-      { events: deps.events, jobs: deps.jobs },
+      { prisma: deps.prisma, events: deps.events, jobs: deps.jobs },
       {
         bot: { id: target.botId, spaceId: target.spaceId, userId: target.userId },
         threadId: target.threadId,

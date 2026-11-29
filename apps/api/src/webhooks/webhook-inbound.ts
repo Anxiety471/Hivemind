@@ -11,6 +11,7 @@ import type { MessageBlock, SpaceChangeKind } from "@rakazo/contracts";
 import { inboundRoutineBlock, messageBlockForArtifact } from "@rakazo/core";
 import type { PrismaClient, SendUserMessageInput } from "@rakazo/db";
 import { accountDeactivated, SpaceDeletionInProgressError } from "@rakazo/db";
+import { bestEffort } from "@rakazo/logging";
 import type { Context } from "hono";
 
 export const WEBHOOK_MAX_BODY_BYTES = 64 * 1024;
@@ -253,7 +254,7 @@ export async function webhookDeliveryResponse(
 }
 
 export async function deliverWebhookEvent(
-  deps: Pick<WebhookDeps, "events" | "jobs">,
+  deps: Pick<WebhookDeps, "events" | "jobs" | "prisma">,
   target: InboundTarget,
   input: {
     prompt: string;
@@ -271,6 +272,8 @@ export async function deliverWebhookEvent(
     allowParallelRun?: boolean;
     /** Claims what the wake answers in the transaction that starts its run. */
     claim?: SendUserMessageInput["claim"];
+    /** The wake payload's reply token, kept on the delivered message for the run's shell. */
+    wakeReplyToken?: string;
   },
 ) {
   const promptText =
@@ -319,6 +322,19 @@ export async function deliverWebhookEvent(
         }
       : {}),
   });
+
+  // Before the run is woken, so its first shell command can already read the token. Ignorable: a
+  // missed write leaves the message delivered and the run without WAKE_REPLY_TOKEN.
+  if (input.wakeReplyToken) {
+    await bestEffort(
+      "wake reply token",
+      deps.prisma.message.update({
+        where: { id: sent.messageId },
+        data: { wakeReplyToken: input.wakeReplyToken },
+        select: { id: true },
+      }),
+    );
+  }
 
   if (sent.runId) {
     await wakeRun(deps.jobs, sent.runId);

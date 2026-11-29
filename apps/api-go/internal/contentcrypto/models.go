@@ -62,6 +62,7 @@ var Models = map[string]ModelSpec{
 		Fields: []Field{
 			{Name: "blocks", Spec: FieldSpec{PlainKeys: messageBlockPlainKeys}},
 			{Name: "toolHistory", Spec: FieldSpec{Hidden: true}},
+			{Name: "wakeReplyToken", Spec: FieldSpec{Hidden: true}},
 		},
 		Parent:       SourceThreads,
 		OwnerColumn:  "threadId",

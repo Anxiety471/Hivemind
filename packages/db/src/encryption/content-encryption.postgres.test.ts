@@ -272,6 +272,38 @@ describePostgres("content encryption (PostgreSQL)", () => {
       await prisma.message.delete({ where: { id: message.id }, select: { id: true } });
     }));
 
+  it("keeps a wake's reply token encrypted, out of ordinary reads, readable by a selecting read", () =>
+    runAsSystem("test fixture", async () => {
+      const message = await createThreadMessage(prisma, {
+        threadId,
+        role: "user",
+        blocks: [{ kind: "text", text: "wake" }],
+      });
+      await prisma.message.update({
+        where: { id: message.id },
+        data: { wakeReplyToken: "fake-reply-token-1" },
+        select: { id: true },
+      });
+      const {
+        rows: [stored],
+      } = await raw.query<{ wakeReplyToken: string }>(
+        `SELECT "wakeReplyToken" FROM messages WHERE id = $1`,
+        [message.id],
+      );
+      expect(stored!.wakeReplyToken).not.toContain("fake-reply-token-1");
+      expect(stored!.wakeReplyToken).toContain("rkz1:");
+      expect(await prisma.message.findUnique({ where: { id: message.id } })).not.toHaveProperty(
+        "wakeReplyToken",
+      );
+      expect(
+        await prisma.message.findUnique({
+          where: { id: message.id },
+          select: { wakeReplyToken: true },
+        }),
+      ).toEqual({ wakeReplyToken: "fake-reply-token-1" });
+      await prisma.message.delete({ where: { id: message.id }, select: { id: true } });
+    }));
+
   it("reads and searches plaintext rows next to encrypted ones, then migrates them", () =>
     runAsSystem("test fixture", async () => {
       const plaintextId = `enc-plain-${suffix}`;

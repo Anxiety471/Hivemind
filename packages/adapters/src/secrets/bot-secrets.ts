@@ -473,10 +473,14 @@ export async function loadCommandVariables(
   };
 }
 
+/** The variable a woken run's shell reads to answer its wake thread on the API. */
+export const WAKE_REPLY_TOKEN_VARIABLE = "WAKE_REPLY_TOKEN";
+
 /**
  * The environment for one shell command: the command variables of the vault this Space uses,
  * loaded fresh. The values are handed to `registerRedactions` before this returns, so the
  * command's output is redacted. The caller records `used` once the command is sent with them.
+ * `wakeReplyToken` is the reply token of the wake that started the run, when it has one.
  */
 export async function shellCommandEnvironment(input: {
   prisma: PrismaClient;
@@ -484,6 +488,7 @@ export async function shellCommandEnvironment(input: {
   scope: BotSecretScope;
   registerRedactions: (values: string[]) => void;
   keyOutage?: "throw" | "unset";
+  wakeReplyToken?: string;
 }): Promise<{ env: Record<string, string>; unsetEnv: string[]; used: VaultItemUse[] }> {
   const unsetVariables = new Set<string>();
   const { env, used, redactions } = await loadCommandVariables(
@@ -501,11 +506,22 @@ export async function shellCommandEnvironment(input: {
     scope: input.scope,
     keyOutage: input.keyOutage,
   });
-  input.registerRedactions([...redactions, ...(identity?.redactions ?? [])]);
+  // The reply token is a credential for the thread, so its output is redacted like a vault value.
+  const replyToken = input.wakeReplyToken || undefined;
+  input.registerRedactions([
+    ...redactions,
+    ...(identity?.redactions ?? []),
+    ...(replyToken ? [replyToken] : []),
+  ]);
   return {
     // The gate switch travels whether or not a token was minted: a bot with no token still cannot
     // claim itself in a silent record on a host that requires a proven sender (TASK-499).
-    env: { ...env, ...(identity?.env ?? {}), ...wakeSenderGateEnvironment() },
+    env: {
+      ...env,
+      ...(identity?.env ?? {}),
+      ...wakeSenderGateEnvironment(),
+      ...(replyToken ? { [WAKE_REPLY_TOKEN_VARIABLE]: replyToken } : {}),
+    },
     unsetEnv: [...unsetVariables],
     used,
   };

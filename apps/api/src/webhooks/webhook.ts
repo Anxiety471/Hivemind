@@ -123,6 +123,8 @@ export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
     }
 
     const sender = wakeSender(payload, verifiedSenderId);
+    // The doorbell's reply token lets the woken run answer its thread; only a non-empty string counts.
+    const replyToken = typeof payload.replyToken === "string" ? payload.replyToken.trim() : "";
     const eventPrompt = formatWebhookPrompt(payload, sender);
 
     // A payload id often names the resource, not the delivery, so only byte-identical retries collapse.
@@ -141,6 +143,7 @@ export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
         routines: webhookRoutines,
         source: "webhook",
         idempotencyKey,
+        ...(replyToken ? { wakeReplyToken: replyToken } : {}),
       }).then(async (delivery) => {
         if (sender) {
           await bestEffort(
