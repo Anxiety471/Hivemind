@@ -93,6 +93,7 @@ describe("daily check-in routine execution", () => {
           inputTokens: 10,
           outputTokens: 2,
           costUsd: 0.01,
+          modelCostUsd: 0.01,
         },
         { type: "done", text: "NO_RESPONSE" },
       ),
