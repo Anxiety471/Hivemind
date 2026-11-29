@@ -55,9 +55,10 @@ export function useModelSettings(onClose: () => void, scope: SettingsScope) {
   // What the space has is cached, so a revisit paints at once and refreshes behind it.
   const queries = useSpaceQueries();
   const queryClient = useQueryClient();
+  // Settings also lists the decision-only providers, which chat pickers never see; a separate key keeps them apart.
   const catalogQuery = {
-    queryKey: queries.models.list.queryKey(),
-    queryFn: () => rpc.models.list(),
+    queryKey: queries.models.list.queryKey({ input: { includeDecisions: true } }),
+    queryFn: () => rpc.models.list({ includeDecisions: true }),
   };
   const credentialsQuery = {
     queryKey: queries.models.credentials.queryKey(),

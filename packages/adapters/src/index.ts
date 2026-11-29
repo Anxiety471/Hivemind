@@ -10,6 +10,7 @@ export {
   truncateReviewText,
 } from "./approvals/auto-review.prompt.js";
 export * from "./approvals/auto-review-factory.js";
+export * from "./approvals/decision-key.js";
 export * from "./approvals/decision-models.js";
 export * from "./approvals/http-decisions.js";
 export * from "./approvals/scripted-auto-review.js";
@@ -121,6 +122,7 @@ export * from "./models/endpoints/openrouter-usage.js";
 export * from "./models/model-connect.js";
 export * from "./models/model-connect-check.js";
 export * from "./models/model-credential-refresh.js";
+export * from "./models/model-provider-registry.js";
 export * from "./models/model-roles.js";
 export * from "./models/model-secret.js";
 export * from "./models/model-selection.js";

@@ -560,6 +560,13 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     toBotName: z.string(),
     text: z.string(),
     intent: BotMessageIntent.optional(),
+    /** The relevance check on this message before it was delivered; absent when no check ran. */
+    gate: z
+      .object({
+        verdict: z.enum(["on_role", "unsure", "unchecked"]),
+        confidence: z.number().min(0).max(1).optional(),
+      })
+      .optional(),
   }),
   z.object({
     /**

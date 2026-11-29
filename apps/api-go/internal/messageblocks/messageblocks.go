@@ -150,6 +150,19 @@ var (
 	positive    = integer(validate.NumberRules{Gt: validate.Float(0)})
 )
 
+// unitInterval is z.number().min(0).max(1): a finite decimal from 0 through 1.
+func unitInterval(value any) (any, bool) {
+	number, ok := value.(json.Number)
+	if !ok {
+		return nil, false
+	}
+	parsed, err := strconv.ParseFloat(number.String(), 64)
+	if err != nil || math.IsNaN(parsed) || math.IsInf(parsed, 0) || parsed < 0 || parsed > 1 {
+		return nil, false
+	}
+	return number, true
+}
+
 func nonNegativeFloat(value any) (any, bool) {
 	number, ok := value.(json.Number)
 	if !ok {
@@ -530,7 +543,9 @@ var blockSchemas = map[string]parser{
 		optional("transport", str), required("channelId", id), required("fromAddress", str),
 		required("fromLabel", str), required("text", str), optional("hop", nonNegative)),
 	"bot_message_sent": object(required("kind", literal("bot_message_sent")), required("toBotId", id),
-		required("toBotName", str), required("text", str), optional("intent", enum(intents...))),
+		required("toBotName", str), required("text", str), optional("intent", enum(intents...)),
+		optional("gate", object(required("verdict", enum("on_role", "unsure", "unchecked")),
+			optional("confidence", unitInterval)))),
 	"agent_message_received": object(required("kind", literal("agent_message_received")),
 		required("agentName", strMax(80)), required("text", str)),
 	"bot_message_received": object(required("kind", literal("bot_message_received")), required("fromBotId", id),

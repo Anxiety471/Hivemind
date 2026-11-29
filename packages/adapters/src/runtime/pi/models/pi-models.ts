@@ -168,6 +168,12 @@ export async function probeCatalogProviderModels(
   fetchImpl?: typeof fetch,
   signal?: AbortSignal,
 ): Promise<string[]> {
+  const definition = modelProviderDefinition(canonicalPiProviderId(input.provider));
+  // A provider whose registry has no chat models lists its own names, through its own adapter.
+  if (definition?.modelsProbe) {
+    assertHeaderSafeApiKey(input.apiKey.trim());
+    return definition.modelsProbe(input.apiKey.trim(), fetchImpl, signal);
+  }
   const baseUrl = catalogProviderProbeBaseUrl(input.provider);
   if (!baseUrl) throw new ConnectionSetupError("This provider cannot be tested without saving.");
   await verifyCatalogProviderApiKey(input, fetchImpl, signal);

@@ -47,7 +47,10 @@ export const modelsRpc = {
         }),
       )
       .output(ModelRoleViewSchema),
-    list: oc.output(z.array(ModelCatalogEntrySchema)),
+    /** Decision-only providers (their keys run checks, not chats) appear only when asked for. */
+    list: oc
+      .input(z.object({ includeDecisions: z.boolean().optional() }).nullish())
+      .output(z.array(ModelCatalogEntrySchema)),
     credentials: oc.output(z.array(ModelCredentialSchema)),
     backups: oc.output(z.array(ModelBackupChoiceSchema)),
     setBackups: oc.input(ModelBackupListSchema).output(z.object({ ok: z.literal(true) })),

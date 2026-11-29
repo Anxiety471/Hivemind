@@ -27,6 +27,7 @@ import type {
 import type { UserDeviceGateway } from "../../computers/host/user-device-protocol.js";
 import type { RemoteTransportDependencies } from "../../mcp/remote-mcp.js";
 import type { MemoryProviderResolver } from "../../memory/memory-provider-factory.js";
+import type { BotMessageGate } from "../../messaging/bot-message-gate.js";
 import type { MessagingDelivery } from "../../messaging/messaging-delivery.js";
 import type { CodexLiveCatalog } from "../../runtime/pi/models/pi-codex-catalog.js";
 import type { TicketChangeNotifier } from "../../tasks/ticket-changes.js";
@@ -90,6 +91,8 @@ export interface ExecutorDeps {
   userCloudAgents?: UserCloudAgents;
   /** The deployment's payment wallet. Null/omit means purchase tools stay uninjected. */
   paymentWallet?: PaymentWalletProvider | null;
+  /** Relevance check on bot-to-bot messages; absent delivers every message unchecked. */
+  botMessageGate?: BotMessageGate;
   /** Optional Auto Review verifier. When omitted, the factory selects from env (llm | jev | scripted). */
   autoReview?: AutoReviewProvider;
   /**

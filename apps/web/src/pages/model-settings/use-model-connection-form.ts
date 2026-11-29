@@ -23,6 +23,7 @@ import type { ModelCatalogEntry } from "../../lib/models/model-auth";
 import type { ModelPreflightFailure } from "../../lib/models/model-connection-preflight";
 import {
   classifyModelConnectionFailure,
+  decisionModelsSuccessMessage,
   modelPreflightSuccessMessage,
   runModelConnectionPreflight,
   unavailableSelectedModel,
@@ -224,17 +225,22 @@ export function useModelConnectionForm({
 
   async function testApiKeyConnection() {
     if (!selected?.catalogProbe) return;
+    // A decision model is named by its id, which the models list need not repeat; only chat models are matched.
+    const decisions = selected.protocol === "decisions";
     await runPreflight("api-key", async () => {
       const result = await runModelConnectionPreflight({
         provider: selected.provider,
         apiKey,
-        modelId: selected.id,
+        modelId: decisions ? undefined : selected.id,
         catalogProbe: true,
         probeCatalog: rpc.models.probeCatalog,
       });
-      return result.ok
-        ? { success: modelPreflightSuccessMessage(result.discoveredModels.length) }
-        : { failure: result.failure };
+      if (!result.ok) return { failure: result.failure };
+      return {
+        success: decisions
+          ? decisionModelsSuccessMessage(result.discoveredModels)
+          : modelPreflightSuccessMessage(result.discoveredModels.length),
+      };
     });
   }
 

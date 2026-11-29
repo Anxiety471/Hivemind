@@ -206,3 +206,71 @@ describe("decision provider failures", () => {
     },
   );
 });
+
+describe("decision image assets", () => {
+  const image = {
+    type: "image" as const,
+    format: "png" as const,
+    data_base64: Buffer.from("fake-png").toString("base64"),
+  };
+  const withImage: DecisionRequest = {
+    ...request,
+    state: { photo: "ref-1" },
+    assets: { "ref-1": image },
+  };
+
+  it("sends assets with the danger-zone header to TypeSafe", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(response());
+    const beforeCall = vi.fn().mockResolvedValue("reservation");
+    const afterCall = vi.fn();
+    await new HttpDecisionProvider("typesafe", {
+      apiKey: "fake-key",
+      fetch: fetchMock,
+      callObserver: { beforeCall, afterCall },
+    }).decide(withImage, context);
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(JSON.parse(String(init?.body))).toEqual(withImage);
+    expect(init?.headers).toMatchObject({ "TypeSafe-Danger-Zone-Images": "true" });
+    // The reservation counts the base64 bytes, so an image is never estimated as nothing.
+    expect(beforeCall).toHaveBeenCalledWith(
+      expect.objectContaining({
+        inputTokensEstimate: Buffer.byteLength(JSON.stringify(withImage), "utf8") + 4096,
+      }),
+    );
+  });
+
+  it("omits the header when a request has no images", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(response());
+    await new HttpDecisionProvider("typesafe", { apiKey: "fake-key", fetch: fetchMock }).decide(
+      request,
+      context,
+    );
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(init?.headers).not.toHaveProperty("TypeSafe-Danger-Zone-Images");
+  });
+
+  it("drops images for OpenRouter, which documents no image shape here", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(response());
+    await new HttpDecisionProvider("openrouter", { apiKey: "fake-key", fetch: fetchMock }).decide(
+      withImage,
+      context,
+    );
+    const [, init] = fetchMock.mock.calls[0]!;
+    const sent = JSON.parse(String(init?.body));
+    expect(sent).not.toHaveProperty("assets");
+    expect(sent.state).toEqual(withImage.state);
+    expect(init?.headers).not.toHaveProperty("TypeSafe-Danger-Zone-Images");
+  });
+
+  it("keeps a prompt count for an image request that never returns usage", async () => {
+    const afterCall = vi.fn();
+    await new HttpDecisionProvider("typesafe", {
+      apiKey: "fake-key",
+      fetch: async () =>
+        Response.json({ answers: { decision: { type: "choice", choice: "pass" } } }),
+      callObserver: { beforeCall: () => "reservation", afterCall },
+    }).decide(withImage, context);
+    const counted = afterCall.mock.calls[0]?.[1]?.countedTokens as { inputTokens: number };
+    expect(counted.inputTokens).toBeGreaterThanOrEqual(1_000);
+  });
+});
