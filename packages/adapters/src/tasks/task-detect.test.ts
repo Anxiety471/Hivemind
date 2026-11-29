@@ -201,6 +201,60 @@ describe("detectRunTasks", () => {
     await expect(detectRunTasks({ prisma, runtime }, "run-2")).resolves.toBeUndefined();
     expect(runSpy).not.toHaveBeenCalled();
   });
+
+  it("detects with the model the run answered on, falling back to the bot's model", async () => {
+    vi.stubEnv("TASK_DETECT_URL", "http://127.0.0.1:3200");
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({ inspect: true, systemPrompt: "Extract JSON", userPrompt: "Deploy" }),
+          { status: 200 },
+        ),
+    );
+    const prisma = {
+      run: {
+        findUnique: vi.fn(async () => ({
+          id: "run-3",
+          spaceId: "space-1",
+          userId: "user-1",
+          botId: "bot-1",
+          threadId: "thread-1",
+          modelProvider: "backup-provider",
+          modelId: "backup-model",
+        })),
+      },
+    } as never;
+    const models: string[] = [];
+    const runtime = {
+      run: vi.fn(async function* (request: { model: { id: string } }) {
+        models.push(request.model.id);
+      }),
+    } as unknown as AgentRuntime;
+    const resolveModel = async () => ({ provider: "main-provider", id: "main-model" });
+
+    await detectRunTasks(
+      {
+        prisma,
+        runtime,
+        resolveModel,
+        resolveConnectedModel: async (_scope, provider, id) => ({ provider, id }),
+      },
+      "run-3",
+    );
+    await detectRunTasks(
+      {
+        prisma,
+        runtime,
+        resolveModel,
+        resolveConnectedModel: async () => {
+          throw new Error("Provider not connected");
+        },
+      },
+      "run-3",
+    );
+
+    expect(models).toEqual(["backup-model", "main-model"]);
+  });
 });
 
 describe("syncTasksViaGoOrLocal", () => {
