@@ -55,6 +55,8 @@ type Gateway struct {
 	taskDetect TaskDetector
 	taskQueue  TaskQueue
 	drive      http.Handler
+	// shadowSlots bounds the shadow comparisons in flight (shadowComparisons).
+	shadowSlots chan struct{}
 }
 
 // New builds the gateway handler.
@@ -73,23 +75,24 @@ func New(options Options) *Gateway {
 		ForceAttemptHTTP2:  false,
 	}
 	gateway := &Gateway{
-		upstream:   options.Upstream,
-		routes:     options.Routes,
-		logger:     options.Logger,
-		transport:  transport,
-		local:      options.Local,
-		taskDetect: options.TaskDetector,
-		taskQueue:  options.TaskQueue,
-		drive:      options.Drive,
+		upstream:    options.Upstream,
+		routes:      options.Routes,
+		logger:      options.Logger,
+		transport:   transport,
+		local:       options.Local,
+		taskDetect:  options.TaskDetector,
+		taskQueue:   options.TaskQueue,
+		drive:       options.Drive,
+		shadowSlots: make(chan struct{}, shadowComparisons),
 	}
 	gateway.proxy = &httputil.ReverseProxy{
 		Rewrite: gateway.rewrite,
 		// A negative interval flushes after every write, which is what event
 		// streams need; ordinary JSON bodies are unaffected.
-		FlushInterval:  -1,
-		Transport:      transport,
-		ErrorHandler:   gateway.upstreamFailed,
-		ErrorLog:       slog.NewLogLogger(options.Logger.Handler(), slog.LevelWarn),
+		FlushInterval: -1,
+		Transport:     transport,
+		ErrorHandler:  gateway.upstreamFailed,
+		ErrorLog:      slog.NewLogLogger(options.Logger.Handler(), slog.LevelWarn),
 		ModifyResponse: func(response *http.Response) error {
 			// A reverse proxy in front of this gateway buffers a stream unless it is
 			// told not to; the API sets the same header, so this only fills a gap.
@@ -220,6 +223,10 @@ func (g *Gateway) rewrite(request *httputil.ProxyRequest) {
 
 // upstreamFailed answers a request that never reached the API.
 func (g *Gateway) upstreamFailed(w http.ResponseWriter, r *http.Request, err error) {
+	if recorder, ok := w.(interface{ markUpstreamFailure() }); ok {
+		// A shadow comparison must not treat this envelope as TypeScript's answer.
+		recorder.markUpstreamFailure()
+	}
 	g.logger.Warn("upstream request failed",
 		"http.method", r.Method,
 		"http.path", r.URL.Path,
