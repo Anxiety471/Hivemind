@@ -207,13 +207,18 @@ describeBreakdown("usage.breakdown", () => {
     expect(nobody.totals).toEqual({
       runs: 0,
       modelCalls: 0,
+      untrackedCalls: 0,
+      unpricedCalls: 0,
       inputTokens: 0,
       outputTokens: 0,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
       totalTokens: 0,
       costUsd: 0,
     });
 
-    // A call without a price makes the cost unknown rather than zero.
+    // A call without a price is left out of the cost sum and counted as unpriced; its cached
+    // input counts toward input, so the cache hit rate reads cache reads over all input.
     await prisma.usageRecord.create({
       data: {
         ...owner,
@@ -224,12 +229,25 @@ describeBreakdown("usage.breakdown", () => {
         model: "unpriced",
         inputTokens: 1,
         outputTokens: 1,
+        cacheReadTokens: 10,
         totalTokens: 2,
       },
     });
     const mixed = await get({ range: "30d", botId: alpha.id });
-    expect(mixed.totals).toMatchObject({ runs: 2, modelCalls: 5, totalTokens: 207, costUsd: null });
+    expect(mixed.totals).toMatchObject({
+      runs: 2,
+      modelCalls: 5,
+      untrackedCalls: 0,
+      unpricedCalls: 1,
+      inputTokens: 176,
+      outputTokens: 41,
+      cacheReadTokens: 10,
+      cacheWriteTokens: null,
+      totalTokens: 207,
+    });
+    expect(mixed.totals.costUsd).toBeCloseTo(0.0165);
     expect(mixed.models.find((m) => m.model === "unpriced")?.costUsd).toBeNull();
+    expect(mixed.models.find((m) => m.model === "unpriced")?.unpricedCalls).toBe(1);
     expect(mixed.models.find((m) => m.model === "m1")?.costUsd).toBeCloseTo(0.0115);
 
     const elsewhere = await rpc<UsageBreakdown>(app, other, "usage/breakdown", { range: "all" });
