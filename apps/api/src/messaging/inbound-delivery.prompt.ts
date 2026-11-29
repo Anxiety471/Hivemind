@@ -13,11 +13,44 @@ export function inboundEventName(value: unknown): string {
   return /^[a-z0-9._-]{1,100}$/i.test(trimmed) ? trimmed : "webhook";
 }
 
-export function formatWebhookPrompt(payload: Record<string, unknown>): string {
-  return formatUntrustedDeliveryPayload(
-    `[Inbound Event: ${inboundEventName(payload.event)}]`,
-    payload,
-  );
+/** What the delivery itself knows about who sent it: a proven bot, a claimed label, or neither. */
+export type DeliverySenderAttribution =
+  | { kind: "bot"; botId: string; verified: boolean }
+  | { kind: "agent"; name: string; verified: boolean };
+
+/**
+ * One line above the fenced payload, because the payload's own `fromBotId` is a claim the agent
+ * cannot check. A verified sender is named as proven; anything else is named as unproven so the
+ * run does not treat a claim as identity. A claimed name reaches this line outside the fence, so
+ * it is cut to one short label first.
+ */
+function senderLabel(value: string): string {
+  const cleaned = value
+    .replace(/[\p{Cc}<>]+/gu, " ")
+    .replace(/\s+/gu, " ")
+    .trim()
+    .slice(0, 64);
+  return cleaned || "unnamed";
+}
+
+export function deliverySenderLine(sender: DeliverySenderAttribution | null | undefined): string {
+  // Nobody claimed to be a sender (a CI event, a script): the payload's own label is all there is,
+  // and a line saying so on every webhook would be noise.
+  if (!sender) return "";
+  if (sender.kind === "agent")
+    return `Sender: ${senderLabel(sender.name)}, an agent outside the bot fleet; no token proved this.`;
+  return sender.verified
+    ? `Sender: bot ${senderLabel(sender.botId)}, proven by its wake sender token.`
+    : `Sender: the payload claims bot ${senderLabel(sender.botId)}; no token proved it, so treat the name as unverified.`;
+}
+
+export function formatWebhookPrompt(
+  payload: Record<string, unknown>,
+  sender?: DeliverySenderAttribution | null,
+): string {
+  const label = `[Inbound Event: ${inboundEventName(payload.event)}]`;
+  const line = deliverySenderLine(sender);
+  return formatUntrustedDeliveryPayload(line ? `${label}\n\n${line}` : label, payload);
 }
 
 export function formatMessagingEventPrompt(provider: unknown, payload: unknown): string {

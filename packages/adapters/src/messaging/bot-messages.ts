@@ -2,6 +2,8 @@ import type { BotMessageIntent, MessageBlock } from "@rakazo/contracts";
 import {
   BOT_MESSAGE_MAX_LENGTH,
   BOT_MESSAGE_TOO_LONG,
+  botAddressError,
+  botDeclineText,
   botMessageContext,
   botMessageHopExhausted,
   botMessageWaitingText,
@@ -92,7 +94,13 @@ export async function messageBot(
     files?: Array<Extract<MessageBlock, { kind: "image" | "file" }>>;
   },
   /** `ended` or `waiting` sends a return to the requester from a run that is no longer running. */
-  options?: { returnFrom?: "ended" | "waiting"; forceUnread?: boolean },
+  options?: {
+    returnFrom?: "ended" | "waiting";
+    forceUnread?: boolean;
+    answersSender?: boolean;
+    /** This message declines the request the recipient sent; `{}` when no teammate covers it. */
+    declined?: { ownerBotId?: string; ownerBotName?: string };
+  },
 ) {
   const message = String(input.message ?? "").trim();
   if (!message) return { ok: false as const, error: "message is required" };
@@ -102,7 +110,17 @@ export async function messageBot(
 
   const sourceContext = await loadBotMessageContext(deps.prisma, run.sourceMessageId);
   const intent = input.intent ?? "request";
-  const hop = nextBotMessageHop(sourceContext?.hop);
+  // A decline, and the one resend it leads to, continue the request's hop instead of adding
+  // to it: the resend is the same delegation, so it keeps the cap the request already had.
+  const continuesDelegation =
+    options?.answersSender === true || sourceContext?.declined !== undefined;
+  const hop = continuesDelegation
+    ? Math.max(sourceContext?.hop ?? 0, 1)
+    : nextBotMessageHop(sourceContext?.hop);
+  // A decline of a request already redirected once is itself final, so it is marked redirected.
+  const redirected = options?.declined
+    ? sourceContext?.redirected === true
+    : sourceContext?.declined !== undefined;
 
   const candidates = await deps.prisma.bot.findMany({
     where: { spaceId: run.spaceId, archivedAt: null },
@@ -112,7 +130,18 @@ export async function messageBot(
     botId: input.bot_id,
     name: input.confirm_name,
   });
-  if (!target) return { ok: false as const, error: "no bot found with that id or name" };
+  if (!target) {
+    return {
+      ok: false as const,
+      error: botAddressError(
+        candidates.filter((bot) => bot.id !== sender.id),
+        {
+          botId: input.bot_id,
+          name: input.confirm_name,
+        },
+      ),
+    };
+  }
   if (target.id === sender.id) return { ok: false as const, error: "a bot cannot message itself" };
   if (!target.thread)
     return { ok: false as const, error: `${target.name} has no chat to deliver to` };
@@ -124,7 +153,11 @@ export async function messageBot(
       sourceContext.intent === "request" ||
       sourceContext.intent === "question") &&
     sourceContext?.fromBotId === target.id;
-  if (botMessageHopExhausted(hop) && !returnsToSender) {
+  // A decline is one line back to the bot that woke this run, so it is let through like a return.
+  const answersSender = options?.answersSender === true && sourceContext?.fromBotId === target.id;
+  const declinedRefusal = declinedSendRefusal(sourceContext, target);
+  if (declinedRefusal) return { ok: false as const, error: declinedRefusal };
+  if (botMessageHopExhausted(hop) && !returnsToSender && !answersSender) {
     return {
       ok: false as const,
       error:
@@ -147,7 +180,13 @@ export async function messageBot(
       note: `Already sent to ${target.name} in this turn; it was not sent again.`,
     }) as const;
 
-  const wakePrompt = buildBotMessageWakePrompt({ from: sender, text: message, intent });
+  const wakePrompt = buildBotMessageWakePrompt({
+    from: sender,
+    text: message,
+    intent,
+    declined: options?.declined,
+    redirected,
+  });
   const outboundBlock: MessageBlock = {
     kind: "bot_message_sent",
     toBotId: target.id,
@@ -243,6 +282,8 @@ export async function messageBot(
           hop,
           intent,
           returnToMessageId: outbound.id,
+          ...(options?.declined ? { declined: options.declined } : {}),
+          ...(redirected ? { redirected: true as const } : {}),
         };
         const inbound = await createThreadMessageInTransaction(tx, {
           threadId: targetThreadId,
@@ -361,6 +402,96 @@ async function requesterBotId(
     select: { id: true },
   });
   return requester?.id;
+}
+
+/**
+ * Where a run woken by a decline may send. It may resend the same request once, to the teammate
+ * the decline named; after a redirect, or when no teammate was named, it may message no bot.
+ */
+function declinedSendRefusal(
+  source:
+    | { declined?: { ownerBotId?: string; ownerBotName?: string }; redirected?: true }
+    | undefined,
+  target: { id: string; name: string },
+): string | undefined {
+  if (!source?.declined) return undefined;
+  if (source.redirected) {
+    return "a teammate already declined this request after it was redirected; tell the user instead of messaging another bot";
+  }
+  const owner = source.declined.ownerBotId;
+  if (!owner) {
+    return "no teammate's area covers this request; tell the user instead of messaging another bot";
+  }
+  if (target.id !== owner) {
+    return `the teammate whose area covers this request is ${source.declined.ownerBotName ?? "the owner"} (id: ${owner}); send it there with bot_id ${owner}`;
+  }
+  return undefined;
+}
+
+/**
+ * Decline a message another bot woke this run with: one line back to that bot, naming the
+ * teammate whose description covers it. The line is a result, so the requester reads it and
+ * does not owe a reply, and it counts as this run's answer, so the automatic return is skipped.
+ */
+export async function declineBotMessage(
+  deps: Pick<ExecutorDeps, "prisma" | "events" | "jobs" | "runLease">,
+  run: DelegatedRun,
+  sender: { id: string; name: string },
+  input: { reason: string; owner_bot_id?: string; deliveryKey?: string },
+) {
+  const source = await loadBotMessageContext(deps.prisma, run.sourceMessageId);
+  if (!source) {
+    return { ok: false as const, error: "this run was not woken by another bot's message" };
+  }
+  if (source.intent === "result" || source.intent === "status" || source.intent === "fyi") {
+    return { ok: false as const, error: "only a request or a question can be declined" };
+  }
+  const reason = input.reason.replace(/\s+/g, " ").trim();
+  if (!reason) return { ok: false as const, error: "reason is required: one short line" };
+  if (source.redirected && input.owner_bot_id) {
+    return {
+      ok: false as const,
+      error:
+        "this request was already redirected to a teammate once; decline without owner_bot_id, and the requester will tell the user",
+    };
+  }
+  if (input.owner_bot_id === sender.id) {
+    return { ok: false as const, error: "a bot cannot name itself as the owner" };
+  }
+  if (input.owner_bot_id === source.fromBotId) {
+    return {
+      ok: false as const,
+      error:
+        "the bot that sent this message cannot be the owner; name the teammate that covers it, or omit owner_bot_id",
+    };
+  }
+  const teammates = await deps.prisma.bot.findMany({
+    where: { spaceId: run.spaceId, archivedAt: null, id: { not: sender.id } },
+    select: { id: true, name: true },
+  });
+  const owner = input.owner_bot_id
+    ? teammates.find((bot) => bot.id === input.owner_bot_id)
+    : undefined;
+  if (input.owner_bot_id && !owner) {
+    return { ok: false as const, error: botAddressError(teammates, { botId: input.owner_bot_id }) };
+  }
+  const sent = await messageBot(
+    deps,
+    run,
+    sender,
+    {
+      bot_id: source.fromBotId,
+      message: botDeclineText({ reason, owner }),
+      intent: "result",
+      deliveryKey: input.deliveryKey,
+    },
+    {
+      answersSender: true,
+      declined: owner ? { ownerBotId: owner.id, ownerBotName: owner.name } : {},
+    },
+  );
+  if (!sent.ok) return sent;
+  return { ok: true as const, botId: sent.botId, name: sent.name, owner };
 }
 
 /** Return a delegated run's terminal outcome unless it already sent one explicitly. */

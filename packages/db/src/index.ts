@@ -7,6 +7,7 @@ export * from "./account/sessions.js";
 export * from "./artifacts/artifact-versions.js";
 export * from "./artifacts/board.js";
 export * from "./artifacts/board-live.js";
+export * from "./artifacts/bot-folder.js";
 export * from "./artifacts/page-shares.js";
 export * from "./billing/billing.js";
 export * from "./billing/model-credit-cap.js";
@@ -25,6 +26,7 @@ export * from "./bots/bot-update.js";
 export * from "./bots/memory-config.js";
 export * from "./bots/roster-changes.js";
 export * from "./bots/teaching-recordings.js";
+export * from "./checks/commit-checks.js";
 export * from "./computers/computer-runs.js";
 export * from "./computers/computers.js";
 export * from "./database/client.js";
@@ -87,4 +89,5 @@ export {
   handQueuedRunToWorkingRun,
 } from "./threads/thread-steering.js";
 export * from "./threads/thread-takeover.js";
+export * from "./threads/ticket-chat-answers.js";
 export * from "./threads/unread-inbox-chats.js";

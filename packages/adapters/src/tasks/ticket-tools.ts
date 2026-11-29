@@ -1,24 +1,36 @@
-import type { TicketDecision, TicketDecisionInput, TicketStatus } from "@rakazo/contracts";
+import type {
+  TicketDecisionInput,
+  TicketIssueInput,
+  TicketPullRequestInput,
+  TicketStatus,
+} from "@rakazo/contracts";
 import {
   CommentTicketInput,
   CreateTicketInput,
   DecideTicketInput,
   hasPendingTicketDecision,
   isTicketCompletedStatus,
+  mergeTicketLinks,
   normalizeTicketDecision,
+  pullRequestMergeFinishesTicket,
   TicketDecisionSchema,
   TicketStatusSchema,
+  ticketRef,
   UpdateTicketInput,
 } from "@rakazo/contracts";
 import { sliceWellFormed } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import {
   allocateTicketNumber,
+  coerceTicketStatus,
   ensureBoard,
   findTicket,
   listTicketComments,
   Prisma,
+  readStoredTicketIssues,
+  readStoredTicketPullRequests,
   readTicketDecision,
+  toDecisionJsonInput,
   toTicketCommentDto,
   toTicketDto,
 } from "@rakazo/db";
@@ -487,19 +499,6 @@ export async function getTicket(deps: TicketToolDeps, input: { spaceId: string; 
   };
 }
 
-function toDecisionJsonInput(decision: TicketDecision): Prisma.InputJsonObject {
-  return {
-    question: decision.question,
-    options: decision.options.map((option) => ({
-      id: option.id,
-      label: option.label,
-      ...(option.recommended ? { recommended: true } : {}),
-    })),
-    ...(decision.answer ? { answer: decision.answer } : {}),
-    ...(decision.answeredAt ? { answeredAt: decision.answeredAt } : {}),
-  };
-}
-
 export async function createTicket(
   deps: TicketToolDeps,
   input: {
@@ -514,6 +513,9 @@ export async function createTicket(
     workerBotIds?: string[];
     assigneeBotId?: string | null;
     decision?: TicketDecisionInput | null;
+    pullRequests?: TicketPullRequestInput[];
+    issues?: TicketIssueInput[];
+    repository?: string | null;
   },
 ) {
   const parsed = CreateTicketInput.safeParse(input);
@@ -568,6 +570,9 @@ export async function createTicket(
     ? await loadSpaceMentionDirectory(deps, input.spaceId, input.userId)
     : { bots: [] };
   const normalizedDecision = data.decision ? normalizeTicketDecision(data.decision) : undefined;
+  const pullRequests = data.pullRequests ? mergeTicketLinks([], data.pullRequests) : [];
+  // Linking work that already merged records finished work.
+  const finished = pullRequestMergeFinishesTicket([], pullRequests);
   const row = await deps.prisma.$transaction(async (tx) => {
     const number = await allocateTicketNumber(tx, board.id);
     return tx.ticket.create({
@@ -584,7 +589,13 @@ export async function createTicket(
         workerBotIds,
         createdByBotId: input.botId ?? null,
         createdByUserId: input.userId,
-        ...(normalizedDecision ? { decision: toDecisionJsonInput(normalizedDecision) } : {}),
+        ...(normalizedDecision && !finished
+          ? { decision: toDecisionJsonInput(normalizedDecision) }
+          : {}),
+        ...(data.pullRequests ? { pullRequests } : {}),
+        ...(data.issues ? { issues: mergeTicketLinks([], data.issues) } : {}),
+        ...(data.repository ? { repository: data.repository } : {}),
+        ...(finished ? { status: "done", completedAt: new Date() } : {}),
       },
     });
   });
@@ -626,6 +637,9 @@ export async function updateTicket(
     workerBotIds?: string[];
     assigneeBotId?: string | null;
     decision?: TicketDecisionInput | null;
+    pullRequests?: TicketPullRequestInput[];
+    issues?: TicketIssueInput[];
+    repository?: string | null;
   },
 ) {
   const parsed = UpdateTicketInput.safeParse(input);
@@ -716,11 +730,23 @@ export async function updateTicket(
           ? [current.assigneeBotId]
           : [],
     );
+    const storedPullRequests = data.pullRequests ? readStoredTicketPullRequests(current) : [];
+    const pullRequests = data.pullRequests
+      ? mergeTicketLinks(storedPullRequests, data.pullRequests)
+      : undefined;
+    // Recording a merge that leaves nothing open finishes the ticket, as the webhook does, unless
+    // the same write sets a status itself.
+    const finished =
+      data.status === undefined &&
+      pullRequests !== undefined &&
+      !isTicketCompletedStatus(coerceTicketStatus(current.status)) &&
+      pullRequestMergeFinishesTicket(storedPullRequests, pullRequests);
+    const status: TicketStatus | undefined = finished ? "done" : data.status;
     const shouldClearPendingDecision =
-      normalizedDecision === undefined &&
-      data.status !== undefined &&
-      data.status !== "blocked" &&
-      data.status !== "review" &&
+      (normalizedDecision === undefined || finished) &&
+      status !== undefined &&
+      status !== "blocked" &&
+      status !== "review" &&
       current.decision != null &&
       hasPendingTicketDecision({ decision: readTicketDecision(current) });
     const row = await tx.ticket.update({
@@ -733,19 +759,25 @@ export async function updateTicket(
         ...(nextWorkers !== undefined
           ? { workerBotIds: nextWorkers, assigneeBotId: nextWorkers[0] ?? null }
           : {}),
-        ...(normalizedDecision !== undefined
+        // A finished ticket waits on nobody, so a question sent with the merge is dropped.
+        ...(normalizedDecision !== undefined && !finished
           ? { decision: normalizedDecision }
           : shouldClearPendingDecision
             ? { decision: Prisma.DbNull }
             : {}),
-        ...(data.status !== undefined
+        ...(pullRequests ? { pullRequests } : {}),
+        ...(data.issues
+          ? { issues: mergeTicketLinks(readStoredTicketIssues(current), data.issues) }
+          : {}),
+        ...(data.repository !== undefined ? { repository: data.repository } : {}),
+        ...(status !== undefined
           ? {
-              status: data.status,
-              completedAt: isTicketCompletedStatus(data.status)
+              status,
+              completedAt: isTicketCompletedStatus(status)
                 ? (current.completedAt ?? new Date())
                 : null,
               // Reopening takes a ticket back out of the archive.
-              ...(isTicketCompletedStatus(data.status) ? {} : { archivedAt: null }),
+              ...(isTicketCompletedStatus(status) ? {} : { archivedAt: null }),
             }
           : {}),
       },
@@ -753,8 +785,15 @@ export async function updateTicket(
     const addedWorkers = nextWorkers
       ? nextWorkers.filter((id) => !prevWorkers.has(id) && id !== input.botId)
       : [];
-    const statusChanged = data.status !== undefined && data.status !== current.status;
-    return { row, addedWorkers, statusChanged };
+    // A merge that finishes the ticket counts as its status change, as the write itself would.
+    const statusChanged = status !== undefined && status !== current.status;
+    return {
+      row,
+      addedWorkers,
+      statusChanged,
+      status,
+      decisionCleared: shouldClearPendingDecision,
+    };
   });
   if (!result) return { error: "Ticket not found." };
   // Moving a ticket to todo, doing or review asks its workers to pick it up, except the bot that
@@ -774,6 +813,21 @@ export async function updateTicket(
       : mentionedBots.length > 0
         ? "You were mentioned on this ticket — read it with ticket_get and address what is needed from you."
         : undefined;
+  // A chat question about the ticket stops waiting once it is closed or its decision is cleared.
+  const ref = ticketRef(board.ticketPrefix, result.row.number);
+  const completedNow =
+    result.statusChanged && result.status !== undefined && isTicketCompletedStatus(result.status);
+  const settledChatQuestion =
+    completedNow || result.decisionCleared || data.decision === null
+      ? {
+          ticketRef: ref,
+          answer: completedNow
+            ? result.status === "closed"
+              ? `Closed ${ref}`
+              : `Marked ${ref} done`
+            : `Resolved on ${ref}`,
+        }
+      : undefined;
   await deps.onTicketChange?.({
     spaceId: input.spaceId,
     boardId: board.id,
@@ -782,6 +836,7 @@ export async function updateTicket(
     wakeAssignee: wakeBotIds.length > 0,
     wakeBotIds,
     ...(wakeNote ? { wakeNote } : {}),
+    ...(settledChatQuestion ? { settledChatQuestion } : {}),
   });
   return { ticket: toTicketDto(result.row, board.ticketPrefix) };
 }
@@ -931,6 +986,10 @@ export async function decideTicket(
     wakeAssignee: wakeBotIds.length > 0,
     wakeBotIds,
     ...(wakeBotIds.length > 0 ? { wakeNote: `User answered decision: ${excerpt}` } : {}),
+    settledChatQuestion: {
+      ticketRef: ticketRef(board.ticketPrefix, outcome.updatedTicket.number),
+      answer: outcome.answerText,
+    },
   });
   return {
     ticket: toTicketDto(outcome.updatedTicket, board.ticketPrefix),

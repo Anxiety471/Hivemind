@@ -18,22 +18,23 @@ import (
 
 // Config is the process configuration.
 type Config struct {
-	DatabaseURL     string
-	AuthSecret      []byte
-	AuthURL         string
-	WebOrigin       string
-	APIURL          string
-	ExtraOrigins    []string
-	SignupAllowlist []string
-	OIDCBypass      bool
+	DatabaseURL        string
+	AuthSecret         []byte
+	AuthURL            string
+	WebOrigin          string
+	APIURL             string
+	ExtraOrigins       []string
+	SignupAllowlist    []string
+	OIDCBypass         bool
+	CookieDomain       string
 	MaxUploadBytes     int64
 	MaxFileUploadBytes int64
 	DataDir            string
 	ObjectStorage      *ObjectStorageConfig
 	Minimums           map[string]string
-	TrustedOrigins  []string
-	ClientIP        *effects.ClientIPResolver
-	ClientIPHeader  string
+	TrustedOrigins     []string
+	ClientIP           *effects.ClientIPResolver
+	ClientIPHeader     string
 	// EmailDelivery is whether the API sends email, which TypeScript derives from the same
 	// variables (configuredEmailProvider, or the development emulator): an invitee must then
 	// have verified their address.
@@ -52,8 +53,15 @@ type Config struct {
 	// without material.
 	MasterKeys []contentcrypto.MasterKey
 	// BoardLab is TICKET_BOARD_ENABLED: the Labs board feature turned on for every account
-	// (packages/adapters/src/labs-env.ts:4-11).
+	// (packages/adapters/src/runs/labs-env.ts).
 	BoardLab bool
+	// CodeModeLab, CodeFirstLab, DocModeLab and DataModeLab are CODE_MODE_ENABLED,
+	// CODE_FIRST_ENABLED, DOC_MODE_ENABLED and DATA_MODE_ENABLED: the code, codeFirst, doc and
+	// data Labs features turned on for every account (packages/adapters/src/runs/labs-env.ts).
+	CodeModeLab  bool
+	CodeFirstLab bool
+	DocModeLab   bool
+	DataModeLab  bool
 	// PhoneCallsEnabled is PHONE_CALLS_ENABLED (phoneCallSettings, call-request.ts:5).
 	PhoneCallsEnabled bool
 	// PhoneCallRingSeconds is PHONE_CALL_RING_SECONDS: a positive Number(), else 45.
@@ -87,6 +95,9 @@ type Config struct {
 	// MeEnv holds what `me` answers from beyond the model defaults: labs, menu links,
 	// computer settings, admin emails, billing and upload limits (loadMeEnv).
 	MeEnv meEnv
+	// Messaging is the deps.messaging snapshot messaging.status reports: the platforms this
+	// unit's environment mounts, their addresses, and whether open signup is on.
+	Messaging MessagingConfig
 }
 
 // Load reads the environment. Only a build that serves procedures needs the
@@ -117,6 +128,7 @@ func Load() (Config, error) {
 	}
 	config.ExtraOrigins = splitList(os.Getenv("RAKAZO_EXTRA_AUTH_ORIGINS"))
 	config.SignupAllowlist = splitList(os.Getenv("SIGNUP_ALLOWLIST"))
+	config.CookieDomain = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(os.Getenv("COOKIE_DOMAIN"))), ".")
 	config.OIDCBypass = os.Getenv("OIDC_ALLOW_SIGNUP_BYPASS") == "true" && strings.TrimSpace(os.Getenv("OIDC_ISSUER")) != ""
 	config.MaxUploadBytes = uploadBytes(os.Getenv("MAX_UPLOAD_SIZE_MB"))
 	config.MaxFileUploadBytes = fileUploadBytes(os.Getenv("MAX_FILE_UPLOAD_SIZE_MB"), config.MaxUploadBytes)
@@ -150,6 +162,10 @@ func Load() (Config, error) {
 	}
 	config.MasterKeys = keys
 	config.BoardLab = os.Getenv("TICKET_BOARD_ENABLED") == "true"
+	config.CodeModeLab = os.Getenv("CODE_MODE_ENABLED") == "true"
+	config.CodeFirstLab = os.Getenv("CODE_FIRST_ENABLED") == "true"
+	config.DocModeLab = os.Getenv("DOC_MODE_ENABLED") == "true"
+	config.DataModeLab = os.Getenv("DATA_MODE_ENABLED") == "true"
 	config.PhoneCallsEnabled = os.Getenv("PHONE_CALLS_ENABLED") == "true"
 	config.PhoneCallRingSeconds = positiveNumber(os.Getenv("PHONE_CALL_RING_SECONDS"), 45)
 	config.RedisURL = strings.TrimSpace(os.Getenv("REDIS_URL"))
@@ -167,6 +183,11 @@ func Load() (Config, error) {
 	config.ApprovalModel = defaults.approvalModel
 	config.ApprovalModelConfigured = defaults.approvalConfigured
 	config.MeEnv = loadMeEnv(os.LookupEnv)
+	messaging, err := MessagingStatus(environment(os.Environ()), config.DefaultModelConfigured)
+	if err != nil {
+		return Config{}, err
+	}
+	config.Messaging = messaging
 
 	minimums, err := local.ParseMinimums(os.Getenv("RAKAZO_MIN_CLIENT_BUILD"))
 	if err != nil {
@@ -201,6 +222,22 @@ func Load() (Config, error) {
 		config.ClientIPHeader = "x-forwarded-for"
 	}
 	return config, nil
+}
+
+// environment is os.Environ as a lookup table, for the composition rules that scan the whole
+// environment rather than named variables (the named Telegram bots and Photon projects). A key
+// repeated later in the list wins, as getenv does.
+func environment(entries []string) map[string]string {
+	values := make(map[string]string, len(entries))
+	for _, entry := range entries {
+		for index := 0; index < len(entry); index++ {
+			if entry[index] == '=' {
+				values[entry[:index]] = entry[index+1:]
+				break
+			}
+		}
+	}
+	return values
 }
 
 // keyProviderName is the MASTER_KEY_PROVIDER check (packages/adapters/src/key-provider-factory.ts:24-42):

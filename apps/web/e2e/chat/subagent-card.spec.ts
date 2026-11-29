@@ -21,7 +21,9 @@ test("a completed subagent card folds, opens from its header, and fills its widt
 
   const card = page.getByTestId("subagent-card");
   await expect(card).toBeVisible({ timeout: 30_000 });
-  await expect(card).toContainText("Completed", { timeout: 30_000 });
+  await expect(card.getByRole("img", { name: "Completed", exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
   const header = card.locator("button[aria-expanded]");
   const body = card.getByTestId("subagent-body");
   await expect(header).toHaveAttribute("aria-expanded", "false");
@@ -33,8 +35,9 @@ test("a completed subagent card folds, opens from its header, and fills its widt
   await header.click();
   await expect(header).toHaveAttribute("aria-expanded", "true");
   await expect(body).toContainText("helper result:");
-  const task = card.getByTestId("subagent-task");
-  expect(await task.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  // The folded line stays one row however long the brief is.
+  const summary = card.getByTestId("subagent-summary");
+  expect(await summary.evaluate((el) => el.getBoundingClientRect().height < 30)).toBe(true);
   await page.mouse.move(1, 1);
   await captureScreenshot(page, testInfo, "subagent-card-open");
   await header.click();
@@ -72,14 +75,18 @@ test("a background helper's card can be stopped while the chat stays free", asyn
     page.getByTestId("message-bot-bubble").getByText("a background helper is on it"),
   ).toBeVisible({ timeout: 30_000 });
   const card = page.getByTestId("subagent-card");
-  await expect(card).toContainText("Running", { timeout: 30_000 });
+  await expect(card.getByRole("img", { name: "Running", exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
   const stop = card.getByRole("button", { name: "Stop", exact: true });
   await expect(stop).toBeVisible();
   await page.mouse.move(1, 1);
   await captureScreenshot(page, testInfo, "background-helper-running");
 
   await stop.click();
-  await expect(card).toContainText("Stopped", { timeout: 15_000 });
+  await expect(card.getByRole("img", { name: "Stopped", exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
   await expect(stop).toBeHidden();
   await page.mouse.move(1, 1);
   await captureScreenshot(page, testInfo, "background-helper-stopped");
@@ -117,7 +124,9 @@ test("a subagent approval survives refresh while the parent keeps answering", as
   await page.mouse.move(1, 1);
   await captureScreenshot(page, testInfo, "subagent-approval-chat-free");
   await allow.click();
-  await expect(page.getByTestId("subagent-card")).toContainText("Completed", { timeout: 30_000 });
+  await expect(
+    page.getByTestId("subagent-card").getByRole("img", { name: "Completed", exact: true }),
+  ).toBeVisible({ timeout: 30_000 });
   await expect(allow).toBeHidden();
   await page.mouse.move(1, 1);
   await captureScreenshot(page, testInfo, "subagent-approved");

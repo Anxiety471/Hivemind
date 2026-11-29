@@ -1,6 +1,7 @@
 import type { ConnectorTool } from "@rakazo/adapter-kit";
 import {
   ATTACHMENT_MAX_COUNT,
+  BOT_DECLINE_REASON_MAX_LENGTH,
   BOT_DESCRIPTION_MAX_LENGTH,
   BOT_INSTRUCTIONS_MAX_LENGTH,
   FEEDBACK_DESCRIPTION_MAX_LENGTH,
@@ -408,10 +409,32 @@ export const fleetTools: ConnectorTool[] = [
         intent: {
           type: "string",
           enum: ["request", "result", "question", "status", "fyi"],
-          description: "What the recipient should do with this message. Defaults to request.",
+          description:
+            "Required. fyi: informational heads-up only; the recipient takes no action, modifies no files, and does not reply unless it flags a factual error or blocker. request: delegate concrete work that belongs to the recipient's role; its final reply comes back to you automatically. question: a specific question within the recipient's domain. status: interim progress on work you delegated. result: the final outcome of a delegated request.",
         },
       },
-      required: ["message"],
+      required: ["message", "intent"],
+    },
+  },
+  {
+    name: "decline_bot_message",
+    description:
+      "Decline a message from another bot that is outside your area, instead of doing its work. Sends one short line back to the bot that woke this run, naming the teammate whose description covers it (owner_bot_id from your teammate list). This run ends after the call: no more tools, only a short final reply.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        owner_bot_id: {
+          type: "string",
+          description:
+            "Bot id from your teammate list of the teammate whose description covers the request. Omit when no teammate fits.",
+        },
+        reason: {
+          type: "string",
+          maxLength: BOT_DECLINE_REASON_MAX_LENGTH,
+          description: "One short line: why the request is outside your area.",
+        },
+      },
+      required: ["reason"],
     },
   },
   {

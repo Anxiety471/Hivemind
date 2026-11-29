@@ -1,8 +1,9 @@
 import { posix } from "node:path";
-import { ATTACHMENT_MAX_COUNT } from "@rakazo/contracts";
+import { ATTACHMENT_MAX_COUNT, BotMessageIntent } from "@rakazo/contracts";
 import {
   BOT_MESSAGE_MAX_LENGTH,
   BOT_MESSAGE_TOO_LONG,
+  botAddressError,
   isBackgroundRunTrigger,
   redactSecrets,
   resolveBotAddress,
@@ -22,13 +23,13 @@ import {
   normalizeWorkspacePath,
   resolveBotWorkspacePath,
 } from "../../computers/screens/computer-support.js";
-import type { BotMessageGateRecord } from "../../messaging/bot-message-gate.js";
 import {
   BOT_MESSAGE_GATE_MAX_IMAGES,
   BOT_MESSAGE_GATE_PROVIDER,
+  type BotMessageGateRecord,
   botMessageGateKey,
 } from "../../messaging/bot-message-gate.js";
-import { messageBot } from "../../messaging/bot-messages.js";
+import { declineBotMessage, messageBot } from "../../messaging/bot-messages.js";
 import { startBackgroundHelper } from "../../tasks/background-helpers.js";
 import type { RunContext } from "../assembly/run-context.js";
 import {
@@ -51,6 +52,16 @@ import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import type { AttachmentBlock } from "./run-tools-files.js";
 import { readWorkspaceFile, saveWorkspaceFile } from "./run-tools-files.js";
 
+const INTENT_REQUIRED_ERROR =
+  "intent is required (request, result, question, status, or fyi); use fyi for heads-ups that need no action";
+
+type RecipientCandidate = {
+  id: string;
+  name: string;
+  computerId: string | null;
+  computerSwitching: boolean;
+};
+
 const ZIP_HELPS = new Set(["file not found or unreadable", "unsupported attachment type"]);
 
 const IMAGE_PATH = /\.(png|jpe?g)$/i;
@@ -71,8 +82,9 @@ async function prepareSentFiles(
   const paths = filePaths(call);
   if ("error" in paths) return paths;
   if (!paths.length) return { files: [], sharedPaths: [] };
-  const target = await findRecipient(ctx, recipient);
-  if (!target) return { error: "no bot found with that id or name. Nothing was sent." };
+  const found = await findRecipient(ctx, recipient);
+  if ("error" in found) return { error: `${found.error}. Nothing was sent.` };
+  const { target } = found;
   const { bot } = ctx;
   if (
     bot.computerId &&
@@ -140,7 +152,7 @@ function withRecipient(prepared: { error: string } | SentFiles, recipientId: str
 async function findRecipient(
   ctx: RunContext,
   recipient: { botId?: string; name?: string; groupId?: string },
-) {
+): Promise<{ target: RecipientCandidate } | { error: string }> {
   const { run, deps, bot } = ctx;
   const candidates = await deps.prisma.bot.findMany({
     where: {
@@ -152,7 +164,15 @@ async function findRecipient(
     select: { id: true, name: true, computerId: true, computerSwitching: true },
   });
   const target = resolveBotAddress(candidates, recipient);
-  return target && target.id !== bot.id ? target : undefined;
+  if (!target) {
+    return {
+      error: botAddressError(
+        candidates.filter((c) => c.id !== bot.id),
+        recipient,
+      ),
+    };
+  }
+  return target.id === bot.id ? { error: "no bot found with that id or name" } : { target };
 }
 
 /**
@@ -181,8 +201,10 @@ async function gateBotSend(
     ),
   );
   if (!apiKey) return {};
-  const target = await findRecipient(ctx, recipient);
-  if (!target) return {};
+  const found = await findRecipient(ctx, recipient);
+  // An unknown recipient is reported by the send itself, with the teammates that exist.
+  if (!("target" in found)) return {};
+  const target = found.target;
   const listed = filePaths(call);
   const paths = Array.isArray(listed) ? listed : [];
   const [roster, images] = await Promise.all([
@@ -414,6 +436,9 @@ export const messagingTools: ToolHandlers = {
     const { args, effectKey } = call;
     const invalid = messageError(ctx, args.message);
     if (invalid) return call.finish({ error: invalid });
+    // Required, not defaulted: the recipient acts on it, so a missing intent must not look like a request.
+    const parsedIntent = BotMessageIntent.safeParse(args.intent);
+    if (!parsedIntent.success) return call.finish({ error: INTENT_REQUIRED_ERROR });
     const checked = await gateBotSend(
       ctx,
       call,
@@ -443,7 +468,7 @@ export const messagingTools: ToolHandlers = {
             ? String(args.confirm_name)
             : undefined,
         message: delivered.message,
-        intent: args.intent as "request" | "result" | "question" | "status" | "fyi" | undefined,
+        intent: parsedIntent.data,
         deliveryKey: effectKey,
         files: stored.files,
         gate: checked.gate,
@@ -455,6 +480,27 @@ export const messagingTools: ToolHandlers = {
       botId: sent.botId,
       name: sent.name,
       note: sent.note,
+    });
+  },
+  async decline_bot_message(ctx, call) {
+    const { deps, run, bot } = ctx;
+    const { args, effectKey } = call;
+    const declined = await declineBotMessage(
+      deps,
+      { ...run, sourceMessageId: run.sourceMessageId },
+      { id: bot.id, name: bot.name },
+      {
+        reason: String(args.reason ?? ""),
+        owner_bot_id: args.owner_bot_id ? String(args.owner_bot_id) : undefined,
+        deliveryKey: effectKey,
+      },
+    );
+    if (!declined.ok) return call.finish({ error: declined.error });
+    // The gate refuses every later call in this run, so the run ends on its final reply.
+    ctx.state.botMessageDeclined = true;
+    return call.finish({
+      ok: true,
+      note: "Declined: one line went back to the bot that woke this run. Write a short final reply and call no more tools.",
     });
   },
   async connect_agent(ctx, call) {

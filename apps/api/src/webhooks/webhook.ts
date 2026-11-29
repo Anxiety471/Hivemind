@@ -1,9 +1,13 @@
 import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
 import { hasValidBearerToken } from "@rakazo/core/node/secrets-guard";
+import { bestEffort } from "@rakazo/logging";
 import type { Hono } from "hono";
 import { readBoundedBody } from "../http/http-body.js";
 import { formatWebhookPrompt } from "../messaging/inbound-delivery.prompt.js";
 import { mountGithubWebhookRoute } from "./github-webhook.js";
+import { recordWakeReceipts, wakeSender } from "./wake-receipt.js";
+import type { WakeSenderSecretCache } from "./wake-sender-token.js";
+import { resolveWakeSender, WAKE_SENDER_HEADER } from "./wake-sender-token.js";
 import type { WebhookDeps, WebhookSecretCache } from "./webhook-inbound.js";
 import {
   deliverWebhookEvent,
@@ -32,6 +36,7 @@ export {
 
 export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
   const secretCache: WebhookSecretCache = new Map();
+  const senderCache: WakeSenderSecretCache = new Map();
 
   app.post("/api/v1/bots/:botId/webhook", async (c) => {
     const unauthorized = () => c.json({ error: "Unauthorized" }, 401);
@@ -82,7 +87,43 @@ export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
     }
 
     const payload = parseWebhookPayload(raw, c.req.header("content-type"));
-    const eventPrompt = formatWebhookPrompt(payload);
+
+    // A sender token proves who is ringing the bot; the bearer above only proves the callee. A
+    // token that does not match its bot, or a claimed id the token contradicts, is refused before
+    // anything is delivered, so a run never sees a name the edge could not check.
+    let verifiedSenderId: string | null = null;
+    const senderHeader = c.req.header(WAKE_SENDER_HEADER);
+    if (senderHeader) {
+      try {
+        verifiedSenderId = await resolveWakeSender(deps, senderCache, target, senderHeader);
+      } catch (error) {
+        if (error instanceof SecretStoreUnavailableError) {
+          return c.json({ error: "Service unavailable" }, 503);
+        }
+        throw error;
+      }
+      if (!verifiedSenderId) return unauthorized();
+      const claimedId = typeof payload.fromBotId === "string" ? payload.fromBotId.trim() : "";
+      if (claimedId && claimedId !== verifiedSenderId) {
+        return c.json({ error: "sender_mismatch" }, 400);
+      }
+    }
+
+    // With a token a bot claim is proven. Without one it is still only a label, and a bot that
+    // dropped the header would otherwise slip past the check by deleting it. Once every run has a
+    // token, enforcement refuses that fallback; a human, skill or harness label names no bot and
+    // so is delivered as today (TASK-456).
+    // A bot: source names a bot just as fromBotId does, so dropping one of the two must not be a
+    // way past the gate. bin/wake fills both; a hand-written POST need not.
+    const claimedBotId = typeof payload.fromBotId === "string" ? payload.fromBotId.trim() : "";
+    const claimedBotSource =
+      typeof payload.source === "string" && payload.source.trim().toLowerCase().startsWith("bot:");
+    if (!senderHeader && deps.requireWakeSender && (claimedBotId || claimedBotSource)) {
+      return c.json({ error: "sender_unverified" }, 401);
+    }
+
+    const sender = wakeSender(payload, verifiedSenderId);
+    const eventPrompt = formatWebhookPrompt(payload, sender);
 
     // A payload id often names the resource, not the delivery, so only byte-identical retries collapse.
     const idempotencyKey =
@@ -100,6 +141,14 @@ export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
         routines: webhookRoutines,
         source: "webhook",
         idempotencyKey,
+      }).then(async (delivery) => {
+        if (sender) {
+          await bestEffort(
+            "wake receipts",
+            recordWakeReceipts(deps, target, sender, delivery.messageId),
+          );
+        }
+        return delivery;
       }),
     );
   });

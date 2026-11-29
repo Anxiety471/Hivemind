@@ -148,6 +148,7 @@ export function blockText(message: MobileMessage) {
       if (block.kind === "channel_message") return channelMessageLine(block);
       if (block.kind === "cloud_agent")
         return `${block.title}: ${block.status}${block.prUrl ? ` ${block.prUrl}` : ""}`;
+      if (block.kind === "job") return `${block.title}: ${block.state}`;
       if (block.kind === "subagent") {
         return `${block.name ?? "subagent"}: ${block.result || block.progress || block.task || ""}`;
       }
@@ -157,6 +158,10 @@ export function blockText(message: MobileMessage) {
       if (block.kind === "chart") return `[chart: ${block.name ?? "chart"}]`;
       if (block.kind === "app") return `[app: ${block.server}]`;
       if (block.kind === "page") return `[page: ${block.title}]`;
+      if (block.kind === "mode_result") {
+        const label = block.mode === "code" ? "code" : block.mode === "doc" ? "documents" : "data";
+        return `[${label}: ${block.title?.trim() || block.status}]`;
+      }
       if (block.kind === "image") return `[image: ${block.name ?? "attachment"}]`;
       if (block.kind === "file") {
         return `[file: ${block.name ?? "attachment"}${block.size ? ` (${block.size} bytes)` : ""}]`;

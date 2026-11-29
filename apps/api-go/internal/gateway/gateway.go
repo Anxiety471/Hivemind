@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/auth"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/local"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/routes"
 )
@@ -54,6 +55,8 @@ type Gateway struct {
 	taskDetect TaskDetector
 	taskQueue  TaskQueue
 	drive      http.Handler
+	// shadowSlots bounds the shadow comparisons in flight (shadowComparisons).
+	shadowSlots chan struct{}
 }
 
 // New builds the gateway handler.
@@ -72,14 +75,15 @@ func New(options Options) *Gateway {
 		ForceAttemptHTTP2:  false,
 	}
 	gateway := &Gateway{
-		upstream:   options.Upstream,
-		routes:     options.Routes,
-		logger:     options.Logger,
-		transport:  transport,
-		local:      options.Local,
-		taskDetect: options.TaskDetector,
-		taskQueue:  options.TaskQueue,
-		drive:      options.Drive,
+		upstream:    options.Upstream,
+		routes:      options.Routes,
+		logger:      options.Logger,
+		transport:   transport,
+		local:       options.Local,
+		taskDetect:  options.TaskDetector,
+		taskQueue:   options.TaskQueue,
+		drive:       options.Drive,
+		shadowSlots: make(chan struct{}, shadowComparisons),
 	}
 	gateway.proxy = &httputil.ReverseProxy{
 		Rewrite: gateway.rewrite,
@@ -89,6 +93,15 @@ func New(options Options) *Gateway {
 		Transport:     transport,
 		ErrorHandler:  gateway.upstreamFailed,
 		ErrorLog:      slog.NewLogLogger(options.Logger.Handler(), slog.LevelWarn),
+		ModifyResponse: func(response *http.Response) error {
+			// A reverse proxy in front of this gateway buffers a stream unless it is
+			// told not to; the API sets the same header, so this only fills a gap.
+			if strings.Contains(response.Header.Get("Content-Type"), "text/event-stream") &&
+				response.Header.Get("X-Accel-Buffering") == "" {
+				response.Header.Set("X-Accel-Buffering", "no")
+			}
+			return nil
+		},
 	}
 	return gateway
 }
@@ -124,6 +137,8 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		} else {
 			g.proxy.ServeHTTP(status, r)
 		}
+	case r.URL.Path == auth.DriveOpenPath && g.drive != nil:
+		g.drive.ServeHTTP(status, r)
 	case r.URL.Path == "/rpc" || strings.HasPrefix(r.URL.Path, "/rpc/"):
 		mode, readOnly, explicit := g.routes.LookupExplicit(r.URL.Path)
 		// Space Drive files.* run natively in Go by default when initialized unless
@@ -208,6 +223,10 @@ func (g *Gateway) rewrite(request *httputil.ProxyRequest) {
 
 // upstreamFailed answers a request that never reached the API.
 func (g *Gateway) upstreamFailed(w http.ResponseWriter, r *http.Request, err error) {
+	if recorder, ok := w.(interface{ markUpstreamFailure() }); ok {
+		// A shadow comparison must not treat this envelope as TypeScript's answer.
+		recorder.markUpstreamFailure()
+	}
 	g.logger.Warn("upstream request failed",
 		"http.method", r.Method,
 		"http.path", r.URL.Path,

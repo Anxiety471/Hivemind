@@ -15,6 +15,7 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/local"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/availability"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/push"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/routes"
 )
@@ -36,7 +37,15 @@ func testServerWithAllowlist(t *testing.T, database *db.DB, config local.Config,
 func testServerDeployed(t *testing.T, database *db.DB, config local.Config, allowlist []string, deployment shared.Deployment) *httptest.Server {
 	t.Helper()
 	secret, authURL := testAuthConfig()
-	sessions := auth.New(database, auth.Config{Secret: secret, AuthURL: authURL, SignupAllowlist: allowlist})
+	sessions := auth.New(database, auth.Config{Secret: secret, AuthURL: authURL, SignupAllowlist: allowlist,
+		// The gateway's afterDeleteSession wiring (cmd/gateway/main.go), so the
+		// expired-session path these tests exercise matches production.
+		AfterDeleteSession: func(ctx context.Context, userID, sessionID string) {
+			if err := push.EndSession(ctx, database, userID, sessionID); err != nil {
+				t.Errorf("push token removal: %v", err)
+			}
+		},
+	})
 	if config.WebOrigin == "" {
 		config.WebOrigin = "https://app.example.test"
 	}
@@ -205,6 +214,52 @@ func TestHTTPActorWithoutSpaceHeader(t *testing.T) {
 	response, body = do(t, http.MethodPost, server.URL+"/rpc/availability/items", cookie, `{"json":{}}`, map[string]string{"x-rakazo-space-id": "some-other-space"})
 	if response.StatusCode != 401 {
 		t.Fatalf("foreign space = %d %s", response.StatusCode, body)
+	}
+}
+
+func TestHTTPHealthAnswersForAStaleSpaceHeader(t *testing.T) {
+	database := openTestDB(t)
+	seed := seed(t, database)
+	server := testServer(t, database, local.Config{})
+	cookie := "better-auth.session_token=" + signedCookie(testSecret, seed.SessionToken)
+
+	// Anonymous: the public builder answers without a session and, unlike a renewal, sends no
+	// cookie.
+	response, body := do(t, http.MethodPost, server.URL+"/rpc/health", "", `{"json":{}}`, nil)
+	if response.StatusCode != 200 || string(body) != `{"json":{"ok":true,"version":"0.1.0"}}` {
+		t.Fatalf("anonymous health = %d %s", response.StatusCode, body)
+	}
+	if cookies := response.Header.Values("Set-Cookie"); len(cookies) != 0 {
+		t.Errorf("anonymous health emitted set-cookie: %v", cookies)
+	}
+	// Signed in with a member Space: the middleware resolves it, then health answers.
+	response, body = do(t, http.MethodPost, server.URL+"/rpc/health", cookie, `{"json":{}}`,
+		map[string]string{"x-rakazo-space-id": seed.Space1})
+	if response.StatusCode != 200 || string(body) != `{"json":{"ok":true,"version":"0.1.0"}}` {
+		t.Fatalf("signed-in health = %d %s", response.StatusCode, body)
+	}
+	// A space header that names no membership: requireMembership throws IsolationError, which
+	// actorFromMembership turns into a null actor (apps/api/src/app.ts:1339-1347), so TypeScript
+	// dispatches the public route with no actor too. Health stays 200.
+	response, body = do(t, http.MethodPost, server.URL+"/rpc/health", cookie, `{"json":{}}`,
+		map[string]string{"x-rakazo-space-id": "stale-space"})
+	if response.StatusCode != 200 || string(body) != `{"json":{"ok":true,"version":"0.1.0"}}` {
+		t.Fatalf("stale space health = %d %s", response.StatusCode, body)
+	}
+	// TypeScript's readSession (app.ts:895-919) slides a near-expiry session for every /rpc
+	// request, health included; the * middleware appends the renewed cookie. Go's public branch
+	// must do the same even though the health body ignores the actor.
+	if _, err := database.Pool.Exec(context.Background(), `UPDATE session SET "expiresAt" = now() + interval '5 days' WHERE id = $1`, seed.SessionID); err != nil {
+		t.Fatalf("age session: %v", err)
+	}
+	response, body = do(t, http.MethodPost, server.URL+"/rpc/health", cookie, `{"json":{}}`,
+		map[string]string{"x-rakazo-space-id": seed.Space1})
+	if response.StatusCode != 200 || string(body) != `{"json":{"ok":true,"version":"0.1.0"}}` {
+		t.Fatalf("renewing health = %d %s", response.StatusCode, body)
+	}
+	cookies := response.Header.Values("Set-Cookie")
+	if len(cookies) != 1 || !strings.Contains(cookies[0], "better-auth.session_token=") || !strings.Contains(cookies[0], "Max-Age=604800") {
+		t.Fatalf("renewing health set-cookie = %v", cookies)
 	}
 }
 

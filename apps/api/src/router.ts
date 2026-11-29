@@ -43,6 +43,7 @@ import { availabilityRoutes } from "./routes/availability.js";
 import { boardsRoutes } from "./routes/boards.js";
 import { botsRoutes } from "./routes/bots.js";
 import { capabilitiesRoutes } from "./routes/capabilities.js";
+import { commitChecksRoutes } from "./routes/commit-checks.js";
 import { computerRoutes } from "./routes/computer.js";
 import { computerProviderRoutes } from "./routes/computer-provider.js";
 import { connectionsRoutes } from "./routes/connections.js";
@@ -64,7 +65,7 @@ import { threadsRoutes } from "./routes/threads.js";
 export { botIntroPrompt } from "./bots/hidden-turns.prompt.js";
 export { nextConnectionLabel } from "./models/model-credentials.js";
 export { enqueueBotIntroRun } from "./routes/bots.js";
-export { HEARTBEAT_MS, SESSION_RECHECK_MS } from "./routes/shared.js";
+export { HEARTBEAT_MS, INITIAL_HEARTBEAT_MS, SESSION_RECHECK_MS } from "./routes/shared.js";
 export { callMarkerClientNonce } from "./routes/threads.js";
 
 export interface RouterDeps {
@@ -135,6 +136,7 @@ export interface RouterDeps {
     /** Domain of bots' email addresses; unset when this server receives no email. */
     inboundEmailDomain?: string;
     navLinks?: NavLink[];
+    driveUrl?: string;
     /** Builds this deployment publishes itself; a platform left out offers the store page. */
     mobileApp?: MobileAppLinks;
     adminEmails?: string[];
@@ -183,6 +185,7 @@ export function createRouter(deps: RouterDeps) {
     ...computerProviderRoutes(ctx),
     ...memoryRoutes(ctx),
     ...routinesRoutes(ctx),
+    ...commitChecksRoutes(ctx),
     ...boardsRoutes(ctx),
     ...capabilitiesRoutes(ctx),
     ...mcpRoutes(ctx),

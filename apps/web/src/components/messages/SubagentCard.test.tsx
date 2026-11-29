@@ -29,10 +29,16 @@ function mountCard(
   const get = (id: string) => container.querySelector(`[data-testid="${id}"]`);
   const toggle = () => container.querySelector<HTMLButtonElement>("button[aria-expanded]");
   const click = () => flushSync(() => toggle()?.click());
+  // The status is one icon whose accessible name is the word for it.
+  const status = () =>
+    container
+      .querySelector('[data-testid="subagent-card"] [role="img"]')
+      ?.getAttribute("aria-label");
   return {
     get,
     toggle,
     click,
+    status,
     unmount: () => {
       root.unmount();
       container.remove();
@@ -44,54 +50,57 @@ const finished = {
   kind: "subagent" as const,
   agentId: "agent-1",
   name: "writer",
-  task: "A long brief",
+  task: "A long brief. It runs on\nto a second line.",
   status: "completed" as const,
   result: "A long report",
 };
 
 describe("SubagentCard", () => {
   it.each(["running", "completed", "failed"] as const)(
-    "labels %s helpers and respects reduced motion",
+    "names the %s status and animates only while running, and only for motion-safe",
     (status) => {
       const card = mountCard({ ...finished, agentId: `label-${status}`, status });
       const label =
         status === "running" ? "Running" : status === "completed" ? "Completed" : "Failed";
-      expect(card.toggle()?.textContent).toContain(label);
-      const pill = [...(card.toggle()?.querySelectorAll("span") ?? [])].find(
-        (span) => span.textContent === label,
+      expect(card.status()).toBe(label);
+      const icon = card.get("subagent-card")?.querySelector("svg");
+      expect(icon?.getAttribute("class")?.includes("motion-safe:animate-spin") ?? false).toBe(
+        status === "running",
       );
-      expect(pill?.getAttribute("style")).toBeNull();
-      if (status === "running") expect(pill?.className).toContain("motion-safe:animate-");
       card.unmount();
     },
   );
-  it("starts folded to one line of the task, without the result", () => {
+  it("starts folded to one line of the brief, without the brief or the result", () => {
     const card = mountCard({ ...finished, agentId: "agent-folded" });
     expect(card.toggle()?.getAttribute("aria-expanded")).toBe("false");
-    expect(card.get("subagent-task")?.textContent).toBe("A long brief");
-    expect(card.get("subagent-task")?.className).toContain("truncate");
+    expect(card.get("subagent-summary")?.textContent).toBe("A long brief.");
+    expect(card.get("subagent-summary")?.className).toContain("truncate");
+    expect(card.get("subagent-task")).toBeNull();
     expect(card.get("subagent-body")).toBeNull();
     expect(card.get("subagent-chevron")?.getAttribute("class")).not.toContain("rotate-180");
     card.unmount();
   });
 
-  it("opens to the full task and result, and folds again", async () => {
+  it("opens to the full brief in a scrolling region that keeps its line breaks, then the result", async () => {
     const card = mountCard({ ...finished, agentId: "agent-toggle" });
-    flushSync(() => (card.get("subagent-task") as HTMLElement).click());
+    card.click();
     expect(card.get("subagent-chevron")?.getAttribute("class")).toContain("rotate-180");
     expect(card.toggle()?.getAttribute("aria-expanded")).toBe("true");
-    expect(card.get("subagent-task")?.className).not.toContain("truncate");
-    expect(card.get("subagent-task")?.className).toContain("wrap-anywhere");
+    const brief = card.get("subagent-task");
+    expect(brief?.textContent).toBe(finished.task);
+    expect(brief?.className).toContain("whitespace-pre-wrap");
+    expect(brief?.className).toContain("max-h-60");
+    expect(brief?.className).toContain("overflow-y-auto");
     expect(card.get("subagent-body")?.textContent).toBe("A long report");
 
     card.click();
     expect(card.toggle()?.getAttribute("aria-expanded")).toBe("false");
-    expect(card.get("subagent-task")?.className).toContain("truncate");
-    await vi.waitFor(() => expect(card.get("subagent-body")).toBeNull());
+    await vi.waitFor(() => expect(card.get("subagent-task")).toBeNull());
+    expect(card.get("subagent-body")).toBeNull();
     card.unmount();
   });
 
-  it("shows progress when opened while the helper runs", () => {
+  it("shows the one line as the progress while it runs, and the brief when opened", () => {
     const card = mountCard({
       ...finished,
       agentId: "agent-progress",
@@ -99,10 +108,25 @@ describe("SubagentCard", () => {
       result: undefined,
       progress: "Reading files",
     });
-    expect(card.get("subagent-card")?.textContent).toContain("Running");
-    expect(card.get("subagent-body")).toBeNull();
+    expect(card.status()).toBe("Running");
+    expect(card.get("subagent-summary")?.textContent).toBe("Reading files");
     card.click();
-    expect(card.get("subagent-body")?.textContent).toBe("Reading files");
+    // The progress is already the one line, so only the full brief follows it.
+    expect(card.get("subagent-body")).toBeNull();
+    expect(card.get("subagent-task")?.textContent).toBe(finished.task);
+    card.unmount();
+  });
+
+  it("keeps a body that repeats the one line out of the open card", () => {
+    const card = mountCard({
+      agentId: "agent-same",
+      kind: "subagent",
+      name: "writer",
+      task: "Reply with ok.",
+      status: "completed",
+      result: "Reply with ok.",
+    });
+    expect(card.get("subagent-chevron")?.getAttribute("class")).toContain("invisible");
     card.unmount();
   });
 
@@ -162,7 +186,6 @@ describe("SubagentCard", () => {
         (button) => button.getAttribute("aria-label") === "Open helper thread",
       );
     const saved = mountCard({ ...finished, agentId: "open-1" }, undefined, onOpen);
-    expect(openButton()?.textContent).toContain("Open");
     flushSync(() => (openButton() as HTMLButtonElement).click());
     expect(onOpen).toHaveBeenCalledOnce();
     saved.unmount();
@@ -173,8 +196,7 @@ describe("SubagentCard", () => {
 
   it("shows a stopped helper as stopped, not failed", () => {
     const card = mountCard({ ...finished, agentId: "bg-4", status: "failed", result: "stopped" });
-    expect(card.toggle()?.textContent).toContain("Stopped");
-    expect(card.toggle()?.textContent).not.toContain("Failed");
+    expect(card.status()).toBe("Stopped");
     expect(card.get("subagent-body")).toBeNull();
     card.unmount();
   });

@@ -94,6 +94,8 @@ import {
   pauseRunForTakeover,
   releaseUserControl,
 } from "./thread-takeover.js";
+import type { TicketChatAnswer } from "./ticket-chat-answers.js";
+import { resolveTicketDecisionsFromChatAnswer } from "./ticket-chat-answers.js";
 
 export { THREAD_LOCK_TRANSACTION_OPTIONS };
 
@@ -141,6 +143,12 @@ export interface ThreadEvents {
   ): Promise<void>;
   followOrganizationChanges?(userId: string, signal?: AbortSignal): AsyncGenerator<void>;
   answerRunInput(input: AnswerRunInput): Promise<boolean>;
+  /** Resolves the board tickets a composer reply settled, once the reply's transaction has committed. */
+  resolveTicketAnswers(input: {
+    spaceId: string;
+    answeredByUserId: string;
+    answers: TicketChatAnswer[];
+  }): Promise<void>;
   append(input: AppendEventInput): Promise<ProductEvent>;
   claimSteering(input: ClaimSteeringInput): Promise<ClaimedSteeringMessage[]>;
   clearThread(input: ClearThreadInput): Promise<ClearThreadResult>;
@@ -193,12 +201,21 @@ export type FinalizeRunInput = FinalizeRunBase &
         /** Steps may carry their tool and kept calls; they are stored apart from the blocks. */
         blocks: MessageBlock[];
         markUnread?: boolean;
+        /** Metadata captured when a completed turn produced no usable reply. */
+        emptyResponse?: {
+          reason: string;
+          hadThinking?: boolean;
+          thinkingChars?: number;
+          reminders?: number;
+        };
       }
     | {
         outcome: "failed";
         error: string;
         /** Reply text the user saw streaming before the failure, kept as a bot message. */
         partialReply?: MessageBlock[];
+        /** Keep the saved turn checkpoint so Continue can resume this run in place. */
+        preserveTurnCheckpoint?: boolean;
       }
   );
 
@@ -281,6 +298,7 @@ export function createThreadEvents(
     publishOrganizationChange: (organizationId, alsoUserIds) =>
       publishOrganizationChange(prisma, realtime, organizationId, alsoUserIds),
     answerRunInput: (input) => answerRunInput(prisma, input, realtime, options.runSecretWriter),
+    resolveTicketAnswers: (input) => resolveTicketDecisionsFromChatAnswer(prisma, input, realtime),
     append: (input) => appendEvent(prisma, input, realtime, options.analytics),
     claimSteering: (input) => claimSteering(prisma, input),
     clearThread: (input) => clearThread(prisma, input, realtime),
@@ -365,6 +383,17 @@ export async function clearThread(
       await tx.artifact.deleteMany({ where: { id: { in: screenshots.map((row) => row.id) } } });
     await tx.message.deleteMany({ where: cleared });
     await tx.event.deleteMany({ where: cleared });
+    if (typeof tx.externalEffect?.deleteMany === "function") {
+      await tx.externalEffect.deleteMany({
+        where: {
+          kind: RUN_TURN_CHECKPOINT_KIND,
+          status: RUN_TURN_CHECKPOINT_KIND,
+          run: {
+            OR: [{ threadId: input.threadId }, { threadId: { in: helperThreadIds } }],
+          },
+        },
+      });
+    }
     await tx.thread.updateMany({
       where: { id: { in: helperThreadIds }, historyCompactionSummary: { not: null } },
       data: { historyCompactionSummary: null, historyCompactionGeneration: { increment: 1 } },
@@ -534,6 +563,8 @@ export async function sendUserMessage(
         null;
       let task = null;
       let run = null;
+      // The busy run this message steers, if any. A message it cannot take (held) is not tied to it.
+      let steeredRunId: string | null = null;
       if (createRun && !busy) {
         task = await tx.task.create({
           data: {
@@ -569,6 +600,15 @@ export async function sendUserMessage(
         if (input.linkMessageToRun) {
           await tx.message.update({ where: { id: message.id }, data: { runId: run.id } });
         }
+        if (typeof tx.externalEffect?.deleteMany === "function") {
+          await tx.externalEffect.deleteMany({
+            where: {
+              kind: RUN_TURN_CHECKPOINT_KIND,
+              status: RUN_TURN_CHECKPOINT_KIND,
+              run: { threadId: input.threadId, botId: input.botId, status: "failed" },
+            },
+          });
+        }
       } else if (createRun && busy) {
         const held = !steersRun(busy);
         await tx.steeringMessage.create({
@@ -590,11 +630,15 @@ export async function sendUserMessage(
               : {}),
           },
         });
-        await tx.message.update({ where: { id: message.id }, data: { runId: busy.id } });
+        // A held message stays unowned until its continuation run starts (see createPendingSteeringRun).
+        if (!held) {
+          steeredRunId = busy.id;
+          await tx.message.update({ where: { id: message.id }, data: { runId: busy.id } });
+        }
       }
       if (
         input.claim &&
-        !(await input.claim(tx, { messageId: message.id, runId: run?.id ?? busy?.id ?? null }))
+        !(await input.claim(tx, { messageId: message.id, runId: run?.id ?? steeredRunId }))
       )
         throw new SendClaimLostError();
       const event = await appendEventInTransaction(tx, {
@@ -602,7 +646,7 @@ export async function sendUserMessage(
         threadId: input.threadId,
         botId: input.botId,
         type: "thread.message.created",
-        runId: run?.id ?? busy?.id,
+        runId: run?.id ?? steeredRunId ?? undefined,
         payload: {
           messageId: message.id,
           role: "user",
@@ -613,7 +657,7 @@ export async function sendUserMessage(
           callId: callIdFromClientNonce(message.clientNonce),
         },
       });
-      return { message, task, run, busy, event };
+      return { message, task, run, steeredRunId, event };
     }, THREAD_LOCK_TRANSACTION_OPTIONS);
   const committed = await commit().catch(async (error) => {
     const winner = await replay();
@@ -635,7 +679,7 @@ export async function sendUserMessage(
     messageId: committed.message.id,
     seq: committed.message.seq,
     taskId: committed.task?.id ?? null,
-    runId: committed.run?.id ?? committed.busy?.id ?? null,
+    runId: committed.run?.id ?? committed.steeredRunId,
   };
 }
 
@@ -762,6 +806,15 @@ export async function finalizeRun(
   getLogger().info("run.finished", {
     "run.id": input.runId,
     "run.outcome": input.outcome,
+    ...(input.outcome === "completed" && input.emptyResponse
+      ? {
+          "run.empty_response": true,
+          "run.empty_response_reason": input.emptyResponse.reason,
+          ...(input.emptyResponse.reminders
+            ? { "run.empty_response_reminders": input.emptyResponse.reminders }
+            : {}),
+        }
+      : {}),
     ...timing,
     "space.id": input.spaceId,
     "thread.id": input.threadId,
@@ -853,13 +906,15 @@ async function finalizeRunOnce(
       },
     });
     if (terminal.count !== 1) return null;
-    await tx.externalEffect.deleteMany({
-      where: {
-        runId: input.runId,
-        kind: RUN_TURN_CHECKPOINT_KIND,
-        status: RUN_TURN_CHECKPOINT_KIND,
-      },
-    });
+    if (!(input.outcome === "failed" && input.preserveTurnCheckpoint)) {
+      await tx.externalEffect.deleteMany({
+        where: {
+          runId: input.runId,
+          kind: RUN_TURN_CHECKPOINT_KIND,
+          status: RUN_TURN_CHECKPOINT_KIND,
+        },
+      });
+    }
 
     const attempt = await tx.attempt.updateMany({
       where: {
@@ -954,7 +1009,7 @@ async function finalizeRunOnce(
         runId: input.runId,
         ...(input.outcome === "completed"
           ? { markUnread: input.markUnread }
-          : { clientNonce: partialReplyClientNonce(input.runId) }),
+          : { clientNonce: partialReplyClientNonce(input.runId, input.leaseFence) }),
       });
       const response = await appendEventInTransaction(tx, {
         spaceId: input.spaceId,
@@ -972,7 +1027,22 @@ async function finalizeRunOnce(
       botId: input.botId,
       type: input.outcome === "completed" ? "run.completed" : "run.failed",
       runId: input.runId,
-      payload: input.outcome === "completed" ? {} : { error: input.error },
+      payload:
+        input.outcome === "completed"
+          ? input.emptyResponse
+            ? {
+                emptyResponse: true,
+                emptyResponseReason: input.emptyResponse.reason,
+                ...(input.emptyResponse.hadThinking ? { hadThinking: true } : {}),
+                ...(input.emptyResponse.reminders
+                  ? { emptyResponseReminders: input.emptyResponse.reminders }
+                  : {}),
+              }
+            : {}
+          : {
+              error: input.error,
+              ...(input.preserveTurnCheckpoint ? { resumable: true } : {}),
+            },
     });
     await tx.event.deleteMany({
       where: { runId: input.runId, ...transientRunEventsWhere() },

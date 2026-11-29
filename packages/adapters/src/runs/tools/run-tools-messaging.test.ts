@@ -12,6 +12,12 @@ const mocks = vi.hoisted(() => ({
     name: "Servo",
     note: "Sent",
   })),
+  declineBotMessage: vi.fn(async (..._args: unknown[]) => ({
+    ok: true as const,
+    botId: "bot-waker",
+    name: "Waker",
+    owner: undefined,
+  })),
   handoffToGroupBot: vi.fn(async (..._args: unknown[]) => ({ ok: true as const })),
   findPostableGroup: vi.fn(
     async (..._args: unknown[]): Promise<{ error: string } | { id: string; name: string }> => ({
@@ -39,7 +45,10 @@ const mocks = vi.hoisted(() => ({
     },
   })),
 }));
-vi.mock("../../messaging/bot-messages.js", () => ({ messageBot: mocks.messageBot }));
+vi.mock("../../messaging/bot-messages.js", () => ({
+  messageBot: mocks.messageBot,
+  declineBotMessage: mocks.declineBotMessage,
+}));
 vi.mock("../../approvals/decision-key.js", () => ({
   savedDecisionApiKey: mocks.savedDecisionApiKey,
 }));
@@ -58,7 +67,7 @@ const { messagingTools } = await import("./run-tools-messaging.js");
 function callWith(name: string, args: Record<string, unknown>) {
   return {
     name,
-    args: { bot_id: "bot-servo", message: "deploy this", ...args },
+    args: { bot_id: "bot-servo", message: "deploy this", intent: "request", ...args },
     executionId: "exec-1",
     effectKey: "effect-1",
     finish: async (result: unknown) => result,
@@ -102,8 +111,9 @@ function gatedContext(check: unknown) {
 }
 
 function context(servoComputerId: string) {
+  // A Team Computer has one shared workspace, so a bot's files sit at the root under their own path.
   const listFiles = vi.fn(async (_computer: unknown, path: string) =>
-    path === "bots/bot-coder" ? [{ path: "bots/bot-coder/site", kind: "directory" }] : [],
+    path === "" ? [{ path: "site", kind: "directory" }] : [],
   );
   const findMany = vi.fn(async (..._args: unknown[]) => [
     { id: "bot-coder", name: "Coder", computerId: "computer-team", computerSwitching: false },
@@ -121,6 +131,89 @@ function context(servoComputerId: string) {
   } as unknown as RunContext;
   return { ctx, listFiles, findMany };
 }
+
+describe("declining a bot's message", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("records the decline on the run so no later tool call runs", async () => {
+    const { ctx } = context("computer-servo");
+    const result = await messagingTools.decline_bot_message!(
+      ctx,
+      callWith("decline_bot_message", {
+        reason: "deploys are not mine",
+        owner_bot_id: "bot-servo",
+      }),
+    );
+    expect(result).toMatchObject({ ok: true });
+    expect(mocks.declineBotMessage).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ id: "run-1" }),
+      { id: "bot-coder", name: "Coder" },
+      { reason: "deploys are not mine", owner_bot_id: "bot-servo", deliveryKey: "effect-1" },
+    );
+    expect(ctx.state.botMessageDeclined).toBe(true);
+  });
+
+  it("leaves the run free to continue when the decline is refused", async () => {
+    mocks.declineBotMessage.mockResolvedValueOnce({
+      ok: false as const,
+      error: "reason is required: one short line",
+    } as never);
+    const { ctx } = context("computer-servo");
+    await expect(
+      messagingTools.decline_bot_message!(ctx, callWith("decline_bot_message", { reason: " " })),
+    ).resolves.toEqual({
+      error: "reason is required: one short line",
+    });
+    expect(ctx.state.botMessageDeclined).toBeUndefined();
+  });
+});
+
+describe("message_bot intent and addressing", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it.each([undefined, "", "ask", "REQUEST"])(
+    "refuses a missing or invalid intent %j before anything is sent",
+    async (intent) => {
+      const { ctx, findMany } = context("computer-team");
+      await expect(
+        messagingTools.message_bot!(ctx, callWith("message_bot", { intent, files: ["site"] })),
+      ).resolves.toEqual({
+        error:
+          "intent is required (request, result, question, status, or fyi); use fyi for heads-ups that need no action",
+      });
+      expect(findMany).not.toHaveBeenCalled();
+      expect(mocks.messageBot).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["request", "result", "question", "status", "fyi"] as const)(
+    "passes intent %s through to delivery",
+    async (intent) => {
+      const { ctx } = context("computer-team");
+      await messagingTools.message_bot!(ctx, callWith("message_bot", { intent }));
+      expect(mocks.messageBot).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({ intent }),
+      );
+    },
+  );
+
+  it("refuses a bot_id and confirm_name that name different bots when files are sent", async () => {
+    const { ctx } = context("computer-team");
+    await expect(
+      messagingTools.message_bot!(
+        ctx,
+        callWith("message_bot", { bot_id: "bot-servo", confirm_name: "Coder", files: ["site"] }),
+      ),
+    ).resolves.toEqual({
+      error: "bot_id and confirm_name do not match the same bot. Nothing was sent.",
+    });
+    expect(mocks.messageBot).not.toHaveBeenCalled();
+  });
+});
 
 describe("sending files to another bot", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -157,7 +250,7 @@ describe("sending files to another bot", () => {
       expect.anything(),
       expect.anything(),
       expect.objectContaining({
-        message: "deploy this\n\nFiles on our shared computer:\n- bots/bot-coder/site",
+        message: "deploy this\n\nFiles on our shared computer:\n- site",
         files: [],
       }),
     );
@@ -176,7 +269,7 @@ describe("sending files to another bot", () => {
       expect.anything(),
       "group-1",
       expect.objectContaining({
-        message: "deploy this\n\nFiles on our shared computer:\n- bots/bot-coder/site",
+        message: "deploy this\n\nFiles on our shared computer:\n- site",
         files: [],
       }),
     );
@@ -245,7 +338,11 @@ describe("sending files to another bot", () => {
         ctx,
         callWith("message_bot", { bot_id: "bot-gone", files: ["site.zip"] }),
       ),
-    ).resolves.toEqual({ error: "no bot found with that id or name. Nothing was sent." });
+    ).resolves.toEqual({
+      error: expect.stringMatching(
+        /^no bot found with that id or name\. Use a bot_id .*Nothing was sent\.$/,
+      ),
+    });
     expect(mocks.readWorkspaceFile).not.toHaveBeenCalled();
   });
 
@@ -281,9 +378,7 @@ describe("sending files to another bot", () => {
 
   it("refuses to share a path that holds a secret", async () => {
     const { ctx, listFiles } = context("computer-team");
-    listFiles.mockResolvedValueOnce([
-      { path: "bots/bot-coder/sk-live-1234567890", kind: "directory" },
-    ]);
+    listFiles.mockResolvedValueOnce([{ path: "sk-live-1234567890", kind: "directory" }]);
     (ctx as { secrets: string[] }).secrets = ["sk-live-1234567890"];
     await expect(
       messagingTools.message_bot!(ctx, callWith("message_bot", { files: ["sk-live-1234567890"] })),
@@ -348,7 +443,7 @@ describe("sending files to another bot", () => {
 
   it("refuses a message the shared file list would push over the limit", async () => {
     const { ctx } = context("computer-team");
-    const list = "\n\nFiles on our shared computer:\n- bots/bot-coder/site";
+    const list = "\n\nFiles on our shared computer:\n- site";
     const room = 8_000 - list.length;
     await expect(
       messagingTools.message_bot!(

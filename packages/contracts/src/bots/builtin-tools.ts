@@ -15,12 +15,16 @@ export const FLEET_WRITE_TOOL_NAMES = FLEET_TOOL_NAMES.filter(
   (name): name is Exclude<(typeof FLEET_TOOL_NAMES)[number], "list_fleet"> => name !== "list_fleet",
 );
 
+/** The one line a bot sends back when it declines another bot's message. */
+export const BOT_DECLINE_REASON_MAX_LENGTH = 300;
+
 /** What a feedback report is about, and how long its description may be. */
 export const FEEDBACK_KINDS = ["bug", "feedback"] as const;
 export const FEEDBACK_DESCRIPTION_MAX_LENGTH = 2_000;
 
 /** Built-in tool names a bot may disable. Kept aligned with the adapter tool list. */
 export const BUILTIN_TOOL_NAMES = [
+  "code_mode",
   "computer_observe",
   "computer_act",
   "browser_navigate",
@@ -33,6 +37,9 @@ export const BUILTIN_TOOL_NAMES = [
   "drive_list",
   "drive_read",
   "drive_save",
+  "drive_create_folder",
+  "drive_move",
+  "drive_update",
   "shell",
   "user_computer_list",
   "user_computer_shell",
@@ -56,6 +63,8 @@ export const BUILTIN_TOOL_NAMES = [
   "add_mcp_server",
   "remember",
   "save_shared_memory",
+  "search_memory_docs",
+  "read_memory_doc",
   "web_search",
   "web_fetch",
   "service_search",
@@ -64,6 +73,8 @@ export const BUILTIN_TOOL_NAMES = [
   "cloud_agent_status",
   "cloud_agent_reply",
   "cloud_agent_cancel",
+  "doc_mode",
+  "data_mode",
   "request_purchase",
   "purchase_status",
   "paid_request",
@@ -96,10 +107,13 @@ export const BUILTIN_TOOL_NAMES = [
   "schedule_cancel",
   "end_call",
   "call_user",
+  "skill_mode",
   "skill_read",
   "skill_create",
   "skill_update",
   "skill_delete",
+  "command_save",
+  "command_delete",
   "run_subagent",
   "create_space",
   "spawn_bot",
@@ -107,6 +121,7 @@ export const BUILTIN_TOOL_NAMES = [
   ...FLEET_TOOL_NAMES,
   "archive_bot",
   "message_bot",
+  "decline_bot_message",
   "handoff_to_bot",
   "post_to_group",
   "update_preferences",
