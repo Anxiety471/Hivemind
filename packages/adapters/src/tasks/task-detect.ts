@@ -309,6 +309,12 @@ export type DetectRunTasksDeps = {
     spaceId: string;
     botId: string;
   }) => Promise<AgentRunRequest["model"]>;
+  /** Resolves a named model on the run user's connections. */
+  resolveConnectedModel?: (
+    scope: { userId: string; spaceId: string },
+    provider: string,
+    modelId: string,
+  ) => Promise<AgentRunRequest["model"]>;
 };
 
 /**
@@ -329,7 +335,15 @@ export async function detectRunTasks(
 
   const run = await deps.prisma.run.findUnique({
     where: { id: runId },
-    select: { id: true, spaceId: true, userId: true, botId: true, threadId: true },
+    select: {
+      id: true,
+      spaceId: true,
+      userId: true,
+      botId: true,
+      threadId: true,
+      modelProvider: true,
+      modelId: true,
+    },
   });
   if (!run) return undefined;
 
@@ -412,12 +426,40 @@ export async function detectRunTasks(
   });
 }
 
+/**
+ * The model the run answered on, so a main model whose account is out of quota or credit (the
+ * run moved to a backup) does not fail detection for every run until it recovers. The bot's
+ * configured model is the fallback when that one can no longer start.
+ */
 async function resolveTaskDetectModel(
   deps: DetectRunTasksDeps,
-  run: { userId: string; spaceId: string; botId: string },
+  run: {
+    id: string;
+    userId: string;
+    spaceId: string;
+    botId: string;
+    modelProvider: string | null;
+    modelId: string | null;
+  },
 ): Promise<AgentRunRequest["model"]> {
+  const scope = { spaceId: run.spaceId, userId: run.userId };
+  const { modelProvider, modelId } = run;
+  if (deps.resolveConnectedModel && modelProvider && modelId) {
+    try {
+      return await runAsTenant(scope, () =>
+        deps.resolveConnectedModel!(scope, modelProvider, modelId),
+      );
+    } catch (error) {
+      getLogger().warn("task.detect run model unavailable, using the bot's model", {
+        "run.id": run.id,
+        "model.provider": modelProvider,
+        "model.id": modelId,
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
   if (deps.resolveModel) {
-    return runAsTenant({ spaceId: run.spaceId, userId: run.userId }, () =>
+    return runAsTenant(scope, () =>
       deps.resolveModel!({
         userId: run.userId,
         spaceId: run.spaceId,
