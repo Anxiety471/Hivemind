@@ -381,11 +381,15 @@ export const fleetTools: ConnectorTool[] = [
   {
     name: "message_bot",
     description:
-      'Send a useful update, question, or result to another of the user\'s bots. You must call this tool to actually deliver it — writing the message in your own reply text (e.g. "[to Comms] ...") does not send anything and the recipient never sees it. Delivery is async and does not end your turn. Continue independent work; do not poll or send ack-only messages. Later updates only if they add something new.',
+      'Send a useful update, question, or result to the one teammate whose description covers its subject. Never send the same message to several bots or to a bot outside its subject. You must call this tool to actually deliver it — writing the message in your own reply text (e.g. "[to Comms] ...") does not send anything and the recipient never sees it. Delivery is async and does not end your turn. Continue independent work; do not poll or send ack-only messages. Later updates only if they add something new.',
     inputSchema: {
       type: "object",
       properties: {
-        bot_id: { type: "string", description: "Target bot id from your teammate list." },
+        bot_id: {
+          type: "string",
+          description:
+            "Target bot id from your teammate list: the one whose description covers the subject.",
+        },
         confirm_name: {
           type: "string",
           description: "Exact name of the target bot when bot_id is omitted.",

@@ -191,6 +191,12 @@ describe("directory", () => {
     expect(directory).toContain("Later updates only if they add something new");
   });
 
+  it("tells the sender to message only the teammate whose description covers the subject", () => {
+    const directory = renderBotDirectory(bots) ?? "";
+    expect(directory).toContain("message only the teammate whose description covers the subject");
+    expect(directory).toContain("Never send the same update to several teammates");
+  });
+
   it("treats directory fields as untrusted prompt data", () => {
     const directory =
       renderBotDirectory([
@@ -442,6 +448,18 @@ describe("inbound wake prompt", () => {
       );
     }
     expect(prompt).toContain("unless you believe its premise is wrong");
+  });
+
+  it("lets a recipient decline a request outside its description with one redirecting line", () => {
+    const request = buildBotMessageWakePrompt({ from: bots[0]!, text: "Fix the DNS record." });
+    expect(request).toContain("If it falls outside your own description, do not do the work");
+    expect(request).toContain("naming the teammate whose description covers it, and stop");
+    const question = buildBotMessageWakePrompt({
+      from: bots[0]!,
+      text: "Which VPS is it on?",
+      intent: "question",
+    });
+    expect(question).toContain("If it falls outside your own description, say so in one line");
   });
 
   it("leaves an FYI free to go unanswered", () => {
