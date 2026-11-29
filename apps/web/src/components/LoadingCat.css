@@ -1,9 +1,12 @@
 /* The cat uses the shared tokens. The rainbow trail below is the one colour exception to the grey-only
    app rule, approved by the owner for this loading cat only. */
-.loading-cat-fur {
+.loading-cat-crust,
+.loading-cat-fur,
+.loading-cat-sprinkle {
   fill: var(--color-foreground);
 }
-.loading-cat-spot {
+.loading-cat-frosting,
+.loading-cat-cheek {
   fill: var(--color-muted-foreground);
 }
 .loading-cat-eye {
@@ -32,89 +35,69 @@
   fill: #b07cff;
 }
 
-/* Every part moves in whole pixels on steps(), so the motion stays crisp. */
-.loading-cat-body {
-  animation: loading-cat-bob 0.5s steps(1) infinite;
+/* Every part moves in whole pixels on steps(), so the motion stays crisp. One beat is 0.4s. */
+.loading-cat-bob {
+  animation: loading-cat-down 0.4s steps(1) infinite;
+}
+.loading-cat-tail,
+.loading-cat-ripple-a {
+  animation: loading-cat-down 0.4s steps(1) infinite reverse;
+}
+.loading-cat-ripple-b {
+  animation: loading-cat-down 0.4s steps(1) infinite;
 }
 .loading-cat-leg-a {
-  animation: loading-cat-paddle-a 0.5s steps(1) infinite;
+  animation: loading-cat-paddle 0.4s steps(1) infinite;
 }
 .loading-cat-leg-b {
-  animation: loading-cat-paddle-b 0.5s steps(1) infinite;
+  animation: loading-cat-paddle 0.4s steps(1) infinite reverse;
 }
-.loading-cat-tail {
-  animation: loading-cat-wag 0.5s steps(1) infinite;
-}
-.loading-cat-band {
-  animation: loading-cat-wave 0.5s steps(1) infinite;
-}
-.loading-cat-twinkle {
-  animation: loading-cat-twinkle 1s steps(1) infinite;
+/* Stars start just past the right edge and cross the whole scene, one pixel per step. */
+.loading-cat-drift {
+  animation-name: loading-cat-drift;
+  animation-timing-function: steps(47);
+  animation-iteration-count: infinite;
 }
 
-@keyframes loading-cat-bob {
+@keyframes loading-cat-down {
   0%,
   100% {
     transform: translateY(0);
   }
   50% {
-    transform: translateY(-1px);
+    transform: translateY(1px);
   }
 }
-@keyframes loading-cat-paddle-a {
+@keyframes loading-cat-paddle {
   0%,
   100% {
-    transform: translateX(1px);
+    transform: translateX(0);
   }
   50% {
     transform: translateX(-1px);
   }
 }
-@keyframes loading-cat-paddle-b {
-  0%,
-  100% {
-    transform: translateX(-1px);
+@keyframes loading-cat-drift {
+  from {
+    transform: translateX(0);
   }
-  50% {
-    transform: translateX(1px);
-  }
-}
-@keyframes loading-cat-wag {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-1px);
-  }
-}
-@keyframes loading-cat-wave {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-1px);
-  }
-}
-@keyframes loading-cat-twinkle {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.25;
+  to {
+    transform: translateX(-47px);
   }
 }
 
-/* Reduced motion keeps one still frame: the cat, its trail and its stars. */
+/* Reduced motion keeps one still frame: the cat, its trail and its stars in place. */
 @media (prefers-reduced-motion: reduce) {
-  .loading-cat-body,
-  .loading-cat-leg-a,
-  .loading-cat-leg-b,
+  .loading-cat-bob,
   .loading-cat-tail,
-  .loading-cat-band,
-  .loading-cat-twinkle {
+  .loading-cat-ripple-a,
+  .loading-cat-ripple-b,
+  .loading-cat-leg-a,
+  .loading-cat-leg-b {
     animation: none;
+  }
+  .loading-cat-drift {
+    animation: none;
+    transform: translateX(var(--loading-cat-rest));
   }
 }
