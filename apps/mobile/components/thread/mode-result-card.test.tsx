@@ -1,18 +1,34 @@
 import type { ModeResultBlock } from "@rakazo/contracts";
+import type { ReactNode } from "react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("react-native", () => ({
-  Platform: {
-    OS: "ios",
-    select: (options: { ios?: unknown; default?: unknown }) => options.ios ?? options.default,
-  },
-  ScrollView: "div",
-  StyleSheet: { create: <T,>(styles: T) => styles, hairlineWidth: 1 },
-  Text: "span",
-  View: "div",
-}));
+vi.mock("react-native", async () => {
+  const { createElement: create } = await import("react");
+  return {
+    Platform: {
+      OS: "ios",
+      select: (options: { ios?: unknown; default?: unknown }) => options.ios ?? options.default,
+    },
+    Pressable: ({
+      accessibilityState,
+      children,
+    }: {
+      accessibilityState?: { expanded?: boolean };
+      children?: ReactNode;
+    }) =>
+      create(
+        "button",
+        { type: "button", "aria-expanded": accessibilityState?.expanded ? "true" : "false" },
+        children,
+      ),
+    ScrollView: "div",
+    StyleSheet: { create: <T,>(styles: T) => styles, hairlineWidth: 1 },
+    Text: "span",
+    View: "div",
+  };
+});
 
 vi.mock("../../lib/native/native", () => ({
   useMobileTokens: () => ({
@@ -25,6 +41,10 @@ vi.mock("../../lib/native/native", () => ({
     warning: "#ffb300",
     destructive: "#ef5350",
   }),
+}));
+
+vi.mock("../native/native-symbol", () => ({
+  NativeSymbol: () => null,
 }));
 
 import { ModeResultCard } from "./mode-result-card";
@@ -45,25 +65,41 @@ const code: ModeResultBlock = {
 };
 
 describe("ModeResultCard", () => {
-  it("renders a code receipt's calls, tools and preview", () => {
+  it("collapses a clean code receipt to its header, naming the metrics and tools", () => {
     const html = render(code);
     expect(html).toContain("Code receipt");
     expect(html).toContain("5 calls");
     expect(html).toContain("1 write");
     expect(html).toContain("1.2s");
     expect(html).toContain("shell");
-    expect(html).toContain("created the draft");
-    expect(html).toContain("Done");
+    expect(html).toContain("drive_search");
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).not.toContain("created the draft");
   });
 
-  it("names a failed code receipt", () => {
+  it("opens a failed code receipt by default", () => {
     const html = render({
       ...code,
       status: "error",
+      tools: ["shell"],
       error: "Command exited 1",
     });
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain("shell");
+    expect(html).toContain("created the draft");
     expect(html).toContain("Failed");
     expect(html).toContain("Command exited 1");
+  });
+
+  it("shows a shell result's stdout as text, not its JSON envelope", () => {
+    const html = render({
+      ...code,
+      status: "error",
+      returnPreview: undefined,
+      outputPreview: '{"stdout":"logged work_log #1815\\n","stderr":"","code":0}',
+    });
+    expect(html).toContain("logged work_log #1815");
+    expect(html).not.toContain('"stdout"');
   });
 
   it("lists a document turn's files and its check", () => {
@@ -92,6 +128,7 @@ describe("ModeResultCard", () => {
     expect(html).toContain("3 pages");
     expect(html).toContain("Footer repeats the title");
     expect(html).toContain("Warnings");
+    expect(html).not.toContain("aria-expanded");
   });
 
   it("previews a data turn's first rows and its total", () => {
@@ -129,6 +166,6 @@ describe("ModeResultCard", () => {
       formulaCheck: { ok: true, errors: [] },
     });
     expect(html).toContain("Formulas pass");
-    expect(html).toContain("Done");
+    expect(html).not.toContain("Failed");
   });
 });
