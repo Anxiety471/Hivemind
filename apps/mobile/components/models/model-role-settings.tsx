@@ -165,13 +165,13 @@ export function ModelRoleSettings({
   };
   const isPrimarySlot = (slot: Slot) => slot === "empty" || (slot === 0 && primary !== null);
 
-  const thinkingLevels =
-    role === "main" && primary
-      ? modelThinkingLevels(connectionFor(primary), entryFor(primary), primary.modelId).filter(
+  // Each main-role row offers the efforts its own model accepts.
+  const thinkingLevelsOf = (choice: ModelRoleChoice) =>
+    role === "main"
+      ? modelThinkingLevels(connectionFor(choice), entryFor(choice), choice.modelId).filter(
           (level) => level !== "off",
         )
       : [];
-  const thinking = primary?.thinkingLevel ?? null;
 
   async function save(update: (current: Settings) => Partial<Settings>) {
     let primaryChanged = false;
@@ -209,10 +209,19 @@ export function ModelRoleSettings({
   const fill = (slot: Slot, choice: ModelRoleChoice) =>
     slot === "empty" || isPrimarySlot(slot) ? setPrimary(choice) : place(slot, choice);
 
-  const setThinking = (level: ThinkingLevel | null) =>
-    save((current) => ({
-      primary: current.primary && { ...current.primary, thinkingLevel: level },
-    }));
+  // A row is found by its model in the loaded list, as `place` does; null is the default effort.
+  const setThinking = (slot: ModelRoleChoice, level: ThinkingLevel | null) =>
+    save((current) => {
+      const list = current.primary ? [current.primary, ...current.backups] : current.backups;
+      const at = list.findIndex((item) => sameChoice(item, slot));
+      if (at < 0) return {};
+      const next = list.map((item, index) =>
+        index === at ? { ...item, thinkingLevel: level } : item,
+      );
+      // Only the row that changed is saved: the first row's effort goes with the primary.
+      if (current.primary && at === 0) return { primary: next[0] ?? null, backups: next.slice(1) };
+      return { backups: current.primary ? next.slice(1) : next };
+    });
 
   /** After a connection, the same slot's picker shows only that connection's models. */
   type Narrowed = {
@@ -333,7 +342,7 @@ export function ModelRoleSettings({
     const choice = rows[index];
     if (!choice) return;
     if (id.startsWith("thinking:")) {
-      void setThinking((id.slice("thinking:".length) || null) as ThinkingLevel | null);
+      void setThinking(choice, (id.slice("thinking:".length) || null) as ThinkingLevel | null);
     } else if (id === "moveUp" || id === "moveDown") {
       const target = index + (id === "moveUp" ? -1 : 1);
       if (target < 0 || target >= rows.length) return;
@@ -374,22 +383,22 @@ export function ModelRoleSettings({
       )}
       {rows.map((choice, index) => {
         const name = modelLabel(choice);
-        const showThinking = role === "main" && index === 0 && primary !== null;
-        const thinkingMenu: MenuAction[] =
-          showThinking && thinkingLevels.length
-            ? [
-                {
-                  id: "thinking",
-                  title: t`Thinking`,
-                  subactions: [null, ...thinkingLevels].map((level) => ({
-                    // MenuView reports an empty id as the title, so keep a prefix.
-                    id: `thinking:${level ?? ""}`,
-                    title: level ? thinkingLevelLabel(level) : t`Default`,
-                    state: level === thinking ? "on" : "off",
-                  })),
-                },
-              ]
-            : [];
+        const thinkingLevels = thinkingLevelsOf(choice);
+        const thinking = choice.thinkingLevel ?? null;
+        const thinkingMenu: MenuAction[] = thinkingLevels.length
+          ? [
+              {
+                id: "thinking",
+                title: t`Thinking`,
+                subactions: [null, ...thinkingLevels].map((level) => ({
+                  // MenuView reports an empty id as the title, so keep a prefix.
+                  id: `thinking:${level ?? ""}`,
+                  title: level ? thinkingLevelLabel(level) : t`Default`,
+                  state: level === thinking ? "on" : "off",
+                })),
+              },
+            ]
+          : [];
         const connection = connectionFor(choice);
         const actions: MenuAction[] = [
           ...thinkingMenu,
@@ -413,7 +422,7 @@ export function ModelRoleSettings({
         );
         const detail = [
           connectionName(choice),
-          ...(showThinking && thinking
+          ...(thinkingLevels.length && thinking
             ? [t`Thinking: ${ph({ level: thinkingLevelLabel(thinking) })}`]
             : []),
         ].join(", ");

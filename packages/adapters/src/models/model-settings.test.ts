@@ -1,3 +1,4 @@
+import { clampThinkingLevel } from "@earendil-works/pi-ai";
 import { credentialModelSettings, modelSettingsFields, modelSettingsRequest } from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
 import { liveCatalogEntry } from "../runtime/pi/models/pi-live-catalog.js";
@@ -400,6 +401,16 @@ describe("listed-only models", () => {
     const entry = liveCatalogEntry("zai", LISTED_ONLY, { images: true, reasoning: true });
     expect(entry).toMatchObject({ images: true, reasoning: true });
     expect(entry?.thinkingLevels?.length).toBeGreaterThan(1);
+  });
+
+  it("offer the efforts a listed model thinks at when its family does, as the runtime does", () => {
+    const listed = "deepseek-v4.1-flash-20990101";
+    const runtime = resolveRuntimeModel({ provider: "opencode-go", id: listed }).model;
+    expect(runtime?.reasoning).toBe(true);
+    const entry = liveCatalogEntry("opencode-go", listed);
+    expect(entry).toMatchObject({ reasoning: true });
+    // The default effort the runtime clamps to is one the entry offers.
+    expect(entry?.thinkingLevels).toContain(clampThinkingLevel(runtime!, "medium"));
   });
 
   it("show the serving connection's settings in the catalog, but never over an account's answer", () => {

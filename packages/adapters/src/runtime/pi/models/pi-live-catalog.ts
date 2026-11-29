@@ -84,8 +84,8 @@ export function liveCatalogEntry(
     label: catalogModelLabel(id),
     live: true,
     reasoning: model.reasoning,
-    // Only a model set to think gets levels, borrowed from its closest listed sibling.
-    thinkingLevels: settings.reasoning
+    // The levels the run's model accepts, so a model the runtime thinks for offers them too.
+    thinkingLevels: model.reasoning
       ? (getSupportedThinkingLevels(model) as ThinkingLevel[])
       : ["off"],
     images: model.input.includes("image"),
