@@ -1105,8 +1105,15 @@ describe("model role lists", () => {
     await renderModels();
     const ids = (title: string) => mocks.menus.get(title)!.actions.map((action) => action.id);
     expect(ids("Model 1")).toEqual(["thinking", "moveDown", "manage", "remove"]);
-    expect(ids("Model 2")).toEqual(["moveUp", "moveDown", "manageModel", "manage", "remove"]);
-    expect(ids("Model 3")).toEqual(["moveUp", "manage", "remove"]);
+    expect(ids("Model 2")).toEqual([
+      "thinking",
+      "moveUp",
+      "moveDown",
+      "manageModel",
+      "manage",
+      "remove",
+    ]);
+    expect(ids("Model 3")).toEqual(["thinking", "moveUp", "manage", "remove"]);
     expect(rowButton("Main model", "Model 1").getAttribute("data-accessibility-actions")).toBe(
       "Thinking: Default,Thinking: Low,Thinking: Medium,Thinking: High,Move down,Manage provider,Remove",
     );
@@ -1145,8 +1152,8 @@ describe("model role lists", () => {
     await menuAction("Model 1", "thinking:medium");
     await menuAction("Model 1", "thinking:");
     expect(roleSaves()).toEqual([
-      { primary: { ...model(1), thinkingLevel: "medium" } },
-      { primary: { ...model(1), thinkingLevel: null } },
+      { primary: { ...model(1), thinkingLevel: "medium" }, backups: [] },
+      { primary: { ...model(1), thinkingLevel: null }, backups: [] },
     ]);
     expect(mocks.rpc.mock.calls.some(([procedure]) => procedure === "models/setDefault")).toBe(
       false,
@@ -1358,7 +1365,10 @@ describe("model role lists", () => {
     mocks.connected = false;
     await renderModels();
     expect(rowTitles()).toEqual(["Model 2"]);
-    expect(mocks.menus.get("Model 2")!.actions.map((action) => action.id)).toEqual(["remove"]);
+    expect(mocks.menus.get("Model 2")!.actions.map((action) => action.id)).toEqual([
+      "thinking",
+      "remove",
+    ]);
   });
 });
 
