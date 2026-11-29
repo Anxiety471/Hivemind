@@ -371,7 +371,7 @@ describe("shared role editor", () => {
       document.querySelector<HTMLInputElement>('input[aria-label="Search models"]')?.value,
     ).toBe("deepseek");
   });
-  it("manages a connected row's provider and shows thinking only on the main primary", async () => {
+  it("manages a connected row's provider and shows thinking only where the model thinks", async () => {
     api.forRole.mockResolvedValue(
       catalog.map((entry) =>
         entry.id === "chat" ? { ...entry, thinkingLevels: ["off", "low", "high"] } : entry,
@@ -402,12 +402,47 @@ describe("shared role editor", () => {
       ),
     );
     expect(api.setRole).toHaveBeenLastCalledWith(
-      {
-        role: "main",
-        expectedUserId: "user",
-        scope: "account",
-        primary: { ...chat, thinkingLevel: "low" },
-      },
+      expect.objectContaining({ primary: { ...chat, thinkingLevel: "low" } }),
+      expect.anything(),
+    );
+  });
+  it("sets a fallback row's thinking, saving only that row", async () => {
+    api.forRole.mockResolvedValue(
+      catalog.map((entry) =>
+        entry.id === "chat" ? { ...entry, thinkingLevels: ["off", "low", "high"] } : entry,
+      ),
+    );
+    saved = { primary: mini, backups: [chat] };
+    await render({ thinking: true });
+    await menu("Chat", "Thinking");
+    await click(
+      [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find(
+        (entry) => entry.textContent === "Low",
+      ),
+    );
+    expect(api.setRole).toHaveBeenLastCalledWith(
+      expect.objectContaining({ backups: [{ ...chat, thinkingLevel: "low" }] }),
+      expect.anything(),
+    );
+    expect(api.setRole.mock.lastCall?.[0]).not.toHaveProperty("primary");
+  });
+  it("clears a fallback row's thinking back to Default", async () => {
+    api.forRole.mockResolvedValue(
+      catalog.map((entry) =>
+        entry.id === "chat" ? { ...entry, thinkingLevels: ["off", "low", "high"] } : entry,
+      ),
+    );
+    saved = { primary: mini, backups: [{ ...chat, thinkingLevel: "high" }] };
+    await render({ thinking: true });
+    expect(container.textContent).toContain("Thinking: High");
+    await menu("Chat", "Thinking");
+    await click(
+      [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find(
+        (entry) => entry.textContent === "Default",
+      ),
+    );
+    expect(api.setRole).toHaveBeenLastCalledWith(
+      expect.objectContaining({ backups: [{ ...chat, thinkingLevel: null }] }),
       expect.anything(),
     );
   });

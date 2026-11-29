@@ -207,9 +207,10 @@ export function ModelRoleSettings({
   }));
   // A pinned row runs on its connection; others on the provider's newest.
   const connectionFor = (choice: ModelRoleChoice) => connectionForModelChoice(credentials, choice);
-  const thinkingLevels =
-    thinking && primary
-      ? modelThinkingLevels(connectionFor(primary), entryFor(primary), primary.modelId).filter(
+  // Each row offers the efforts its own model accepts; the same list the runtime clamps to.
+  const thinkingLevelsOf = (choice: ModelRoleChoice) =>
+    thinking
+      ? modelThinkingLevels(connectionFor(choice), entryFor(choice), choice.modelId).filter(
           (level) => level !== "off",
         )
       : [];
@@ -250,10 +251,19 @@ export function ModelRoleSettings({
         at < 0 ? [...list, choice] : list.map((item, index) => (index === at ? choice : item)),
       );
     });
-  const setThinking = (level: ThinkingLevel | null) =>
-    save((current) => ({
-      primary: current.primary && { ...current.primary, thinkingLevel: level },
-    }));
+  // A row is found by its model in the loaded list, as `place` does; null is the default effort.
+  const setThinking = (slot: ModelRoleChoice, level: ThinkingLevel | null) =>
+    save((current) => {
+      const list = current.primary ? [current.primary, ...current.backups] : current.backups;
+      const at = list.findIndex((item) => sameChoice(item, slot));
+      if (at < 0) return {};
+      const next = list.map((item, index) =>
+        index === at ? { ...item, thinkingLevel: level } : item,
+      );
+      // Only the row that changed is saved: the first row's effort goes with the primary.
+      if (current.primary && at === 0) return { primary: next[0] ?? null, backups: next.slice(1) };
+      return { backups: current.primary ? next.slice(1) : next };
+    });
   const setPrimary = (choice: ModelRoleChoice | null) =>
     save((current) => ({
       primary: choice,
@@ -370,6 +380,7 @@ export function ModelRoleSettings({
           const name = modelLabel(choice);
           const offset = primary ? 0 : 1;
           const connection = connectionFor(choice);
+          const thinkingLevels = thinkingLevelsOf(choice);
           return (
             <li
               key={modelRoleChoiceKey(choice)}
@@ -424,7 +435,7 @@ export function ModelRoleSettings({
                 reopen={reopenFor(isPrimary ? "primary" : index)}
                 onReopened={() => setReopen(null)}
               />
-              {isPrimary && thinkingLevels.length && choice.thinkingLevel ? (
+              {thinkingLevels.length && choice.thinkingLevel ? (
                 <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-body-sm text-muted-foreground">
                   <Trans>Thinking: {thinkingLevelLabel(choice.thinkingLevel)}</Trans>
                 </span>
@@ -444,7 +455,7 @@ export function ModelRoleSettings({
                   <MoreHorizontal />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-[200px]">
-                  {isPrimary && thinkingLevels.length ? (
+                  {thinkingLevels.length ? (
                     <>
                       <DropdownMenuSub>
                         <DropdownMenuSubTrigger>
@@ -454,7 +465,7 @@ export function ModelRoleSettings({
                           <DropdownMenuRadioGroup
                             value={choice.thinkingLevel ?? ""}
                             onValueChange={(value) =>
-                              void setThinking((value || null) as ThinkingLevel | null)
+                              void setThinking(choice, (value || null) as ThinkingLevel | null)
                             }
                           >
                             <DropdownMenuRadioItem value="">

@@ -3147,6 +3147,39 @@ describe("Pi runtime reasoning efforts an endpoint refuses", () => {
   const refused =
     '400: {"message":"reasoning_effort must be one of: low, medium, high, max","type":"invalid_request_error","param":"","code":null}';
 
+  it("runs a switched-to backup at its own saved effort, not the primary's", async () => {
+    providerState.models.set(`${primary.provider}/${primary.id}`, { ...primary, reasoning: true });
+    providerState.models.set(`${backupA.provider}/${backupA.id}`, { ...backupA, reasoning: true });
+    const input = request([{ provider: backupA.provider, id: backupA.id }]);
+    input.model.thinkingLevel = "high";
+    input.resolveFallbackModel = async (provider, id) => ({
+      provider,
+      id,
+      apiKey: "fake-backup-key",
+      thinkingLevel: "low",
+    });
+    providerState.stream
+      .mockImplementationOnce((target: Model<"openai-completions">) =>
+        stream(target, message(target, [], "error", "429 quota exhausted")),
+      )
+      .mockImplementation((target: Model<"openai-completions">) =>
+        stream(target, message(target, [{ type: "text", text: "Done." }], "stop")),
+      );
+
+    const events = await run(input);
+
+    expect(events.at(-1)).toEqual({ type: "done", text: "Done." });
+    const calls = providerState.stream.mock.calls as [
+      Model<"openai-completions">,
+      unknown,
+      { reasoning?: ModelThinkingLevel } | undefined,
+    ][];
+    expect(calls.map(([target, , options]) => [target.id, options?.reasoning])).toEqual([
+      [primary.id, "high"],
+      [backupA.id, "low"],
+    ]);
+  });
+
   it.each([
     ["minimal", ["minimal", "low", "low"]],
     ["off", ["off", "off", "off"]],
