@@ -32,6 +32,13 @@ const claudeBody = {
   seven_day: { utilization: 12.5, resets_at: "2026-11-14T00:00:00Z" },
 };
 
+const opencodeBody = {
+  usage: {
+    rolling: { status: "ok", percent: 30, resetsAt: "2026-11-21T15:00:00.000Z" },
+    monthly: { status: "ok", percent: 50, resetsAt: "2026-12-01T00:00:00.000Z" },
+  },
+};
+
 const deepseekBody = {
   is_available: true,
   balance_infos: [{ currency: "USD", total_balance: "4.50" }],
@@ -130,7 +137,13 @@ describe("readMemberPlanLimits", () => {
     };
     const reader = new PlanLimitsReader(
       (async (url: string) =>
-        json(url.includes("deepseek") ? deepseekBody : claudeBody)) as typeof fetch,
+        json(
+          url.includes("deepseek")
+            ? deepseekBody
+            : url.includes("opencode.ai")
+              ? opencodeBody
+              : claudeBody,
+        )) as typeof fetch,
       () => NOW,
     );
     vi.spyOn(Date, "now").mockReturnValue(NOW);
@@ -155,6 +168,15 @@ describe("readMemberPlanLimits", () => {
         label: "DeepSeek",
         windows: [],
         balances: [{ amount: 4.5, currency: "USD" }],
+      },
+      {
+        credentialId: "c5",
+        name: "OpenCode Go",
+        label: "OpenCode Go",
+        windows: [
+          { period: "session", usedPercent: 30, resetsAt: "2026-11-21T15:00:00.000Z" },
+          { period: "month", usedPercent: 50, resetsAt: "2026-12-01T00:00:00.000Z" },
+        ],
       },
     ]);
   });

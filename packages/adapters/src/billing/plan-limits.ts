@@ -6,6 +6,7 @@ import { parseModelSecret } from "../models/model-secret.js";
 import { ANTHROPIC_PLAN_LIMITS } from "../providers/plan-limits/anthropic/anthropic-plan-limits.js";
 import { DEEPSEEK_PLAN_LIMITS } from "../providers/plan-limits/deepseek/deepseek-balance.js";
 import { CHATGPT_PLAN_LIMITS } from "../providers/plan-limits/openai-codex/chatgpt-plan-limits.js";
+import { OPENCODE_GO_PLAN_LIMITS } from "../providers/plan-limits/opencode-go/opencode-go-usage.js";
 import type { PlanLimitReading, PlanLimitSecret, PlanLimitSource } from "./plan-limit-source.js";
 
 /** A fresh reading is reused this long, and a failure is not retried sooner. */
@@ -19,6 +20,7 @@ const SOURCES: readonly PlanLimitSource[] = [
   ANTHROPIC_PLAN_LIMITS,
   CHATGPT_PLAN_LIMITS,
   DEEPSEEK_PLAN_LIMITS,
+  OPENCODE_GO_PLAN_LIMITS,
 ];
 const READERS: Record<string, PlanLimitSource> = Object.fromEntries(
   SOURCES.map((source) => [source.provider, source]),

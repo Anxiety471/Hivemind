@@ -27,6 +27,13 @@ export type PlanLimitSource = {
   read: (secret: PlanLimitSecret, fetchImpl: typeof fetch) => Promise<PlanLimitReading>;
 };
 
+/** A provider answered with an error status; the status is all a reader may act on. */
+export class PlanLimitHttpError extends Error {
+  constructor(readonly status: number) {
+    super(`http ${status}`);
+  }
+}
+
 export function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("schema");
   return value as Record<string, unknown>;
@@ -65,7 +72,7 @@ export async function getJson(
   });
   if (!response.ok) {
     await bestEffort("cancel unread response body", response.body?.cancel());
-    throw new Error(`http ${response.status}`);
+    throw new PlanLimitHttpError(response.status);
   }
   return readBoundedJsonResponse(response, PLAN_LIMIT_MAX_BYTES, signal);
 }
