@@ -1,7 +1,7 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { DataEntry, ValueView } from "@rakazo/chat-ui/data-view";
-import { LIST_PREVIEW_ITEMS, tableCell } from "@rakazo/chat-ui/data-view";
+import { LIST_PREVIEW_ITEMS } from "@rakazo/chat-ui/data-view";
 import { ChatMarkdown, useNativeLinkConfirm } from "@rakazo/chat-ui/native";
 import { useTomlView } from "@rakazo/chat-ui/toml-view";
 import { STEP_CATEGORY_SYMBOLS, toolCategory } from "@rakazo/chat-ui/tool-category";
@@ -16,7 +16,6 @@ import {
   compactTimestampsInMarkdown,
   foldToolOutput,
   formatToolOutput,
-  isNumericCell,
   rankTools,
   shortenOpaqueId,
   splitTimestamps,
@@ -30,13 +29,11 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-n
 import { withAlpha } from "../../lib/appearance/ripple";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import { NativeSymbol } from "../native/native-symbol";
+import { OutputTable, tableStyles } from "./mode-result-table";
+import { actionLabel, cellText, modeMetrics, scalarText } from "./mode-result-text";
 
-/** Column widths for an output table, from its longest cell. */
-const CHAR_WIDTH = 7.5;
 /** Each level of nesting indents a data key by this much. */
 const KEY_INDENT = 12;
-const MIN_CELL_WIDTH = 64;
-const MAX_CELL_WIDTH = 200;
 /** Rows a data-mode preview shows on a phone; the rest stay counted by the footer. */
 const PREVIEW_ROWS = 5;
 /** Lines of tool output a receipt shows before it offers the rest. */
@@ -198,43 +195,6 @@ function Status({ status, tokens }: { status: ModeResultBlock["status"]; tokens:
           : t`Failed`;
   const color = status === "error" ? tokens.destructive : tokens.warning;
   return <Text style={[styles.status, { color }]}>{label}</Text>;
-}
-
-function modeMetrics(block: ModeResultBlock, t: ReturnType<typeof useLingui>["t"]): string[] {
-  const parts: string[] = [];
-  if (block.mode === "code") {
-    parts.push(plural(block.callsCount ?? 0, { one: "# call", other: "# calls" }));
-    if (block.writesCount) {
-      parts.push(plural(block.writesCount, { one: "# write", other: "# writes" }));
-    }
-    const duration = durationText(block.durationMs);
-    if (duration) parts.push(duration);
-  }
-  if (block.mode === "doc") {
-    parts.push(plural(block.documents?.length ?? 0, { one: "# file", other: "# files" }));
-    if (block.check) {
-      parts.push(
-        block.check.ok
-          ? t`QA passed`
-          : plural(block.check.errors.length, { one: "# QA error", other: "# QA errors" }),
-      );
-    }
-  }
-  if (block.mode === "data") {
-    parts.push(plural(block.totalRows ?? 0, { one: "# row", other: "# rows" }));
-    parts.push(plural(block.columns?.length ?? 0, { one: "# column", other: "# columns" }));
-    if (block.formulaCheck) {
-      parts.push(
-        block.formulaCheck.ok
-          ? t`Formulas pass`
-          : plural(block.formulaCheck.errors.length, {
-              one: "# formula error",
-              other: "# formula errors",
-            }),
-      );
-    }
-  }
-  return parts;
 }
 
 /**
@@ -740,90 +700,6 @@ function ScalarList({ items, tokens }: { items: ValueView[]; tokens: Tokens }) {
   );
 }
 
-/** A scalar's plain text for a list. */
-function scalarText(view: ValueView): string {
-  if (view.type === "number") return view.text;
-  if (view.type === "boolean") return view.value ? "yes" : "no";
-  if (view.type === "time") return view.full;
-  if (view.type === "link") return view.href;
-  if (view.type === "empty") return "";
-  return view.type === "raw" ? view.text : "";
-}
-
-/** Rows of tool output as a grid that scrolls sideways; id-like cells shortened, numbers right. */
-function OutputTable({ table, tokens }: { table: ToolOutputTable; tokens: Tokens }) {
-  const named = table.columns.some((name) => name !== "");
-  const cells = table.rows.map((row) =>
-    row.map((cell, column) => {
-      const size = tableCell(table, column, cell);
-      return shortenOpaqueId(size.text) ?? displayTimestamps(size.text);
-    }),
-  );
-  const widths = table.columns.map((name, column) => {
-    const longest = Math.max(name.length, ...cells.map((row) => (row[column] ?? "").length));
-    return Math.min(MAX_CELL_WIDTH, Math.max(MIN_CELL_WIDTH, longest * CHAR_WIDTH + 16));
-  });
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} nestedScrollEnabled>
-      <View>
-        {named ? (
-          <View style={styles.tableRow}>
-            {table.columns.map((name, column) => (
-              <Text
-                key={column}
-                numberOfLines={1}
-                style={[
-                  styles.cell,
-                  styles.code,
-                  styles.headCell,
-                  {
-                    width: widths[column],
-                    color: tokens.mutedForeground,
-                    borderColor: tokens.border,
-                  },
-                  column === 0 && styles.firstCell,
-                ]}
-              >
-                {name}
-              </Text>
-            ))}
-          </View>
-        ) : null}
-        {cells.map((row, rowIndex) => (
-          <View key={rowIndex} style={styles.tableRow}>
-            {row.map((cell, column) => (
-              <Text
-                key={column}
-                numberOfLines={2}
-                style={[
-                  styles.cell,
-                  styles.code,
-                  {
-                    width: widths[column],
-                    color: tokens.foreground,
-                    borderColor: tokens.border,
-                  },
-                  isNumericCell(cell) && styles.numeric,
-                  column === 0 && styles.firstCell,
-                ]}
-              >
-                {cell}
-              </Text>
-            ))}
-          </View>
-        ))}
-      </View>
-    </ScrollView>
-  );
-}
-
-/** A cell's text with its timestamps drawn compact. */
-function displayTimestamps(text: string): string {
-  return splitTimestamps(text)
-    .map((part) => (typeof part === "string" ? part : part.display))
-    .join("");
-}
-
 function DocBody({ block, tokens }: { block: ModeResultBlock; tokens: Tokens }) {
   const { t } = useLingui();
   const documents = block.documents ?? [];
@@ -918,14 +794,14 @@ function DataBody({ block, tokens }: { block: ModeResultBlock; tokens: Tokens })
       {columns.length > 0 && rows.length > 0 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View>
-            <View style={styles.tableRow}>
+            <View style={tableStyles.tableRow}>
               {columns.map((column) => (
                 <Text
                   key={column}
                   numberOfLines={1}
                   style={[
-                    styles.cell,
-                    styles.headCell,
+                    tableStyles.cell,
+                    tableStyles.headCell,
                     { borderColor: tokens.border, color: tokens.mutedForeground },
                   ]}
                 >
@@ -934,12 +810,15 @@ function DataBody({ block, tokens }: { block: ModeResultBlock; tokens: Tokens })
               ))}
             </View>
             {rows.map((row, index) => (
-              <View key={`row-${index}`} style={styles.tableRow}>
+              <View key={`row-${index}`} style={tableStyles.tableRow}>
                 {columns.map((column) => (
                   <Text
                     key={column}
                     numberOfLines={1}
-                    style={[styles.cell, { borderColor: tokens.border, color: tokens.foreground }]}
+                    style={[
+                      tableStyles.cell,
+                      { borderColor: tokens.border, color: tokens.foreground },
+                    ]}
                   >
                     {cellText(row[column])}
                   </Text>
@@ -980,36 +859,6 @@ function DataBody({ block, tokens }: { block: ModeResultBlock; tokens: Tokens })
   );
 }
 
-function actionLabel(
-  action: NonNullable<ModeResultBlock["documents"]>[number]["action"],
-  t: ReturnType<typeof useLingui>["t"],
-): string {
-  switch (action) {
-    case "created":
-      return t`Created`;
-    case "patched":
-      return t`Edited`;
-    case "exported":
-      return t`Exported`;
-    case "inspected":
-      return t`Read`;
-    case "checked":
-      return t`Checked`;
-  }
-}
-
-function cellText(value: string | number | boolean | null | undefined): string {
-  if (value === null || value === undefined) return "";
-  return String(value);
-}
-
-function durationText(ms: number | undefined): string {
-  if (ms === undefined || ms <= 0) return "";
-  if (ms < 1_000) return `${ms}ms`;
-  const seconds = ms / 1_000;
-  return `${Number.isInteger(seconds) ? seconds : seconds.toFixed(1)}s`;
-}
-
 const styles = StyleSheet.create({
   card: { width: "100%", borderRadius: 16, borderWidth: StyleSheet.hairlineWidth },
   header: {
@@ -1039,18 +888,13 @@ const styles = StyleSheet.create({
   },
   dot: { width: 3, height: 3, borderRadius: 1.5, opacity: 0.5 },
   inset: { paddingHorizontal: 10 },
-  firstCell: { paddingLeft: 0 },
-  numeric: { textAlign: "right", fontVariant: ["tabular-nums"] },
   spacer: { flex: 1 },
   status: { ...typeScale.caption, fontWeight: "500" },
   body: { paddingHorizontal: 14, paddingBottom: 12, paddingTop: 2, gap: 8 },
   chips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   savedCommand: { flexDirection: "row", alignItems: "center", gap: 4 },
   caption: { ...typeScale.caption },
-  code: {
-    fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }),
-    ...typeScale.footnote,
-  },
+  code: tableStyles.code,
   preview: { gap: 4 },
   rawToggle: { alignSelf: "flex-end", padding: 4 },
   diffLine: { paddingHorizontal: 6, paddingVertical: 1 },
@@ -1073,15 +917,6 @@ const styles = StyleSheet.create({
   docMeta: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
   docName: { ...typeScale.secondary },
   issues: { gap: 2 },
-  tableRow: { flexDirection: "row" },
-  cell: {
-    width: 116,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 6,
-    paddingVertical: 5,
-    ...typeScale.caption,
-  },
-  headCell: { fontWeight: "500" },
   error: { ...typeScale.caption },
   errorBlock: { paddingHorizontal: 14, paddingBottom: 12, gap: 4 },
   errorDetail: { paddingLeft: 4, gap: 2 },

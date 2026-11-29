@@ -1,0 +1,37 @@
+/* The mark is 20px square (size-5): each bar sits on the top edge and turns about the centre. */
+.loading-mark {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+}
+
+.loading-mark-bar {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 1px);
+  width: 2px;
+  height: 5px;
+  border-radius: 1px;
+  background: var(--color-muted-foreground);
+  transform-origin: 1px 10px;
+  animation: loading-mark-fade 1s ease-in-out infinite;
+}
+
+/* Opacity only: a bar holds a faint tone, brightens for a moment as the head passes, then fades. */
+@keyframes loading-mark-fade {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  12% {
+    opacity: 1;
+  }
+}
+
+/* Reduced motion keeps the mark as one calm, evenly toned ring. */
+@media (prefers-reduced-motion: reduce) {
+  .loading-mark-bar {
+    animation: none;
+    opacity: 0.6;
+  }
+}
