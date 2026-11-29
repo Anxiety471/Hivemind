@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
 import { deferred, flush } from "@rakazo/core/test-async";
+import { i18n } from "@lingui/core";
+import { I18nProvider } from "@lingui/react";
 import type * as UiWeb from "@rakazo/ui-web";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -86,6 +88,8 @@ const usageFor = (input: Input) => ({
   overTime: [{ date: "2026-11-10", ...point(3, 400, 0.04) }],
 });
 
+i18n.loadAndActivate({ locale: "en", messages: {} });
+
 const settle = () => act(flush);
 
 async function renderPanel() {
@@ -98,9 +102,11 @@ async function renderPanel() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   await act(async () =>
     root.render(
-      <QueryClientProvider client={client}>
-        <UsageSettingsPanel />
-      </QueryClientProvider>,
+      <I18nProvider i18n={i18n}>
+        <QueryClientProvider client={client}>
+          <UsageSettingsPanel />
+        </QueryClientProvider>
+      </I18nProvider>,
     ),
   );
   await settle();
