@@ -130,7 +130,7 @@ export function LoadingCat({
         {Array.from({ length: SEGMENTS }, (_, segment) => (
           <g
             key={`segment-${segment}`}
-            className={segment % 2 ? "loading-cat-ripple-b" : "loading-cat-ripple-a"}
+            className={segment % 2 ? "loading-cat-down" : "loading-cat-up"}
           >
             {[0, 1, 2, 3, 4, 5].map((band) => (
               <rect
@@ -144,13 +144,13 @@ export function LoadingCat({
             ))}
           </g>
         ))}
-        <g className="loading-cat-tail">{pixels(TAIL, CAT_X - 3, CAT_Y + 6)}</g>
-        <g className="loading-cat-leg-a">{pixels(LEGS, CAT_X + 1, CAT_Y + 11)}</g>
-        <g className="loading-cat-bob">
+        <g className="loading-cat-up">{pixels(TAIL, CAT_X - 3, CAT_Y + 6)}</g>
+        <g className="loading-cat-paddle">{pixels(LEGS, CAT_X + 1, CAT_Y + 11)}</g>
+        <g className="loading-cat-down">
           {pixels(TART, CAT_X, CAT_Y)}
           {pixels(HEAD, CAT_X + HEAD_X, CAT_Y + HEAD_Y)}
         </g>
-        <g className="loading-cat-leg-b">{pixels(LEGS, CAT_X + 3, CAT_Y + 11)}</g>
+        <g className="loading-cat-back">{pixels(LEGS, CAT_X + 3, CAT_Y + 11)}</g>
       </svg>
     </span>
   );

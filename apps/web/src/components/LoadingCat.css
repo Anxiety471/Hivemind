@@ -35,52 +35,36 @@
   fill: #b07cff;
 }
 
-/* Every part moves in whole pixels on steps(), so the motion stays crisp. One beat is 0.4s. */
-.loading-cat-bob {
+/* Every part moves in whole pixels on steps(), so the motion stays crisp. One beat is 0.4s; "up"
+   and "back" run the same beat in the other phase. */
+.loading-cat-down,
+.loading-cat-up {
   animation: loading-cat-down 0.4s steps(1) infinite;
 }
-.loading-cat-tail,
-.loading-cat-ripple-a {
-  animation: loading-cat-down 0.4s steps(1) infinite reverse;
-}
-.loading-cat-ripple-b {
-  animation: loading-cat-down 0.4s steps(1) infinite;
-}
-.loading-cat-leg-a {
+.loading-cat-paddle,
+.loading-cat-back {
   animation: loading-cat-paddle 0.4s steps(1) infinite;
 }
-.loading-cat-leg-b {
-  animation: loading-cat-paddle 0.4s steps(1) infinite reverse;
+.loading-cat-up,
+.loading-cat-back {
+  animation-direction: reverse;
 }
 /* Stars start just past the right edge and cross the whole scene, one pixel per step. */
 .loading-cat-drift {
-  animation-name: loading-cat-drift;
-  animation-timing-function: steps(47);
-  animation-iteration-count: infinite;
+  animation: loading-cat-drift steps(47) infinite;
 }
 
 @keyframes loading-cat-down {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
   50% {
     transform: translateY(1px);
   }
 }
 @keyframes loading-cat-paddle {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
   50% {
     transform: translateX(-1px);
   }
 }
 @keyframes loading-cat-drift {
-  from {
-    transform: translateX(0);
-  }
   to {
     transform: translateX(-47px);
   }
@@ -88,16 +72,10 @@
 
 /* Reduced motion keeps one still frame: the cat, its trail and its stars in place. */
 @media (prefers-reduced-motion: reduce) {
-  .loading-cat-bob,
-  .loading-cat-tail,
-  .loading-cat-ripple-a,
-  .loading-cat-ripple-b,
-  .loading-cat-leg-a,
-  .loading-cat-leg-b {
+  .loading-cat g {
     animation: none;
   }
   .loading-cat-drift {
-    animation: none;
     transform: translateX(var(--loading-cat-rest));
   }
 }
