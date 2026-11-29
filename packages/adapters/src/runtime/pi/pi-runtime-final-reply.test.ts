@@ -185,13 +185,15 @@ afterEach(() => {
 describe("language drift correction hook", () => {
   const drifted = "已核实——重命名已生效，v22 现在是最终版本。\n\n- `1mTxTH5Ypmj` 现在是最终版本";
   const corrected = "Verified: the rename took effect and v22 is now the final version.";
+  const asked = (overrides: Partial<AgentRunRequest> = {}) =>
+    ({ ...request(), requestText: "Did the rename go through?", ...overrides }) as AgentRunRequest;
 
   it("retracts the drifted reply and delivers the corrected one only", async () => {
     providerState.stream
       .mockImplementationOnce(() => stream(prose(drifted)))
       .mockImplementationOnce(() => stream(prose(corrected)));
 
-    const events = await run(request());
+    const events = await run(asked());
 
     expect(providerState.stream).toHaveBeenCalledTimes(2);
     expect(sentTo(1)).toContain(LANGUAGE_DRIFT_CORRECTION_PROMPT);
@@ -204,13 +206,35 @@ describe("language drift correction hook", () => {
       .mockImplementationOnce(() => stream(prose(drifted)))
       .mockImplementationOnce(() => stream(prose(drifted)));
 
-    const events = await run(request());
+    const events = await run(asked());
 
     expect(providerState.stream).toHaveBeenCalledTimes(2);
     expect(events.at(-1)).toEqual({ type: "done", text: drifted });
   });
-});
+  it("checks the person's own words, so a quoted Chinese reply in the prompt does not disable it", async () => {
+    providerState.stream
+      .mockImplementationOnce(() => stream(prose(drifted)))
+      .mockImplementationOnce(() => stream(prose(corrected)));
 
+    const events = await run(
+      asked({
+        prompt: `Replying to an earlier message: "${drifted}"\n\nDid the rename go through?`,
+      }),
+    );
+
+    expect(providerState.stream).toHaveBeenCalledTimes(2);
+    expect(events).toContainEqual({ type: "retract", text: drifted });
+  });
+
+  it("does not check a run no person wrote, even when its prompt is Chinese", async () => {
+    providerState.stream.mockImplementationOnce(() => stream(prose(drifted)));
+
+    const events = await run(asked({ requestText: undefined, prompt: "Reaction: 已核实" }));
+
+    expect(providerState.stream).toHaveBeenCalledTimes(1);
+    expect(events.at(-1)).toEqual({ type: "done", text: drifted });
+  });
+});
 describe("final reply decision hook", () => {
   it("turns a prose decision into one corrective turn that ends in an ask_user pause", async () => {
     providerState.stream

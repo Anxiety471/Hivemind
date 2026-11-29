@@ -704,6 +704,12 @@ export interface AgentRunRequest {
   sourceMessageId?: string | null;
   prompt: string;
   /**
+   * The person's own words for this run (their message, or a routine's own prompt), without
+   * the context assembled around them. Absent when no person wrote the run. It sets the language
+   * a reply is checked against, so quoted or assembled text must not be read as the person's.
+   */
+  requestText?: string;
+  /**
    * Group threads and shared spaces: the label the model sees on the prompt, the same as on
    * history ("User", or the person's name in a space several people share).
    */

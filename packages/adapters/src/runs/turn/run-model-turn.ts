@@ -183,6 +183,7 @@ function modelTurnRequest(
     historicalContext,
     pluginLine,
     prompt,
+    requestText,
     runtimeHistory,
     taskPrompt,
     taughtSkillsLine,
@@ -219,6 +220,7 @@ function modelTurnRequest(
       await recordLiveRunUsage(ctx, event.costUsd);
     },
     prompt,
+    ...(requestText ? { requestText } : {}),
     ...(speakers &&
     (run.trigger === "user" || (run.trigger === "follow_up" && sourceMessage?.role === "user"))
       ? { promptSpeaker: personSpeaker(people, run.userId) }

@@ -579,6 +579,38 @@ export async function showNarrationStatus(ctx: RunContext, note: string | undefi
 }
 
 /**
+ * Replaces the live preview with the text the reply keeps after a retraction. The client drops
+ * every text block on a reset, so the draft the person already saw leaves the screen at once,
+ * and the kept text is sent back so earlier narration is not lost until the final write.
+ */
+export async function showRetractedText(ctx: RunContext) {
+  const { deps, run, runId, bot, thread } = ctx;
+  const { reply } = ctx.state;
+  if (
+    ctx.scripted ||
+    !reply.hasStreamedText ||
+    run.trigger === "routine" ||
+    isBackgroundRunTrigger(run.trigger) ||
+    progressHeldForSilence(ctx)
+  )
+    return;
+  const kept = [
+    ...reply.messageSegments.flatMap((block) => (block.kind === "text" ? [block.text] : [])),
+    reply.currentTextSegment,
+  ].join("");
+  // The kept text now lives in the live preview, so the unflushed tail must not be sent again.
+  reply.pendingProgress = "";
+  await deps.events.append({
+    spaceId: run.spaceId,
+    threadId: thread.id,
+    botId: bot.id,
+    type: "thread.progress",
+    runId,
+    payload: { reset: true, text: redactSecrets(kept, ctx.secrets) },
+  });
+}
+
+/**
  * Drops text the model streamed and then superseded with a corrected reply, so the draft never
  * reaches the delivered message. Only the text's own trailing copy is removed.
  */

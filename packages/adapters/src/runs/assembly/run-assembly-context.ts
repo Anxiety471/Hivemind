@@ -63,6 +63,7 @@ import {
   taughtSkillsInstruction,
   voiceCallInstruction,
 } from "./run-instructions.prompt.js";
+import { messageBlocksText } from "./run-replies.prompt.js";
 import { loadSharedSpaceNote } from "./shared-space-note.js";
 
 export async function createRunContext(
@@ -475,6 +476,14 @@ export async function buildTurnPrompt(
   ]
     .filter(Boolean)
     .join("\n\n");
+  // The person's own words, not the assembled prompt (quotes, time, skills), for the reply-language check.
+  const requestText =
+    run.trigger === "routine"
+      ? task.prompt
+      : run.trigger === "user" || run.trigger === "messaging"
+        ? messageBlocksText(currentTurnMessage?.role === "user" ? currentTurnMessage.blocks : []) ||
+          undefined
+        : undefined;
   const historicalContext: AgentRunRequest["history"] = [];
   if (compactedHistory.usedLocalSummary && compactedHistory.summary) {
     historicalContext.push({
@@ -535,6 +544,7 @@ export async function buildTurnPrompt(
     agentSkillsLine,
     taskPrompt,
     prompt,
+    requestText,
     historicalContext,
     runtimeHistory,
     botDirectory,

@@ -1069,7 +1069,7 @@ export class PiAgentRuntime implements AgentRuntime {
               turnIndex,
               messageText,
               finalTurnText,
-              userMessageText: request.prompt,
+              userMessageText: request.requestText,
               streamed: streamed.trim() !== "",
               hasToolCalls,
               hasToolResults,
