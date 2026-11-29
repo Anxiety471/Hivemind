@@ -520,7 +520,9 @@ function ValueRows({ entries, depth = 0 }: { entries: DataEntry[]; depth?: numbe
     <dl className="space-y-1">
       {entries.map((entry) =>
         entry.value.type === "group" ? (
-          <div key={entry.key} className="border-l border-border">
+          <div key={entry.key} className="relative">
+            {/* The group's rule is drawn beside it, so it takes no width and values stay aligned. */}
+            <span aria-hidden className="absolute top-1 bottom-1 left-0 w-px bg-border" />
             <dt className="text-muted-foreground" style={indent} title={entry.key}>
               {entry.label}
             </dt>
