@@ -1,5 +1,5 @@
 import { plural } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
+import type { useLingui } from "@lingui/react/macro";
 import type { ValueView } from "@rakazo/chat-ui/data-view";
 import { splitTimestamps } from "@rakazo/chat-ui/tool-output";
 import type { ModeResultBlock } from "@rakazo/contracts";
@@ -51,7 +51,10 @@ export function durationText(ms: number | undefined): string {
   return `${Number.isInteger(seconds) ? seconds : seconds.toFixed(1)}s`;
 }
 
-export function modeMetrics(block: ModeResultBlock, t: ReturnType<typeof useLingui>["t"]): string[] {
+export function modeMetrics(
+  block: ModeResultBlock,
+  t: ReturnType<typeof useLingui>["t"],
+): string[] {
   const parts: string[] = [];
   if (block.mode === "code") {
     parts.push(plural(block.callsCount ?? 0, { one: "# call", other: "# calls" }));
