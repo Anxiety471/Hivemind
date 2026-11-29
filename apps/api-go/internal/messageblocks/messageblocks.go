@@ -535,7 +535,9 @@ var blockSchemas = map[string]parser{
 		required("agentName", strMax(80)), required("text", str)),
 	"bot_message_received": object(required("kind", literal("bot_message_received")), required("fromBotId", id),
 		required("fromBotName", str), required("text", str), optional("intent", enum(intents...)),
-		optional("returnToMessageId", id), optional("hop", nonNegative)),
+		optional("returnToMessageId", id), optional("hop", nonNegative),
+		optional("declined", object(optional("ownerBotId", id), optional("ownerBotName", str))),
+		optional("redirected", literal(true))),
 }
 
 // withKind adds the discriminator to a block parser that builds its own object.
