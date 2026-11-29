@@ -57,7 +57,7 @@ function useFormat() {
 }
 
 /** A figure with a tooltip; the trigger is focusable so the detail reaches keyboard users too. */
-function Hint({ tip, children }: { tip: string; children: ReactNode }) {
+function Hint({ tip, children }: { tip: ReactNode; children: ReactNode }) {
   return (
     <Tooltip>
       <TooltipTrigger className="cursor-default rounded-sm focus-visible:outline-2 focus-visible:outline-ring">
@@ -89,7 +89,14 @@ function CacheHitCell({ row }: { row: UsageBreakdownModel }) {
   if (row.cacheReadTokens == null) return <>—</>;
   const rate = cacheHitRate(row.cacheReadTokens, row.inputTokens);
   return (
-    <Hint tip={t`Read ${f.count(row.cacheReadTokens)} · Written ${f.count(row.cacheWriteTokens)}`}>
+    <Hint
+      tip={
+        <span className="flex flex-col">
+          <span className="tabular-nums">{t`Read ${f.count(row.cacheReadTokens)}`}</span>
+          <span className="tabular-nums">{t`Written ${f.count(row.cacheWriteTokens)}`}</span>
+        </span>
+      }
+    >
       {f.percent(rate)}
     </Hint>
   );
@@ -208,9 +215,13 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
       value: f.percent(cacheHitRate(totals?.cacheReadTokens, totals?.inputTokens)),
       exact:
         totals?.cacheReadTokens != null &&
-        cacheHitRate(totals.cacheReadTokens, totals.inputTokens) != null
-          ? t`Read ${f.count(totals.cacheReadTokens)} · Written ${f.count(totals.cacheWriteTokens)} · Input ${f.count(totals.inputTokens)}`
-          : null,
+        cacheHitRate(totals.cacheReadTokens, totals.inputTokens) != null ? (
+          <span className="flex flex-col">
+            <span className="tabular-nums">{t`Read ${f.count(totals.cacheReadTokens)}`}</span>
+            <span className="tabular-nums">{t`Written ${f.count(totals.cacheWriteTokens)}`}</span>
+            <span className="tabular-nums">{t`Input ${f.count(totals.inputTokens)}`}</span>
+          </span>
+        ) : null,
       partial: null,
     },
   ];
