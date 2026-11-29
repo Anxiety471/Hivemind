@@ -79,7 +79,7 @@ import { totpCode, totpCodeEnd } from "./vault/totp.js";
 import type { VaultLoginUse } from "./vault/vault-card-use.js";
 import { LOGIN_CODE_FIELD } from "./vault/vault-card-use.js";
 import { openVaultValue, sealVaultValue } from "./vault/vault-values.js";
-import { wakeSenderEnvironment } from "./wake-identity.js";
+import { wakeSenderEnvironment, wakeSenderGateEnvironment } from "./wake-identity.js";
 
 /**
  * The member a credential call acts for, in one Space. `vault` picks the account's vault or the
@@ -503,7 +503,9 @@ export async function shellCommandEnvironment(input: {
   });
   input.registerRedactions([...redactions, ...(identity?.redactions ?? [])]);
   return {
-    env: identity ? { ...env, ...identity.env } : env,
+    // The gate switch travels whether or not a token was minted: a bot with no token still cannot
+    // claim itself in a silent record on a host that requires a proven sender (TASK-499).
+    env: { ...env, ...(identity?.env ?? {}), ...wakeSenderGateEnvironment() },
     unsetEnv: [...unsetVariables],
     used,
   };

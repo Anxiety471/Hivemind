@@ -6,7 +6,7 @@ import type { BotSecretDestination } from "@rakazo/contracts";
 import { createStreamingRedactor, redactSecrets } from "@rakazo/core";
 import { deferred, flush } from "@rakazo/core/test-async";
 import { installAuditEventStore } from "@rakazo/db";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { redactAgentCommandResult } from "../computers/sandbox/agent-environment.js";
 import { DesktopSandboxProvider } from "../providers/computer/desktop/desktop-sandbox.js";
 import { computerTools } from "../runs/tools/run-tools-computer.js";
@@ -220,6 +220,11 @@ describe("list_secrets", () => {
 });
 
 describe("shell command environment", () => {
+  // The gate switch follows the host this process runs on; pin it so these assertions hold
+  // on a machine where the fleet has turned it on.
+  beforeEach(() => vi.stubEnv("WAKE_SENDER_REQUIRED", ""));
+  afterEach(() => vi.unstubAllEnvs());
+
   // Mirrors the executor's shell tool: each command builds its environment through
   // shellCommandEnvironment, and its output is redacted with the values it registered.
   function commandRunner(db: ReturnType<typeof fakeDatabase>) {
@@ -245,6 +250,13 @@ describe("shell command environment", () => {
       };
     };
   }
+
+  it("carries the sender gate switch into every command, token or not", async () => {
+    const db = fakeDatabase();
+    vi.stubEnv("WAKE_SENDER_REQUIRED", "1");
+    const { env } = await commandRunner(db)();
+    expect(env).toEqual({ WAKE_SENDER_REQUIRED: "1" });
+  });
 
   it("exports the vault's variables and redacts them from output", async () => {
     const db = fakeDatabase();

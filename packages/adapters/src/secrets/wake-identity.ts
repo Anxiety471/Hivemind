@@ -15,6 +15,7 @@ import { isPermanentDecryptFailure } from "./secrets.js";
 export const WAKE_SENDER_KIND_PREFIX = "sender:";
 export const WAKE_SENDER_BOT_ID_VARIABLE = "WAKE_SENDER_BOT_ID";
 export const WAKE_SENDER_TOKEN_VARIABLE = "WAKE_SENDER_TOKEN";
+export const WAKE_SENDER_REQUIRED_VARIABLE = "WAKE_SENDER_REQUIRED";
 
 const TOKEN_TTL_MS = 30_000;
 
@@ -96,4 +97,20 @@ export async function wakeSenderEnvironment(input: {
     // The token reaches the command's environment, so its output must never echo it back.
     redactions: [token],
   };
+}
+
+/**
+ * The switch the API's sender gate reads, carried into the run's shell commands.
+ *
+ * A silent wake writes the shared thread store instead of POSTing, so no edge resolves the sender
+ * token and the CLI cannot check one there: all it can know is whether this host requires a proven
+ * sender at all, which it has to be told (TASK-499). Exported only when on, because an empty value
+ * counts as set and would override a site config file.
+ */
+export function wakeSenderGateEnvironment(
+  environ: Record<string, string | undefined> = process.env,
+): Record<string, string> {
+  return /^(1|true)$/i.test(environ[WAKE_SENDER_REQUIRED_VARIABLE] ?? "")
+    ? { [WAKE_SENDER_REQUIRED_VARIABLE]: "1" }
+    : {};
 }

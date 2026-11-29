@@ -1,7 +1,7 @@
 import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
 import type { PrismaClient } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
-import { wakeSenderEnvironment } from "./wake-identity.js";
+import { wakeSenderEnvironment, wakeSenderGateEnvironment } from "./wake-identity.js";
 
 function harness(options: {
   botId?: string;
@@ -93,5 +93,25 @@ describe("wakeSenderEnvironment", () => {
     await expect(wakeSenderEnvironment({ ...input, keyOutage: "throw" })).rejects.toBeInstanceOf(
       SecretStoreUnavailableError,
     );
+  });
+});
+
+describe("wakeSenderGateEnvironment", () => {
+  // The CLI reads this to refuse a silent record that claims a bot, because a silent wake never
+  // reaches the edge that could check the token (TASK-499).
+  it("carries the switch the gate is on with", () => {
+    expect(wakeSenderGateEnvironment({ WAKE_SENDER_REQUIRED: "1" })).toEqual({
+      WAKE_SENDER_REQUIRED: "1",
+    });
+    expect(wakeSenderGateEnvironment({ WAKE_SENDER_REQUIRED: "TRUE" })).toEqual({
+      WAKE_SENDER_REQUIRED: "1",
+    });
+  });
+
+  it("adds nothing where a proven sender is not required", () => {
+    expect(wakeSenderGateEnvironment({})).toEqual({});
+    expect(wakeSenderGateEnvironment({ WAKE_SENDER_REQUIRED: "0" })).toEqual({});
+    // Exported empty would count as set and shadow a site config file, so it stays unset.
+    expect(wakeSenderGateEnvironment({ WAKE_SENDER_REQUIRED: "" })).toEqual({});
   });
 });
