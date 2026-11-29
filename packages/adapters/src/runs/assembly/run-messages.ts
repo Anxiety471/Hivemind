@@ -123,6 +123,7 @@ function redactModeResult(
     ...(block.templateName === undefined ? {} : { templateName: redact(block.templateName) }),
     ...(block.sourceName === undefined ? {} : { sourceName: redact(block.sourceName) }),
     ...(block.tools === undefined ? {} : { tools: redactAll(block.tools) }),
+    ...(block.failedTool === undefined ? {} : { failedTool: redact(block.failedTool) }),
     ...(block.savedCommands === undefined ? {} : { savedCommands: redactAll(block.savedCommands) }),
     ...(block.columns === undefined ? {} : { columns: redactAll(block.columns) }),
     ...(block.documents === undefined

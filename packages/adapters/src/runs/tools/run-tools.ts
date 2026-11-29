@@ -301,7 +301,13 @@ export function toolResultErrorText(result: unknown): string {
 }
 
 /** What one code_mode script's turn-end receipt reports, gathered as the script runs. */
-type CodeModeReceipt = { calls: string[]; writesCount: number; savedCommands: string[] };
+type CodeModeReceipt = {
+  calls: string[];
+  writesCount: number;
+  savedCommands: string[];
+  /** The host call that ended the script with its error, when the error names one. */
+  failedCall?: string;
+};
 
 /**
  * code_mode, plus the receipt the turn ends with: what the script called, what it wrote, the
@@ -317,6 +323,7 @@ async function codeModeTool(ctx: RunContext, call: ToolCall) {
       writesCount: receipt.writesCount,
       durationMs: Date.now() - startedAt,
       ...(receipt.savedCommands.length > 0 ? { savedCommands: receipt.savedCommands } : {}),
+      ...(receipt.failedCall ? { failedTool: receipt.failedCall } : {}),
       ...codeModeTurnEnding(result),
     });
   }
@@ -718,6 +725,7 @@ async function runCodeModeTool(ctx: RunContext, call: ToolCall, receipt: CodeMod
   }
   receipt.calls = [...outcome.calls];
   receipt.writesCount = writes;
+  if (outcome.failedCall) receipt.failedCall = outcome.failedCall;
   if (paused) {
     const prePauseOutput = redactSecrets(outcome.output, ctx.secrets);
     if (

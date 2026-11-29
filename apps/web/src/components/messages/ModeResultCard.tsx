@@ -3,6 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { DataEntry, ValueView } from "@rakazo/chat-ui/data-view";
 import { useTomlView } from "@rakazo/chat-ui/toml-view";
 import { toolCategory } from "@rakazo/chat-ui/tool-category";
+import { formatToolError } from "@rakazo/chat-ui/tool-error";
 import type {
   RankedTool,
   ToolOutputDiffLine,
@@ -17,6 +18,8 @@ import {
   rankTools,
   shortenOpaqueId,
   splitTimestamps,
+  TOOL_LINE_MAX,
+  visibleToolLine,
 } from "@rakazo/chat-ui/tool-output";
 import { ChatMarkdown, useExternalLinkOpener } from "@rakazo/chat-ui/web";
 import type { ModeResultBlock } from "@rakazo/contracts";
@@ -126,12 +129,7 @@ export function ModeResultCard({ block }: { block: ModeResultBlock }) {
           {block.mode === "code" ? <CodeBody block={block} /> : null}
           {block.mode === "doc" ? <DocBody block={block} /> : null}
           {block.mode === "data" ? <DataBody block={block} /> : null}
-          {block.error ? (
-            <p className="mt-2 flex items-start gap-1.5 text-caption text-destructive first:mt-0">
-              <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-              <span className="min-w-0 break-words">{block.error}</span>
-            </p>
-          ) : null}
+          {block.error ? <ErrorDetail error={block.error} /> : null}
         </div>
       ) : null}
     </div>
@@ -185,14 +183,26 @@ function ToolHint({ tools }: { tools: RankedTool[] }) {
   );
 }
 
-/** A tool's category icon, name and call count when it was called more than once. */
-function ToolName({ tool }: { tool: RankedTool }) {
+/**
+ * A tool's category icon, name and call count when it was called more than once. The tool that
+ * failed the script takes the alert icon and the destructive tone instead of its category icon.
+ */
+function ToolName({ tool, failed = false }: { tool: RankedTool; failed?: boolean }) {
   return (
-    <span className="inline-flex max-w-full items-center gap-1 align-middle">
-      <StepCategoryIcon
-        category={toolCategory(tool.name)}
-        className="size-3.5 shrink-0 text-muted-foreground"
-      />
+    <span
+      className={cn(
+        "inline-flex max-w-full items-center gap-1 align-middle",
+        failed && "text-destructive",
+      )}
+    >
+      {failed ? (
+        <AlertCircle aria-hidden className="size-3.5 shrink-0" />
+      ) : (
+        <StepCategoryIcon
+          category={toolCategory(tool.name)}
+          className="size-3.5 shrink-0 text-muted-foreground"
+        />
+      )}
       <span className="min-w-0 truncate">{tool.name}</span>
       {tool.count > 1 ? (
         <span className="shrink-0 text-muted-foreground/60">×{tool.count}</span>
@@ -275,6 +285,82 @@ function modeMetrics(block: ModeResultBlock, t: ReturnType<typeof useLingui>["t"
   return parts;
 }
 
+/**
+ * A failed run's error: the sentences first, in the destructive tone; the call signature it states
+ * folded behind a disclosure, and a stack trace kept as code.
+ */
+function ErrorDetail({ error }: { error: string }) {
+  const { t } = useLingui();
+  const [open, setOpen] = useState(false);
+  const view = formatToolError(error);
+  return (
+    <div className="mt-2 first:mt-0">
+      <p className="flex items-start gap-1.5 text-caption text-destructive">
+        <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+        <span className="min-w-0 break-words">{view.message}</span>
+      </p>
+      {view.signature ? (
+        <div className="mt-1 pl-5">
+          <Button
+            variant="text"
+            size="xs"
+            aria-expanded={open}
+            onClick={() => setOpen((value) => !value)}
+          >
+            {open ? t`Show less` : t`Show all`}
+          </Button>
+          {open ? (
+            <div className="mt-1 space-y-1 font-mono text-caption leading-5 break-words text-muted-foreground">
+              <pre className="whitespace-pre-wrap">{view.signature.join("\n")}</pre>
+              {view.hint ? <p className="font-sans">{view.hint}</p> : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      {view.trace ? (
+        <pre className="mt-1 max-h-40 overflow-auto pl-5 font-mono text-caption leading-5 break-words whitespace-pre-wrap text-muted-foreground">
+          {view.trace.join("\n")}
+        </pre>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The tool line: the top tools by count, the failed tool always among them, and a control that
+ * shows the rest in place.
+ */
+function ToolLine({ tools, failedTool }: { tools: RankedTool[]; failedTool?: string }) {
+  const { t } = useLingui();
+  const [expanded, setExpanded] = useState(false);
+  const shown = visibleToolLine(tools, failedTool, expanded);
+  const hidden = tools.length - shown.length;
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-2.5 font-mono text-label text-muted-foreground">
+      {shown.map((tool, index) => (
+        <Fragment key={`${index}-${tool.name}`}>
+          {index > 0 ? <Dot /> : null}
+          <span className="break-all">
+            <ToolName tool={tool} failed={tool.name === failedTool} />
+          </span>
+        </Fragment>
+      ))}
+      {tools.length > TOOL_LINE_MAX ? (
+        <Button
+          variant="text"
+          size="xs"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((value) => !value)}
+          className="font-sans"
+        >
+          {expanded ? t`Show less` : t`Show all`}
+          {hidden > 0 ? <span className="text-muted-foreground/70">+{hidden}</span> : null}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 function CodeBody({ block }: { block: ModeResultBlock }) {
   const { t } = useLingui();
   const tools = rankTools(block.tools ?? [], block.toolCounts);
@@ -285,18 +371,7 @@ function CodeBody({ block }: { block: ModeResultBlock }) {
   const both = Boolean(returnPreview && outputPreview);
   return (
     <>
-      {tools.length > 0 ? (
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-2.5 font-mono text-label text-muted-foreground">
-          {tools.map((tool, index) => (
-            <Fragment key={`${index}-${tool.name}`}>
-              {index > 0 ? <Dot /> : null}
-              <span className="break-all">
-                <ToolName tool={tool} />
-              </span>
-            </Fragment>
-          ))}
-        </p>
-      ) : null}
+      {tools.length > 0 ? <ToolLine tools={tools} failedTool={block.failedTool} /> : null}
       {savedCommands.length > 0 ? (
         <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 text-label text-muted-foreground">
           <span>{t`Saved`}</span>
@@ -419,6 +494,7 @@ function OutputSection({ section, prose }: { section: ToolOutputSection; prose: 
   if (section.kind === "markdown") return <MarkdownSection text={section.text} />;
   if (section.kind === "data") return <DataBlock view={section.view} />;
   if (section.kind === "toml") return <TomlSection text={section.text} />;
+  if (section.kind === "labeled") return <LabeledEntries entries={section.entries} />;
   return <TextSection text={section.text} tone={section.tone} prose={prose} />;
 }
 
@@ -479,6 +555,44 @@ function MarkdownSection({ text }: { text: string }) {
       <ChatMarkdown>{source}</ChatMarkdown>
     </div>
   );
+}
+
+/** Labelled JSON lines: each label beside its value, as a key and its value. */
+function LabeledEntries({ entries }: { entries: { label: string; view: ValueView }[] }) {
+  return (
+    <dl className="space-y-1">
+      {entries.map((entry, index) => (
+        <div key={index} className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] gap-x-3">
+          <dt className="min-w-0 truncate text-muted-foreground">{entry.label}</dt>
+          <dd className="min-w-0">
+            <LabeledValue view={entry.view} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** A group of plain values reads inline (`Ok ✓`); anything nested keeps its own rows. */
+function LabeledValue({ view }: { view: ValueView }) {
+  if (
+    view.type === "group" &&
+    view.entries.every((entry) => entry.value.type !== "group" && entry.value.type !== "table")
+  ) {
+    return (
+      <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+        {view.entries.map((entry) => (
+          <span key={entry.key} className="inline-flex items-baseline gap-1.5">
+            <span className="text-muted-foreground" title={entry.key}>
+              {entry.label}
+            </span>
+            <ValueText view={entry.value} />
+          </span>
+        ))}
+      </span>
+    );
+  }
+  return <DataBlock view={view} />;
 }
 
 /** TOML drawn as a view once its parser loads; the text stays until then and on any failure. */

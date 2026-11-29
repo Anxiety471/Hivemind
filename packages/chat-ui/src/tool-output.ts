@@ -34,13 +34,20 @@ export type ToolOutputData = { kind: "data"; format: "json" | "yaml"; view: Valu
 /** A TOML document, drawn once a client has loaded its parser; `text` shows until then. */
 export type ToolOutputToml = { kind: "toml"; text: string };
 
+/** Short labels, each followed by a JSON value, one per line: `MEM fix: {"ok":true}`. */
+export type ToolOutputLabeled = {
+  kind: "labeled";
+  entries: { label: string; view: ValueView }[];
+};
+
 export type ToolOutputSection =
   | ToolOutputText
   | ToolOutputTable
   | ToolOutputMarkdown
   | ToolOutputDiff
   | ToolOutputData
-  | ToolOutputToml;
+  | ToolOutputToml
+  | ToolOutputLabeled;
 
 export type ToolOutput = {
   sections: ToolOutputSection[];
@@ -91,6 +98,8 @@ export function formatToolOutput(text: string): ToolOutput {
   if (looksLikeJson(text)) {
     return { sections: [textSection(reindentJson(text.trim()), "normal")], formatted: true };
   }
+  const labeled = labeledJsonLines(text);
+  if (labeled) return { sections: [{ kind: "labeled", entries: labeled }], formatted: true };
   const lines = text.split("\n");
   if (looksLikeToml(lines)) return { sections: [{ kind: "toml", text }], formatted: true };
   const yaml = parseYamlDocument(text, lines);
@@ -137,6 +146,18 @@ export function foldToolOutput(
       budget -= dataViewLines(section.view);
       continue;
     }
+    if (section.kind === "labeled") {
+      const entries: typeof section.entries = [];
+      for (const entry of section.entries) {
+        const lines = 1 + dataViewLines(entry.view);
+        if (budget < lines && entries.length > 0) break;
+        entries.push(entry);
+        budget -= lines;
+      }
+      kept.push({ ...section, entries });
+      if (entries.length < section.entries.length) break;
+      continue;
+    }
     const lines = section.text.split("\n");
     kept.push({ ...section, text: lines.slice(0, budget).join("\n") });
     budget -= lines.length;
@@ -171,6 +192,23 @@ export function rankTools(tools: readonly string[], counts?: readonly number[]):
     .map((name, index) => ({ name, count: counts?.[index] ?? 1, index }))
     .sort((left, right) => right.count - left.count || left.index - right.index)
     .map(({ name, count }) => ({ name, count }));
+}
+/** Tools the expanded receipt shows before its `+N` control; the failed tool always stays shown. */
+export const TOOL_LINE_MAX = 8;
+
+/**
+ * The tools a receipt's expanded line shows: the top few by count, plus the tool that failed the
+ * script when it is further down, so the one the reader needs is never folded away.
+ */
+export function visibleToolLine(
+  tools: readonly RankedTool[],
+  failedTool: string | undefined,
+  expanded: boolean,
+): RankedTool[] {
+  if (expanded) return [...tools];
+  const top = tools.slice(0, TOOL_LINE_MAX);
+  const failed = failedTool ? tools.find((tool) => tool.name === failedTool) : undefined;
+  return failed && !top.includes(failed) ? [...top, failed] : top;
 }
 
 /** A piece of text, or an ISO-8601 timestamp shown as `display`, with the value it stands for. */
@@ -268,6 +306,9 @@ function sectionLines(section: ToolOutputSection): number {
   }
   if (section.kind === "diff") return section.lines.length;
   if (section.kind === "data") return dataViewLines(section.view);
+  if (section.kind === "labeled") {
+    return section.entries.reduce((count, entry) => count + 1 + dataViewLines(entry.view), 0);
+  }
   return section.text.split("\n").length;
 }
 
@@ -609,6 +650,27 @@ function hasMarkdownSignal(lines: readonly string[]): boolean {
 }
 
 /** The parsed value of a whole output that is valid JSON with an object or array at its top. */
+/** Each line a short label, `: `, then a JSON object or array; anything else is not this shape. */
+const LABELED_JSON_LINE = /^([A-Za-z][\w .-]{0,39}): (\{[\s\S]*\}|\[[\s\S]*\])$/;
+
+function labeledJsonLines(text: string): ToolOutputLabeled["entries"] | undefined {
+  const lines = text.split("\n").filter((line) => line.trim() !== "");
+  if (lines.length === 0 || lines.length > TABLE_MAX_ROWS) return undefined;
+  const entries: ToolOutputLabeled["entries"] = [];
+  for (const line of lines) {
+    const match = LABELED_JSON_LINE.exec(line.trim());
+    if (!match?.[1] || !match[2]) return undefined;
+    let value: unknown;
+    try {
+      value = JSON.parse(match[2]);
+    } catch {
+      return undefined;
+    }
+    entries.push({ label: match[1].trim(), view: dataViewFromValue(value) });
+  }
+  return entries;
+}
+
 function parseJsonValue(text: string): unknown {
   const trimmed = text.trim();
   if (!/^[[{]/.test(trimmed)) return undefined;

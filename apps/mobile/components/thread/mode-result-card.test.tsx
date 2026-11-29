@@ -248,3 +248,35 @@ describe("ModeResultCard formatted output", () => {
     expect(html).toContain("+new line");
   });
 });
+
+describe("ModeResultCard failed receipt", () => {
+  it("leads with the failure's sentences and keeps the call signature out of sight until asked", () => {
+    const html = render({
+      ...code,
+      status: "error",
+      returnPreview: undefined,
+      outputPreview: undefined,
+      error:
+        'Error: Bot Alpha does not cover this subject. Nothing was sent.\nExpected: codemode.message_bot({ bot_id?: string; intent: "fyi" }) => JSON. Call codemode.describe({ name: "message_bot" }) for full description and schema.',
+    });
+    expect(html).toContain("Bot Alpha does not cover this subject. Nothing was sent.");
+    expect(html).not.toContain("Error: Bot Alpha");
+    expect(html).toContain("Show all");
+    expect(html).not.toContain("codemode.message_bot(");
+  });
+
+  it("shows the top eight tools and a control for the rest", () => {
+    const names = Array.from({ length: 11 }, (_, index) => `tool_${index}`);
+    const html = render({
+      ...code,
+      status: "truncated",
+      tools: names,
+      toolCounts: names.map((_, index) => 20 - index),
+      returnPreview: undefined,
+      outputPreview: "done",
+    });
+    expect(html).toContain("tool_7");
+    expect(html).not.toContain("tool_9");
+    expect(html).toContain("+3");
+  });
+});
