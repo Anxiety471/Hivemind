@@ -166,7 +166,7 @@ function hasBody(block: ModeResultBlock): boolean {
 function ToolHint({ tools }: { tools: RankedTool[] }) {
   const more = tools.length - HINT_TOOLS;
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-x-2 overflow-hidden font-mono text-label text-muted-foreground/70 [mask-image:linear-gradient(to_left,transparent,black_1.5rem)]">
+    <span className="flex min-w-0 flex-1 items-center gap-x-2 overflow-hidden font-mono text-label text-muted-foreground/70">
       {tools.slice(0, HINT_TOOLS).map((tool, index) => (
         <Fragment key={`${index}-${tool.name}`}>
           {index > 0 ? <Dot /> : null}
@@ -221,7 +221,7 @@ function ToolName({
       )}
       <span className={cn("min-w-0 truncate", withSource && "max-w-full shrink-0")}>{name}</span>
       {withSource && source ? (
-        <span className="min-w-0 shrink-[2] truncate font-sans text-caption text-muted-foreground/70">
+        <span className="min-w-0 truncate font-sans text-caption text-muted-foreground/70">
           {source}
         </span>
       ) : null}
@@ -356,7 +356,7 @@ function ToolLine({ tools, failedTool }: { tools: RankedTool[]; failedTool?: str
   const most = Math.max(1, ...tools.map((tool) => tool.count));
   return (
     <div>
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-x-3 gap-y-1 font-mono text-label text-foreground">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-3 gap-y-1 font-mono text-label text-foreground">
         {shown.map((tool, index) => {
           const failed = tool.name === failedTool;
           return (
