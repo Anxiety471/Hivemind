@@ -25,6 +25,26 @@ const definitionBytes = (tools: typeof ownerChat) =>
     ),
   );
 
+describe("decline_bot_message is offered only to a bot-woken run", () => {
+  const offeredTo = (trigger: string) =>
+    selectBuiltinToolsForRun({
+      graphicalToolsAllowed: false,
+      groupId: null,
+      trigger,
+      semanticMemoryEnabled: false,
+      messagingChannelRun: false,
+    }).some((tool) => tool.name === "decline_bot_message");
+
+  it("offers it when another bot's message woke the run", () => {
+    expect(offeredTo("bot_message")).toBe(true);
+  });
+
+  it("does not offer it to a run a person, a routine, a webhook or a helper started", () => {
+    for (const trigger of ["user", "routine", "webhook", "helper"])
+      expect(offeredTo(trigger)).toBe(false);
+  });
+});
+
 describe("built-in tool bridge", () => {
   it("lists a pinned tool set within a byte budget on an owner chat run", () => {
     const { listed, deferred } = partitionTools(ownerChat);

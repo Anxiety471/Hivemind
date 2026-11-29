@@ -9,6 +9,12 @@ const mocks = vi.hoisted(() => ({
     name: "Servo",
     note: "Sent",
   })),
+  declineBotMessage: vi.fn(async (..._args: unknown[]) => ({
+    ok: true as const,
+    botId: "bot-waker",
+    name: "Waker",
+    owner: undefined,
+  })),
   handoffToGroupBot: vi.fn(async (..._args: unknown[]) => ({ ok: true as const })),
   findPostableGroup: vi.fn(
     async (..._args: unknown[]): Promise<{ error: string } | { id: string; name: string }> => ({
@@ -36,7 +42,10 @@ const mocks = vi.hoisted(() => ({
     },
   })),
 }));
-vi.mock("../../messaging/bot-messages.js", () => ({ messageBot: mocks.messageBot }));
+vi.mock("../../messaging/bot-messages.js", () => ({
+  messageBot: mocks.messageBot,
+  declineBotMessage: mocks.declineBotMessage,
+}));
 vi.mock("../../bots/group-handoff.js", () => ({ handoffToGroupBot: mocks.handoffToGroupBot }));
 vi.mock("../../bots/group-post.js", () => ({
   findPostableGroup: mocks.findPostableGroup,
@@ -79,6 +88,43 @@ function context(servoComputerId: string) {
   } as unknown as RunContext;
   return { ctx, listFiles, findMany };
 }
+
+describe("declining a bot's message", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("records the decline on the run so no later tool call runs", async () => {
+    const { ctx } = context("computer-servo");
+    const result = await messagingTools.decline_bot_message!(
+      ctx,
+      callWith("decline_bot_message", {
+        reason: "deploys are not mine",
+        owner_bot_id: "bot-servo",
+      }),
+    );
+    expect(result).toMatchObject({ ok: true });
+    expect(mocks.declineBotMessage).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ id: "run-1" }),
+      { id: "bot-coder", name: "Coder" },
+      { reason: "deploys are not mine", owner_bot_id: "bot-servo", deliveryKey: "effect-1" },
+    );
+    expect(ctx.state.botMessageDeclined).toBe(true);
+  });
+
+  it("leaves the run free to continue when the decline is refused", async () => {
+    mocks.declineBotMessage.mockResolvedValueOnce({
+      ok: false as const,
+      error: "reason is required: one short line",
+    } as never);
+    const { ctx } = context("computer-servo");
+    await expect(
+      messagingTools.decline_bot_message!(ctx, callWith("decline_bot_message", { reason: " " })),
+    ).resolves.toEqual({
+      error: "reason is required: one short line",
+    });
+    expect(ctx.state.botMessageDeclined).toBeUndefined();
+  });
+});
 
 describe("sending files to another bot", () => {
   beforeEach(() => vi.clearAllMocks());

@@ -1,6 +1,7 @@
 import type { ConnectorTool } from "@rakazo/adapter-kit";
 import {
   ATTACHMENT_MAX_COUNT,
+  BOT_DECLINE_REASON_MAX_LENGTH,
   BOT_DESCRIPTION_MAX_LENGTH,
   BOT_INSTRUCTIONS_MAX_LENGTH,
   FEEDBACK_DESCRIPTION_MAX_LENGTH,
@@ -412,6 +413,27 @@ export const fleetTools: ConnectorTool[] = [
         },
       },
       required: ["message"],
+    },
+  },
+  {
+    name: "decline_bot_message",
+    description:
+      "Decline a message from another bot that is outside your area, instead of doing its work. Sends one short line back to the bot that woke this run, naming the teammate whose description covers it (owner_bot_id from your teammate list). This run ends after the call: no more tools, only a short final reply.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        owner_bot_id: {
+          type: "string",
+          description:
+            "Bot id from your teammate list of the teammate whose description covers the request. Omit when no teammate fits.",
+        },
+        reason: {
+          type: "string",
+          maxLength: BOT_DECLINE_REASON_MAX_LENGTH,
+          description: "One short line: why the request is outside your area.",
+        },
+      },
+      required: ["reason"],
     },
   },
   {

@@ -1,8 +1,9 @@
-import { BOT_DESCRIPTION_MAX_LENGTH } from "@rakazo/contracts";
+import { BOT_DECLINE_REASON_MAX_LENGTH, BOT_DESCRIPTION_MAX_LENGTH } from "@rakazo/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH,
   BOT_MESSAGE_MAX_LENGTH,
+  botDeclineText,
   botMessageAllowsSilence,
   botMessageHopExhausted,
   botMessageMaxHops,
@@ -448,21 +449,39 @@ describe("inbound wake prompt", () => {
     expect(prompt).toContain("unless you believe its premise is wrong");
   });
 
-  it("lets a recipient decline a request outside its description with one redirecting line", () => {
+  it("points a recipient at decline_bot_message for work outside its description", () => {
     const request = buildBotMessageWakePrompt({ from: bots[0]!, text: "Fix the DNS record." });
     expect(request).toContain("If it falls outside your own description, do not do the work");
-    expect(request).toContain("naming the teammate whose description covers it, and stop");
+    expect(request).toContain("call decline_bot_message with a one-line reason");
     const question = buildBotMessageWakePrompt({
       from: bots[0]!,
       text: "Which VPS is it on?",
       intent: "question",
     });
-    expect(question).toContain("If it falls outside your own description, say so in one line");
+    expect(question).toContain("call decline_bot_message instead of answering");
   });
 
   it("leaves an FYI free to go unanswered", () => {
     const wake = buildBotMessageWakePrompt({ from: bots[0]!, text: "Deploy done.", intent: "fyi" });
     expect(wake).not.toContain(BOT_DELIBERATION_GUIDANCE);
+  });
+});
+
+describe("decline text", () => {
+  it("names the owner by name and id, and keeps the reason to one line", () => {
+    expect(
+      botDeclineText({
+        reason: "deploys\nthe VPS",
+        owner: { id: "b_9", name: "Potato · Dev Ops" },
+      }),
+    ).toBe(
+      "Declined, outside my area: deploys the VPS. Ask Potato · Dev Ops (id: b_9), whose description covers it.",
+    );
+  });
+
+  it("caps a long reason", () => {
+    const text = botDeclineText({ reason: "x".repeat(1_000) });
+    expect(text.length).toBeLessThan(BOT_DECLINE_REASON_MAX_LENGTH + 150);
   });
 });
 

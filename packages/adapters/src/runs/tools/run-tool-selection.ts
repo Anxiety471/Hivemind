@@ -183,6 +183,8 @@ export function selectBuiltinToolsForRun(options: {
           tool.name !== "task_sync" &&
           !tool.name.startsWith("ticket_"))) &&
       (!options.ticketBoardEnabled || !tool.name.startsWith("scratchpad_")) &&
+      // Declining is for a run another bot woke; no other run has a message to decline.
+      (tool.name !== "decline_bot_message" || options.trigger === "bot_message") &&
       (!isBackgroundRunTrigger(options.trigger) ||
         ![
           "message_user",

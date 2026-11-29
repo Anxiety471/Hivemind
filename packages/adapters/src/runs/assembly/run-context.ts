@@ -240,6 +240,8 @@ export interface RunState {
   effects: EffectState;
   screen: ScreenState;
   toolCallStreak: LoopGuardStreak;
+  /** This run declined the message another bot woke it with; it makes no more tool calls. */
+  botMessageDeclined?: boolean;
   /** Result fingerprints of finished calls, read when the next call is tracked. */
   toolResults: Map<string, string>;
   /** Calls refused before their tool ran, by execution id, for the log of a loop one causes. */

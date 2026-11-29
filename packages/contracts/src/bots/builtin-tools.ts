@@ -15,6 +15,9 @@ export const FLEET_WRITE_TOOL_NAMES = FLEET_TOOL_NAMES.filter(
   (name): name is Exclude<(typeof FLEET_TOOL_NAMES)[number], "list_fleet"> => name !== "list_fleet",
 );
 
+/** The one line a bot sends back when it declines another bot's message. */
+export const BOT_DECLINE_REASON_MAX_LENGTH = 300;
+
 /** What a feedback report is about, and how long its description may be. */
 export const FEEDBACK_KINDS = ["bug", "feedback"] as const;
 export const FEEDBACK_DESCRIPTION_MAX_LENGTH = 2_000;
@@ -107,6 +110,7 @@ export const BUILTIN_TOOL_NAMES = [
   ...FLEET_TOOL_NAMES,
   "archive_bot",
   "message_bot",
+  "decline_bot_message",
   "handoff_to_bot",
   "post_to_group",
   "update_preferences",

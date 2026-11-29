@@ -2,6 +2,7 @@ import type { BotMessageIntent, MessageBlock } from "@rakazo/contracts";
 import {
   BOT_MESSAGE_MAX_LENGTH,
   BOT_MESSAGE_TOO_LONG,
+  botDeclineText,
   botMessageContext,
   botMessageHopExhausted,
   botMessageWaitingText,
@@ -89,7 +90,7 @@ export async function messageBot(
     files?: Array<Extract<MessageBlock, { kind: "image" | "file" }>>;
   },
   /** `ended` or `waiting` sends a return to the requester from a run that is no longer running. */
-  options?: { returnFrom?: "ended" | "waiting"; forceUnread?: boolean },
+  options?: { returnFrom?: "ended" | "waiting"; forceUnread?: boolean; answersSender?: boolean },
 ) {
   const message = String(input.message ?? "").trim();
   if (!message) return { ok: false as const, error: "message is required" };
@@ -109,16 +110,11 @@ export async function messageBot(
     botId: input.bot_id,
     name: input.confirm_name,
   });
-  if (!target) {
-    // Name the teammates the model may pick from, so a retry uses a real bot_id instead of a guess.
-    const teammates = candidates
-      .filter((bot) => bot.id !== sender.id)
-      .map((bot) => `${bot.name} (id: ${bot.id})`);
+  if (!target)
     return {
       ok: false as const,
-      error: `no bot found with that id or name. Use a bot_id from your teammate list: ${teammates.join("; ")}`,
+      error: unknownTeammateError(candidates.filter((bot) => bot.id !== sender.id)),
     };
-  }
   if (target.id === sender.id) return { ok: false as const, error: "a bot cannot message itself" };
   if (!target.thread)
     return { ok: false as const, error: `${target.name} has no chat to deliver to` };
@@ -130,7 +126,9 @@ export async function messageBot(
       sourceContext.intent === "request" ||
       sourceContext.intent === "question") &&
     sourceContext?.fromBotId === target.id;
-  if (botMessageHopExhausted(hop) && !returnsToSender) {
+  // A decline is one line back to the bot that woke this run, so it is let through like a return.
+  const answersSender = options?.answersSender === true && sourceContext?.fromBotId === target.id;
+  if (botMessageHopExhausted(hop) && !returnsToSender && !answersSender) {
     return {
       ok: false as const,
       error:
@@ -366,6 +364,66 @@ async function requesterBotId(
     select: { id: true },
   });
   return requester?.id;
+}
+
+/** The refusal for a bot_id that is not a teammate, listing the real ones so a retry uses an id. */
+export function unknownTeammateError(teammates: readonly { id: string; name: string }[]): string {
+  return `no bot found with that id or name. Use a bot_id from your teammate list: ${teammates
+    .map((bot) => `${bot.name} (id: ${bot.id})`)
+    .join("; ")}`;
+}
+
+/**
+ * Decline a message another bot woke this run with: one line back to that bot, naming the
+ * teammate whose description covers it. The line is a result, so the requester reads it and
+ * does not owe a reply, and it counts as this run's answer, so the automatic return is skipped.
+ */
+export async function declineBotMessage(
+  deps: Pick<ExecutorDeps, "prisma" | "events" | "jobs" | "runLease">,
+  run: DelegatedRun,
+  sender: { id: string; name: string },
+  input: { reason: string; owner_bot_id?: string; deliveryKey?: string },
+) {
+  const source = await loadBotMessageContext(deps.prisma, run.sourceMessageId);
+  if (!source) {
+    return { ok: false as const, error: "this run was not woken by another bot's message" };
+  }
+  const reason = input.reason.replace(/\s+/g, " ").trim();
+  if (!reason) return { ok: false as const, error: "reason is required: one short line" };
+  if (input.owner_bot_id === sender.id) {
+    return { ok: false as const, error: "a bot cannot name itself as the owner" };
+  }
+  if (input.owner_bot_id === source.fromBotId) {
+    return {
+      ok: false as const,
+      error:
+        "the bot that sent this message cannot be the owner; name the teammate that covers it, or omit owner_bot_id",
+    };
+  }
+  const teammates = await deps.prisma.bot.findMany({
+    where: { spaceId: run.spaceId, archivedAt: null, id: { not: sender.id } },
+    select: { id: true, name: true },
+  });
+  const owner = input.owner_bot_id
+    ? teammates.find((bot) => bot.id === input.owner_bot_id)
+    : undefined;
+  if (input.owner_bot_id && !owner) {
+    return { ok: false as const, error: unknownTeammateError(teammates) };
+  }
+  const sent = await messageBot(
+    deps,
+    run,
+    sender,
+    {
+      bot_id: source.fromBotId,
+      message: botDeclineText({ reason, owner }),
+      intent: "result",
+      deliveryKey: input.deliveryKey,
+    },
+    { answersSender: true },
+  );
+  if (!sent.ok) return sent;
+  return { ok: true as const, botId: sent.botId, name: sent.name, owner };
 }
 
 /** Return a delegated run's terminal outcome unless it already sent one explicitly. */

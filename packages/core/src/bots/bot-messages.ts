@@ -1,4 +1,5 @@
 import type { BotMessageIntent, MessageBlock } from "@rakazo/contracts";
+import { BOT_DECLINE_REASON_MAX_LENGTH } from "@rakazo/contracts";
 import { truncatePlainText } from "../messages/markdown-plain.js";
 
 export const BOT_MESSAGE_MAX_LENGTH = 8_000;
@@ -42,6 +43,24 @@ export function clampBotMessage(text: string): string {
 /** The hop a delivery gets when the sender was itself woken at `sourceHop`. */
 export function nextBotMessageHop(sourceHop: number | undefined): number {
   return Number.isInteger(sourceHop) && (sourceHop as number) > 0 ? (sourceHop as number) + 1 : 1;
+}
+
+/**
+ * The one line a bot sends back when it declines another bot's message: why it did not do the
+ * work, and which teammate to ask. Pure, so a decline reads the same wherever it is sent.
+ */
+export function botDeclineText(args: {
+  reason: string;
+  owner?: { id: string; name: string };
+}): string {
+  const reason = truncatePlainText(
+    args.reason.replace(/\s+/g, " ").trim(),
+    BOT_DECLINE_REASON_MAX_LENGTH,
+  );
+  const owner = args.owner
+    ? ` Ask ${args.owner.name} (id: ${args.owner.id}), whose description covers it.`
+    : " No teammate's description covers it, so I have not done the work.";
+  return `Declined, outside my area: ${reason}.${owner}`;
 }
 
 export function botMessageHopExhausted(hop: number): boolean {

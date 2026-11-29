@@ -19,7 +19,7 @@ import {
   normalizeWorkspacePath,
   resolveBotWorkspacePath,
 } from "../../computers/screens/computer-support.js";
-import { messageBot } from "../../messaging/bot-messages.js";
+import { declineBotMessage, messageBot } from "../../messaging/bot-messages.js";
 import { startBackgroundHelper } from "../../tasks/background-helpers.js";
 import type { RunContext } from "../assembly/run-context.js";
 import {
@@ -352,6 +352,27 @@ export const messagingTools: ToolHandlers = {
       botId: sent.botId,
       name: sent.name,
       note: sent.note,
+    });
+  },
+  async decline_bot_message(ctx, call) {
+    const { deps, run, bot } = ctx;
+    const { args, effectKey } = call;
+    const declined = await declineBotMessage(
+      deps,
+      { ...run, sourceMessageId: run.sourceMessageId },
+      { id: bot.id, name: bot.name },
+      {
+        reason: String(args.reason ?? ""),
+        owner_bot_id: args.owner_bot_id ? String(args.owner_bot_id) : undefined,
+        deliveryKey: effectKey,
+      },
+    );
+    if (!declined.ok) return call.finish({ error: declined.error });
+    // The gate refuses every later call in this run, so the run ends on its final reply.
+    ctx.state.botMessageDeclined = true;
+    return call.finish({
+      ok: true,
+      note: "Declined: one line went back to the bot that woke this run. Write a short final reply and call no more tools.",
     });
   },
   async connect_agent(ctx, call) {

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
 import {
   currentBotMessageHop,
+  declineBotMessage,
   loadBotMessageContext,
   messageBot,
   reportBotMessageWait,
@@ -552,6 +553,138 @@ describe("messaging another bot", () => {
       { bot_id: "bot-target", message: "carry on" },
     );
     expect(sent.ok).toBe(true);
+  });
+});
+
+describe("declining another bot's message", () => {
+  const received = (overrides: Record<string, unknown> = {}) => ({
+    kind: "bot_message_received",
+    fromBotId: "bot-target",
+    fromBotName: "Analyst",
+    text: "deploy the VPS",
+    hop: 1,
+    intent: "request",
+    ...overrides,
+  });
+  const owner = { id: "bot-owner", name: "Owner", title: "", thread: { id: "thread-owner" } };
+  const declineRun = { ...run, sourceMessageId: "message-source" };
+
+  /** Every block written to a message in the harness's transaction. */
+  const createdBlocks = (tx: { message: { create: { mock: { calls: unknown[][] } } } }) =>
+    tx.message.create.mock.calls.flatMap(
+      (call) =>
+        (call[0] as { data: { blocks: Array<{ kind?: string; text?: string; intent?: string }> } })
+          .data.blocks,
+    );
+
+  it("sends one result line to the waker that names the owner, and the automatic return then sends nothing", async () => {
+    const harness = deps({
+      hopBlocks: [received()],
+      bots: [
+        { id: "bot-target", name: "Analyst", title: "", thread: { id: "thread-target" } },
+        owner,
+      ],
+    });
+    const declined = await declineBotMessage(harness.deps, declineRun, sender, {
+      reason: "deploys the VPS",
+      owner_bot_id: "bot-owner",
+      deliveryKey: "effect-decline",
+    });
+    expect(declined).toMatchObject({ ok: true, botId: "bot-target", owner: { id: "bot-owner" } });
+    expect(harness.enqueue).toHaveBeenCalledOnce();
+    const wakeBlocks = createdBlocks(harness.tx);
+    expect(wakeBlocks).toContainEqual(
+      expect.objectContaining({
+        kind: "bot_message_sent",
+        intent: "result",
+        text: "Declined, outside my area: deploys the VPS. Ask Owner (id: bot-owner), whose description covers it.",
+      }),
+    );
+
+    // The decline is this run's answer, so the automatic return of its final reply is skipped.
+    const sentDecline = wakeBlocks.filter((block) => block.kind === "bot_message_sent");
+    vi.mocked(harness.deps.prisma.message.findMany).mockResolvedValue([
+      { blocks: sentDecline },
+    ] as never);
+    await expect(
+      returnBotMessageOutcome(harness.deps, declineRun, sender, "I cannot do this."),
+    ).resolves.toBe(true);
+    expect(harness.enqueue).toHaveBeenCalledOnce();
+  });
+
+  it("says no teammate covers it when no owner is named", async () => {
+    const harness = deps({ hopBlocks: [received()] });
+    const declined = await declineBotMessage(harness.deps, declineRun, sender, {
+      reason: "  it is   about\nbilling  ",
+    });
+    expect(declined).toMatchObject({ ok: true, owner: undefined });
+    const text = createdBlocks(harness.tx).find((block) => block.text?.startsWith("Declined"));
+    expect(text?.text).toBe(
+      "Declined, outside my area: it is about billing. No teammate's description covers it, so I have not done the work.",
+    );
+  });
+
+  it("refuses an owner id that is not a teammate, listing the real ones", async () => {
+    const harness = deps({
+      hopBlocks: [received()],
+      bots: [
+        { id: "bot-target", name: "Analyst", title: "", thread: { id: "thread-target" } },
+        owner,
+      ],
+    });
+    const declined = await declineBotMessage(harness.deps, declineRun, sender, {
+      reason: "not mine",
+      owner_bot_id: "potato",
+    });
+    expect(declined).toEqual({
+      ok: false,
+      error:
+        "no bot found with that id or name. Use a bot_id from your teammate list: Analyst (id: bot-target); Owner (id: bot-owner)",
+    });
+    expect(harness.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("refuses to name the waker, or itself, as the owner", async () => {
+    const harness = deps({ hopBlocks: [received()] });
+    const toWaker = await declineBotMessage(harness.deps, declineRun, sender, {
+      reason: "not mine",
+      owner_bot_id: "bot-target",
+    });
+    expect(toWaker).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("cannot be the owner"),
+    });
+    const toSelf = await declineBotMessage(harness.deps, declineRun, sender, {
+      reason: "not mine",
+      owner_bot_id: "bot-sender",
+    });
+    expect(toSelf).toEqual({ ok: false, error: "a bot cannot name itself as the owner" });
+    expect(harness.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("refuses an empty reason and a run no bot woke", async () => {
+    const harness = deps({ hopBlocks: [received()] });
+    await expect(
+      declineBotMessage(harness.deps, declineRun, sender, { reason: "  \n " }),
+    ).resolves.toEqual({ ok: false, error: "reason is required: one short line" });
+    const unwoken = deps();
+    await expect(
+      declineBotMessage(unwoken.deps, { ...run, sourceMessageId: null }, sender, {
+        reason: "not mine",
+      }),
+    ).resolves.toEqual({
+      ok: false,
+      error: "this run was not woken by another bot's message",
+    });
+    expect(harness.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("lets the decline through a chain that has reached its hop limit", async () => {
+    const harness = deps({ hopBlocks: [received({ hop: 6 })] });
+    await expect(
+      declineBotMessage(harness.deps, declineRun, sender, { reason: "not mine" }),
+    ).resolves.toMatchObject({ ok: true });
+    expect(harness.enqueue).toHaveBeenCalledOnce();
   });
 });
 

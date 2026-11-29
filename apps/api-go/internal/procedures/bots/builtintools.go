@@ -25,7 +25,7 @@ var builtinToolNames = []string{
 	"create_space", "spawn_bot", "update_bot", "list_fleet",
 	"create_group", "update_group", "organize_bot", "set_child_instructions",
 	"set_child_bot_model", "create_child_routine", "archive_bot", "message_bot",
-	"handoff_to_bot", "post_to_group", "update_preferences", "feedback",
+	"decline_bot_message", "handoff_to_bot", "post_to_group", "update_preferences", "feedback",
 	"connect_agent", "respond_agent_connection", "message_agent",
 }
 
