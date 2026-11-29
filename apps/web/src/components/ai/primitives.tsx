@@ -14,7 +14,7 @@ import "./beautiful-ui.css";
 /** A light sweep travelling across a text label; reduced motion keeps it as plain muted text. */
 export function Shimmer({ children }: { children: React.ReactNode }) {
   return (
-    <span className="animate-[bui-shimmer-text_1.4s_linear_infinite] bg-linear-to-r from-muted-foreground from-35% via-foreground via-50% to-muted-foreground to-65% bg-size-[200%_100%] bg-clip-text text-transparent motion-reduce:animate-none motion-reduce:bg-none motion-reduce:text-muted-foreground">
+    <span className="animate-[bui-shimmer-text_2s_linear_infinite] bg-linear-to-r from-muted-foreground from-20% via-foreground via-50% to-muted-foreground to-80% bg-size-[200%_100%] bg-clip-text text-transparent motion-reduce:animate-none motion-reduce:bg-none motion-reduce:text-muted-foreground">
       {children}
     </span>
   );
@@ -125,7 +125,7 @@ export function SlowHint({
     <span
       role="status"
       className={cn(
-        "animate-in fade-in-0 text-body text-muted-foreground duration-300 motion-reduce:animate-none",
+        "animate-in fade-in-0 slide-in-from-bottom-1 text-body text-muted-foreground duration-200 motion-reduce:animate-none",
         className,
       )}
     >
