@@ -1,4 +1,10 @@
-import { parseSkillMd } from "@rakazo/core";
+import type { IndexedSkill, IndexedToken } from "./skill-search-index.js";
+import {
+  damerauLevenshtein,
+  indexSkill,
+  normalizePhrase,
+  tokenizeSkillText,
+} from "./skill-search-index.js";
 import { stemToken } from "./tool-search.js";
 
 export type SearchableSkillSource = "builtin" | "user" | "plugin" | "taught";
@@ -274,234 +280,9 @@ const SKILL_SYNONYM_MAP: ReadonlyMap<string, ReadonlySet<string>> = (() => {
   return map;
 })();
 
-const CJK_RUN_RE = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]+/g;
-const HEADING_RE = /^#{1,4}\s+(.+)$/gm;
-
-function normalizePhrase(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-}
-
-function appendCjkGrams(segment: string, out: string[]): void {
-  const chars = [...segment];
-  if (chars.length === 1) {
-    out.push(chars[0]!);
-    return;
-  }
-  for (let i = 0; i < chars.length - 1; i += 1) {
-    out.push(`${chars[i]!}${chars[i + 1]!}`);
-  }
-}
-
-/**
- * Tokenize prose, code identifiers (camelCase, snake_case, kebab-case), paths, and CJK runs.
- */
-export function tokenizeSkillText(text: string): string[] {
-  if (!text) return [];
-  const splitCamel = text
-    .replace(/([\p{Ll}\p{N}])(\p{Lu})/gu, "$1 $2")
-    .replace(/(\p{Lu}+)(\p{Lu}\p{Ll})/gu, "$1 $2");
-  const rawParts = splitCamel
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean);
-  const tokens: string[] = [];
-  for (const part of rawParts) {
-    CJK_RUN_RE.lastIndex = 0;
-    if (!CJK_RUN_RE.test(part)) {
-      tokens.push(part);
-      continue;
-    }
-    let lastIndex = 0;
-    CJK_RUN_RE.lastIndex = 0;
-    for (const match of part.matchAll(CJK_RUN_RE)) {
-      const idx = match.index ?? 0;
-      if (idx > lastIndex) {
-        tokens.push(part.slice(lastIndex, idx));
-      }
-      appendCjkGrams(match[0], tokens);
-      lastIndex = idx + match[0].length;
-    }
-    if (lastIndex < part.length) {
-      tokens.push(part.slice(lastIndex));
-    }
-  }
-  return tokens;
-}
-
-/** Bounded Damerau-Levenshtein (optimal string alignment) distance. */
-function damerauLevenshtein(a: string, b: string, maxDist: number): number {
-  const lenA = a.length;
-  const lenB = b.length;
-  if (Math.abs(lenA - lenB) > maxDist) return maxDist + 1;
-  if (a === b) return 0;
-
-  let prev2: number[] = [];
-  let prev1 = Array.from({ length: lenB + 1 }, (_, j) => j);
-
-  for (let i = 1; i <= lenA; i += 1) {
-    const curr = new Array<number>(lenB + 1);
-    curr[0] = i;
-    const chA = a[i - 1]!;
-    for (let j = 1; j <= lenB; j += 1) {
-      const chB = b[j - 1]!;
-      const cost = chA === chB ? 0 : 1;
-      let val = Math.min(curr[j - 1]! + 1, prev1[j]! + 1, prev1[j - 1]! + cost);
-      if (i > 1 && j > 1 && chA === b[j - 2] && a[i - 2] === chB) {
-        val = Math.min(val, prev2[j - 2]! + cost);
-      }
-      curr[j] = val;
-    }
-    prev2 = prev1;
-    prev1 = curr;
-  }
-  return prev1[lenB]!;
-}
-
-interface IndexedToken {
+interface TokenMatch {
   raw: string;
-  stem: string;
-}
-
-function toIndexedTokens(tokens: readonly string[]): IndexedToken[] {
-  return tokens.map((raw) => ({ raw, stem: stemToken(raw) }));
-}
-
-function stringListFromUnknown(value: unknown): string[] {
-  if (typeof value === "string") {
-    return value
-      .split(/[,\n]+/)
-      .map((item) => item.trim())
-      .filter(Boolean);
-  }
-  if (Array.isArray(value)) {
-    return value.flatMap((entry) =>
-      typeof entry === "string" && entry.trim() ? [entry.trim()] : [],
-    );
-  }
-  return [];
-}
-
-function extractSkillSections(skill: SearchableSkill): {
-  aliases: string[];
-  triggerPhrases: string[];
-  headings: string[];
-  headingSections: string[];
-  cleanBody: string;
-  bodyLines: string[];
-} {
-  const parsed = parseSkillMd(skill.content);
-  const frontmatter = "error" in parsed ? {} : parsed.frontmatter;
-  const rawBody = "error" in parsed ? skill.content : parsed.body;
-
-  const aliases = stringListFromUnknown(frontmatter.aliases);
-  const triggerPhrases = [
-    ...stringListFromUnknown(frontmatter.tags),
-    ...stringListFromUnknown(frontmatter.triggers),
-    ...stringListFromUnknown(frontmatter.keywords),
-    ...stringListFromUnknown(frontmatter.whenToUse),
-    ...stringListFromUnknown(frontmatter["when-to-use"]),
-    ...stringListFromUnknown(frontmatter.category),
-    ...(skill.whenToUse?.trim() ? [skill.whenToUse.trim()] : []),
-  ];
-
-  // Strip raw URLs and markdown fence markers so noisy URL hashes don't distort body length/IDF.
-  const cleanBody = rawBody.replace(/```[^\n]*\n?/g, "\n").replace(/https?:\/\/\S+/gi, " ");
-  const rawLines = cleanBody.split(/\r?\n/);
-
-  const headings: string[] = [];
-  const headingSections: string[] = [];
-  let currentSectionLines: string[] = [];
-  for (const rawLine of rawLines) {
-    HEADING_RE.lastIndex = 0;
-    const match = HEADING_RE.exec(rawLine.trim());
-    if (match?.[1]) {
-      if (headings.length > 0) {
-        headingSections.push(currentSectionLines.join(" "));
-      }
-      headings.push(match[1].trim());
-      currentSectionLines = [];
-      continue;
-    }
-    if (headings.length > 0 && rawLine.trim()) {
-      currentSectionLines.push(rawLine.trim());
-    }
-  }
-  if (headings.length > 0) {
-    headingSections.push(currentSectionLines.join(" "));
-  }
-
-  const bodyLines = rawLines.map((line) => line.trim()).filter(Boolean);
-
-  return { aliases, triggerPhrases, headings, headingSections, cleanBody, bodyLines };
-}
-
-interface IndexedSkill {
-  skill: SearchableSkill;
-  normalizedNames: Set<string>;
-  normalizedTriggers: Set<string>;
-  headings: string[];
-  headingTokens: IndexedToken[][];
-  headingSectionTokens: IndexedToken[][];
-  bodyLines: string[];
-  fields: Record<SkillMatchField, IndexedToken[]>;
-  allTokens: Set<string>;
-  highSignalPhrase: string;
-  bodyPhrase: string;
-}
-
-function indexSkill(skill: SearchableSkill): IndexedSkill {
-  const { aliases, triggerPhrases, headings, headingSections, cleanBody, bodyLines } =
-    extractSkillSections(skill);
-  const nameRawTokens = tokenizeSkillText([skill.name, ...aliases].join(" "));
-  const triggerRawTokens = tokenizeSkillText(triggerPhrases.join(" "));
-  const descRawTokens = tokenizeSkillText(skill.description);
-  const headingLinesTokens = headings.map((heading) => tokenizeSkillText(heading));
-  const headingSectionRawTokens = headingSections.map((section) => tokenizeSkillText(section));
-  const headingRawTokens = headingLinesTokens.flat();
-  const fileRawTokens = tokenizeSkillText((skill.filePaths ?? []).join(" "));
-  const bodyRawTokens = tokenizeSkillText(cleanBody);
-
-  const fields: Record<SkillMatchField, IndexedToken[]> = {
-    name: toIndexedTokens(nameRawTokens),
-    triggers: toIndexedTokens(triggerRawTokens),
-    description: toIndexedTokens(descRawTokens),
-    headings: toIndexedTokens(headingRawTokens),
-    files: toIndexedTokens(fileRawTokens),
-    body: toIndexedTokens(bodyRawTokens),
-  };
-
-  const allTokens = new Set<string>();
-  for (const tokens of Object.values(fields)) {
-    for (const token of tokens) {
-      allTokens.add(token.raw);
-      allTokens.add(token.stem);
-    }
-  }
-
-  const normalizedNames = new Set([skill.name, ...aliases].map(normalizePhrase).filter(Boolean));
-  const normalizedTriggers = new Set(triggerPhrases.map(normalizePhrase).filter(Boolean));
-
-  return {
-    skill,
-    normalizedNames,
-    normalizedTriggers,
-    headings,
-    headingTokens: headingLinesTokens.map(toIndexedTokens),
-    headingSectionTokens: headingSectionRawTokens.map(toIndexedTokens),
-    bodyLines,
-    fields,
-    allTokens,
-    highSignalPhrase: [
-      ...nameRawTokens,
-      ...triggerRawTokens,
-      ...descRawTokens,
-      ...headingRawTokens,
-    ].join(" "),
-    bodyPhrase: bodyRawTokens.join(" "),
-  };
+  tier: number;
 }
 
 interface QueryToken {
@@ -509,7 +290,16 @@ interface QueryToken {
   stem: string;
   synonyms?: ReadonlySet<string>;
   idf: number;
+  /** Corpus tokens this term matches, with their tier: strict, then with fallbacks. */
+  matches: [TokenMatch[], TokenMatch[]];
 }
+
+/**
+ * Query terms scored per search. Scoring compares each term with every distinct skill token,
+ * so a pasted log or long message must not grow the work without bound; its opening words
+ * carry the request.
+ */
+const MAX_QUERY_TOKENS = 48;
 
 function normalizeQueryPhrases(rawQuery: string): string {
   return rawQuery
@@ -531,10 +321,14 @@ function buildQueryTokens(
     ? allRaw.filter((token) => !CONVERSATIONAL_STOPWORDS.has(token))
     : allRaw;
   const chosen = nonStop.length > 0 ? nonStop : allRaw;
-  const uniqueRaw = [...new Set(chosen)];
+  const uniqueRaw = [...new Set(chosen)].slice(0, MAX_QUERY_TOKENS);
   const totalDocs = indexedCorpus.length;
+  const vocabulary = new Map<string, IndexedToken>();
+  for (const doc of indexedCorpus) {
+    for (const token of doc.vocabulary) vocabulary.set(token.raw, token);
+  }
 
-  const tokens = uniqueRaw.map((raw) => {
+  const tokens = uniqueRaw.map((raw): QueryToken => {
     const stem = stemToken(raw);
     const synonyms = SKILL_SYNONYM_MAP.get(raw) ?? SKILL_SYNONYM_MAP.get(stem);
     let df = 0;
@@ -543,13 +337,27 @@ function buildQueryTokens(
     }
     const rawIdf = Math.log(1 + (totalDocs - df + 0.5) / (df + 0.5));
     const idf = Math.max(0.75, rawIdf);
-    return { raw, stem, synonyms, idf };
+    // Match each distinct corpus token once; scoring then looks up only the tokens that matched.
+    const term = { raw, stem, synonyms };
+    const strict: TokenMatch[] = [];
+    const loose: TokenMatch[] = [];
+    for (const candidate of vocabulary.values()) {
+      const strictTier = tokenMatchTier(term, candidate, false);
+      if (strictTier > 0) strict.push({ raw: candidate.raw, tier: strictTier });
+      const looseTier = strictTier > 0 ? strictTier : tokenMatchTier(term, candidate, true);
+      if (looseTier > 0) loose.push({ raw: candidate.raw, tier: looseTier });
+    }
+    return { raw, stem, synonyms, idf, matches: [strict, loose] };
   });
 
   return { tokens, rawTokens: uniqueRaw, normalizedQuery };
 }
 
-function tokenMatchTier(q: QueryToken, candidate: IndexedToken, allowFallback: boolean): number {
+function tokenMatchTier(
+  q: Pick<QueryToken, "raw" | "stem" | "synonyms">,
+  candidate: IndexedToken,
+  allowFallback: boolean,
+): number {
   if (candidate.raw === q.raw) return TIER_EXACT;
   if (
     candidate.stem === q.stem ||
@@ -573,15 +381,29 @@ function tokenMatchTier(q: QueryToken, candidate: IndexedToken, allowFallback: b
 
 function fieldTermFrequency(
   q: QueryToken,
-  fieldTokens: readonly IndexedToken[],
+  fieldCounts: ReadonlyMap<string, number>,
   allowFallback: boolean,
 ): number {
   let tf = 0;
-  for (const token of fieldTokens) {
-    const tier = tokenMatchTier(q, token, allowFallback);
-    if (tier > 0) tf += tier;
+  for (const { raw, tier } of q.matches[allowFallback ? 1 : 0]) {
+    const count = fieldCounts.get(raw);
+    if (count) tf += tier * count;
   }
   return tf;
+}
+
+/** The best tier `matches` reach at each position of `index`. */
+function bestTierByPosition(
+  matches: readonly TokenMatch[],
+  index: ReadonlyMap<string, readonly number[]>,
+): Map<number, number> {
+  const best = new Map<number, number>();
+  for (const { raw, tier } of matches) {
+    for (const position of index.get(raw) ?? []) {
+      if (tier > (best.get(position) ?? 0)) best.set(position, tier);
+    }
+  }
+  return best;
 }
 
 function computeAvgFieldLengths(corpus: readonly IndexedSkill[]): Record<SkillMatchField, number> {
@@ -619,29 +441,22 @@ function bestMatchedHeading(
   doc: IndexedSkill,
   queryTokens: readonly QueryToken[],
 ): string | undefined {
+  const scores = new Array<number>(doc.headings.length).fill(0);
+  const hits = new Array<number>(doc.headings.length).fill(0);
+  for (const q of queryTokens) {
+    const headingTiers = bestTierByPosition(q.matches[1], doc.headingIndex);
+    const sectionTiers = bestTierByPosition(q.matches[1], doc.headingSectionIndex);
+    for (const index of new Set([...headingTiers.keys(), ...sectionTiers.keys()])) {
+      hits[index]! += 1;
+      scores[index]! +=
+        (headingTiers.get(index) ?? 0) * 1.5 * q.idf + (sectionTiers.get(index) ?? 0) * 1.2 * q.idf;
+    }
+  }
   let bestHeading: string | undefined;
   let bestScore = 0;
   for (let index = 0; index < doc.headings.length; index += 1) {
-    const hTokens = doc.headingTokens[index] ?? [];
-    const sTokens = doc.headingSectionTokens[index] ?? [];
-    let hits = 0;
-    let score = 0;
-    for (const q of queryTokens) {
-      let bestHeadingTier = 0;
-      for (const token of hTokens) {
-        const tier = tokenMatchTier(q, token, true);
-        if (tier > bestHeadingTier) bestHeadingTier = tier;
-      }
-      let bestSectionTier = 0;
-      for (const token of sTokens) {
-        const tier = tokenMatchTier(q, token, true);
-        if (tier > bestSectionTier) bestSectionTier = tier;
-      }
-      if (bestHeadingTier > 0 || bestSectionTier > 0) hits += 1;
-      score += bestHeadingTier * 1.5 * q.idf + bestSectionTier * 1.2 * q.idf;
-    }
-    if (hits > 0 && score > bestScore) {
-      bestScore = score;
+    if (hits[index]! > 0 && scores[index]! > bestScore) {
+      bestScore = scores[index]!;
       bestHeading = doc.headings[index];
     }
   }
@@ -653,23 +468,21 @@ function bestBodySnippet(
   queryTokens: readonly QueryToken[],
   allowFallback: boolean,
 ): string | undefined {
+  const scores = new Array<number>(doc.bodyLines.length).fill(0);
+  for (const q of queryTokens) {
+    for (const [index, tier] of bestTierByPosition(
+      q.matches[allowFallback ? 1 : 0],
+      doc.bodyLineIndex,
+    )) {
+      scores[index]! += tier * q.idf;
+    }
+  }
   let bestLine: string | undefined;
   let bestScore = 0;
-  for (const line of doc.bodyLines) {
-    if (line.startsWith("---")) continue;
-    const lineTokens = toIndexedTokens(tokenizeSkillText(line));
-    let score = 0;
-    for (const q of queryTokens) {
-      let bestTier = 0;
-      for (const token of lineTokens) {
-        const tier = tokenMatchTier(q, token, allowFallback);
-        if (tier > bestTier) bestTier = tier;
-      }
-      score += bestTier * q.idf;
-    }
-    if (score > bestScore) {
-      bestScore = score;
-      bestLine = line;
+  for (let index = 0; index < doc.bodyLines.length; index += 1) {
+    if (scores[index]! > bestScore) {
+      bestScore = scores[index]!;
+      bestLine = doc.bodyLines[index];
     }
   }
   if (!bestLine) return undefined;
@@ -720,7 +533,7 @@ function scoreSkill(
     for (const field of Object.keys(FIELD_WEIGHTS) as SkillMatchField[]) {
       const tokens = doc.fields[field];
       if (tokens.length === 0) continue;
-      const tf = fieldTermFrequency(q, tokens, allowFallback);
+      const tf = fieldTermFrequency(q, doc.fieldCounts[field], allowFallback);
       if (tf <= 0) continue;
       matchedAny = true;
       matchedFields.add(field);
