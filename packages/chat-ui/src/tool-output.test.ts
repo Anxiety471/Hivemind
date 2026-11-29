@@ -586,3 +586,66 @@ describe("visibleToolLine", () => {
     expect(visibleToolLine(tools, undefined, true)).toHaveLength(12);
   });
 });
+
+describe("JSON Lines output", () => {
+  const ownerShape = [
+    '[{"n":"file-a.pdf","id":"cmx0example0000000000001","size":35136428,"folder":"bf_0000000000000000000000000001"},{"n":"file-b.docx","id":"cmx0example0000000000002","size":22427387,"folder":"bf_0000000000000000000000000002"}, …]',
+    '["file-c.pdf","file-d.docx","file-e.pdf","file-f.docx", …]',
+  ].join("\n");
+
+  it("reads each line as its own value, with a truncation marker taken off", () => {
+    const result = formatToolOutput(ownerShape);
+    expect(result.formatted).toBe(true);
+    expect(result.sections).toEqual([
+      {
+        kind: "values",
+        items: [
+          {
+            type: "table",
+            table: expect.objectContaining({
+              kind: "table",
+              columns: ["n", "id", "size", "folder"],
+            }),
+          },
+          {
+            type: "list",
+            items: [
+              { type: "text", text: "file-c.pdf" },
+              { type: "text", text: "file-d.docx" },
+              { type: "text", text: "file-e.pdf" },
+              { type: "text", text: "file-f.docx" },
+            ],
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("marks the size column so its byte counts draw as sizes", () => {
+    const [section] = formatToolOutput(ownerShape).sections;
+    const table =
+      section?.kind === "values" && section.items[0]?.type === "table"
+        ? section.items[0].table
+        : undefined;
+    expect(table?.sizeColumns).toEqual([2]);
+  });
+
+  it("falls back to text when one line is not a JSON value", () => {
+    const result = formatToolOutput('["a","b"]\nthis line is prose');
+    expect(result.sections[0]?.kind).toBe("text");
+  });
+
+  it("leaves a single JSON value on its own path", () => {
+    expect(formatToolOutput('["a","b"]').sections[0]?.kind).toBe("data");
+  });
+
+  it("keeps a line that is a number or a string out of JSON Lines", () => {
+    expect(formatToolOutput('1\n"two"').sections[0]?.kind).not.toBe("values");
+  });
+
+  it("reads long cut-off lines in linear time", () => {
+    expectLinearTime(() => {
+      formatToolOutput(`[1,2]\n${"[ ".repeat(20_000)}…${" ".repeat(50_000)}]`);
+    });
+  });
+});

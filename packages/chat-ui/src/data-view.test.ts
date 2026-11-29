@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { dataViewFromValue, dataViewLines, humanizeKey, limitDataView } from "./data-view";
-import { compactTimestamp, splitTimestamps } from "./tool-output";
+import {
+  dataViewFromValue,
+  dataViewLines,
+  humanizeKey,
+  limitDataView,
+  tableCell,
+} from "./data-view";
+import { compactTimestamp, shortenOpaqueId, splitTimestamps } from "./tool-output";
 
 describe("humanizeKey", () => {
   it("reads camelCase and snake_case keys as sentences, keeping all-caps", () => {
@@ -79,5 +85,50 @@ describe("timestamps", () => {
 
   it("leaves a value that is not a date alone", () => {
     expect(splitTimestamps("version 2026-11-29", now, "en-US")).toEqual(["version 2026-11-29"]);
+  });
+});
+
+describe("byte sizes", () => {
+  it("shows a size key's byte count as a size, with the exact number", () => {
+    const view = dataViewFromValue({ name: "report.pdf", size: 35136428 });
+    const size =
+      view.type === "group" ? view.entries.find((entry) => entry.key === "size") : undefined;
+    expect(size?.value).toEqual({ type: "bytes", bytes: 35136428, text: "33.5 MB" });
+  });
+
+  it("reads length as a size only beside a file's name", () => {
+    const withFile = dataViewFromValue({ name: "a.bin", length: 2048 });
+    const bare = dataViewFromValue({ count: 3, length: 2048 });
+    const lengthOf = (view: ReturnType<typeof dataViewFromValue>) =>
+      view.type === "group"
+        ? view.entries.find((entry) => entry.key === "length")?.value
+        : undefined;
+    expect(lengthOf(withFile)?.type).toBe("bytes");
+    expect(lengthOf(bare)?.type).toBe("number");
+  });
+
+  it("keeps the original key order", () => {
+    const view = dataViewFromValue({ zeta: 1, alpha: 2, size: 1024 });
+    expect(view.type === "group" ? view.entries.map((entry) => entry.key) : []).toEqual([
+      "zeta",
+      "alpha",
+      "size",
+    ]);
+  });
+
+  it("draws a size column's cell as a size, and leaves other cells alone", () => {
+    const view = dataViewFromValue([{ n: "a.pdf", size: 1048576 }]);
+    const table = view.type === "table" ? view.table : undefined;
+    expect(table).toBeDefined();
+    if (!table) return;
+    expect(tableCell(table, 1, "1048576")).toEqual({ text: "1 MB", exact: "1048576" });
+    expect(tableCell(table, 0, "a.pdf")).toEqual({ text: "a.pdf" });
+  });
+});
+
+describe("opaque ids", () => {
+  it("shortens a bf_ style id the way it shortens a cmx id", () => {
+    expect(shortenOpaqueId("bf_0000000000000000000000000001")).toBe("bf_000…0001");
+    expect(shortenOpaqueId("cmx0example0000000000001")).toBe("cmx0ex…0001");
   });
 });

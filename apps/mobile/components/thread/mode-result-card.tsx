@@ -1,6 +1,7 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { DataEntry, ValueView } from "@rakazo/chat-ui/data-view";
+import { LIST_PREVIEW_ITEMS, tableCell } from "@rakazo/chat-ui/data-view";
 import { ChatMarkdown, useNativeLinkConfirm } from "@rakazo/chat-ui/native";
 import { useTomlView } from "@rakazo/chat-ui/toml-view";
 import { STEP_CATEGORY_SYMBOLS, toolCategory } from "@rakazo/chat-ui/tool-category";
@@ -499,6 +500,20 @@ function OutputSection({
   if (section.kind === "markdown") return <MarkdownSection text={section.text} tokens={tokens} />;
   if (section.kind === "data") return <DataBlock view={section.view} tokens={tokens} />;
   if (section.kind === "toml") return <TomlSection text={section.text} tokens={tokens} />;
+  if (section.kind === "values") {
+    return (
+      <View style={styles.values}>
+        {section.items.map((item, index) => (
+          <Fragment key={index}>
+            {index > 0 ? (
+              <View style={[styles.divider, { backgroundColor: tokens.border }]} />
+            ) : null}
+            <DataBlock view={item} tokens={tokens} />
+          </Fragment>
+        ))}
+      </View>
+    );
+  }
   if (section.kind === "labeled") {
     return (
       <View style={styles.dataRows}>
@@ -659,6 +674,8 @@ function DataText({ view, tokens }: { view: ValueView; tokens: Tokens }) {
       );
     case "number":
       return <Text style={[styles.value, { color: tokens.foreground }]}>{view.text}</Text>;
+    case "bytes":
+      return <Text style={[styles.value, { color: tokens.foreground }]}>{view.text}</Text>;
     case "time":
       return (
         <Text style={[styles.value, { color: tokens.foreground }]}>
@@ -687,13 +704,7 @@ function DataText({ view, tokens }: { view: ValueView; tokens: Tokens }) {
       if (view.items.length === 0) {
         return <Text style={[styles.value, { color: tokens.mutedForeground }]}>—</Text>;
       }
-      return (
-        <Text style={[styles.value, { color: tokens.foreground }]}>
-          {view.items
-            .map((item) => (item.type === "text" ? item.text : scalarText(item)))
-            .join(", ")}
-        </Text>
-      );
+      return <ScalarList items={view.items} tokens={tokens} />;
     case "table":
       return <OutputTable table={view.table} tokens={tokens} />;
     case "group":
@@ -701,6 +712,32 @@ function DataText({ view, tokens }: { view: ValueView; tokens: Tokens }) {
     case "raw":
       return <Text style={[styles.code, { color: tokens.mutedForeground }]}>{view.text}</Text>;
   }
+}
+
+/** A list of plain values; a long one shows its first items behind a Show all control. */
+function ScalarList({ items, tokens }: { items: ValueView[]; tokens: Tokens }) {
+  const { t } = useLingui();
+  const [expanded, setExpanded] = useState(false);
+  const shown = expanded ? items : items.slice(0, LIST_PREVIEW_ITEMS);
+  return (
+    <View>
+      <Text style={[styles.value, { color: tokens.foreground }]}>
+        {shown.map((item) => (item.type === "text" ? item.text : scalarText(item))).join(", ")}
+      </Text>
+      {items.length > LIST_PREVIEW_ITEMS ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          onPress={() => setExpanded((value) => !value)}
+          hitSlop={8}
+        >
+          <Text style={[styles.caption, { color: tokens.foreground }]}>
+            {expanded ? t`Show less` : t`Show all`}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
 }
 
 /** A scalar's plain text for a list. */
@@ -717,7 +754,10 @@ function scalarText(view: ValueView): string {
 function OutputTable({ table, tokens }: { table: ToolOutputTable; tokens: Tokens }) {
   const named = table.columns.some((name) => name !== "");
   const cells = table.rows.map((row) =>
-    row.map((cell) => shortenOpaqueId(cell) ?? displayTimestamps(cell)),
+    row.map((cell, column) => {
+      const size = tableCell(table, column, cell);
+      return shortenOpaqueId(size.text) ?? displayTimestamps(size.text);
+    }),
   );
   const widths = table.columns.map((name, column) => {
     const longest = Math.max(name.length, ...cells.map((row) => (row[column] ?? "").length));
@@ -1015,6 +1055,8 @@ const styles = StyleSheet.create({
   rawToggle: { alignSelf: "flex-end", padding: 4 },
   diffLine: { paddingHorizontal: 6, paddingVertical: 1 },
   dataRows: { gap: 4 },
+  values: { gap: 8 },
+  divider: { height: StyleSheet.hairlineWidth },
   dataGroup: { gap: 2, borderLeftWidth: StyleSheet.hairlineWidth },
   dataRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   dataLabel: { width: 112, flexShrink: 0, ...typeScale.caption },

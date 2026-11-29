@@ -1,3 +1,4 @@
+import { formatFileSize } from "@rakazo/core";
 import type { ToolOutputTable } from "./tool-output";
 
 /**
@@ -9,6 +10,8 @@ export type ValueView =
   | { type: "empty" }
   | { type: "boolean"; value: boolean }
   | { type: "number"; text: string }
+  /** A byte count, shown as its size; `bytes` is the exact number. */
+  | { type: "bytes"; bytes: number; text: string }
   | { type: "time"; full: string }
   | { type: "link"; href: string }
   | { type: "text"; text: string }
@@ -23,6 +26,22 @@ export type DataEntry = { key: string; label: string; value: ValueView };
 const MAX_DEPTH = 3;
 /** Most rows a table or list the view draws; a longer one says how many it left out. */
 const MAX_LIST_ITEMS = 50;
+/** Items of a list shown before its "Show all" control. */
+export const LIST_PREVIEW_ITEMS = 20;
+
+/** Keys that hold a byte count: `size`, `bytes`, `fileSize`, `*_bytes` and `*Bytes`. */
+const BYTE_KEY = /^(?:size|bytes|fileSize|file_size|[A-Za-z0-9]+(?:_bytes|Bytes))$/;
+/** Keys that name a file, which makes a `length` beside them a byte count too. */
+const FILE_CONTEXT_KEY = /^(?:n|name|fileName|file_name|filename|mimeType|mime_type|file|path)$/;
+
+/** Whether a key holds a byte count; `length` counts only beside a file's name or type. */
+export function isByteSizeKey(key: string, fileContext: boolean): boolean {
+  return BYTE_KEY.test(key) || (key === "length" && fileContext);
+}
+
+function hasFileContext(record: Record<string, unknown>): boolean {
+  return Object.keys(record).some((key) => FILE_CONTEXT_KEY.test(key));
+}
 
 const FULL_TIMESTAMP =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?$/;
@@ -37,16 +56,40 @@ export function dataViewFromValue(value: unknown, depth = 0): ValueView {
   if (Array.isArray(value)) return arrayView(value, depth);
   if (isRecord(value)) {
     if (depth >= MAX_DEPTH) return { type: "raw", text: JSON.stringify(value) };
+    const fileContext = hasFileContext(value);
     return {
       type: "group",
       entries: Object.entries(value).map(([key, entry]) => ({
         key,
         label: humanizeKey(key),
-        value: dataViewFromValue(entry, depth + 1),
+        value:
+          typeof entry === "number" && isByteSizeKey(key, fileContext)
+            ? byteView(entry)
+            : dataViewFromValue(entry, depth + 1),
       })),
     };
   }
   return { type: "text", text: String(value) };
+}
+
+/** A byte count as its size; a negative or non-finite number stays a plain number. */
+function byteView(bytes: number): ValueView {
+  const text = formatFileSize(bytes);
+  return text ? { type: "bytes", bytes, text } : { type: "number", text: String(bytes) };
+}
+
+/**
+ * A table cell as it is drawn: a byte count in a size column is shown as its size, with the exact
+ * number kept for the cell's title. Other cells are drawn as they are.
+ */
+export function tableCell(
+  table: ToolOutputTable,
+  column: number,
+  cell: string,
+): { text: string; exact?: string } {
+  if (!table.sizeColumns?.includes(column) || !/^\d+$/.test(cell)) return { text: cell };
+  const text = formatFileSize(Number(cell));
+  return text ? { text, exact: cell } : { text: cell };
 }
 
 function stringView(value: string): ValueView {
@@ -85,10 +128,15 @@ export function flatObjectTable(records: Record<string, unknown>[]): ToolOutputT
   }
   if (columns.length === 0) return undefined;
   const kept = records.slice(0, MAX_LIST_ITEMS);
+  const fileContext = records.some(hasFileContext);
+  const sizeColumns = columns.flatMap((column, index) =>
+    isByteSizeKey(column, fileContext) ? [index] : [],
+  );
   return {
     kind: "table",
     columns,
     rows: kept.map((record) => columns.map((column) => cellText(record[column]))),
+    ...(sizeColumns.length > 0 ? { sizeColumns } : {}),
     ...(records.length > kept.length ? { totalRows: records.length } : {}),
   };
 }

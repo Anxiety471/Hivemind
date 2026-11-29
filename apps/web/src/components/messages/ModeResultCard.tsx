@@ -1,6 +1,7 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { DataEntry, ValueView } from "@rakazo/chat-ui/data-view";
+import { LIST_PREVIEW_ITEMS, tableCell } from "@rakazo/chat-ui/data-view";
 import { useTomlView } from "@rakazo/chat-ui/toml-view";
 import { toolCategory } from "@rakazo/chat-ui/tool-category";
 import { formatToolError } from "@rakazo/chat-ui/tool-error";
@@ -110,7 +111,7 @@ export function ModeResultCard({ block }: { block: ModeResultBlock }) {
     </>
   );
   return (
-    <div className="rounded-xl border border-border bg-card text-card-foreground">
+    <div className="min-w-0 max-w-full rounded-xl border border-border bg-card text-card-foreground">
       {collapsible ? (
         <button
           type="button"
@@ -297,7 +298,7 @@ function ErrorDetail({ error }: { error: string }) {
     <div className="mt-2 first:mt-0">
       <p className="flex items-start gap-1.5 text-caption text-destructive">
         <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-        <span className="min-w-0 break-words">{view.message}</span>
+        <span className="min-w-0 wrap-anywhere">{view.message}</span>
       </p>
       {view.signature ? (
         <div className="mt-1 pl-5">
@@ -310,7 +311,7 @@ function ErrorDetail({ error }: { error: string }) {
             {open ? t`Show less` : t`Show all`}
           </Button>
           {open ? (
-            <div className="mt-1 space-y-1 font-mono text-caption leading-5 break-words text-muted-foreground">
+            <div className="mt-1 min-w-0 space-y-1 font-mono text-caption leading-5 wrap-anywhere text-muted-foreground">
               <pre className="whitespace-pre-wrap">{view.signature.join("\n")}</pre>
               {view.hint ? <p className="font-sans">{view.hint}</p> : null}
             </div>
@@ -318,7 +319,7 @@ function ErrorDetail({ error }: { error: string }) {
         </div>
       ) : null}
       {view.trace ? (
-        <pre className="mt-1 max-h-40 overflow-auto pl-5 font-mono text-caption leading-5 break-words whitespace-pre-wrap text-muted-foreground">
+        <pre className="mt-1 max-h-40 min-w-0 overflow-auto pl-5 font-mono text-caption leading-5 wrap-anywhere whitespace-pre-wrap text-muted-foreground">
           {view.trace.join("\n")}
         </pre>
       ) : null}
@@ -417,8 +418,8 @@ function OutputPreview({ label, text }: { label?: string; text: string }) {
   return (
     <div className={label ? "mt-2" : "mt-2 first:mt-0"}>
       {label ? <p className="mb-1 text-label text-muted-foreground">{label}</p> : null}
-      <div className="relative rounded-lg bg-muted/50">
-        <div className="max-h-64 space-y-1.5 overflow-auto py-2 pr-16 pl-2.5 text-label leading-5 text-foreground">
+      <div className="relative min-w-0 rounded-lg bg-muted/50">
+        <div className="max-h-64 min-w-0 space-y-1.5 overflow-auto py-2 pr-16 pl-2.5 text-label leading-5 text-foreground">
           {shown.map((section, index) => (
             <OutputSection key={index} section={section} prose={prose} />
           ))}
@@ -495,6 +496,18 @@ function OutputSection({ section, prose }: { section: ToolOutputSection; prose: 
   if (section.kind === "data") return <DataBlock view={section.view} />;
   if (section.kind === "toml") return <TomlSection text={section.text} />;
   if (section.kind === "labeled") return <LabeledEntries entries={section.entries} />;
+  if (section.kind === "values") {
+    return (
+      <div className="space-y-2">
+        {section.items.map((item, index) => (
+          <Fragment key={index}>
+            {index > 0 ? <hr aria-hidden className="border-border/60" /> : null}
+            <DataBlock view={item} />
+          </Fragment>
+        ))}
+      </div>
+    );
+  }
   return <TextSection text={section.text} tone={section.tone} prose={prose} />;
 }
 
@@ -513,7 +526,7 @@ function TextSection({
 }) {
   const mono = tone === "error" || !prose;
   const className = cn(
-    "break-words whitespace-pre-wrap",
+    "wrap-anywhere whitespace-pre-wrap",
     tone === "error" ? "text-destructive" : "text-foreground",
   );
   const body = <TimestampedText text={text} />;
@@ -605,11 +618,11 @@ function TomlSection({ text }: { text: string }) {
 /** A unified diff: added and removed lines tinted, hunk and file headers muted. */
 function DiffLines({ lines }: { lines: ToolOutputDiffLine[] }) {
   return (
-    <div className="overflow-x-auto font-mono">
+    <div className="min-w-0 max-w-full overflow-x-auto font-mono">
       {lines.map((line, index) => (
         <div
           key={index}
-          className={cn("-mx-2.5 px-2.5 break-words whitespace-pre-wrap", DIFF_TONE[line.kind])}
+          className={cn("-mx-2.5 px-2.5 wrap-anywhere whitespace-pre-wrap", DIFF_TONE[line.kind])}
         >
           {line.text || " "}
         </div>
@@ -657,13 +670,41 @@ function ValueRows({ entries, depth = 0 }: { entries: DataEntry[]; depth?: numbe
             <dt className="min-w-0 truncate text-muted-foreground" style={indent} title={entry.key}>
               {entry.label}
             </dt>
-            <dd className="min-w-0 break-words">
+            <dd className="min-w-0 wrap-anywhere">
               <ValueText view={entry.value} />
             </dd>
           </div>
         ),
       )}
     </dl>
+  );
+}
+
+/** A list of plain values, comma separated; a long one shows its first items behind "Show all". */
+function ScalarList({ items }: { items: ValueView[] }) {
+  const { t } = useLingui();
+  const [expanded, setExpanded] = useState(false);
+  const shown = expanded ? items : items.slice(0, LIST_PREVIEW_ITEMS);
+  return (
+    <span className="inline">
+      {shown.map((item, index) => (
+        <Fragment key={index}>
+          {index > 0 ? ", " : null}
+          <ValueText view={item} />
+        </Fragment>
+      ))}
+      {items.length > LIST_PREVIEW_ITEMS ? (
+        <Button
+          variant="text"
+          size="xs"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((value) => !value)}
+          className="ml-1.5 align-baseline"
+        >
+          {expanded ? t`Show less` : t`Show all`}
+        </Button>
+      ) : null}
+    </span>
   );
 }
 
@@ -680,6 +721,12 @@ function ValueText({ view }: { view: ValueView }) {
       );
     case "number":
       return <span className="tabular-nums">{view.text}</span>;
+    case "bytes":
+      return (
+        <span className="tabular-nums" title={String(view.bytes)}>
+          {view.text}
+        </span>
+      );
     case "time":
       return <TimestampedText text={view.full} />;
     case "link":
@@ -696,16 +743,7 @@ function ValueText({ view }: { view: ValueView }) {
     }
     case "list":
       if (view.items.length === 0) return <span className="text-muted-foreground">—</span>;
-      return (
-        <span>
-          {view.items.map((item, index) => (
-            <Fragment key={index}>
-              {index > 0 ? ", " : null}
-              <ValueText view={item} />
-            </Fragment>
-          ))}
-        </span>
-      );
+      return <ScalarList items={view.items} />;
     case "table":
       return <OutputTable table={view.table} />;
     case "group":
@@ -739,7 +777,7 @@ function LinkValue({ href }: { href: string }) {
 function OutputTable({ table }: { table: ToolOutputTable }) {
   const named = table.columns.some((name) => name !== "");
   return (
-    <div className="overflow-x-auto">
+    <div className="min-w-0 max-w-full overflow-x-auto">
       <table className="w-full border-collapse text-left leading-5">
         {named ? (
           <thead>
@@ -763,18 +801,21 @@ function OutputTable({ table }: { table: ToolOutputTable }) {
           {table.rows.map((row, rowIndex) => (
             <tr key={rowIndex} className="border-b border-border/60 last:border-0">
               {row.map((cell, index) => {
-                const short = shortenOpaqueId(cell);
+                const size = tableCell(table, index, cell);
+                const short = shortenOpaqueId(size.text);
+                const exact = size.exact ?? (short ? cell : undefined);
                 return (
                   <td
                     key={index}
-                    title={short ? cell : undefined}
+                    title={exact}
                     className={cn(
-                      "max-w-72 px-2 py-0.5 align-top break-words",
+                      "max-w-72 px-2 py-0.5 align-top wrap-anywhere",
                       index === 0 && "pl-0",
-                      isNumericCell(cell) && "text-right tabular-nums",
+                      (isNumericCell(cell) || size.exact !== undefined) &&
+                        "text-right tabular-nums",
                     )}
                   >
-                    {short ? short : <TimestampedText text={cell} />}
+                    {short ? short : <TimestampedText text={size.text} />}
                   </td>
                 );
               })}
@@ -885,12 +926,12 @@ function CheckStrip({ check }: { check: NonNullable<ModeResultBlock["check"]> })
       {open ? (
         <ul className="mt-1 space-y-0.5">
           {check.errors.map((error) => (
-            <li key={error} className="text-label break-words text-destructive">
+            <li key={error} className="text-label wrap-anywhere text-destructive">
               {error}
             </li>
           ))}
           {check.warnings.map((warning) => (
-            <li key={warning} className="text-label break-words text-warning">
+            <li key={warning} className="text-label wrap-anywhere text-warning">
               {warning}
             </li>
           ))}
@@ -978,7 +1019,7 @@ function DataBody({ block }: { block: ModeResultBlock }) {
         ) : (
           <ul className="mt-2 space-y-0.5">
             {block.formulaCheck.errors.map((error) => (
-              <li key={error} className="text-label break-words text-destructive">
+              <li key={error} className="text-label wrap-anywhere text-destructive">
                 {error}
               </li>
             ))}
