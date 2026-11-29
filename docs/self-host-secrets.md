@@ -84,7 +84,7 @@ From `.env.images.example` (images installer). Leave blank if unused:
 | Key(s)                                                         | When needed                                                                                         |
 | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `OPENROUTER_API_KEY`                                           | Deployment-wide OpenRouter models                                                                   |
-| `TYPESAFE_API_KEY`                                             | Optional TypeSafe Jev Auto Review verifier (`RAKAZO_AUTO_REVIEW_PROVIDER=jev`)                      |
+| `TYPESAFE_API_KEY`                                             | Optional TypeSafe Jev: Auto Review verifier (`RAKAZO_AUTO_REVIEW_PROVIDER=jev`) and the bot-to-bot message check (off with `RAKAZO_BOT_MESSAGE_GATE=off`) |
 | `COMPOSIO_API_KEY`                                             | Composio managed catalog                                                                            |
 | `E2B_API_KEY` / `DAYTONA_API_KEY` / `BOAT_API_KEY`             | Remote computers when `SANDBOX_PROVIDER` is not `docker`                                            |
 | `EMAIL_PROVIDER` / `EMAIL_API_KEY` / `SMTP_URL` / `EMAIL_FROM` | Optional account email via Resend API or SMTP                                                       |

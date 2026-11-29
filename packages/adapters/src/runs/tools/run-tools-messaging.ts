@@ -7,6 +7,7 @@ import {
   redactSecrets,
   resolveBotAddress,
 } from "@rakazo/core";
+import { recordUsage } from "@rakazo/db";
 import {
   connectAgent,
   messageConnectedAgent,
@@ -19,6 +20,8 @@ import {
   normalizeWorkspacePath,
   resolveBotWorkspacePath,
 } from "../../computers/screens/computer-support.js";
+import type { BotMessageGateRecord } from "../../messaging/bot-message-gate.js";
+import { BOT_MESSAGE_GATE_MAX_IMAGES } from "../../messaging/bot-message-gate.js";
 import { messageBot } from "../../messaging/bot-messages.js";
 import { startBackgroundHelper } from "../../tasks/background-helpers.js";
 import type { RunContext } from "../assembly/run-context.js";
@@ -43,6 +46,8 @@ import type { AttachmentBlock } from "./run-tools-files.js";
 import { readWorkspaceFile, saveWorkspaceFile } from "./run-tools-files.js";
 
 const ZIP_HELPS = new Set(["file not found or unreadable", "unsupported attachment type"]);
+
+const IMAGE_PATH = /\.(png|jpe?g)$/i;
 
 /** `recipientId` is the bot the files were prepared for; delivery must go to that same bot. */
 type SentFiles = { files: AttachmentBlock[]; sharedPaths: string[]; recipientId?: string };
@@ -142,6 +147,74 @@ async function findRecipient(
   });
   const target = resolveBotAddress(candidates, recipient);
   return target && target.id !== bot.id ? target : undefined;
+}
+
+/**
+ * Checks a message to one named bot before anything is saved or delivered. A teammate whose
+ * description does not cover the subject is refused, naming the one that does when the checker
+ * finds it. Without a checker, or when it cannot answer, the message goes through.
+ */
+async function gateBotSend(
+  ctx: RunContext,
+  call: ToolCall,
+  recipient: { botId?: string; name?: string; groupId?: string },
+  message: string,
+): Promise<{ error: string } | { gate?: BotMessageGateRecord }> {
+  const { deps, run, bot } = ctx;
+  const gate = deps.botMessageGate;
+  if (!gate || (!recipient.botId && !recipient.name)) return {};
+  const target = await findRecipient(ctx, recipient);
+  if (!target) return {};
+  const listed = filePaths(call);
+  const paths = Array.isArray(listed) ? listed : [];
+  const [roster, images] = await Promise.all([
+    deps.prisma.bot.findMany({
+      where: { spaceId: run.spaceId, archivedAt: null },
+      select: { id: true, name: true, description: true },
+      orderBy: { createdAt: "asc" },
+    }),
+    messageImages(ctx, call, paths),
+  ]);
+  const recipientCard = roster.find((candidate) => candidate.id === target.id);
+  if (!recipientCard) return {};
+  const checked = await gate.check(
+    {
+      sender: { id: bot.id, name: bot.name, description: bot.description },
+      recipient: recipientCard,
+      roster,
+      message,
+      senderTask: ctx.task.prompt,
+      images,
+      usage: (event) =>
+        recordUsage(deps.prisma, event, {
+          spaceId: run.spaceId,
+          userId: run.userId,
+          botId: bot.id,
+          parentRunId: run.id,
+          runId: run.id,
+          operationId: `bot-message-gate:${run.id}`,
+          operationKind: "setup",
+        }),
+    },
+    ctx.context,
+  );
+  if (!checked.refused) return { gate: checked.gate };
+  return {
+    error: checked.teammate
+      ? `${target.name} does not cover this subject; ${checked.teammate} does. Message ${checked.teammate} instead. Nothing was sent.`
+      : `${target.name} does not cover this subject. Message the teammate whose description covers it, or report back to the user. Nothing was sent.`,
+  };
+}
+
+/** Image files among the paths, read for the checker; anything unreadable is left out. */
+async function messageImages(ctx: RunContext, call: ToolCall, paths: string[]) {
+  const images: Uint8Array[] = [];
+  for (const path of paths.filter((candidate) => IMAGE_PATH.test(candidate))) {
+    if (images.length >= BOT_MESSAGE_GATE_MAX_IMAGES) break;
+    const file = await readWorkspaceFile(ctx, call, path);
+    if ("bytes" in file) images.push(file.bytes);
+  }
+  return images;
 }
 
 /** Paths on the shared computer, checked to exist, as any bot on it can address them. */
@@ -322,6 +395,16 @@ export const messagingTools: ToolHandlers = {
     const { args, effectKey } = call;
     const invalid = messageError(ctx, args.message);
     if (invalid) return call.finish({ error: invalid });
+    const checked = await gateBotSend(
+      ctx,
+      call,
+      {
+        botId: args.bot_id ? String(args.bot_id) : undefined,
+        name: args.confirm_name ? String(args.confirm_name) : undefined,
+      },
+      redactSecrets(String(args.message ?? ""), ctx.secrets),
+    );
+    if ("error" in checked) return call.finish({ error: checked.error });
     const stored = await prepareSentFiles(ctx, call, {
       botId: args.bot_id ? String(args.bot_id) : undefined,
       name: args.confirm_name ? String(args.confirm_name) : undefined,
@@ -344,6 +427,7 @@ export const messagingTools: ToolHandlers = {
         intent: args.intent as "request" | "result" | "question" | "status" | "fyi" | undefined,
         deliveryKey: effectKey,
         files: stored.files,
+        gate: checked.gate,
       },
     );
     if (!sent.ok) return call.finish({ error: sent.error });
@@ -405,6 +489,17 @@ export const messagingTools: ToolHandlers = {
     if (!groupId) return call.finish({ error: "group_id is required outside a group chat" });
     const invalid = messageError(ctx, args.message);
     if (invalid) return call.finish({ error: invalid });
+    const checked = await gateBotSend(
+      ctx,
+      call,
+      {
+        botId: args.bot_id ? String(args.bot_id) : undefined,
+        name: args.confirm_name ? String(args.confirm_name) : undefined,
+        groupId,
+      },
+      redactSecrets(String(args.message ?? ""), ctx.secrets),
+    );
+    if ("error" in checked) return call.finish({ error: checked.error });
     const stored = await prepareSentFiles(ctx, call, {
       botId: args.bot_id ? String(args.bot_id) : undefined,
       name: args.confirm_name ? String(args.confirm_name) : undefined,

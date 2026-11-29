@@ -57,7 +57,9 @@ The deployment checker remains the default when no approval model is selected. F
 Jev, set `RAKAZO_AUTO_REVIEW_PROVIDER=openrouter` and
 `RAKAZO_AUTO_REVIEW_MODEL=typesafe/jev-1.14`; it uses `OPENROUTER_API_KEY` and the Decisions API.
 TypeSafe direct remains available through `RAKAZO_AUTO_REVIEW_PROVIDER=jev` and
-`TYPESAFE_API_KEY`. Core runs without either hosted service.
+`TYPESAFE_API_KEY`. Core runs without either hosted service. The same key also turns on the
+bot-to-bot message check, which refuses a message to a teammate whose role does not cover its
+subject; `RAKAZO_BOT_MESSAGE_GATE=off` disables it.
 
 With TypeSafe, `RAKAZO_AUTO_REVIEW_MODEL` defaults to `jev-latest`, and
 `RAKAZO_AUTO_REVIEW_MIN_CONFIDENCE` (0 to 1, default `0.5`) is the confidence below which Auto asks

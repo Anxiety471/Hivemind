@@ -25,6 +25,7 @@ import { bestEffort, getLogger } from "@rakazo/logging";
 import { runLeaseFor } from "../runs/assembly/run-messages.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
 import { wakeRun } from "../runs/wakeups/wake-run.js";
+import type { BotMessageGateRecord } from "./bot-message-gate.js";
 
 /**
  * The hop the current run sits at, read back from the message that woke this
@@ -85,6 +86,8 @@ export async function messageBot(
     message: string;
     intent?: BotMessageIntent;
     deliveryKey?: string;
+    /** The relevance check that passed this message; recorded on the sent block. */
+    gate?: BotMessageGateRecord;
     /** Attachments filed under the recipient's chat, shown there and copied to its computer. */
     files?: Array<Extract<MessageBlock, { kind: "image" | "file" }>>;
   },
@@ -151,6 +154,7 @@ export async function messageBot(
     toBotName: target.name,
     text: message,
     intent,
+    ...(input.gate ? { gate: input.gate } : {}),
   };
   const files = input.files ?? [];
 

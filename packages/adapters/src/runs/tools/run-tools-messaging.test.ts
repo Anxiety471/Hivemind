@@ -59,6 +59,42 @@ function callWith(name: string, args: Record<string, unknown>) {
   } as unknown as ToolCall;
 }
 
+function gatedContext(check: unknown) {
+  const { ctx } = context("computer-team");
+  const record = ctx as unknown as Record<string, unknown>;
+  const deps = record.deps as Record<string, unknown>;
+  deps.botMessageGate = { check };
+  deps.prisma = {
+    bot: {
+      findMany: vi.fn(async (..._args: unknown[]) => [
+        {
+          id: "bot-coder",
+          name: "Coder",
+          description: "Writes code",
+          computerId: "computer-team",
+          computerSwitching: false,
+        },
+        {
+          id: "bot-servo",
+          name: "Servo",
+          description: "Deploys",
+          computerId: "computer-team",
+          computerSwitching: false,
+        },
+      ]),
+    },
+  };
+  record.task = { prompt: "Ship the build" };
+  record.bot = {
+    id: "bot-coder",
+    name: "Coder",
+    description: "Coordinates",
+    computerId: "computer-team",
+    computerSwitching: false,
+  };
+  return ctx;
+}
+
 function context(servoComputerId: string) {
   const listFiles = vi.fn(async (_computer: unknown, path: string) =>
     path === "bots/bot-coder" ? [{ path: "bots/bot-coder/site", kind: "directory" }] : [],
@@ -388,5 +424,112 @@ describe("posting into a group from outside it", () => {
     ).resolves.toEqual({ error: "you are not a member of that group. Nothing was posted." });
     expect(mocks.readWorkspaceFile).not.toHaveBeenCalled();
     expect(mocks.postToGroup).not.toHaveBeenCalled();
+  });
+});
+
+describe("bot message gate on message_bot and handoff_to_bot", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("refuses an off-role message before anything is sent, naming the teammate that fits", async () => {
+    const check = vi.fn(async () => ({
+      refused: true as const,
+      confidence: 0.9,
+      teammate: "Engineer",
+    }));
+    const ctx = gatedContext(check);
+    const result = await messagingTools.message_bot!(
+      ctx,
+      callWith("message_bot", { message: "record this" }),
+    );
+    expect(result).toEqual({
+      error:
+        "Servo does not cover this subject; Engineer does. Message Engineer instead. Nothing was sent.",
+    });
+    expect(mocks.messageBot).not.toHaveBeenCalled();
+    expect(check).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sender: expect.objectContaining({ id: "bot-coder", description: "Coordinates" }),
+        recipient: expect.objectContaining({ id: "bot-servo", description: "Deploys" }),
+        message: "record this",
+        senderTask: "Ship the build",
+        images: [],
+      }),
+      expect.anything(),
+    );
+  });
+
+  it("refuses without a named teammate when none fits", async () => {
+    const check = vi.fn(async () => ({ refused: true as const, confidence: 0.9 }));
+    const result = await messagingTools.message_bot!(
+      gatedContext(check),
+      callWith("message_bot", { message: "record this" }),
+    );
+    expect(result).toEqual({
+      error:
+        "Servo does not cover this subject. Message the teammate whose description covers it, or report back to the user. Nothing was sent.",
+    });
+    expect(mocks.messageBot).not.toHaveBeenCalled();
+  });
+
+  it("delivers an on-role message and records the verdict on the sent block", async () => {
+    const check = vi.fn(async () => ({
+      refused: false as const,
+      gate: { verdict: "on_role" as const, confidence: 0.95 },
+    }));
+    await messagingTools.message_bot!(
+      gatedContext(check),
+      callWith("message_bot", { message: "review this" }),
+    );
+    expect(mocks.messageBot).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ gate: { verdict: "on_role", confidence: 0.95 } }),
+    );
+  });
+
+  it("sends PNG attachments to the checker as images", async () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    mocks.readWorkspaceFile.mockResolvedValueOnce({ bytes: png });
+    const check = vi.fn(async () => ({
+      refused: false as const,
+      gate: { verdict: "unchecked" as const },
+    }));
+    await messagingTools.message_bot!(
+      gatedContext(check),
+      callWith("message_bot", { message: "see the screenshot", files: ["shot.png"] }),
+    );
+    expect(mocks.readWorkspaceFile).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      "shot.png",
+    );
+    expect(check).toHaveBeenCalledWith(
+      expect.objectContaining({ images: [png] }),
+      expect.anything(),
+    );
+  });
+
+  it("refuses a group handoff to an off-role member", async () => {
+    const check = vi.fn(async () => ({ refused: true as const, confidence: 0.8 }));
+    const result = await messagingTools.handoff_to_bot!(
+      gatedContext(check),
+      callWith("handoff_to_bot", { message: "record this" }),
+    );
+    expect(result).toHaveProperty("error");
+    expect(mocks.handoffToGroupBot).not.toHaveBeenCalled();
+  });
+
+  it("delivers without a checker, as before", async () => {
+    await messagingTools.message_bot!(
+      context("computer-team").ctx,
+      callWith("message_bot", { message: "hi" }),
+    );
+    expect(mocks.messageBot).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.not.objectContaining({ gate: expect.anything() }),
+    );
   });
 });
