@@ -484,10 +484,10 @@ export function SettingsOverlay({
                     <PaymentWalletSettingsPanel provider={paymentWalletProvider} />
                   ) : null}
                   {section === "usage" ? (
-                    <>
+                    <div className="space-y-6">
                       <PlanUsage />
                       <UsageSettingsPanel panelRef={usageRef} />
-                    </>
+                    </div>
                   ) : null}
                   {section === "computer" && showComputer ? (
                     <div className="space-y-8">

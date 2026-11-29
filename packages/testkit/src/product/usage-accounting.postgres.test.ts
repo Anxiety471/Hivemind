@@ -303,7 +303,7 @@ describe.skipIf(!enabled)("persisted Pi usage accounting", () => {
         totalTokens: 1170,
       });
       expect(summary.models[0]?.costUsd).toBeCloseTo(0.00108);
-      // A call without a price makes its model's cost and the overall cost unknown, not zero.
+      // A call without a price is left out of the cost sum and counted as unpriced; its own model reads unknown.
       await db.usageRecord.create({
         data: {
           spaceId: delivered.spaceId,
@@ -316,7 +316,8 @@ describe.skipIf(!enabled)("persisted Pi usage accounting", () => {
         },
       });
       const mixed = await rpc<Summary>("usage/summary");
-      expect(mixed).toMatchObject({ totalTokens: 1172, modelCalls: 10, runs: 5, costUsd: null });
+      expect(mixed).toMatchObject({ totalTokens: 1172, modelCalls: 10, runs: 5, unpricedCalls: 1 });
+      expect(mixed.costUsd).toBeCloseTo(0.00108);
       expect(
         mixed.models.map(({ model, modelCalls, totalTokens }) => [model, modelCalls, totalTokens]),
       ).toEqual([

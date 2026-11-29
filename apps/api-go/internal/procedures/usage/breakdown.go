@@ -66,24 +66,15 @@ func parseBreakdown(raw orpc.Input) (breakdownInput, *orpc.Error) {
 	return input, nil
 }
 
-// figures are one group's UsageTotalsSchema fields.
-type figures struct {
-	InputTokens  *float64 `json:"inputTokens"`
-	OutputTokens *float64 `json:"outputTokens"`
-	TotalTokens  *float64 `json:"totalTokens"`
-	CostUSD      *float64 `json:"costUsd"`
-	ModelCalls   int64    `json:"modelCalls"`
-}
-
 type modelFigures struct {
 	Provider string `json:"provider"`
 	Model    string `json:"model"`
-	figures
+	Totals
 }
 
 type pointFigures struct {
 	Date string `json:"date"`
-	figures
+	Totals
 }
 
 type botFigures struct {
@@ -91,12 +82,12 @@ type botFigures struct {
 	Name    *string `json:"name"`
 	Deleted bool    `json:"deleted"`
 	Runs    int     `json:"runs"`
-	figures
+	Totals
 }
 
 type breakdownTotals struct {
 	Runs int `json:"runs"`
-	figures
+	Totals
 }
 
 type modelOption struct {
@@ -115,69 +106,46 @@ type breakdownResult struct {
 	OverTime     []pointFigures  `json:"overTime"`
 }
 
-// aggregateRow scans the totalsSelect columns: one COUNT and one SUM per figure, with BOOL_AND
-// completeness (null over zero rows).
-type aggregateRow struct {
-	modelCalls                                                 int64
-	runs                                                       *int64
-	inputSum, outputSum, totalSum, costSum                     *float64
-	inputComplete, outputComplete, totalComplete, costComplete *bool
+// runsSelect counts the distinct runs a group touches; a subagent run counts as its parent's.
+const runsSelect = `COUNT(DISTINCT COALESCE(u."parentRunId", u."runId")) FILTER (WHERE COALESCE(u."parentRunId", u."runId") IS NOT NULL)::bigint AS runs`
+
+// bucketRow is one day's (or one month's) aggregate.
+type bucketRow struct {
+	bucket string
+	totals Totals
 }
 
-// totalsSelect is the TS handler's shared column list, kept identical so SUM's scan-order float
-// behaviour and BOOL_AND's null over no rows are the same on both sides.
-const totalsSelect = `COUNT(*)::bigint AS "modelCalls",
-	COUNT(DISTINCT COALESCE(u."parentRunId", u."runId")) FILTER (WHERE COALESCE(u."parentRunId", u."runId") IS NOT NULL)::bigint AS runs,
-	SUM(u."inputTokens")::double precision AS "inputTokens",
-	BOOL_AND(u."inputTokens" IS NOT NULL) AS "inputComplete",
-	SUM(u."outputTokens")::double precision AS "outputTokens",
-	BOOL_AND(u."outputTokens" IS NOT NULL) AS "outputComplete",
-	SUM(u."totalTokens")::double precision AS "totalTokens",
-	BOOL_AND(u."totalTokens" IS NOT NULL) AS "totalComplete",
-	SUM(u."costUsd")::double precision AS "costUsd",
-	BOOL_AND(u."costUsd" IS NOT NULL) AS "costComplete"`
-
-func (row *aggregateRow) targets() []any {
-	return []any{&row.modelCalls, &row.runs,
-		&row.inputSum, &row.inputComplete, &row.outputSum, &row.outputComplete,
-		&row.totalSum, &row.totalComplete, &row.costSum, &row.costComplete}
+// mergeTotals adds two buckets of the same month: a figure stays null only when neither has it,
+// and a bucket with no calls adds nothing (mergeUsagePoints in the TypeScript handler).
+func mergeTotals(a, b Totals) Totals {
+	if a.ModelCalls == 0 {
+		return b
+	}
+	if b.ModelCalls == 0 {
+		return a
+	}
+	return Totals{
+		InputTokens:      sumOf(a.InputTokens, b.InputTokens),
+		OutputTokens:     sumOf(a.OutputTokens, b.OutputTokens),
+		CacheReadTokens:  sumOf(a.CacheReadTokens, b.CacheReadTokens),
+		CacheWriteTokens: sumOf(a.CacheWriteTokens, b.CacheWriteTokens),
+		TotalTokens:      sumOf(a.TotalTokens, b.TotalTokens),
+		CostUSD:          sumOf(a.CostUSD, b.CostUSD),
+		ModelCalls:       a.ModelCalls + b.ModelCalls,
+		UntrackedCalls:   a.UntrackedCalls + b.UntrackedCalls,
+		UnpricedCalls:    a.UnpricedCalls + b.UnpricedCalls,
+	}
 }
 
-func complete(flag *bool) bool { return flag != nil && *flag }
-
-// rounded is toNullableInt: a token figure only when every counted call has it, rounded.
-func rounded(sum *float64, whole bool) *float64 {
-	if !whole {
-		return nil
+// sumOf is x + y where a null side is missing, not zero.
+func sumOf(a, b *float64) *float64 {
+	if a == nil {
+		return b
 	}
-	value := 0.0
-	if sum != nil {
-		value = *sum
+	if b == nil {
+		return a
 	}
-	value = math.Round(value)
-	return &value
-}
-
-// nullableCost is toNullableFloat: a cost only when every counted call has one.
-func nullableCost(sum *float64, whole bool) *float64 {
-	if !whole {
-		return nil
-	}
-	value := 0.0
-	if sum != nil {
-		value = *sum
-	}
-	return &value
-}
-
-func (row aggregateRow) figures() figures {
-	return figures{
-		InputTokens:  rounded(row.inputSum, complete(row.inputComplete)),
-		OutputTokens: rounded(row.outputSum, complete(row.outputComplete)),
-		TotalTokens:  rounded(row.totalSum, complete(row.totalComplete)),
-		CostUSD:      nullableCost(row.costSum, complete(row.costComplete)),
-		ModelCalls:   row.modelCalls,
-	}
+	return floatOf(*a + *b)
 }
 
 // localDay is wallClock(at, timezone).slice(0, 10).
@@ -199,39 +167,6 @@ func dayNumber(day string) int64 {
 		return math.MinInt64
 	}
 	return parsed.UnixMilli()
-}
-
-// add is the TS handler's null-propagating sum for merged month points.
-func add(a, b *float64) *float64 {
-	if a == nil || b == nil {
-		return nil
-	}
-	value := *a + *b
-	return &value
-}
-
-func addFigures(total *figures, part figures) {
-	total.ModelCalls += part.ModelCalls
-	total.InputTokens = add(total.InputTokens, part.InputTokens)
-	total.OutputTokens = add(total.OutputTokens, part.OutputTokens)
-	total.TotalTokens = add(total.TotalTokens, part.TotalTokens)
-	total.CostUSD = add(total.CostUSD, part.CostUSD)
-}
-
-func zeroFigures() figures {
-	zero := 0.0
-	return figures{InputTokens: &zero, OutputTokens: &zero, TotalTokens: &zero, CostUSD: &zero}
-}
-
-// finite reports whether every figure is a JSON number zod accepts: tokens and costs are null or
-// finite (z.number() refuses NaN and Infinity).
-func (f figures) finite() bool {
-	for _, value := range []*float64{f.InputTokens, f.OutputTokens, f.TotalTokens, f.CostUSD} {
-		if value != nil && (math.IsNaN(*value) || math.IsInf(*value, 0)) {
-			return false
-		}
-	}
-	return true
 }
 
 // Breakdown implements usage.breakdown.
@@ -299,15 +234,16 @@ func Breakdown(ctx context.Context, database *db.DB, actor db.Actor, raw orpc.In
 			filtered += fmt.Sprintf(` AND u."botId" = $%d`, len(filteredArgs))
 		}
 
-		var totalsRow aggregateRow
+		var totalsRow aggregate
+		var totalsRuns *int64
 		// writeaudit:dynamic read: WHERE/column fragments are fixed; args are filters
-		if err := tx.QueryRow(ctx, `SELECT `+totalsSelect+` FROM usage_records u WHERE `+filtered,
-			filteredArgs...).Scan(totalsRow.targets()...); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT `+aggregateSelect+`, `+runsSelect+` FROM usage_records u WHERE `+filtered,
+			filteredArgs...).Scan(append(totalsRow.targets(), &totalsRuns)...); err != nil {
 			return err
 		}
 
 		// writeaudit:dynamic read: WHERE/column fragments are fixed; args are filters
-		modelRows, err := tx.Query(ctx, `SELECT u.provider, u.model, `+totalsSelect+`
+		modelRows, err := tx.Query(ctx, `SELECT u.provider, u.model, `+aggregateSelect+`
 			FROM usage_records u WHERE `+filtered+`
 			GROUP BY u.provider, u.model
 			ORDER BY COALESCE(SUM(u."totalTokens"), 0) DESC, COUNT(*) DESC`, filteredArgs...)
@@ -317,13 +253,13 @@ func Breakdown(ctx context.Context, database *db.DB, actor db.Actor, raw orpc.In
 		models := []modelFigures{}
 		for modelRows.Next() {
 			var provider, model string
-			var row aggregateRow
+			var row aggregate
 			targets := append([]any{&provider, &model}, row.targets()...)
 			if err := modelRows.Scan(targets...); err != nil {
 				modelRows.Close()
 				return err
 			}
-			models = append(models, modelFigures{Provider: provider, Model: model, figures: row.figures()})
+			models = append(models, modelFigures{Provider: provider, Model: model, Totals: row.totals()})
 		}
 		modelRows.Close()
 		if err := modelRows.Err(); err != nil {
@@ -332,40 +268,21 @@ func Breakdown(ctx context.Context, database *db.DB, actor db.Actor, raw orpc.In
 
 		// writeaudit:dynamic read: WHERE/column fragments are fixed; args are filters
 		timeRows, err := tx.Query(ctx, `SELECT to_char(u."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE $`+
-			strconv.Itoa(len(filteredArgs)+1)+`, 'YYYY-MM-DD') AS bucket,
-			COUNT(*)::bigint AS "modelCalls",
-			SUM(u."inputTokens")::double precision AS "inputTokens",
-			BOOL_AND(u."inputTokens" IS NOT NULL) AS "inputComplete",
-			SUM(u."outputTokens")::double precision AS "outputTokens",
-			BOOL_AND(u."outputTokens" IS NOT NULL) AS "outputComplete",
-			SUM(u."totalTokens")::double precision AS "totalTokens",
-			BOOL_AND(u."totalTokens" IS NOT NULL) AS "totalComplete",
-			SUM(u."costUsd")::double precision AS "costUsd",
-			BOOL_AND(u."costUsd" IS NOT NULL) AS "costComplete"
+			strconv.Itoa(len(filteredArgs)+1)+`, 'YYYY-MM-DD') AS bucket, `+aggregateSelect+`
 			FROM usage_records u WHERE `+filtered+`
 			GROUP BY bucket ORDER BY bucket ASC`, append(filteredArgs, zone)...)
 		if err != nil {
 			return err
 		}
-		type bucketRow struct {
-			bucket  string
-			figures figures
-		}
 		buckets := []bucketRow{}
 		for timeRows.Next() {
 			var bucket string
-			var modelCalls int64
-			var inputSum, outputSum, totalSum, costSum *float64
-			var inputComplete, outputComplete, totalComplete, costComplete *bool
-			if err := timeRows.Scan(&bucket, &modelCalls, &inputSum, &inputComplete, &outputSum,
-				&outputComplete, &totalSum, &totalComplete, &costSum, &costComplete); err != nil {
+			var row aggregate
+			if err := timeRows.Scan(append([]any{&bucket}, row.targets()...)...); err != nil {
 				timeRows.Close()
 				return err
 			}
-			row := aggregateRow{modelCalls: modelCalls, inputSum: inputSum, outputSum: outputSum,
-				totalSum: totalSum, costSum: costSum, inputComplete: inputComplete,
-				outputComplete: outputComplete, totalComplete: totalComplete, costComplete: costComplete}
-			buckets = append(buckets, bucketRow{bucket: bucket, figures: row.figures()})
+			buckets = append(buckets, bucketRow{bucket: bucket, totals: row.totals()})
 		}
 		timeRows.Close()
 		if err := timeRows.Err(); err != nil {
@@ -374,7 +291,7 @@ func Breakdown(ctx context.Context, database *db.DB, actor db.Actor, raw orpc.In
 
 		// writeaudit:dynamic read: WHERE/column fragments are fixed; args are filters
 		botRows, err := tx.Query(ctx, `SELECT u."botId" AS "botId", COALESCE(b.name, bd.name) AS name,
-			(b.id IS NULL) AS deleted, `+totalsSelect+`
+			(b.id IS NULL) AS deleted, `+aggregateSelect+`, `+runsSelect+`
 			FROM usage_records u
 			LEFT JOIN bots b ON b.id = u."botId"
 			LEFT JOIN bot_deletions bd ON bd.id = u."botId"
@@ -389,17 +306,18 @@ func Breakdown(ctx context.Context, database *db.DB, actor db.Actor, raw orpc.In
 			var botID string
 			var name *string
 			var deleted bool
-			var row aggregateRow
+			var row aggregate
+			var runs *int64
 			targets := append([]any{&botID, &name, &deleted}, row.targets()...)
-			if err := botRows.Scan(targets...); err != nil {
+			if err := botRows.Scan(append(targets, &runs)...); err != nil {
 				botRows.Close()
 				return err
 			}
-			runs := 0
-			if row.runs != nil {
-				runs = int(*row.runs)
+			count := 0
+			if runs != nil {
+				count = int(*runs)
 			}
-			bots = append(bots, botFigures{ID: botID, Name: name, Deleted: deleted, Runs: runs, figures: row.figures()})
+			bots = append(bots, botFigures{ID: botID, Name: name, Deleted: deleted, Runs: count, Totals: row.totals()})
 		}
 		botRows.Close()
 		if err := botRows.Err(); err != nil {
@@ -427,20 +345,14 @@ func Breakdown(ctx context.Context, database *db.DB, actor db.Actor, raw orpc.In
 			return err
 		}
 
-		// totalsOf, with zero calls answering zeros rather than nulls.
-		totals := breakdownTotals{}
-		if totalsRow.modelCalls == 0 {
-			totals.figures = zeroFigures()
-		} else {
-			totals.figures = totalsRow.figures()
-			if totalsRow.runs != nil {
-				totals.Runs = int(*totalsRow.runs)
-			}
+		totals := breakdownTotals{Totals: totalsRow.totals()}
+		if totalsRuns != nil {
+			totals.Runs = int(*totalsRuns)
 		}
 
-		pointByBucket := map[string]figures{}
+		pointByBucket := map[string]Totals{}
 		for _, bucket := range buckets {
-			pointByBucket[bucket.bucket] = bucket.figures
+			pointByBucket[bucket.bucket] = bucket.totals
 		}
 		firstDay := ""
 		if since != nil {
@@ -459,20 +371,23 @@ func Breakdown(ctx context.Context, database *db.DB, actor db.Actor, raw orpc.In
 			unit = "month"
 		}
 		overTime := []pointFigures{}
+		// Every day or month in the range gets a point, so quiet stretches show as gaps.
 		for day := firstDay; day != "" && day <= lastDay; day = nextDay(day) {
 			date := day
 			if unit == "month" {
 				date = day[:7] + "-01"
 			}
 			point, found := pointByBucket[day]
-			if !found {
-				point = zeroFigures()
-			}
 			if last := len(overTime) - 1; last >= 0 && overTime[last].Date == date {
-				addFigures(&overTime[last].figures, point)
+				if found {
+					overTime[last].Totals = mergeTotals(overTime[last].Totals, point)
+				}
 				continue
 			}
-			overTime = append(overTime, pointFigures{Date: date, figures: point})
+			if !found {
+				point = aggregate{}.totals()
+			}
+			overTime = append(overTime, pointFigures{Date: date, Totals: point})
 		}
 
 		result = breakdownResult{
@@ -506,23 +421,35 @@ func outputValid(result breakdownResult) bool {
 		}
 	}
 	for _, group := range allFigures(result) {
-		if !group.finite() {
+		if !finite(group) {
 			return false
 		}
 	}
 	return true
 }
 
-func allFigures(result breakdownResult) []figures {
-	groups := []figures{result.Totals.figures}
+func allFigures(result breakdownResult) []Totals {
+	groups := []Totals{result.Totals.Totals}
 	for _, model := range result.Models {
-		groups = append(groups, model.figures)
+		groups = append(groups, model.Totals)
 	}
 	for _, bot := range result.Bots {
-		groups = append(groups, bot.figures)
+		groups = append(groups, bot.Totals)
 	}
 	for _, point := range result.OverTime {
-		groups = append(groups, point.figures)
+		groups = append(groups, point.Totals)
 	}
 	return groups
+}
+
+// finite reports whether every token and cost figure is a JSON number zod accepts (z.number()
+// refuses NaN and Infinity).
+func finite(t Totals) bool {
+	for _, value := range []*float64{t.InputTokens, t.OutputTokens, t.CacheReadTokens,
+		t.CacheWriteTokens, t.TotalTokens, t.CostUSD} {
+		if value != nil && (math.IsNaN(*value) || math.IsInf(*value, 0)) {
+			return false
+		}
+	}
+	return true
 }

@@ -408,6 +408,30 @@ function breakdownCases(system: System): Case[] {
       },
     },
     {
+      name: "p-usage-breakdown-cache-and-untracked",
+      procedure: "usage.breakdown",
+      input: { range: "7d" },
+      seed: async (seeded: Seeded) => {
+        // Cached input counts toward inputTokens; a call with no counts is untracked and one
+        // with no cost is unpriced; cache writes exist on one call only.
+        await usageRow(seeded, "u1", at(3_600_000), {
+          inputTokens: 100,
+          cacheReadTokens: 300,
+          cacheWriteTokens: 50,
+          outputTokens: 20,
+          totalTokens: 470,
+          costUsd: 0.25,
+        });
+        await usageRow(seeded, "u2", at(7_200_000), {
+          inputTokens: 40,
+          cacheReadTokens: 0,
+          outputTokens: 10,
+          totalTokens: 50,
+        });
+        await usageRow(seeded, "u3", at(10_800_000), { provider: "anthropic", model: "claude", costUsd: 0.1 });
+      },
+    },
+    {
       name: "p-usage-breakdown-deleted-bot",
       procedure: "usage.breakdown",
       input: { range: "7d" },
