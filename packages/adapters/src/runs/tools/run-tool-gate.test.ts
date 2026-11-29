@@ -39,6 +39,7 @@ const loginUse = {
 };
 
 function gate(options: {
+  declined?: boolean;
   trigger?: string;
   neverAsk?: boolean;
   rule?: "always_allow" | "deny";
@@ -74,6 +75,7 @@ function gate(options: {
     tools: { connector: new Map(), connectedPlugins: [] },
     state: {
       tainted: false,
+      botMessageDeclined: options.declined,
       effects: { consumedIds: new Set(), counts: new Map(), occurrences: [] },
     },
     trust: {
@@ -92,6 +94,15 @@ function gate(options: {
     (error: Error) => error.message,
   );
 }
+
+describe("gateToolCall: a run that declined its message", () => {
+  it("refuses every later tool call, so the run ends on its reply", async () => {
+    expect(await gate({ declined: true })).toEqual({
+      result: { error: expect.stringContaining("already declined") },
+    });
+    expect(plans).toEqual([]);
+  });
+});
 
 describe("gateToolCall: a login that asks first", () => {
   beforeEach(() => {

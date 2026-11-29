@@ -581,6 +581,15 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     returnToMessageId: Id.optional(),
     /** Links in a bot-started chain; absent when a person started it. */
     hop: z.number().int().nonnegative().optional(),
+    /**
+     * Set on the answer that declines the request this bot sent. `ownerBotId` names the teammate
+     * whose area covers it, when a teammate does; absent when none does.
+     */
+    declined: z
+      .object({ ownerBotId: Id.optional(), ownerBotName: z.string().optional() })
+      .optional(),
+    /** Set once a decline has redirected this request; no bot may redirect it again. */
+    redirected: z.literal(true).optional(),
   }),
 ]);
 export type MessageBlock = z.infer<typeof MessageBlock>;

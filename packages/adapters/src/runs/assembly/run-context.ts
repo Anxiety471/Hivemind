@@ -252,6 +252,8 @@ export interface RunState {
   effects: EffectState;
   screen: ScreenState;
   toolCallStreak: LoopGuardStreak;
+  /** This run declined the message another bot woke it with; it makes no more tool calls. */
+  botMessageDeclined?: boolean;
   /**
    * What this turn's code, document and data mode calls produced, gathered for the one receipt
    * the turn ends with (see buildModeTurnEndBlocks).

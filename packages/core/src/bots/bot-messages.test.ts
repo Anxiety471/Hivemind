@@ -1,10 +1,11 @@
-import { BOT_DESCRIPTION_MAX_LENGTH } from "@rakazo/contracts";
+import { BOT_DECLINE_REASON_MAX_LENGTH, BOT_DESCRIPTION_MAX_LENGTH } from "@rakazo/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  BOT_DIRECTORY_DESCRIPTIONS_MAX_LENGTH,
+  BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH,
   BOT_ID_NAME_MISMATCH_ERROR,
   BOT_MESSAGE_MAX_LENGTH,
   botAddressError,
+  botDeclineText,
   botMessageAllowsSilence,
   botMessageHopExhausted,
   botMessageMaxHops,
@@ -50,7 +51,7 @@ describe("Unicode boundaries", () => {
     expect(clampBotMessage("a".repeat(7998) + "  xx")).toBe("a".repeat(7998) + "\u2026");
   });
 
-  it("keeps descriptions well formed at individual and shared roster limits", () => {
+  it("keeps descriptions well formed at the per-teammate roster limit", () => {
     const emoji = "\u{1f600}";
     const lines = formatBotRosterLines([
       { id: "a", name: "A", description: "a".repeat(4000) },
@@ -58,11 +59,12 @@ describe("Unicode boundaries", () => {
       { id: "c", name: "C", description: emoji },
       { id: "d", name: "D", description: "z" },
     ]);
-    expect(lines[2]).toBe("- C (id: c)");
+    // Each teammate is capped on its own, so a long neighbour cannot take the next one's description.
+    expect(lines[2]).toBe(`- C (id: c): ${emoji}`);
     expect(lines[3]).toBe("- D (id: d): z");
     expect(
       formatBotRosterLines([{ id: "a", name: "A", description: "a".repeat(3999) + emoji }])[0],
-    ).toBe("- A (id: a): " + "a".repeat(3999));
+    ).toBe("- A (id: a): " + "a".repeat(BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH));
   });
 });
 
@@ -195,10 +197,13 @@ describe("addressing", () => {
     expect(botAddressError(bots, { botId: "b_1", name: "Analyst" })).toBe(
       BOT_ID_NAME_MISMATCH_ERROR,
     );
-    expect(botAddressError(bots, { botId: "b_404", name: "Analyst" })).toBe(
+    expect(botAddressError(bots, { botId: "b_404", name: "Analyst" })).toContain(
+      "Analyst (id: b_2)",
+    );
+    expect(botAddressError(bots, { name: "Nobody" })).toContain(
       "no bot found with that id or name",
     );
-    expect(botAddressError(bots, { name: "Nobody" })).toBe("no bot found with that id or name");
+    expect(botAddressError([], { name: "Nobody" })).toBe("no bot found with that id or name");
   });
 
   it("returns nothing for an unknown target", () => {
@@ -208,9 +213,9 @@ describe("addressing", () => {
 });
 
 describe("directory", () => {
-  it("tells bots to message a teammate only within its role and to use fyi for heads-ups", () => {
+  it("tells bots to message only the teammate whose description covers the subject, and to use fyi for heads-ups", () => {
     const directory = renderBotDirectory(bots) ?? "";
-    expect(directory).toContain("only when the work belongs to their role");
+    expect(directory).toContain("message only the teammate whose description covers the subject");
     expect(directory).toContain('intent "fyi"');
     expect(directory).toContain("needs no action");
   });
@@ -227,6 +232,12 @@ describe("directory", () => {
     expect(directory).toContain("async");
     expect(directory).toContain("does not end your turn");
     expect(directory).toContain("Later updates only if they add something new");
+  });
+
+  it("tells the sender to message only the teammate whose description covers the subject", () => {
+    const directory = renderBotDirectory(bots) ?? "";
+    expect(directory).toContain("message only the teammate whose description covers the subject");
+    expect(directory).toContain("Never send the same update to several teammates");
   });
 
   it("treats directory fields as untrusted prompt data", () => {
@@ -262,41 +273,57 @@ describe("directory", () => {
     expect(body.trim().split("\n")).toHaveLength(1);
   });
 
-  it("caps each description and the aggregate description budget", () => {
+  it("caps each description on its own line, so every teammate keeps one", () => {
     const oversized = "D".repeat(BOT_DESCRIPTION_MAX_LENGTH + 200);
+    const single = renderBotDirectory([{ id: "b_1", name: "Solo", description: oversized }]) ?? "";
+    expect(single).toContain(`: ${"D".repeat(BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH)}`);
+    expect(single).not.toContain("D".repeat(BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH + 1));
+
     const many = Array.from({ length: 40 }, (_, index) => ({
       id: `b_${index}`,
       name: `Bot${index}`,
-      description: "x".repeat(BOT_DESCRIPTION_MAX_LENGTH),
+      description: `Owns area ${index}. ${"x".repeat(BOT_DESCRIPTION_MAX_LENGTH)}`,
     }));
-    const single = renderBotDirectory([{ id: "b_1", name: "Solo", description: oversized }]) ?? "";
-    expect(single).toContain(`: ${"D".repeat(BOT_DESCRIPTION_MAX_LENGTH)}`);
-    expect(single).not.toContain("D".repeat(BOT_DESCRIPTION_MAX_LENGTH + 1));
-
     const directory = renderBotDirectory(many) ?? "";
-    const descriptionChars = [...directory.matchAll(/: (x+)/g)].reduce(
-      (total, match) => total + (match[1]?.length ?? 0),
-      0,
-    );
-    expect(descriptionChars).toBe(BOT_DIRECTORY_DESCRIPTIONS_MAX_LENGTH);
-    expect(directory).toContain("Bot0 (id: b_0)");
-    expect(directory).toContain("Bot39 (id: b_39)");
+    for (const index of [0, 20, 39]) {
+      const line = directory.split("\n").find((text) => text.startsWith(`- Bot${index} (id: `));
+      expect(line?.startsWith(`- Bot${index} (id: b_${index}): Owns area ${index}. `)).toBe(true);
+      expect(line!.length).toBeLessThanOrEqual(
+        `- Bot${index} (id: b_${index}): `.length + BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH,
+      );
+    }
+    expect(directory.split("\n").filter((text) => text.includes("Owns area"))).toHaveLength(40);
   });
 
-  it("charges the aggregate budget against escaped description size", () => {
+  it("gives a teammate its full short description even after many long ones", () => {
+    const long = "L".repeat(BOT_DESCRIPTION_MAX_LENGTH);
+    const teammates = [
+      ...Array.from({ length: 30 }, (_, index) => ({
+        id: `b_${index}`,
+        name: `Long${index}`,
+        description: long,
+      })),
+      { id: "b_last", name: "Last", description: "Does the last job, and not the others." },
+    ];
+    expect(renderBotDirectory(teammates)).toContain(
+      "- Last (id: b_last): Does the last job, and not the others.",
+    );
+  });
+
+  it("caps escaped description size per line", () => {
     const expanding = "&".repeat(3_000);
     const directory =
       renderBotDirectory([
         { id: "b_1", name: "A", description: expanding },
         { id: "b_2", name: "B", description: expanding },
       ]) ?? "";
-    const escapedChars = [...directory.matchAll(/: ((&amp;)+)/g)].reduce(
-      (total, match) => total + (match[1]?.length ?? 0),
-      0,
-    );
-    expect(escapedChars).toBeLessThanOrEqual(BOT_DIRECTORY_DESCRIPTIONS_MAX_LENGTH);
-    expect(escapedChars).toBe(BOT_DIRECTORY_DESCRIPTIONS_MAX_LENGTH);
-    expect(escapedChars).toBeLessThan(expanding.length * 5 * 2);
+    const lines = directory.split("\n").filter((text) => text.startsWith("- "));
+    expect(lines).toHaveLength(2);
+    for (const line of lines) {
+      const escaped = line.slice(line.indexOf("): ") + 3);
+      expect(escaped.length).toBeLessThanOrEqual(BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH);
+      expect(escaped.startsWith("&amp;&amp;")).toBe(true);
+    }
   });
 
   it("says nothing when a bot has no teammates", () => {
@@ -408,7 +435,7 @@ describe("group members roster", () => {
     expect(body.trim().split("\n")).toHaveLength(1);
   });
 
-  it("caps each description and the aggregate description budget on the group roster", () => {
+  it("caps each description on its own line on the group roster", () => {
     const oversized = "D".repeat(BOT_DESCRIPTION_MAX_LENGTH + 200);
     const many = Array.from({ length: 40 }, (_, index) => ({
       id: `b_${index}`,
@@ -420,36 +447,17 @@ describe("group members roster", () => {
       [{ id: "b_1", name: "Solo", description: oversized }],
       { id: "b_1", name: "Solo" },
     );
-    expect(single).toContain(`: ${"D".repeat(BOT_DESCRIPTION_MAX_LENGTH)}`);
-    expect(single).not.toContain("D".repeat(BOT_DESCRIPTION_MAX_LENGTH + 1));
+    expect(single).toContain(`: ${"D".repeat(BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH)}`);
+    expect(single).not.toContain("D".repeat(BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH + 1));
 
     const context = renderGroupMembersContext("Ops", many, many[0]!);
     const descriptionChars = [...context.matchAll(/: (x+)/g)].reduce(
       (total, match) => total + (match[1]?.length ?? 0),
       0,
     );
-    expect(descriptionChars).toBe(BOT_DIRECTORY_DESCRIPTIONS_MAX_LENGTH);
+    expect(descriptionChars).toBe(BOT_DIRECTORY_DESCRIPTION_MAX_LENGTH * 40);
     expect(context).toContain("Bot0 (id: b_0)");
     expect(context).toContain("Bot39 (id: b_39)");
-  });
-
-  it("charges the aggregate budget against escaped description size on the group roster", () => {
-    const expanding = "&".repeat(3_000);
-    const context = renderGroupMembersContext(
-      "Ops",
-      [
-        { id: "b_1", name: "A", description: expanding },
-        { id: "b_2", name: "B", description: expanding },
-      ],
-      { id: "b_1", name: "A" },
-    );
-    const escapedChars = [...context.matchAll(/: ((&amp;)+)/g)].reduce(
-      (total, match) => total + (match[1]?.length ?? 0),
-      0,
-    );
-    expect(escapedChars).toBeLessThanOrEqual(BOT_DIRECTORY_DESCRIPTIONS_MAX_LENGTH);
-    expect(escapedChars).toBe(BOT_DIRECTORY_DESCRIPTIONS_MAX_LENGTH);
-    expect(escapedChars).toBeLessThan(expanding.length * 5 * 2);
   });
 });
 
@@ -482,6 +490,18 @@ describe("inbound wake prompt", () => {
     expect(prompt).toContain("unless you believe its premise is wrong");
   });
 
+  it("points a recipient at decline_bot_message for work outside its description", () => {
+    const request = buildBotMessageWakePrompt({ from: bots[0]!, text: "Fix the DNS record." });
+    expect(request).toContain("If it falls outside your own description, do not do the work");
+    expect(request).toContain("call decline_bot_message with a one-line reason");
+    const question = buildBotMessageWakePrompt({
+      from: bots[0]!,
+      text: "Which VPS is it on?",
+      intent: "question",
+    });
+    expect(question).toContain("call decline_bot_message instead of answering");
+  });
+
   it("leaves an FYI free to go unanswered", () => {
     const wake = buildBotMessageWakePrompt({ from: bots[0]!, text: "Deploy done.", intent: "fyi" });
     expect(wake).not.toContain(BOT_DELIBERATION_GUIDANCE);
@@ -494,15 +514,78 @@ describe("inbound wake prompt", () => {
     expect(wake).toContain(`message Researcher back unless it contains a factual error or blocker`);
   });
 
-  it("lets a request outside the recipient's role go back to its sender", () => {
+  it("has a request outside the recipient's description declined back to its sender", () => {
     const wake = buildBotMessageWakePrompt({
       from: bots[0]!,
       text: "Book the venue.",
       intent: "request",
     });
-    expect(wake).toContain("falls outside your role");
-    expect(wake).toContain("hand it back to Researcher");
-    expect(wake).toContain("instead of doing another bot's job or asking the user about it");
+    expect(wake).toContain("falls outside your own description");
+    expect(wake).toContain("call decline_bot_message");
+  });
+});
+
+describe("declined answer wake prompt", () => {
+  const declined = (extra: Record<string, unknown> = {}) =>
+    buildBotMessageWakePrompt({
+      from: { id: "b_1", name: "Analyst" },
+      text: "Declined, outside my area: deploys the VPS.",
+      intent: "result",
+      declined: { ownerBotId: "b_9", ownerBotName: "Potato", ...extra },
+    });
+
+  it("asks the requester to resend once to the named owner, by its id", () => {
+    const prompt = declined();
+    expect(prompt).toContain(
+      "send the same request once to Potato with message_bot and bot_id b_9",
+    );
+    expect(prompt).toContain("Do not relay this decline to the user");
+    expect(prompt).toContain("do not reply to Analyst");
+    expect(prompt).not.toContain("Relay it to the user now");
+  });
+
+  it("tells the user, and messages no bot, when no teammate covers the request", () => {
+    const prompt = buildBotMessageWakePrompt({
+      from: { id: "b_1", name: "Analyst" },
+      text: "Declined, outside my area: no one.",
+      intent: "result",
+      declined: {},
+    });
+    expect(prompt).toContain("no teammate's area covers it");
+    expect(prompt).toContain("Tell the user briefly with message_user");
+    expect(prompt).toContain("Do not message any bot");
+    expect(prompt).not.toContain("bot_id");
+  });
+
+  it("does not redirect a second time: a declined redirect goes to the user", () => {
+    expect(declined()).toContain("send the same request once");
+    const again = buildBotMessageWakePrompt({
+      from: { id: "b_1", name: "Analyst" },
+      text: "Declined, outside my area: still no.",
+      intent: "result",
+      declined: { ownerBotId: "b_9", ownerBotName: "Potato" },
+      redirected: true,
+    });
+    expect(again).not.toContain("bot_id b_9");
+    expect(again).toContain("Tell the user briefly with message_user");
+  });
+});
+
+describe("decline text", () => {
+  it("names the owner by name and id, and keeps the reason to one line", () => {
+    expect(
+      botDeclineText({
+        reason: "deploys\nthe VPS",
+        owner: { id: "b_9", name: "Potato · Dev Ops" },
+      }),
+    ).toBe(
+      "Declined, outside my area: deploys the VPS. Ask Potato · Dev Ops (id: b_9), whose description covers it.",
+    );
+  });
+
+  it("caps a long reason", () => {
+    const text = botDeclineText({ reason: "x".repeat(1_000) });
+    expect(text.length).toBeLessThan(BOT_DECLINE_REASON_MAX_LENGTH + 150);
   });
 });
 
