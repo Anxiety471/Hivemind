@@ -49,6 +49,12 @@ func ValidateRoleChoice(
 	if credential == nil {
 		return orpc.BadRequest(ProviderNotConnected)
 	}
+	if problem, decision := decisionChoiceProblem(role, canonical, choice.ModelID); decision {
+		if problem != "" {
+			return orpc.BadRequest(problem)
+		}
+		return nil
+	}
 	if role == "computer" {
 		sees, err := choiceSeesImages(ctx, tx, vault, actor, choice)
 		if err != nil {
@@ -80,6 +86,20 @@ func ValidateRoleChoice(
 		return orpc.BadRequest(problem)
 	}
 	return nil
+}
+
+// decisionChoiceProblem is the decision catalog's rule, as validateRoleChoices applies it: a
+// decision model is valid for the approval role, under a connection that can run it (the caller
+// has checked the connection), and for no chat role. It reports whether the choice is a decision
+// model at all, and the problem when the role refuses it.
+func decisionChoiceProblem(role, provider, modelID string) (string, bool) {
+	if !DecisionModel(provider, modelID) {
+		return "", false
+	}
+	if role == "approval" {
+		return "", true
+	}
+	return UnknownProviderModel, true
 }
 
 // connectedChoiceProblem is validateConnectedModelChoice's openai-compatible branch: the

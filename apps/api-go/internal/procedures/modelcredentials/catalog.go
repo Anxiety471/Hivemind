@@ -42,6 +42,23 @@ var catalogIndex = func() map[string]CatalogModel {
 	return index
 }()
 
+// decisionModel is one decision-catalog model: the provider whose key runs it, and its id.
+type decisionModel struct {
+	Provider string
+	ID       string
+}
+
+// DecisionModel reports whether the decision catalog lists the model under that provider. Such a
+// model is a decision model, valid for the approval role only; its catalog is never a chat list.
+func DecisionModel(provider, modelID string) bool {
+	for _, model := range decisionModels {
+		if model.Provider == provider && model.ID == modelID {
+			return true
+		}
+	}
+	return false
+}
+
 // CatalogEntry is listPiCatalog's entry for a provider and model. The caller canonicalizes the
 // provider first, as canonicalPiProviderId does.
 func CatalogEntry(provider, modelID string) (CatalogModel, bool) {

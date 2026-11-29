@@ -36,13 +36,18 @@ type catalogModelGen struct {
 	Levels   []string
 }
 
-// Generate returns the Go source for the generated tables file.
-func Generate(piPath, presetPath string) ([]byte, error) {
+// Generate returns the Go source for the generated tables file. decisionPath is the TypeScript
+// decision catalog (approvals/decision-models.ts): the models the approval role may use.
+func Generate(piPath, presetPath, decisionPath string) ([]byte, error) {
 	anthropic, err := anthropicLevels(piPath)
 	if err != nil {
 		return nil, err
 	}
 	presets, err := endpointPresets(presetPath)
+	if err != nil {
+		return nil, err
+	}
+	decisions, err := decisionModels(decisionPath)
 	if err != nil {
 		return nil, err
 	}
@@ -71,6 +76,13 @@ func Generate(piPath, presetPath string) ([]byte, error) {
 	buffer.WriteString("var compatibleEndpointPresets = []compatibleEndpointPreset{\n")
 	for _, preset := range presets {
 		buffer.WriteString(fmt.Sprintf("\t{Name: %s, BaseURL: %s},\n", quote(preset[0]), quote(preset[1])))
+	}
+	buffer.WriteString("}\n\n")
+	buffer.WriteString("// decisionModels is the decision catalog (approvals/decision-models.ts): the models the\n")
+	buffer.WriteString("// approval role may use, each under the provider whose key runs it. Never a chat model.\n")
+	buffer.WriteString("var decisionModels = []decisionModel{\n")
+	for _, model := range decisions {
+		buffer.WriteString(fmt.Sprintf("\t{%s, %s},\n", quote(model[0]), quote(model[1])))
 	}
 	buffer.WriteString("}\n\n")
 	buffer.WriteString("// catalogModels is listPiCatalog's model metadata from the pinned pi-ai provider data:\n")
@@ -231,6 +243,35 @@ func supportedLevels(mapping map[string]*string) []string {
 }
 
 var presetEntry = regexp.MustCompile(`(?s)\{\s*name:\s*"([^"]+)",\s*baseUrl:\s*"([^"]+)",?\s*\}`)
+
+var decisionEntry = regexp.MustCompile(`(?s)transport:\s*"(openrouter|typesafe)".*?id:\s*"([^"]+)"`)
+
+// decisionModels reads the decision catalog's entries as [provider, id]: the transport that runs
+// each model, and its id. The entries are the object literals of the `models` array.
+func decisionModels(path string) ([][2]string, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	source := string(raw)
+	start := strings.Index(source, "const models")
+	if start < 0 {
+		return nil, fmt.Errorf("%s has no decision model catalog", path)
+	}
+	end := strings.Index(source[start:], "\n];")
+	if end < 0 {
+		return nil, fmt.Errorf("%s has no end of the decision model catalog", path)
+	}
+	matches := decisionEntry.FindAllStringSubmatch(source[start:start+end], -1)
+	if len(matches) == 0 {
+		return nil, fmt.Errorf("%s decision model catalog has no entries", path)
+	}
+	models := make([][2]string, 0, len(matches))
+	for _, match := range matches {
+		models = append(models, [2]string{match[1], match[2]})
+	}
+	return models, nil
+}
 
 func endpointPresets(path string) ([][2]string, error) {
 	raw, err := os.ReadFile(path)
