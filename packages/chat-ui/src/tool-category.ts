@@ -346,3 +346,15 @@ function groupByCategory(
   }
   return [...uses.values()];
 }
+
+/**
+ * The icon category of one step. A code-mode step is named by the saved command it ran (its detail,
+ * such as `cmd.ticket_sweep`); when that names no category it stays a neutral code step. The
+ * receipt's aggregate describes the whole turn, so it never stands in for a single step.
+ */
+export function stepIconCategory(label: string, detail?: string): StepCategory {
+  const category = stepCategory(label, detail);
+  if (category !== "code") return category;
+  const named = detail ? toolCategory(detail) : "tool";
+  return named === "tool" ? "code" : named;
+}

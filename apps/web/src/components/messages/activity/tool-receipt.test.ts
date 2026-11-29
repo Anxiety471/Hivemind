@@ -1,6 +1,6 @@
 import type { MessageBlock } from "@rakazo/contracts";
 import { describe, expect, it } from "vitest";
-import { categoryStates, receiptToolUses, stepIconCategory } from "./tool-receipt";
+import { categoryStates, receiptToolUses } from "./tool-receipt";
 
 const receipt = (fields: Record<string, unknown>): MessageBlock =>
   ({
@@ -34,24 +34,11 @@ describe("receiptToolUses", () => {
   });
 });
 
-describe("stepIconCategory", () => {
-  const tools = receiptToolUses([receipt({})]);
-
-  it("draws a code-mode step as the category its script used most", () => {
-    expect(stepIconCategory({ label: "Code mode", detail: "cmd.weekly" }, tools)).toBe("ticket");
-  });
-
-  it("keeps a code-mode step as code without a receipt, and other steps as their own category", () => {
-    expect(stepIconCategory({ label: "Code mode" }, [])).toBe("code");
-    expect(stepIconCategory({ label: "Shell", detail: "pnpm build" }, tools)).toBe("terminal");
-  });
-});
-
 describe("categoryStates", () => {
-  it("keeps the most urgent state per category, and gives a code step's state to its receipt's categories", () => {
+  it("names a code step by its command, and gives a code step's state to the receipt's categories", () => {
     const states = categoryStates(
       [
-        { step: { label: "Code mode" }, state: "running" },
+        { step: { label: "Code mode", detail: "cmd.ticket_sweep" }, state: "running" },
         { step: { label: "Shell" }, state: "failed" },
         { step: { label: "Shell" }, state: "done" },
         { step: { label: "Web fetch", detail: "https://example.com" }, state: "failed" },

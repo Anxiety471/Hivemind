@@ -6,6 +6,7 @@ import {
   STEP_CATEGORIES,
   STEP_CATEGORY_SYMBOLS,
   stepCategory,
+  stepIconCategory,
   toolCategory,
   toolNameWords,
 } from "./tool-category";
@@ -151,5 +152,21 @@ describe("runCategoryUses", () => {
       ["code", 2],
       ["terminal", 1],
     ]);
+  });
+});
+
+describe("stepIconCategory", () => {
+  it("names a code-mode step by the saved command it ran", () => {
+    expect(stepIconCategory("Code mode", "cmd.ticket_sweep")).toBe("ticket");
+    expect(stepIconCategory("Code mode", "cmd.notify_bots")).toBe("bot");
+  });
+
+  it("keeps a code-mode step neutral when its command names no category", () => {
+    expect(stepIconCategory("Code mode", "cmd.weekly_triage")).toBe("code");
+    expect(stepIconCategory("Code mode")).toBe("code");
+  });
+
+  it("leaves other steps as their own category", () => {
+    expect(stepIconCategory("Shell", "pnpm build")).toBe("terminal");
   });
 });

@@ -1,7 +1,7 @@
 import "./activity/monitor-animations.css";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useNow } from "@rakazo/chat-ui/hooks";
-import { stepCategory } from "@rakazo/chat-ui/tool-category";
+import { stepCategory, stepIconCategory } from "@rakazo/chat-ui/tool-category";
 import type { LoginFieldInput, MessageBlock, ThreadMessage } from "@rakazo/contracts";
 import { BotAvatar, Button, cn, DEFAULT_BOT_AVATAR_COLOR, Kbd } from "@rakazo/ui-web";
 import { ChevronDown, ExternalLink, Minimize2, ScrollText, Square } from "lucide-react";
@@ -30,12 +30,7 @@ import { CollapsedMonitorPill } from "./activity/CollapsedMonitorPill";
 import { OdometerCost } from "./activity/OdometerCost";
 import { StepInspectorPopover } from "./activity/StepInspectorPopover";
 import { StepIconPlate } from "./activity/step-icons";
-import {
-  receiptToolUses,
-  stepIconCategory,
-  ToolReceiptContext,
-  useReceiptTools,
-} from "./activity/tool-receipt";
+import { receiptToolUses, ToolReceiptContext } from "./activity/tool-receipt";
 
 const RunLogSheet = lazy(() => import("./activity/RunLogSheet"));
 
@@ -168,7 +163,6 @@ function ActivityPanelInner({
   onStop,
   onRewind,
 }: ActivityPanelProps) {
-  const receiptTools = useReceiptTools();
   const { t } = useLingui();
   const isWaiting = Boolean(pendingApproval) || runMeta?.status === "waiting_input";
   const defaultExpanded = live || isWaiting;
@@ -318,7 +312,7 @@ function ActivityPanelInner({
   const bannerCategory = pendingApproval
     ? stepCategory(pendingApproval.block.text, pendingApproval.block.detail)
     : activeStepNode
-      ? stepIconCategory(activeStepNode.step, receiptTools)
+      ? stepIconCategory(activeStepNode.step.label, activeStepNode.step.detail)
       : "tool";
 
   const bannerDetail =

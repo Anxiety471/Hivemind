@@ -2,19 +2,30 @@ import { useLingui } from "@lingui/react/macro";
 import type { StepCategory } from "@rakazo/chat-ui/tool-category";
 import { cn } from "@rakazo/ui-web";
 import {
+  Binary,
+  Bot,
+  Brain,
+  CalendarClock,
+  CalendarDays,
+  Database,
   FileText,
   GitBranch,
   Globe,
+  HardDrive,
+  Image,
   Mail,
   MessageSquare,
   Monitor,
   NotebookPen,
+  Plug,
   ScrollText,
   Search,
+  ShieldCheck,
   Terminal,
+  Ticket,
+  Workflow,
   Wrench,
 } from "lucide-react";
-import { lazy, Suspense } from "react";
 
 export function StepCategoryIcon({
   category,
@@ -44,33 +55,33 @@ export function StepCategoryIcon({
       return <MessageSquare className={className} aria-hidden="true" />;
     case "computer":
       return <Monitor className={className} aria-hidden="true" />;
+    case "code":
+      return <Binary className={className} aria-hidden="true" />;
+    case "ticket":
+      return <Ticket className={className} aria-hidden="true" />;
+    case "schedule":
+      return <CalendarClock className={className} aria-hidden="true" />;
+    case "calendar":
+      return <CalendarDays className={className} aria-hidden="true" />;
+    case "memory":
+      return <Brain className={className} aria-hidden="true" />;
+    case "bot":
+      return <Bot className={className} aria-hidden="true" />;
+    case "drive":
+      return <HardDrive className={className} aria-hidden="true" />;
+    case "approval":
+      return <ShieldCheck className={className} aria-hidden="true" />;
+    case "database":
+      return <Database className={className} aria-hidden="true" />;
+    case "media":
+      return <Image className={className} aria-hidden="true" />;
+    case "agent":
+      return <Workflow className={className} aria-hidden="true" />;
+    case "integration":
+      return <Plug className={className} aria-hidden="true" />;
     case "tool":
       return <Wrench className={className} aria-hidden="true" />;
-    default:
-      return <ExtendedCategoryIcon category={category} className={className} />;
   }
-}
-
-/**
- * The icons of the less common categories live in their own module, loaded the first time one is
- * drawn, so they stay out of the chat's first paint. Until then the slot is empty, at the same size.
- */
-const LazyExtendedStepIcon = lazy(() =>
-  import("./step-icons-extended").then((module) => ({ default: module.ExtendedStepIcon })),
-);
-
-function ExtendedCategoryIcon({
-  category,
-  className,
-}: {
-  category: StepCategory;
-  className: string;
-}) {
-  return (
-    <Suspense fallback={<span aria-hidden="true" className={className} />}>
-      <LazyExtendedStepIcon category={category} className={className} />
-    </Suspense>
-  );
 }
 
 export function StepIconPlate({

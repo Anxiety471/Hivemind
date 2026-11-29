@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { categoryUses, stepCategory } from "@rakazo/chat-ui/tool-category";
+import { stepIconCategory } from "@rakazo/chat-ui/tool-category";
 import { ChatMarkdown } from "@rakazo/chat-ui/web";
 import { Button, cn } from "@rakazo/ui-web";
 import { RotateCcw, ScrollText, X } from "lucide-react";
@@ -7,8 +7,7 @@ import type { CheckpointNode } from "../../../lib/chat/checkpoint-graph";
 import { formatClockDuration, formatStepDuration } from "../../../lib/chat/checkpoint-graph";
 import { stepCalledSkills, stepDisplayInfo } from "../../../lib/chat/tool-activity-view";
 import { useEventListener } from "../../../lib/use-event-listener";
-import { StepCategoryIcon, StepCategoryName, StepIconPlate } from "./step-icons";
-import { stepIconCategory, useReceiptTools } from "./tool-receipt";
+import { StepCategoryName, StepIconPlate } from "./step-icons";
 
 export interface StepInspectorPopoverProps {
   node: CheckpointNode;
@@ -31,10 +30,7 @@ export function StepInspectorPopover({
 
   const info = stepDisplayInfo(node.step);
   const stepSkills = stepCalledSkills(node.step);
-  const receiptTools = useReceiptTools();
-  const category = stepIconCategory(node.step, receiptTools);
-  const isCodeStep =
-    stepCategory(node.step.label, node.step.detail) === "code" && receiptTools.length > 0;
+  const category = stepIconCategory(node.step.label, node.step.detail);
   const startedLabel =
     node.startedOffsetMs !== undefined ? `+${formatClockDuration(node.startedOffsetMs)}` : "—";
   const tookLabel = node.durationMs !== undefined ? formatStepDuration(node.durationMs) : "—";
@@ -69,20 +65,7 @@ export function StepInspectorPopover({
               ) : null}
             </div>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-muted-foreground">
-              <StepCategoryName category={isCodeStep ? "code" : category} />
-              {isCodeStep
-                ? categoryUses(receiptTools)
-                    .slice(0, 3)
-                    .map((use) => (
-                      <span
-                        key={use.category}
-                        title={use.names.join(", ")}
-                        className="inline-flex items-center gap-0.5 tabular-nums"
-                      >
-                        <StepCategoryIcon category={use.category} className="h-3 w-3" />×{use.count}
-                      </span>
-                    ))
-                : null}
+              <StepCategoryName category={category} />
             </div>
           </div>
         </div>
