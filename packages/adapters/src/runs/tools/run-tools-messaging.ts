@@ -23,10 +23,10 @@ import {
   normalizeWorkspacePath,
   resolveBotWorkspacePath,
 } from "../../computers/screens/computer-support.js";
+import type { BotMessageGateRecord } from "../../messaging/bot-message-gate.js";
 import {
   BOT_MESSAGE_GATE_MAX_IMAGES,
   BOT_MESSAGE_GATE_PROVIDER,
-  type BotMessageGateRecord,
   botMessageGateKey,
 } from "../../messaging/bot-message-gate.js";
 import { declineBotMessage, messageBot } from "../../messaging/bot-messages.js";
