@@ -18,7 +18,7 @@ const text = (value: string, tone: "normal" | "error" = "normal") => ({
 describe("formatToolOutput shell envelope", () => {
   it("shows a zero-exit stdout as terminal text, without the envelope or the exit code", () => {
     const result = formatToolOutput('{"stdout":"logged work_log #1815\\n","stderr":"","code":0}');
-    expect(result).toEqual({ sections: [text("logged work_log #1815")] });
+    expect(result).toEqual({ sections: [text("logged work_log #1815")], formatted: true });
   });
 
   it("keeps a non-zero exit code and the stderr apart from stdout", () => {
@@ -28,16 +28,20 @@ describe("formatToolOutput shell envelope", () => {
     expect(result).toEqual({
       sections: [text("partial"), text("permission denied", "error")],
       exitCode: 2,
+      formatted: true,
     });
   });
 
   it("reads exitCode as well as code and accepts stdout alone", () => {
     expect(formatToolOutput('{"stdout":"x","exitCode":1}').exitCode).toBe(1);
-    expect(formatToolOutput('{"stdout":"x"}')).toEqual({ sections: [text("x")] });
+    expect(formatToolOutput('{"stdout":"x"}')).toEqual({ sections: [text("x")], formatted: true });
   });
 
   it("drops an empty silent result", () => {
-    expect(formatToolOutput('{"stdout":"","stderr":"","code":0}')).toEqual({ sections: [] });
+    expect(formatToolOutput('{"stdout":"","stderr":"","code":0}')).toEqual({
+      sections: [],
+      formatted: true,
+    });
   });
 
   it("shows a table in a shell result's stdout as a table", () => {
@@ -60,7 +64,24 @@ describe("formatToolOutput shell envelope", () => {
     const result = formatToolOutput('{"stdout":"x","comment":{"id":"c1"}}');
     expect(result.exitCode).toBeUndefined();
     expect(result.sections).toEqual([
-      text('{\n  "stdout": "x",\n  "comment": {\n    "id": "c1"\n  }\n}'),
+      {
+        kind: "data",
+        format: "json",
+        view: {
+          type: "group",
+          entries: [
+            { key: "stdout", label: "Stdout", value: { type: "text", text: "x" } },
+            {
+              key: "comment",
+              label: "Comment",
+              value: {
+                type: "group",
+                entries: [{ key: "id", label: "Id", value: { type: "text", text: "c1" } }],
+              },
+            },
+          ],
+        },
+      },
     ]);
   });
 });
@@ -72,29 +93,73 @@ describe("formatToolOutput JSON", () => {
     );
     expect(result.sections).toEqual([
       {
-        kind: "table",
-        columns: ["id", "state", "owner"],
-        rows: [
-          ["a1", "open", ""],
-          ["b2", "", '{"name":"x"}'],
-          ["c3", "done", ""],
-        ],
+        kind: "data",
+        format: "json",
+        view: {
+          type: "table",
+          table: {
+            kind: "table",
+            columns: ["id", "state", "owner"],
+            rows: [
+              ["a1", "open", ""],
+              ["b2", "", '{"name":"x"}'],
+              ["c3", "done", ""],
+            ],
+          },
+        },
       },
     ]);
   });
 
-  it("keeps a JSON array of scalars as JSON text", () => {
-    expect(formatToolOutput("[1, 2, 3]").sections).toEqual([text("[\n  1,\n  2,\n  3\n]")]);
-  });
-
-  it("pretty-prints a valid object with two-space indentation", () => {
-    expect(formatToolOutput('{"fileId":"file-1","count":2}').sections).toEqual([
-      text('{\n  "fileId": "file-1",\n  "count": 2\n}'),
+  it("shows a JSON array of scalars as a list", () => {
+    expect(formatToolOutput("[1, 2, 3]").sections).toEqual([
+      {
+        kind: "data",
+        format: "json",
+        view: {
+          type: "list",
+          items: [
+            { type: "number", text: "1" },
+            { type: "number", text: "2" },
+            { type: "number", text: "3" },
+          ],
+        },
+      },
     ]);
   });
 
-  it("pretty-prints a valid array of arrays and keeps empty containers on one line", () => {
-    expect(formatToolOutput("[[1],[]]").sections[0]).toEqual(text("[\n  [\n    1\n  ],\n  []\n]"));
+  it("shows a valid object as labelled, nested groups", () => {
+    const result = formatToolOutput('{"ticketId":"t-9","owner":{"fullName":"Ada"},"count":2}');
+    expect(result.formatted).toBe(true);
+    expect(result.sections[0]).toEqual({
+      kind: "data",
+      format: "json",
+      view: {
+        type: "group",
+        entries: [
+          { key: "ticketId", label: "Ticket id", value: { type: "text", text: "t-9" } },
+          {
+            key: "owner",
+            label: "Owner",
+            value: {
+              type: "group",
+              entries: [
+                { key: "fullName", label: "Full name", value: { type: "text", text: "Ada" } },
+              ],
+            },
+          },
+          { key: "count", label: "Count", value: { type: "number", text: "2" } },
+        ],
+      },
+    });
+  });
+
+  it("keeps arrays of arrays as their compact JSON", () => {
+    expect(formatToolOutput("[[1],[]]").sections[0]).toEqual({
+      kind: "data",
+      format: "json",
+      view: { type: "raw", text: "[[1],[]]" },
+    });
   });
 
   it("indents a truncated object that ends in an ellipsis", () => {
@@ -113,18 +178,196 @@ describe("formatToolOutput JSON", () => {
     expect(formatToolOutput('{"a":1,"b":…').sections[0]).toEqual(text('{\n  "a": 1,\n  "b": …'));
   });
 
-  it("leaves braces, commas, colons and escaped quotes inside strings alone", () => {
+  it("keeps braces, commas, colons and escaped quotes inside a string value", () => {
     const value = '{"msg":"a {b} [c], d: \\"e\\" \\\\","n":1}';
     expect(JSON.parse(value)).toEqual({ msg: 'a {b} [c], d: "e" \\', n: 1 });
-    expect(formatToolOutput(value).sections[0]).toEqual(
-      text('{\n  "msg": "a {b} [c], d: \\"e\\" \\\\",\n  "n": 1\n}'),
-    );
+    expect(formatToolOutput(value).sections[0]).toEqual({
+      kind: "data",
+      format: "json",
+      view: {
+        type: "group",
+        entries: [
+          {
+            key: "msg",
+            label: "Msg",
+            value: { type: "text", text: 'a {b} [c], d: "e" \\' },
+          },
+          { key: "n", label: "N", value: { type: "number", text: "1" } },
+        ],
+      },
+    });
   });
 
   it("does not treat brace-led prose as JSON", () => {
     expect(formatToolOutput("{not json} and more…")).toEqual({
+      formatted: false,
       sections: [text("{not json} and more…")],
     });
+  });
+});
+
+describe("formatToolOutput YAML and TOML", () => {
+  it("reads a YAML mapping as a view", () => {
+    const result = formatToolOutput("name: rakazo\nhost: example.internal\nport: 3100");
+    expect(result.sections).toEqual([
+      {
+        kind: "data",
+        format: "yaml",
+        view: {
+          type: "group",
+          entries: [
+            { key: "name", label: "Name", value: { type: "text", text: "rakazo" } },
+            { key: "host", label: "Host", value: { type: "text", text: "example.internal" } },
+            { key: "port", label: "Port", value: { type: "number", text: "3100" } },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it("reads a YAML list of mappings as a table", () => {
+    const result = formatToolOutput("- id: a1\n  state: open\n- id: b2\n  state: done");
+    expect(result.sections[0]).toMatchObject({
+      kind: "data",
+      format: "yaml",
+      view: { type: "table", table: { columns: ["id", "state"] } },
+    });
+  });
+
+  it("does not read a markdown list as YAML", () => {
+    const result = formatToolOutput("- first item\n- second item");
+    expect(result.sections[0]?.kind).toBe("markdown");
+  });
+
+  it("does not read one colon as YAML", () => {
+    expect(formatToolOutput("Note: this is prose")).toEqual({
+      formatted: false,
+      sections: [text("Note: this is prose")],
+    });
+  });
+
+  it("keeps TOML with sections for a renderer to parse", () => {
+    const toml = '[server]\nhost = "127.0.0.1"\nport = 3100';
+    expect(formatToolOutput(toml).sections).toEqual([{ kind: "toml", text: toml }]);
+  });
+
+  it("does not read a TOML-shaped list with prose as TOML", () => {
+    expect(formatToolOutput("[note]\nthis line is prose").sections[0]?.kind).not.toBe("toml");
+  });
+});
+
+describe("formatToolOutput markdown, diffs and delimited rows", () => {
+  it("reads the owner's markdown report as markdown, with its timestamp kept in the text", () => {
+    const report = [
+      "**Keep — decision closed.**",
+      "",
+      "- `WAKE_SENDER_REQUIRED=1`",
+      "- checked at 2026-11-29T06:08:51.403Z",
+    ].join("\n");
+    expect(formatToolOutput(report).sections).toEqual([{ kind: "markdown", text: report }]);
+  });
+
+  it("keeps a single asterisk as plain text", () => {
+    expect(formatToolOutput("5 * 3 = 15")).toEqual({
+      formatted: false,
+      sections: [text("5 * 3 = 15")],
+    });
+  });
+
+  it("keeps an unclosed bold span as plain text, not markdown", () => {
+    expect(formatToolOutput("**Keep the decision").sections[0]?.kind).toBe("text");
+  });
+
+  it("keeps a fenced block whose fence is cut short, to the end of the text", () => {
+    expect(formatToolOutput("Here:\n```ts\nconst a = 1;\nconst b = ").sections).toEqual([
+      text("Here:"),
+      { kind: "markdown", text: "```ts\nconst a = 1;\nconst b = " },
+    ]);
+  });
+
+  it("reads a Mermaid flowchart as a diagram fence", () => {
+    const flow = "flowchart LR\n  A[Start] --> B[Done]";
+    expect(formatToolOutput(flow).sections).toEqual([
+      { kind: "markdown", text: "```mermaid\nflowchart LR\n  A[Start] --> B[Done]\n```" },
+    ]);
+  });
+
+  it("does not read prose that starts with the word graph as Mermaid", () => {
+    expect(formatToolOutput("graph of users\nsecond line").sections[0]?.kind).toBe("text");
+  });
+
+  it("reads a unified diff with each line's kind", () => {
+    const diff = [
+      "diff --git a/x.ts b/x.ts",
+      "--- a/x.ts",
+      "+++ b/x.ts",
+      "@@ -1,2 +1,2 @@",
+      " keep",
+      "-old line",
+      "+new line",
+    ].join("\n");
+    expect(formatToolOutput(diff).sections).toEqual([
+      {
+        kind: "diff",
+        lines: [
+          { kind: "meta", text: "diff --git a/x.ts b/x.ts" },
+          { kind: "meta", text: "--- a/x.ts" },
+          { kind: "meta", text: "+++ b/x.ts" },
+          { kind: "hunk", text: "@@ -1,2 +1,2 @@" },
+          { kind: "context", text: " keep" },
+          { kind: "remove", text: "-old line" },
+          { kind: "add", text: "+new line" },
+        ],
+      },
+    ]);
+  });
+
+  it("reads a quoted CSV with a header row as a table", () => {
+    const csv = 'id,name,note\n1,"Ada, Lovelace","said ""hi"""\n2,Grace,plain';
+    expect(formatToolOutput(csv).sections).toEqual([
+      {
+        kind: "table",
+        columns: ["id", "name", "note"],
+        rows: [
+          ["1", "Ada, Lovelace", 'said "hi"'],
+          ["2", "Grace", "plain"],
+        ],
+      },
+    ]);
+  });
+
+  it("reads TSV as a table", () => {
+    expect(formatToolOutput("id\tstate\n1\topen\n2\tdone").sections).toEqual([
+      {
+        kind: "table",
+        columns: ["id", "state"],
+        rows: [
+          ["1", "open"],
+          ["2", "done"],
+        ],
+      },
+    ]);
+  });
+
+  it("keeps HTML as escaped text", () => {
+    expect(formatToolOutput("<script>alert(1)</script>").sections).toEqual([
+      text("<script>alert(1)</script>"),
+    ]);
+  });
+
+  it("reads a markdown table as a table", () => {
+    const md = "Results:\n| id | state |\n|---|---|\n| 1 | open |\n| 2 | done |";
+    expect(formatToolOutput(md).sections).toEqual([
+      text("Results:"),
+      {
+        kind: "table",
+        columns: ["id", "state"],
+        rows: [
+          ["1", "open"],
+          ["2", "done"],
+        ],
+      },
+    ]);
   });
 });
 
@@ -180,6 +423,7 @@ describe("formatToolOutput pipe rows", () => {
 
   it("keeps a single line with pipes as text", () => {
     expect(formatToolOutput("usage: tool | other")).toEqual({
+      formatted: false,
       sections: [text("usage: tool | other")],
     });
   });
@@ -209,6 +453,7 @@ describe("formatToolOutput pipe rows", () => {
 
   it("plain text is returned as is", () => {
     expect(formatToolOutput("created the draft")).toEqual({
+      formatted: false,
       sections: [text("created the draft")],
     });
   });
@@ -220,7 +465,7 @@ describe("formatToolOutput pipe rows", () => {
   });
 
   it("returns no sections for empty text", () => {
-    expect(formatToolOutput("")).toEqual({ sections: [] });
+    expect(formatToolOutput("")).toEqual({ formatted: false, sections: [] });
   });
 });
 

@@ -93,6 +93,21 @@ describe("buildModeTurnEndBlocks", () => {
     expect(block.toolCounts?.[1]).toBe(1);
   });
 
+  it("keeps a report's output whole up to 4000 characters, then cuts it", () => {
+    const report = `**Keep**\n${"- a finding that runs on for a while\n".repeat(60)}`;
+    expect(report.length).toBeGreaterThan(600);
+    const state = createModeTurnState();
+    recordCodeModeTurn(state, { calls: ["shell"], writesCount: 0, output: report });
+    expect(modeResult(buildModeTurnEndBlocks(state, [])).outputPreview).toBe(report.trim());
+
+    const long = "x".repeat(5_000);
+    const cut = createModeTurnState();
+    recordCodeModeTurn(cut, { calls: ["shell"], writesCount: 0, output: long });
+    const preview = modeResult(buildModeTurnEndBlocks(cut, [])).outputPreview ?? "";
+    expect(preview.length).toBe(4_001);
+    expect(preview.endsWith("…")).toBe(true);
+  });
+
   it("caps the tools and saved commands a receipt names", () => {
     const state = createModeTurnState();
     recordCodeModeTurn(state, {
@@ -136,7 +151,7 @@ describe("buildModeTurnEndBlocks", () => {
 
   it("cuts long previews and drops an output identical to the return value", () => {
     const state = createModeTurnState();
-    const long = "a".repeat(700);
+    const long = "a".repeat(4_500);
     recordCodeModeTurn(state, {
       calls: ["shell"],
       writesCount: 0,
@@ -144,7 +159,7 @@ describe("buildModeTurnEndBlocks", () => {
       output: long,
     });
     const block = modeResult(buildModeTurnEndBlocks(state, []));
-    expect(block.returnPreview).toHaveLength(601);
+    expect(block.returnPreview).toHaveLength(4_001);
     expect(block.returnPreview?.endsWith("…")).toBe(true);
     expect(block.outputPreview).toBeUndefined();
   });

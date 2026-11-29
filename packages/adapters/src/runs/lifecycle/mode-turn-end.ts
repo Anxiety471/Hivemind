@@ -8,6 +8,8 @@ import { truncatePlainText } from "@rakazo/core";
 
 /** Preview characters one summary line carries; longer text is cut with an ellipsis. */
 const PREVIEW_MAX_CHARS = 600;
+/** A script's returned value or output, long enough for a report; the card folds it to a few lines. */
+const OUTPUT_PREVIEW_MAX_CHARS = 4000;
 /** A table cell's own preview, so one long cell never fills the card. */
 const CELL_MAX_CHARS = 200;
 /**
@@ -229,9 +231,9 @@ function buildCodeModeResult(
     }
     pushNames(savedCommands, run.savedCommands ?? [], LIST_MAX);
     const returned = returnValueText(run.returnValue);
-    if (returned) returnPreview = preview(returned);
+    if (returned) returnPreview = preview(returned, OUTPUT_PREVIEW_MAX_CHARS);
     const output = run.output?.trim();
-    if (output) outputPreview = preview(output);
+    if (output) outputPreview = preview(output, OUTPUT_PREVIEW_MAX_CHARS);
   }
   // Tools keep the order they were first called in, and the counts stay aligned with them.
   const tools = [...callsByTool.keys()].slice(0, MODE_RESULT_MAX_TOOLS);

@@ -1,18 +1,29 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type { RankedTool, ToolOutputSection, ToolOutputTable } from "@rakazo/chat-ui/tool-output";
+import type { DataEntry, ValueView } from "@rakazo/chat-ui/data-view";
+import { ChatMarkdown, useNativeLinkConfirm } from "@rakazo/chat-ui/native";
+import { useTomlView } from "@rakazo/chat-ui/toml-view";
+import type {
+  RankedTool,
+  ToolOutputDiffLine,
+  ToolOutputSection,
+  ToolOutputTable,
+} from "@rakazo/chat-ui/tool-output";
 import {
+  compactTimestampsInMarkdown,
   foldToolOutput,
   formatToolOutput,
   isNumericCell,
   rankTools,
   shortenOpaqueId,
+  splitTimestamps,
 } from "@rakazo/chat-ui/tool-output";
 import type { ModeResultBlock } from "@rakazo/contracts";
 import { typeScale } from "@rakazo/ui-tokens";
 import { Fragment, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useMobileTokens } from "../../lib/native/native";
+import { withAlpha } from "../../lib/appearance/ripple";
+import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import { NativeSymbol } from "../native/native-symbol";
 
 /** Column widths for an output table, from its longest cell. */
@@ -288,10 +299,16 @@ function ToolName({ tool, color }: { tool: RankedTool; color: string }) {
 function OutputPreview({ label, text, tokens }: { label?: string; text: string; tokens: Tokens }) {
   const { t } = useLingui();
   const [expanded, setExpanded] = useState(false);
+  const [raw, setRaw] = useState(false);
   const output = formatToolOutput(text);
   if (output.sections.length === 0) return null;
-  const folded = foldToolOutput(output.sections, PREVIEW_LINES);
-  const shown = expanded ? output.sections : folded.sections;
+  // The raw view is the text as written, one section, so folding stays the same.
+  const showRaw = raw && output.formatted;
+  const whole: ToolOutputSection[] = showRaw
+    ? [{ kind: "text", text, tone: "normal" }]
+    : output.sections;
+  const folded = foldToolOutput(whole, PREVIEW_LINES);
+  const shown = expanded ? whole : folded.sections;
   const cut = output.sections.find(
     (section): section is ToolOutputTable =>
       section.kind === "table" && section.totalRows !== undefined,
@@ -313,9 +330,25 @@ function OutputPreview({ label, text, tokens }: { label?: string; text: string; 
           ))}
         </ScrollView>
       </View>
+      {output.formatted ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={showRaw ? t`Show formatted` : t`Show raw`}
+          onPress={() => setRaw((value) => !value)}
+          hitSlop={8}
+          style={styles.rawToggle}
+        >
+          <NativeSymbol
+            ios="chevron.left.forwardslash.chevron.right"
+            android="code-slash-outline"
+            size={12}
+            color={tokens.mutedForeground}
+          />
+        </Pressable>
+      ) : null}
       {cut && expanded ? (
         <Text style={[styles.caption, { color: tokens.mutedForeground }]}>
-          {t`Showing ${cut.rows.length} of ${cut.totalRows} rows`}
+          {t`Showing ${cut.rows.length} of ${cut.totalRows ?? cut.rows.length} rows`}
         </Text>
       ) : null}
       {folded.folded || cut ? (
@@ -334,8 +367,13 @@ function OutputPreview({ label, text, tokens }: { label?: string; text: string; 
   );
 }
 
+/** Markdown, a diff, a table, a data view, TOML or plain text, as one section of the panel. */
 function OutputSection({ section, tokens }: { section: ToolOutputSection; tokens: Tokens }) {
   if (section.kind === "table") return <OutputTable table={section} tokens={tokens} />;
+  if (section.kind === "diff") return <DiffLines lines={section.lines} tokens={tokens} />;
+  if (section.kind === "markdown") return <MarkdownSection text={section.text} tokens={tokens} />;
+  if (section.kind === "data") return <DataBlock view={section.view} tokens={tokens} />;
+  if (section.kind === "toml") return <TomlSection text={section.text} tokens={tokens} />;
   return (
     <Text
       style={[
@@ -343,15 +381,195 @@ function OutputSection({ section, tokens }: { section: ToolOutputSection; tokens
         { color: section.tone === "error" ? tokens.destructive : tokens.foreground },
       ]}
     >
-      {section.text}
+      <TimestampedText text={section.text} />
     </Text>
   );
+}
+
+/** Text with each ISO timestamp drawn compact; a phone shows no hover, so the full value is raw. */
+function TimestampedText({ text }: { text: string }) {
+  const { i18n } = useLingui();
+  return (
+    <>
+      {splitTimestamps(text, new Date(), i18n.locale).map((part) =>
+        typeof part === "string" ? part : part.display,
+      )}
+    </>
+  );
+}
+
+/** Markdown drawn by the same renderer as a chat reply, with the app's palette and scheme. */
+function MarkdownSection({ text, tokens }: { text: string; tokens: Tokens }) {
+  const { i18n } = useLingui();
+  const colorScheme = useResolvedAppearance();
+  const source = compactTimestampsInMarkdown(text, new Date(), i18n.locale);
+  return (
+    <ChatMarkdown palette={tokens} colorScheme={colorScheme}>
+      {source}
+    </ChatMarkdown>
+  );
+}
+
+/** TOML drawn as a view once its parser loads; the text stays until then and on any failure. */
+function TomlSection({ text, tokens }: { text: string; tokens: Tokens }) {
+  const view = useTomlView(text);
+  if (!view) {
+    return (
+      <Text style={[styles.code, { color: tokens.foreground }]}>
+        <TimestampedText text={text} />
+      </Text>
+    );
+  }
+  return <DataBlock view={view} tokens={tokens} />;
+}
+
+/** A unified diff: added and removed lines tinted, hunk and file headers muted. */
+function DiffLines({ lines, tokens }: { lines: ToolOutputDiffLine[]; tokens: Tokens }) {
+  return (
+    <View>
+      {lines.map((line, index) => (
+        <Text
+          key={index}
+          style={[
+            styles.code,
+            styles.diffLine,
+            {
+              backgroundColor:
+                line.kind === "add"
+                  ? withAlpha(tokens.success, 0.15)
+                  : line.kind === "remove"
+                    ? withAlpha(tokens.destructive, 0.15)
+                    : undefined,
+              color:
+                line.kind === "hunk" || line.kind === "meta"
+                  ? tokens.mutedForeground
+                  : tokens.foreground,
+            },
+          ]}
+        >
+          {line.text || " "}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
+/** A parsed value: groups as labelled rows, a list inline, a table as a grid, scalars as text. */
+function DataBlock({ view, tokens }: { view: ValueView; tokens: Tokens }) {
+  if (view.type === "group") return <DataRows entries={view.entries} tokens={tokens} />;
+  return <DataText view={view} tokens={tokens} />;
+}
+
+function DataRows({
+  entries,
+  tokens,
+  nested = false,
+}: {
+  entries: DataEntry[];
+  tokens: Tokens;
+  nested?: boolean;
+}) {
+  return (
+    <View style={[styles.dataRows, nested && [styles.nested, { borderColor: tokens.border }]]}>
+      {entries.map((entry) =>
+        entry.value.type === "group" ? (
+          <View key={entry.key} style={styles.dataGroup}>
+            <Text style={[styles.caption, { color: tokens.mutedForeground }]}>{entry.label}</Text>
+            <DataRows entries={entry.value.entries} tokens={tokens} nested />
+          </View>
+        ) : (
+          <View key={entry.key} style={styles.dataRow}>
+            <Text numberOfLines={1} style={[styles.dataLabel, { color: tokens.mutedForeground }]}>
+              {entry.label}
+            </Text>
+            <View style={styles.dataValue}>
+              <DataText view={entry.value} tokens={tokens} />
+            </View>
+          </View>
+        ),
+      )}
+    </View>
+  );
+}
+
+function DataText({ view, tokens }: { view: ValueView; tokens: Tokens }) {
+  const { t } = useLingui();
+  const openLink = useNativeLinkConfirm();
+  switch (view.type) {
+    case "empty":
+      return <Text style={[styles.value, { color: tokens.mutedForeground }]}>—</Text>;
+    case "boolean":
+      return view.value ? (
+        <View accessibilityLabel={t`Yes`} accessibilityRole="image">
+          <NativeSymbol ios="checkmark" android="checkmark" size={13} color={tokens.success} />
+        </View>
+      ) : (
+        <View accessibilityLabel={t`No`} accessibilityRole="image">
+          <NativeSymbol ios="xmark" android="close" size={13} color={tokens.mutedForeground} />
+        </View>
+      );
+    case "number":
+      return <Text style={[styles.value, { color: tokens.foreground }]}>{view.text}</Text>;
+    case "time":
+      return (
+        <Text style={[styles.value, { color: tokens.foreground }]}>
+          <TimestampedText text={view.full} />
+        </Text>
+      );
+    case "link":
+      return (
+        <Text
+          accessibilityRole="link"
+          onPress={() => openLink(view.href)}
+          style={[styles.value, styles.link, { color: tokens.foreground }]}
+        >
+          {view.href}
+        </Text>
+      );
+    case "text": {
+      const short = shortenOpaqueId(view.text);
+      return (
+        <Text style={[styles.value, { color: tokens.foreground }]}>
+          {short ?? <TimestampedText text={view.text} />}
+        </Text>
+      );
+    }
+    case "list":
+      if (view.items.length === 0) {
+        return <Text style={[styles.value, { color: tokens.mutedForeground }]}>—</Text>;
+      }
+      return (
+        <Text style={[styles.value, { color: tokens.foreground }]}>
+          {view.items
+            .map((item) => (item.type === "text" ? item.text : scalarText(item)))
+            .join(", ")}
+        </Text>
+      );
+    case "table":
+      return <OutputTable table={view.table} tokens={tokens} />;
+    case "group":
+      return <DataRows entries={view.entries} tokens={tokens} nested />;
+    case "raw":
+      return <Text style={[styles.code, { color: tokens.mutedForeground }]}>{view.text}</Text>;
+  }
+}
+
+/** A scalar's plain text for a list. */
+function scalarText(view: ValueView): string {
+  if (view.type === "number") return view.text;
+  if (view.type === "boolean") return view.value ? "yes" : "no";
+  if (view.type === "time") return view.full;
+  if (view.type === "link") return view.href;
+  if (view.type === "empty") return "";
+  return view.type === "raw" ? view.text : "";
 }
 
 /** Rows of tool output as a grid that scrolls sideways; id-like cells shortened, numbers right. */
 function OutputTable({ table, tokens }: { table: ToolOutputTable; tokens: Tokens }) {
   const named = table.columns.some((name) => name !== "");
-  const cells = table.rows.map((row) => row.map((cell) => shortenOpaqueId(cell) ?? cell));
+  const cells = table.rows.map((row) =>
+    row.map((cell) => shortenOpaqueId(cell) ?? displayTimestamps(cell)),
+  );
   const widths = table.columns.map((name, column) => {
     const longest = Math.max(name.length, ...cells.map((row) => (row[column] ?? "").length));
     return Math.min(MAX_CELL_WIDTH, Math.max(MIN_CELL_WIDTH, longest * CHAR_WIDTH + 16));
@@ -408,6 +626,13 @@ function OutputTable({ table, tokens }: { table: ToolOutputTable; tokens: Tokens
       </View>
     </ScrollView>
   );
+}
+
+/** A cell's text with its timestamps drawn compact. */
+function displayTimestamps(text: string): string {
+  return splitTimestamps(text)
+    .map((part) => (typeof part === "string" ? part : part.display))
+    .join("");
 }
 
 function DocBody({ block, tokens }: { block: ModeResultBlock; tokens: Tokens }) {
@@ -638,6 +863,16 @@ const styles = StyleSheet.create({
     ...typeScale.footnote,
   },
   preview: { gap: 4 },
+  rawToggle: { alignSelf: "flex-end", padding: 4 },
+  diffLine: { paddingHorizontal: 6, paddingVertical: 1 },
+  dataRows: { gap: 4 },
+  nested: { borderLeftWidth: StyleSheet.hairlineWidth, paddingLeft: 10, marginTop: 2 },
+  dataGroup: { gap: 2 },
+  dataRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  dataLabel: { width: 112, flexShrink: 0, ...typeScale.caption },
+  dataValue: { flex: 1, minWidth: 0 },
+  value: { ...typeScale.secondary },
+  link: { textDecorationLine: "underline" },
   previewBox: { borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, gap: 4 },
   previewScroll: { maxHeight: 240 },
   exit: {
