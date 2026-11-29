@@ -61,6 +61,7 @@ vi.mock("@earendil-works/pi-ai/providers/all", () => ({
   builtinModels: (options?: { credentials?: unknown }) => {
     if (options?.credentials) providerState.credentialStores.push(options.credentials);
     return {
+      getProviders: () => [],
       getModel: (provider: string, id: string) => providerState.models.get(`${provider}/${id}`),
       streamSimple: (...args: unknown[]) => providerState.stream(...args),
     };

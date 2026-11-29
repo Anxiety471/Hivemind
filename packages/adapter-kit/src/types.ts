@@ -846,6 +846,9 @@ export interface AgentUsage {
   costUsd?: number | null;
   costSource?: string | null;
   pricingVersion?: string | null;
+  /** The call priced at the model's own catalog rates, whichever provider served it. */
+  modelCostUsd?: number | null;
+  modelPricingVersion?: string | null;
   pricingSnapshot?: Record<string, unknown> | null;
   usageSource?: string | null;
   /** Our own count for a call that reached the provider but ended without a reported cost,

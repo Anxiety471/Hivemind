@@ -8,6 +8,7 @@ import { builtinAgentTools } from "../../../tools/builtin.tool-definition.js";
 const fake = vi.hoisted(() => ({ stream: vi.fn() }));
 vi.mock("@earendil-works/pi-ai/providers/all", () => ({
   builtinModels: () => ({
+    getProviders: () => [],
     getModel: (provider: string, id: string) => ({
       provider,
       id,

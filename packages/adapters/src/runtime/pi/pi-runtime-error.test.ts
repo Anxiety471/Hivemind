@@ -60,6 +60,7 @@ vi.mock("@earendil-works/pi-ai/providers/all", async () => {
   const { AssistantMessageEventStream } = await import("@earendil-works/pi-ai/utils/event-stream");
   return {
     builtinModels: () => ({
+      getProviders: () => [],
       getModel: () => ({
         provider: "openai-codex",
         id: "gpt-test",

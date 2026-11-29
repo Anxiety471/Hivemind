@@ -55,6 +55,7 @@ const fake = await vi.hoisted(async () => {
 vi.mock("@earendil-works/pi-agent-core", () => ({ Agent: fake.Agent }));
 vi.mock("@earendil-works/pi-ai/providers/all", () => ({
   builtinModels: () => ({
+    getProviders: () => [],
     getModel: () => ({ provider: "test", id: "fake-model" }),
     streamSimple: () => {
       throw new Error("No model requests are allowed");

@@ -9,6 +9,7 @@ const providerState = vi.hoisted(() => ({
 
 vi.mock("@earendil-works/pi-ai/providers/all", () => ({
   builtinModels: () => ({
+    getProviders: () => [],
     getModel: (provider: string, id: string) => model(provider, id),
     streamSimple: (...args: unknown[]) => providerState.stream(...args),
   }),

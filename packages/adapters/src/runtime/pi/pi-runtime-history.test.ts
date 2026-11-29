@@ -36,6 +36,7 @@ vi.mock("@earendil-works/pi-agent-core", () => ({
 
 vi.mock("@earendil-works/pi-ai/providers/all", () => ({
   builtinModels: () => ({
+    getProviders: () => [],
     getModel: (_provider: string, modelId: string) => ({ provider: "test", id: modelId }),
     streamSimple: () => {
       throw new Error("provider should not be called");

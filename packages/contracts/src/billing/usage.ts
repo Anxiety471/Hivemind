@@ -31,7 +31,9 @@ export const UsageRecordSchema = z.object({
  * when no counted call has it. `inputTokens` is all input, cached input included (uncached
  * input + cache read + cache write), so a cache hit rate is `cacheReadTokens / inputTokens`.
  * `untrackedCalls` counts calls missing an input or output count, which the token sums leave
- * out; `unpricedCalls` counts calls with no cost, which the cost sum leaves out.
+ * out. `costUsd` is what each call costs at its model's own catalog rates, whichever provider
+ * served it; `unpricedCalls` counts calls whose model has no catalog price, which the cost sum
+ * leaves out. The provider's reported cost is never shown here.
  */
 const UsageTotalsSchema = z.object({
   inputTokens: z.number().nullable(),
