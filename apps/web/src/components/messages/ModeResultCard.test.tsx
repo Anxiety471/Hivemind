@@ -583,3 +583,64 @@ describe("ModeResultCard failed receipts", () => {
     expect(container.textContent).not.toContain('{"ok":true}');
   });
 });
+
+describe("ModeResultCard overflow and JSON Lines", () => {
+  const owner = [
+    '[{"n":"file-a.pdf","id":"cmx0example0000000000001","size":35136428,"folder":"bf_0000000000000000000000000001"},{"n":"file-b.docx","id":"cmx0example0000000000002","size":22427387,"folder":"bf_0000000000000000000000000002"}, …]',
+    '["file-c.pdf","file-d.docx","file-e.pdf", …]',
+  ].join("\n");
+
+  it("draws JSON Lines as separate values with a divider, and sizes and ids humanized", async () => {
+    await render({ ...code, status: "truncated", returnPreview: undefined, outputPreview: owner });
+    expect(container.querySelectorAll("hr")).toHaveLength(1);
+    const size = [...container.querySelectorAll("td")].find((td) => td.textContent === "33.5 MB");
+    expect(size?.getAttribute("title")).toBe("35136428");
+    expect(container.textContent).toContain("cmx0ex…0001");
+    expect(container.textContent).not.toContain("cmx0example0000000000001");
+    expect(container.textContent).toContain("file-c.pdf");
+  });
+
+  it("keeps a long list's first twenty items behind a Show all control", async () => {
+    const items = Array.from({ length: 25 }, (_, index) => `item-${index + 1}`);
+    await render({
+      ...code,
+      status: "truncated",
+      returnPreview: undefined,
+      outputPreview: JSON.stringify(items),
+    });
+    expect(container.textContent).toContain("item-20");
+    expect(container.textContent).not.toContain("item-21");
+    await act(async () => buttonWithText("Show all")?.click());
+    expect(container.textContent).toContain("item-25");
+  });
+
+  it("keeps the card and its output panel inside their container, with long text wrapping", async () => {
+    await render({
+      ...code,
+      status: "truncated",
+      returnPreview: undefined,
+      outputPreview: "x".repeat(2_000),
+    });
+    const card = container.querySelector("div.rounded-xl");
+    expect(card?.className).toContain("min-w-0");
+    expect(card?.className).toContain("max-w-full");
+    const panel = container.querySelector("div.relative");
+    expect(panel?.className).toContain("min-w-0");
+    const scroller = container.querySelector("div.max-h-64");
+    expect(scroller?.className).toContain("min-w-0");
+    expect(container.querySelector("pre, div.wrap-anywhere")?.className).toContain("wrap-anywhere");
+  });
+
+  it("scrolls a wide table inside its own box, never the card", async () => {
+    await render({
+      ...code,
+      status: "truncated",
+      returnPreview: undefined,
+      outputPreview: `id | ${"a".repeat(300)}\n1 | ${"b".repeat(300)}`,
+    });
+    const scroller = container.querySelector("table")?.parentElement;
+    expect(scroller?.className).toContain("overflow-x-auto");
+    expect(scroller?.className).toContain("min-w-0");
+    expect(container.querySelector("div.rounded-xl")?.className).toContain("max-w-full");
+  });
+});

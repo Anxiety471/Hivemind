@@ -1,6 +1,7 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { DataEntry, ValueView } from "@rakazo/chat-ui/data-view";
+import { LIST_PREVIEW_ITEMS } from "@rakazo/chat-ui/data-view";
 import { ChatMarkdown, useNativeLinkConfirm } from "@rakazo/chat-ui/native";
 import { useTomlView } from "@rakazo/chat-ui/toml-view";
 import { STEP_CATEGORY_SYMBOLS, toolCategory } from "@rakazo/chat-ui/tool-category";
@@ -15,7 +16,6 @@ import {
   compactTimestampsInMarkdown,
   foldToolOutput,
   formatToolOutput,
-  isNumericCell,
   rankTools,
   shortenOpaqueId,
   splitTimestamps,
@@ -29,20 +29,11 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-n
 import { withAlpha } from "../../lib/appearance/ripple";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import { NativeSymbol } from "../native/native-symbol";
-import {
-  actionLabel,
-  cellText,
-  displayTimestamps,
-  modeMetrics,
-  scalarText,
-} from "./mode-result-text";
+import { OutputTable, tableStyles } from "./mode-result-table";
+import { actionLabel, cellText, modeMetrics, scalarText } from "./mode-result-text";
 
-/** Column widths for an output table, from its longest cell. */
-const CHAR_WIDTH = 7.5;
 /** Each level of nesting indents a data key by this much. */
 const KEY_INDENT = 12;
-const MIN_CELL_WIDTH = 64;
-const MAX_CELL_WIDTH = 200;
 /** Rows a data-mode preview shows on a phone; the rest stay counted by the footer. */
 const PREVIEW_ROWS = 5;
 /** Lines of tool output a receipt shows before it offers the rest. */
@@ -469,6 +460,20 @@ function OutputSection({
   if (section.kind === "markdown") return <MarkdownSection text={section.text} tokens={tokens} />;
   if (section.kind === "data") return <DataBlock view={section.view} tokens={tokens} />;
   if (section.kind === "toml") return <TomlSection text={section.text} tokens={tokens} />;
+  if (section.kind === "values") {
+    return (
+      <View style={styles.values}>
+        {section.items.map((item, index) => (
+          <Fragment key={index}>
+            {index > 0 ? (
+              <View style={[styles.divider, { backgroundColor: tokens.border }]} />
+            ) : null}
+            <DataBlock view={item} tokens={tokens} />
+          </Fragment>
+        ))}
+      </View>
+    );
+  }
   if (section.kind === "labeled") {
     return (
       <View style={styles.dataRows}>
@@ -629,6 +634,8 @@ function DataText({ view, tokens }: { view: ValueView; tokens: Tokens }) {
       );
     case "number":
       return <Text style={[styles.value, { color: tokens.foreground }]}>{view.text}</Text>;
+    case "bytes":
+      return <Text style={[styles.value, { color: tokens.foreground }]}>{view.text}</Text>;
     case "time":
       return (
         <Text style={[styles.value, { color: tokens.foreground }]}>
@@ -657,13 +664,7 @@ function DataText({ view, tokens }: { view: ValueView; tokens: Tokens }) {
       if (view.items.length === 0) {
         return <Text style={[styles.value, { color: tokens.mutedForeground }]}>—</Text>;
       }
-      return (
-        <Text style={[styles.value, { color: tokens.foreground }]}>
-          {view.items
-            .map((item) => (item.type === "text" ? item.text : scalarText(item)))
-            .join(", ")}
-        </Text>
-      );
+      return <ScalarList items={view.items} tokens={tokens} />;
     case "table":
       return <OutputTable table={view.table} tokens={tokens} />;
     case "group":
@@ -673,67 +674,29 @@ function DataText({ view, tokens }: { view: ValueView; tokens: Tokens }) {
   }
 }
 
-/** Rows of tool output as a grid that scrolls sideways; id-like cells shortened, numbers right. */
-function OutputTable({ table, tokens }: { table: ToolOutputTable; tokens: Tokens }) {
-  const named = table.columns.some((name) => name !== "");
-  const cells = table.rows.map((row) =>
-    row.map((cell) => shortenOpaqueId(cell) ?? displayTimestamps(cell)),
-  );
-  const widths = table.columns.map((name, column) => {
-    const longest = Math.max(name.length, ...cells.map((row) => (row[column] ?? "").length));
-    return Math.min(MAX_CELL_WIDTH, Math.max(MIN_CELL_WIDTH, longest * CHAR_WIDTH + 16));
-  });
+/** A list of plain values; a long one shows its first items behind a Show all control. */
+function ScalarList({ items, tokens }: { items: ValueView[]; tokens: Tokens }) {
+  const { t } = useLingui();
+  const [expanded, setExpanded] = useState(false);
+  const shown = expanded ? items : items.slice(0, LIST_PREVIEW_ITEMS);
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} nestedScrollEnabled>
-      <View>
-        {named ? (
-          <View style={styles.tableRow}>
-            {table.columns.map((name, column) => (
-              <Text
-                key={column}
-                numberOfLines={1}
-                style={[
-                  styles.cell,
-                  styles.code,
-                  styles.headCell,
-                  {
-                    width: widths[column],
-                    color: tokens.mutedForeground,
-                    borderColor: tokens.border,
-                  },
-                  column === 0 && styles.firstCell,
-                ]}
-              >
-                {name}
-              </Text>
-            ))}
-          </View>
-        ) : null}
-        {cells.map((row, rowIndex) => (
-          <View key={rowIndex} style={styles.tableRow}>
-            {row.map((cell, column) => (
-              <Text
-                key={column}
-                numberOfLines={2}
-                style={[
-                  styles.cell,
-                  styles.code,
-                  {
-                    width: widths[column],
-                    color: tokens.foreground,
-                    borderColor: tokens.border,
-                  },
-                  isNumericCell(cell) && styles.numeric,
-                  column === 0 && styles.firstCell,
-                ]}
-              >
-                {cell}
-              </Text>
-            ))}
-          </View>
-        ))}
-      </View>
-    </ScrollView>
+    <View>
+      <Text style={[styles.value, { color: tokens.foreground }]}>
+        {shown.map((item) => (item.type === "text" ? item.text : scalarText(item))).join(", ")}
+      </Text>
+      {items.length > LIST_PREVIEW_ITEMS ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          onPress={() => setExpanded((value) => !value)}
+          hitSlop={8}
+        >
+          <Text style={[styles.caption, { color: tokens.foreground }]}>
+            {expanded ? t`Show less` : t`Show all`}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 
@@ -831,14 +794,14 @@ function DataBody({ block, tokens }: { block: ModeResultBlock; tokens: Tokens })
       {columns.length > 0 && rows.length > 0 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View>
-            <View style={styles.tableRow}>
+            <View style={tableStyles.tableRow}>
               {columns.map((column) => (
                 <Text
                   key={column}
                   numberOfLines={1}
                   style={[
-                    styles.cell,
-                    styles.headCell,
+                    tableStyles.cell,
+                    tableStyles.headCell,
                     { borderColor: tokens.border, color: tokens.mutedForeground },
                   ]}
                 >
@@ -847,12 +810,15 @@ function DataBody({ block, tokens }: { block: ModeResultBlock; tokens: Tokens })
               ))}
             </View>
             {rows.map((row, index) => (
-              <View key={`row-${index}`} style={styles.tableRow}>
+              <View key={`row-${index}`} style={tableStyles.tableRow}>
                 {columns.map((column) => (
                   <Text
                     key={column}
                     numberOfLines={1}
-                    style={[styles.cell, { borderColor: tokens.border, color: tokens.foreground }]}
+                    style={[
+                      tableStyles.cell,
+                      { borderColor: tokens.border, color: tokens.foreground },
+                    ]}
                   >
                     {cellText(row[column])}
                   </Text>
@@ -922,22 +888,19 @@ const styles = StyleSheet.create({
   },
   dot: { width: 3, height: 3, borderRadius: 1.5, opacity: 0.5 },
   inset: { paddingHorizontal: 10 },
-  firstCell: { paddingLeft: 0 },
-  numeric: { textAlign: "right", fontVariant: ["tabular-nums"] },
   spacer: { flex: 1 },
   status: { ...typeScale.caption, fontWeight: "500" },
   body: { paddingHorizontal: 14, paddingBottom: 12, paddingTop: 2, gap: 8 },
   chips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   savedCommand: { flexDirection: "row", alignItems: "center", gap: 4 },
   caption: { ...typeScale.caption },
-  code: {
-    fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }),
-    ...typeScale.footnote,
-  },
+  code: tableStyles.code,
   preview: { gap: 4 },
   rawToggle: { alignSelf: "flex-end", padding: 4 },
   diffLine: { paddingHorizontal: 6, paddingVertical: 1 },
   dataRows: { gap: 4 },
+  values: { gap: 8 },
+  divider: { height: StyleSheet.hairlineWidth },
   dataGroup: { gap: 2, borderLeftWidth: StyleSheet.hairlineWidth },
   dataRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   dataLabel: { width: 112, flexShrink: 0, ...typeScale.caption },
@@ -954,15 +917,6 @@ const styles = StyleSheet.create({
   docMeta: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
   docName: { ...typeScale.secondary },
   issues: { gap: 2 },
-  tableRow: { flexDirection: "row" },
-  cell: {
-    width: 116,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 6,
-    paddingVertical: 5,
-    ...typeScale.caption,
-  },
-  headCell: { fontWeight: "500" },
   error: { ...typeScale.caption },
   errorBlock: { paddingHorizontal: 14, paddingBottom: 12, gap: 4 },
   errorDetail: { paddingLeft: 4, gap: 2 },

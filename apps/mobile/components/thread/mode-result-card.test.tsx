@@ -280,3 +280,21 @@ describe("ModeResultCard failed receipt", () => {
     expect(html).toContain("+3");
   });
 });
+
+describe("ModeResultCard JSON Lines and sizes", () => {
+  it("draws each JSON line as its own value, with byte sizes humanized", () => {
+    const html = render({
+      ...code,
+      status: "truncated",
+      returnPreview: undefined,
+      outputPreview: [
+        '[{"n":"file-a.pdf","id":"cmx0example0000000000001","size":35136428}, …]',
+        '["file-c.pdf","file-d.docx", …]',
+      ].join("\n"),
+    });
+    expect(html).toContain("33.5 MB");
+    expect(html).not.toContain("35136428");
+    expect(html).toContain("cmx0ex…0001");
+    expect(html).toContain("file-c.pdf");
+  });
+});

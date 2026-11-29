@@ -31,7 +31,7 @@ export function DataBody({ block }: { block: ModeResultBlock }) {
         </div>
       ) : null}
       {columns.length > 0 && rows.length > 0 ? (
-        <div className="overflow-x-auto rounded-lg border border-border">
+        <div className="min-w-0 max-w-full overflow-x-auto rounded-lg border border-border">
           <table className="w-full border-collapse text-left text-label">
             <thead>
               <tr className="border-b border-border bg-muted/50 text-muted-foreground">
@@ -85,7 +85,7 @@ export function DataBody({ block }: { block: ModeResultBlock }) {
         ) : (
           <ul className="mt-2 space-y-0.5">
             {block.formulaCheck.errors.map((error) => (
-              <li key={error} className="text-label break-words text-destructive">
+              <li key={error} className="text-label wrap-anywhere text-destructive">
                 {error}
               </li>
             ))}

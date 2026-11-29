@@ -14,6 +14,8 @@ export type ToolOutputTable = {
   /** Empty names are columns the output gives no name to. */
   columns: string[];
   rows: string[][];
+  /** Columns that hold byte counts, drawn as sizes with the exact number kept. */
+  sizeColumns?: number[];
   totalRows?: number;
 };
 
@@ -34,6 +36,9 @@ export type ToolOutputData = { kind: "data"; format: "json" | "yaml"; view: Valu
 /** A TOML document, drawn once a client has loaded its parser; `text` shows until then. */
 export type ToolOutputToml = { kind: "toml"; text: string };
 
+/** Several JSON values, one per line, each read on its own; the renderer divides them. */
+export type ToolOutputValues = { kind: "values"; items: ValueView[] };
+
 /** Short labels, each followed by a JSON value, one per line: `MEM fix: {"ok":true}`. */
 export type ToolOutputLabeled = {
   kind: "labeled";
@@ -47,7 +52,8 @@ export type ToolOutputSection =
   | ToolOutputDiff
   | ToolOutputData
   | ToolOutputToml
-  | ToolOutputLabeled;
+  | ToolOutputLabeled
+  | ToolOutputValues;
 
 export type ToolOutput = {
   sections: ToolOutputSection[];
@@ -98,6 +104,8 @@ export function formatToolOutput(text: string): ToolOutput {
   if (looksLikeJson(text)) {
     return { sections: [textSection(reindentJson(text.trim()), "normal")], formatted: true };
   }
+  const values = jsonLinesValues(text);
+  if (values) return { sections: [{ kind: "values", items: values }], formatted: true };
   const labeled = labeledJsonLines(text);
   if (labeled) return { sections: [{ kind: "labeled", entries: labeled }], formatted: true };
   const lines = text.split("\n");
@@ -144,6 +152,18 @@ export function foldToolOutput(
     if (section.kind === "data") {
       kept.push({ ...section, view: limitDataView(section.view, budget) });
       budget -= dataViewLines(section.view);
+      continue;
+    }
+    if (section.kind === "values") {
+      const items: typeof section.items = [];
+      for (const item of section.items) {
+        const lines = dataViewLines(item);
+        if (budget < lines && items.length > 0) break;
+        items.push(item);
+        budget -= lines;
+      }
+      kept.push({ ...section, items });
+      if (items.length < section.items.length) break;
       continue;
     }
     if (section.kind === "labeled") {
@@ -308,6 +328,9 @@ function sectionLines(section: ToolOutputSection): number {
   if (section.kind === "data") return dataViewLines(section.view);
   if (section.kind === "labeled") {
     return section.entries.reduce((count, entry) => count + 1 + dataViewLines(entry.view), 0);
+  }
+  if (section.kind === "values") {
+    return section.items.reduce((count, item) => count + dataViewLines(item), 0);
   }
   return section.text.split("\n").length;
 }
@@ -649,7 +672,46 @@ function hasMarkdownSignal(lines: readonly string[]): boolean {
   return lines.length >= 2 && /^#{1,6}\s+\S/.test(lines[0] ?? "");
 }
 
-/** The parsed value of a whole output that is valid JSON with an object or array at its top. */
+/**
+ * A tool's own cut-off marker at the end of a value, `, …]` or `…}`, which is not JSON: taken off,
+ * with the comma before it. A check on the last characters, so a long run of spaces costs nothing.
+ */
+function stripCutMarker(line: string): string {
+  const last = line.at(-1);
+  if (last !== "]" && last !== "}") return line;
+  const head = line.slice(0, -1).trimEnd();
+  if (!head.endsWith("…")) return line;
+  return `${head.slice(0, -1).trimEnd().replace(/,$/, "")}${last}`;
+}
+
+/**
+ * Several JSON values, one per line: every line an object or an array, after a cut-off marker the
+ * tool wrote at its end is taken off. One line that is not one of these, or a single line, is not
+ * this shape and stays text.
+ */
+function jsonLinesValues(text: string): ValueView[] | undefined {
+  const lines = text.split("\n").filter((line) => line.trim() !== "");
+  if (lines.length < 2 || lines.length > TABLE_MAX_ROWS) return undefined;
+  const items: ValueView[] = [];
+  for (const line of lines) {
+    const value = parseJsonContainer(stripCutMarker(line.trim()));
+    if (value === undefined) return undefined;
+    items.push(dataViewFromValue(value));
+  }
+  return items;
+}
+
+/** A JSON object or array, or undefined when the text is not one. */
+function parseJsonContainer(text: string): unknown {
+  if (!/^[[{]/.test(text)) return undefined;
+  try {
+    const value: unknown = JSON.parse(text);
+    return typeof value === "object" && value !== null ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Each line a short label, `: `, then a JSON object or array; anything else is not this shape. */
 const LABELED_JSON_LINE = /^([A-Za-z][\w .-]{0,39}): (\{[\s\S]*\}|\[[\s\S]*\])$/;
 
