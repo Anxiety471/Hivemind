@@ -338,13 +338,33 @@ describe("ModeResultCard tool counts and tables", () => {
     });
     expect(header()?.textContent).toContain("ticket_get×6");
     await openReceipt();
-    const line =
-      [...container.querySelectorAll("div")].find(
-        (el) => el.className.includes("font-mono") && el.textContent?.includes("ticket_get"),
-      )?.textContent ?? "";
-    expect(line.indexOf("ticket_get×6")).toBeLessThan(line.indexOf("memory×3"));
-    expect(line.indexOf("memory×3")).toBeLessThan(line.indexOf("shell"));
-    expect(line).not.toContain("shell ×");
+    const rows = [...container.querySelectorAll("ul.font-mono > li")].map((li) => li.textContent);
+    expect(rows).toEqual(["ticket_get6", "memory3", "shell"]);
+  });
+
+  it("drops a connected server's prefix from its tools and names the server beside them", async () => {
+    await render({
+      ...code,
+      tools: ["mcp__docs-server__search_files"],
+      toolCounts: [5],
+      returnPreview: undefined,
+      outputPreview: "=== Root ===\nreport.pdf\n\n--- Images ---\nimage.png",
+    });
+    expect(header()?.textContent).toContain("search_files×5");
+    expect(header()?.textContent).not.toContain("mcp__");
+    await openReceipt();
+    const row = container.querySelector("ul.font-mono > li");
+    expect(row?.textContent).toBe("search_filesdocs-server5");
+    expect(row?.querySelector("[title]")?.getAttribute("title")).toBe(
+      "mcp__docs-server__search_files",
+    );
+    expect([...container.querySelectorAll("p")].map((p) => p.textContent)).toEqual(
+      expect.arrayContaining(["Root", "Images"]),
+    );
+    expect([...container.querySelectorAll("pre")].map((pre) => pre.textContent)).toEqual([
+      "report.pdf",
+      "image.png",
+    ]);
   });
 
   it("shows pipe rows as a table with id-like cells shortened and numbers right-aligned", async () => {
@@ -394,7 +414,10 @@ describe("ModeResultCard formatted output", () => {
   it("draws a markdown report with its markup, not its asterisks", async () => {
     await render({ ...open, outputPreview: report });
     expect(container.querySelector("strong")?.textContent).toContain("Keep");
-    expect(container.querySelectorAll("li")).toHaveLength(2);
+    const listItems = [...container.querySelectorAll("li")].filter(
+      (li) => !li.parentElement?.matches("ul.font-mono"),
+    );
+    expect(listItems).toHaveLength(2);
     expect(container.textContent).not.toContain("**Keep");
   });
 
@@ -625,9 +648,9 @@ describe("ModeResultCard overflow and JSON Lines", () => {
     const card = container.querySelector("div.rounded-xl");
     expect(card?.className).toContain("min-w-0");
     expect(card?.className).toContain("max-w-full");
-    const panel = container.querySelector("div.relative");
+    const panel = container.querySelector("div.overflow-hidden.rounded-lg");
     expect(panel?.className).toContain("min-w-0");
-    const scroller = container.querySelector("div.max-h-64");
+    const scroller = container.querySelector("div.max-h-80");
     expect(scroller?.className).toContain("min-w-0");
     expect(container.querySelector("pre, div.wrap-anywhere")?.className).toContain("wrap-anywhere");
   });
@@ -691,7 +714,7 @@ describe("ModeResultCard live receipt shapes", () => {
         `{"detail":"${long}"}`,
       ].join("\n"),
     });
-    const scroller = container.querySelector("div.max-h-64");
+    const scroller = container.querySelector("div.max-h-80");
     expect(scroller?.className).toContain("wrap-anywhere");
     expect(container.querySelectorAll(".wrap-anywhere").length).toBeGreaterThanOrEqual(4);
     expect(container.querySelector("dl dd.wrap-anywhere")).not.toBeNull();

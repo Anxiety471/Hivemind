@@ -12,6 +12,7 @@ import type {
   ToolOutputTable,
 } from "@rakazo/chat-ui/tool-output";
 import {
+  bannerTitle,
   compactTimestampsInMarkdown,
   foldToolOutput,
   formatToolOutput,
@@ -19,6 +20,7 @@ import {
   rankTools,
   shortenOpaqueId,
   splitTimestamps,
+  splitToolName,
   TOOL_LINE_MAX,
   visibleToolLine,
 } from "@rakazo/chat-ui/tool-output";
@@ -164,12 +166,15 @@ function hasBody(block: ModeResultBlock): boolean {
 function ToolHint({ tools }: { tools: RankedTool[] }) {
   const more = tools.length - HINT_TOOLS;
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-x-2 font-mono text-label text-muted-foreground/70">
+    <span className="flex min-w-0 flex-1 items-center gap-x-2 overflow-hidden font-mono text-label text-muted-foreground/70 [mask-image:linear-gradient(to_left,transparent,black_1.5rem)]">
       {tools.slice(0, HINT_TOOLS).map((tool, index) => (
         <Fragment key={`${index}-${tool.name}`}>
           {index > 0 ? <Dot /> : null}
-          <span className="min-w-0 truncate">
+          <span className="flex max-w-44 shrink-0 items-center">
             <ToolName tool={tool} />
+            {tool.count > 1 ? (
+              <span className="shrink-0 text-muted-foreground/60">×{tool.count}</span>
+            ) : null}
           </span>
         </Fragment>
       ))}
@@ -184,14 +189,25 @@ function ToolHint({ tools }: { tools: RankedTool[] }) {
 }
 
 /**
- * A tool's category icon, name and call count when it was called more than once. The tool that
- * failed the script takes the alert icon and the destructive tone instead of its category icon.
+ * A tool's category icon and name; a connected server's tool drops the `mcp__server__` prefix and,
+ * where there is room, names its server after it. The tool that failed the script takes the alert
+ * icon and the destructive tone instead of its category icon.
  */
-function ToolName({ tool, failed = false }: { tool: RankedTool; failed?: boolean }) {
+function ToolName({
+  tool,
+  failed = false,
+  withSource = false,
+}: {
+  tool: RankedTool;
+  failed?: boolean;
+  withSource?: boolean;
+}) {
+  const { name, source } = splitToolName(tool.name);
   return (
     <span
+      title={tool.name}
       className={cn(
-        "inline-flex max-w-full items-center gap-1 align-middle",
+        "inline-flex min-w-0 max-w-full items-center gap-1.5 align-middle",
         failed && "text-destructive",
       )}
     >
@@ -203,9 +219,11 @@ function ToolName({ tool, failed = false }: { tool: RankedTool; failed?: boolean
           className="size-3.5 shrink-0 text-muted-foreground"
         />
       )}
-      <span className="min-w-0 truncate">{tool.name}</span>
-      {tool.count > 1 ? (
-        <span className="shrink-0 text-muted-foreground/60">×{tool.count}</span>
+      <span className={cn("min-w-0 truncate", withSource && "max-w-full shrink-0")}>{name}</span>
+      {withSource && source ? (
+        <span className="min-w-0 shrink-[2] truncate font-sans text-caption text-muted-foreground/70">
+          {source}
+        </span>
       ) : null}
     </span>
   );
@@ -327,31 +345,52 @@ function ErrorDetail({ error }: { error: string }) {
 }
 
 /**
- * The tool line: the top tools by count, the failed tool always among them, and a control that
- * shows the rest in place.
+ * The tools as a ledger: one row per tool, most-called first, each over a quiet bar as long as its
+ * share of the busiest tool's calls. The failed tool always stays listed; the rest open in place.
  */
 function ToolLine({ tools, failedTool }: { tools: RankedTool[]; failedTool?: string }) {
   const { t } = useLingui();
   const [expanded, setExpanded] = useState(false);
   const shown = visibleToolLine(tools, failedTool, expanded);
   const hidden = tools.length - shown.length;
+  const most = Math.max(1, ...tools.map((tool) => tool.count));
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-2.5 font-mono text-label text-muted-foreground">
-      {shown.map((tool, index) => (
-        <Fragment key={`${index}-${tool.name}`}>
-          {index > 0 ? <Dot /> : null}
-          <span className="break-all">
-            <ToolName tool={tool} failed={tool.name === failedTool} />
-          </span>
-        </Fragment>
-      ))}
+    <div>
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-x-3 gap-y-1 font-mono text-label text-foreground">
+        {shown.map((tool, index) => {
+          const failed = tool.name === failedTool;
+          return (
+            <li
+              key={`${index}-${tool.name}`}
+              className="relative flex h-7 min-w-0 items-center gap-2 overflow-hidden rounded-md px-2"
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  "absolute inset-y-0 left-0 rounded-md",
+                  failed ? "bg-destructive/10" : "bg-foreground/6",
+                )}
+                style={{ width: `${(tool.count / most) * 100}%` }}
+              />
+              <span className="relative flex min-w-0 flex-1">
+                <ToolName tool={tool} failed={failed} withSource />
+              </span>
+              {tool.count > 1 ? (
+                <span className="relative shrink-0 text-muted-foreground tabular-nums">
+                  {tool.count}
+                </span>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
       {tools.length > TOOL_LINE_MAX ? (
         <Button
           variant="text"
           size="xs"
+          className="mt-1"
           aria-expanded={expanded}
           onClick={() => setExpanded((value) => !value)}
-          className="font-sans"
         >
           {expanded ? t`Show less` : t`Show all`}
           {hidden > 0 ? <span className="text-muted-foreground/70">+{hidden}</span> : null}
@@ -368,12 +407,11 @@ function CodeBody({ block }: { block: ModeResultBlock }) {
   const returnPreview = block.returnPreview;
   const outputPreview =
     block.outputPreview && block.outputPreview !== returnPreview ? block.outputPreview : undefined;
-  const both = Boolean(returnPreview && outputPreview);
   return (
     <>
       {tools.length > 0 ? <ToolLine tools={tools} failedTool={block.failedTool} /> : null}
       {savedCommands.length > 0 ? (
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 text-label text-muted-foreground">
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-2 text-label text-muted-foreground">
           <span>{t`Saved`}</span>
           {savedCommands.map((command) => (
             <span
@@ -386,18 +424,17 @@ function CodeBody({ block }: { block: ModeResultBlock }) {
           ))}
         </div>
       ) : null}
-      {returnPreview ? (
-        <OutputPreview label={both ? t`Returned` : undefined} text={returnPreview} />
-      ) : null}
-      {outputPreview ? (
-        <OutputPreview label={both ? t`Output` : undefined} text={outputPreview} />
-      ) : null}
+      {returnPreview ? <OutputPreview label={t`Returned`} text={returnPreview} /> : null}
+      {outputPreview ? <OutputPreview label={t`Output`} text={outputPreview} /> : null}
     </>
   );
 }
 
-/** A tool's output as people read it, with a copy of the original text and long output folded. */
-function OutputPreview({ label, text }: { label?: string; text: string }) {
+/**
+ * A tool's output as people read it, in a panel whose header names it and holds its controls, so
+ * the text runs the panel's full width; long output folds behind a footer that opens it in place.
+ */
+function OutputPreview({ label, text }: { label: string; text: string }) {
   const { t } = useLingui();
   const [expanded, setExpanded] = useState(false);
   const [raw, setRaw] = useState(false);
@@ -415,48 +452,45 @@ function OutputPreview({ label, text }: { label?: string; text: string }) {
   const shown = expanded ? whole : sections;
   const cut = cutRows(output.sections);
   return (
-    <div className={label ? "mt-2" : "mt-2 first:mt-0"}>
-      {label ? <p className="mb-1 text-label text-muted-foreground">{label}</p> : null}
-      <div className="relative min-w-0 rounded-lg bg-muted/50">
-        <div className="max-h-64 min-w-0 space-y-1.5 overflow-auto py-2 pr-16 pl-2.5 text-label leading-5 wrap-anywhere text-foreground">
-          {shown.map((section, index) => (
-            <Fragment key={index}>
-              {isAdjacentValue(shown, index) ? (
-                <hr aria-hidden className="border-border/60" />
-              ) : null}
-              <OutputSection section={section} prose={prose} />
-            </Fragment>
-          ))}
-        </div>
-        <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
-          {output.exitCode !== undefined ? (
-            <span className="rounded-md bg-destructive/15 px-1.5 py-0.5 font-mono text-caption text-destructive">
-              {t`Exit ${output.exitCode}`}
-            </span>
-          ) : null}
-          {output.formatted ? (
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label={showRaw ? t`Show formatted` : t`Show raw`}
-              title={showRaw ? t`Show formatted` : t`Show raw`}
-              className="text-muted-foreground"
-              onClick={() => setRaw((value) => !value)}
-            >
-              <Code aria-hidden />
-            </Button>
-          ) : null}
+    <div className="mt-3 min-w-0 overflow-hidden rounded-lg border border-border bg-muted/30 first:mt-0">
+      <div className="flex h-8 items-center gap-1 border-b border-border pr-1 pl-3 text-label text-muted-foreground">
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        {output.exitCode !== undefined ? (
+          <span className="mr-1 rounded-md bg-destructive/15 px-1.5 py-0.5 font-mono text-caption text-destructive">
+            {t`Exit ${output.exitCode}`}
+          </span>
+        ) : null}
+        {output.formatted ? (
           <Button
             variant="ghost"
             size="icon-xs"
-            aria-label={t`Copy`}
-            title={t`Copy`}
+            aria-label={showRaw ? t`Show formatted` : t`Show raw`}
+            aria-pressed={showRaw}
+            title={showRaw ? t`Show formatted` : t`Show raw`}
             className="text-muted-foreground"
-            onClick={() => void copy(text)}
+            onClick={() => setRaw((value) => !value)}
           >
-            {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+            <Code aria-hidden />
           </Button>
-        </div>
+        ) : null}
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label={t`Copy`}
+          title={t`Copy`}
+          className="text-muted-foreground"
+          onClick={() => void copy(text)}
+        >
+          {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+        </Button>
+      </div>
+      <div className="max-h-80 min-w-0 space-y-1.5 overflow-auto px-3 py-2.5 text-label leading-5 wrap-anywhere text-foreground">
+        {shown.map((section, index) => (
+          <Fragment key={index}>
+            {isAdjacentValue(shown, index) ? <hr aria-hidden className="border-border/60" /> : null}
+            <OutputSection section={section} prose={prose} />
+          </Fragment>
+        ))}
       </div>
       <CopyTextFallback
         open={copyFailed}
@@ -464,21 +498,26 @@ function OutputPreview({ label, text }: { label?: string; text: string }) {
         text={copyFailedText}
         label={t`Copy`}
       />
-      {cut && expanded ? (
-        <p className="mt-1 text-label text-muted-foreground">
-          {t`Showing ${cut.rows.length} of ${cut.totalRows ?? cut.rows.length} rows`}
-        </p>
-      ) : null}
       {folded || cut ? (
-        <Button
-          variant="text"
-          size="xs"
-          className="mt-1"
-          aria-expanded={expanded}
-          onClick={() => setExpanded((open) => !open)}
-        >
-          {expanded ? t`Show less` : t`Show all`}
-        </Button>
+        <div className="flex items-center gap-2 border-t border-border px-1.5 py-1">
+          <Button
+            variant="text"
+            size="xs"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((open) => !open)}
+          >
+            <ChevronDown
+              aria-hidden
+              className={cn("transition-transform", expanded && "rotate-180")}
+            />
+            {expanded ? t`Show less` : t`Show all`}
+          </Button>
+          {cut && expanded ? (
+            <span className="text-label text-muted-foreground">
+              {t`Showing ${cut.rows.length} of ${cut.totalRows ?? cut.rows.length} rows`}
+            </span>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );
@@ -529,7 +568,8 @@ function OutputSection({ section, prose }: { section: ToolOutputSection; prose: 
 
 /**
  * Plain output as written, with its timestamps drawn compact. Terminal text stays mono; prose beside
- * a table or markdown takes the body font.
+ * a table or markdown takes the body font. Banner lines a script prints between parts
+ * (`=== Root ===`) read as small headings over the lines they introduce.
  */
 function TextSection({
   text,
@@ -545,12 +585,63 @@ function TextSection({
     "wrap-anywhere whitespace-pre-wrap",
     tone === "error" ? "text-destructive" : "text-foreground",
   );
-  const body = <TimestampedText text={text} />;
-  return mono ? (
-    <pre className={cn(className, "font-mono")}>{body}</pre>
-  ) : (
-    <div className={className}>{body}</div>
+  if (!mono) {
+    return (
+      <div className={className}>
+        <TimestampedText text={text} />
+      </div>
+    );
+  }
+  const parts = bannerParts(text);
+  if (parts.length === 1 && parts[0]?.kind === "lines") {
+    return (
+      <pre className={cn(className, "font-mono")}>
+        <TimestampedText text={text} />
+      </pre>
+    );
+  }
+  return (
+    <div className="space-y-1">
+      {parts.map((part, index) =>
+        part.kind === "banner" ? (
+          <p
+            key={index}
+            className="pt-1.5 text-caption font-medium text-muted-foreground first:pt-0"
+          >
+            {part.title}
+          </p>
+        ) : (
+          <pre key={index} className={cn(className, "font-mono")}>
+            <TimestampedText text={part.text} />
+          </pre>
+        ),
+      )}
+    </div>
   );
+}
+
+type BannerPart = { kind: "banner"; title: string } | { kind: "lines"; text: string };
+
+/** Text cut at its banner lines: each banner's title, then the lines up to the next one. */
+function bannerParts(text: string): BannerPart[] {
+  const parts: BannerPart[] = [];
+  let run: string[] = [];
+  const flush = () => {
+    const body = run.join("\n").replace(/^\n+|\n+$/g, "");
+    if (body !== "") parts.push({ kind: "lines", text: body });
+    run = [];
+  };
+  for (const line of text.split("\n")) {
+    const title = bannerTitle(line);
+    if (title === undefined) {
+      run.push(line);
+      continue;
+    }
+    flush();
+    parts.push({ kind: "banner", title });
+  }
+  flush();
+  return parts;
 }
 
 /** Text with each ISO timestamp drawn compact and its full value kept in the element. */

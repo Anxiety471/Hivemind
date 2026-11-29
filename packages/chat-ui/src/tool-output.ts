@@ -223,6 +223,28 @@ export function rankTools(tools: readonly string[], counts?: readonly number[]):
     .sort((left, right) => right.count - left.count || left.index - right.index)
     .map(({ name, count }) => ({ name, count }));
 }
+
+/**
+ * A tool name split into its own name and the connected server it came from:
+ * `mcp__docs__search_files` reads as `search_files` from `docs`. Other names stay whole.
+ */
+export function splitToolName(name: string): { name: string; source?: string } {
+  const match = /^mcp__(.+?)__(.+)$/.exec(name);
+  return match?.[1] && match[2] ? { name: match[2], source: match[1] } : { name };
+}
+
+/**
+ * The title of a banner line scripts print between parts of their output (`=== Root ===`,
+ * `--- Files ---`, `### Files ###`), or undefined for any other line.
+ */
+export function bannerTitle(line: string): string | undefined {
+  if (line.length > 160) return undefined;
+  const match = /^\s*(={3,}|-{3,}|#{3,}|\*{3,})\s+(\S.*?)\s+(={3,}|-{3,}|#{3,}|\*{3,})\s*$/.exec(
+    line,
+  );
+  return match?.[2] && match[1]?.[0] === match[3]?.[0] ? match[2] : undefined;
+}
+
 /** Tools the expanded receipt shows before its `+N` control; the failed tool always stays shown. */
 export const TOOL_LINE_MAX = 8;
 
