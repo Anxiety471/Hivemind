@@ -48,6 +48,7 @@ vi.mock("@earendil-works/pi-agent-core", () => ({
 
 vi.mock("@earendil-works/pi-ai/providers/all", () => ({
   builtinModels: () => ({
+    getProviders: () => [],
     getModel: (_provider: string, modelId: string) =>
       modelId === "secret-pi-model" ? { provider: "test", id: modelId } : undefined,
     streamSimple: () => {

@@ -634,6 +634,7 @@ describe("Pi usage accounting", () => {
         fields,
       ),
     ).toMatchObject({
+      modelCostUsd: 0,
       inputTokens: 0,
       outputTokens: 0,
       cacheReadTokens: 0,
@@ -1026,9 +1027,39 @@ describe("Pi usage accounting", () => {
           output: 2,
           cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
-        { cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } },
+        { id: "unlisted-model", cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } },
       ).costUsd,
     ).toBeNull();
+  });
+  it("prices a call at the model's own catalog rates, whichever provider served it", () => {
+    const priced = normalizePiUsage(
+      {
+        input: 1_000_000,
+        output: 1_000_000,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+      },
+      { id: "deepseek-v4.1-flash", cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } },
+    );
+    // The creator's listing is $0.30 in and $1.20 out per million tokens.
+    expect(priced).toMatchObject({
+      modelCostUsd: 1.5,
+      modelPricingVersion: "pi-ai-1.5.0",
+    });
+  });
+  it("leaves the model price unknown for a model the catalog does not list", () => {
+    expect(
+      normalizePiUsage(
+        {
+          input: 10,
+          output: 2,
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+        },
+        {
+          id: "deepseek-v4.1-flash-1017",
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+        },
+      ),
+    ).toMatchObject({ modelCostUsd: null, modelPricingVersion: null });
   });
   it("does not start model work when budget reservation fails", async () => {
     const fetcher = vi.fn();

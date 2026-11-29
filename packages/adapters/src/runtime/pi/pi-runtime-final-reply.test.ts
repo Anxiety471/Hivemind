@@ -20,6 +20,7 @@ vi.mock("@earendil-works/pi-agent-core", async (importOriginal) => {
 
 vi.mock("@earendil-works/pi-ai/providers/all", () => ({
   builtinModels: () => ({
+    getProviders: () => [],
     getModel: (provider: string, id: string) => providerState.models.get(`${provider}/${id}`),
     streamSimple: (...args: unknown[]) => providerState.stream(...args),
   }),

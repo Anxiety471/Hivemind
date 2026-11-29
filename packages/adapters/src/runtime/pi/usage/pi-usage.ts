@@ -24,6 +24,7 @@ import type { ContextBudget } from "../../context/context-selection.js";
 import { estimateTextTokens, lowTextTokens } from "../../context/context-selection.js";
 import type { RejectedProviderRequest } from "../../provider-request-shape.js";
 import { withRejectedRequestCapture } from "../../provider-request-shape.js";
+import { MODEL_PRICING_VERSION, modelRatesFor, priceCall } from "../models/model-pricing.js";
 import { requestedPiCacheWriteRetention, resolvePiCacheRetention } from "./pi-cache-retention.js";
 import { recordPiTelemetryContent, withPiTelemetrySpan } from "./pi-telemetry.js";
 
@@ -37,7 +38,7 @@ const reportedCosts = new WeakMap<ReportedUsageFields, number>();
 const reportedValues = new WeakMap<ReportedUsageFields, Map<keyof AgentUsage, number>>();
 export function normalizePiUsage(
   usage: Partial<Usage> | undefined,
-  model: Pick<Model<Api>, "cost">,
+  model: Pick<Model<Api>, "id" | "cost">,
   reported: ReportedUsageFields = new Set(),
 ): AgentUsage {
   // A rejected request never generated, so every token count is zero — even if the
@@ -78,6 +79,14 @@ export function normalizePiUsage(
     (model.cost.cacheRead === 0 || cacheReadTokens !== null) &&
     (model.cost.cacheWrite === 0 || cacheWriteTokens !== null);
   const providerCost = reportedCosts.get(reported);
+  // The model's own catalog price, whichever provider served the call. A rejected call generated
+  // nothing, so it costs nothing without a price.
+  const rates = modelRatesFor(model.id);
+  const modelCostUsd = rejected
+    ? 0
+    : rates
+      ? priceCall(rates, { inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens })
+      : null;
   return {
     providerRequestId: reportedRequestIds.get(reported) ?? null,
     inputTokens,
@@ -101,7 +110,9 @@ export function normalizePiUsage(
           : null,
     pricingSnapshot: model.cost ? JSON.parse(JSON.stringify(model.cost)) : null,
     pricingVersion:
-      rejected || providerCost !== undefined ? null : costKnown ? "pi-ai-1.3.0" : null,
+      rejected || providerCost !== undefined ? null : costKnown ? MODEL_PRICING_VERSION : null,
+    modelCostUsd,
+    modelPricingVersion: modelCostUsd === null ? null : MODEL_PRICING_VERSION,
     usageSource: rejected
       ? "provider-rejected"
       : reported.size

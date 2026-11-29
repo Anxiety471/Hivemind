@@ -9,6 +9,7 @@ import { builtinAgentTools } from "../../../tools/builtin.tool-definition.js";
 const fake = vi.hoisted(() => ({ models: new Map<string, unknown>(), stream: vi.fn() }));
 vi.mock("@earendil-works/pi-ai/providers/all", () => ({
   builtinModels: () => ({
+    getProviders: () => [],
     getModel: (provider: string, id: string) => fake.models.get(`${provider}/${id}`),
     streamSimple: (...args: unknown[]) => fake.stream(...args),
   }),
