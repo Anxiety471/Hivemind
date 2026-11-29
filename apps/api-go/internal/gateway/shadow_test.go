@@ -117,11 +117,28 @@ func (l *shadowLogs) waitForCompletion(t *testing.T, timeout time.Duration) map[
 	}
 }
 
+func (l *shadowLogs) waitForSkip(t *testing.T, reason string, timeout time.Duration) map[string]any {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for {
+		for _, record := range l.matching("go.shadow.skipped") {
+			if record["reason"] == reason {
+				return record
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no go.shadow.skipped reason=%q within %s (logs: %v)", reason, timeout, l.snapshot())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
 // shadowGateway serves availability.items in shadow mode through upstream, with a local server
 // that answers 401: the requests carry no session cookie and the auth service has no database to
 // read, so every snapshot runs the middleware chain and stops at auth. That is the same shape the
-// live organic probes had (§56a) and needs no fixture database.
-func shadowGateway(t *testing.T, logs *shadowLogs, upstream http.Handler) *httptest.Server {
+// live organic probes had (§56a) and needs no fixture database. The gateway is returned so a test
+// can hold its comparison slots.
+func shadowGateway(t *testing.T, logs *shadowLogs, upstream http.Handler) (*httptest.Server, *Gateway) {
 	t.Helper()
 	typescript := httptest.NewServer(upstream)
 	t.Cleanup(typescript.Close)
@@ -153,9 +170,10 @@ func shadowGateway(t *testing.T, logs *shadowLogs, upstream http.Handler) *httpt
 		TrustedOrigins: []string{"https://app.example.test"},
 		Logger:         logger,
 	})
-	server := httptest.NewServer(New(Options{Upstream: target, Routes: store, Logger: logger, Local: localServer}))
+	gateway := New(Options{Upstream: target, Routes: store, Logger: logger, Local: localServer})
+	server := httptest.NewServer(gateway)
 	t.Cleanup(server.Close)
-	return server
+	return server, gateway
 }
 
 // typescriptUnauthorized answers exactly the 401 the local middleware writes, so a comparison that
@@ -203,7 +221,7 @@ func TestShadowComparesEveryRequest(t *testing.T) {
 	const oneShotRequests, keepAliveRequests = 10, 10
 
 	logs := &shadowLogs{}
-	server := shadowGateway(t, logs, typescriptUnauthorized(t))
+	server, _ := shadowGateway(t, logs, typescriptUnauthorized(t))
 
 	oneShotTransport := &http.Transport{DisableKeepAlives: true}
 	t.Cleanup(oneShotTransport.CloseIdleConnections)
@@ -275,7 +293,7 @@ func TestShadowSkipsComparisonWhenClientLeaves(t *testing.T) {
 		<-release
 		w.WriteHeader(http.StatusOK)
 	})
-	server := shadowGateway(t, logs, upstream)
+	server, _ := shadowGateway(t, logs, upstream)
 	// The upstream holds its answer until the test has seen the gateway finish: the gateway must
 	// return on the cancellation, not on an answer that is never sent. Registered after the
 	// upstream's Close, so a failing assertion still lets that Close complete.
@@ -313,5 +331,80 @@ func TestShadowSkipsComparisonWhenClientLeaves(t *testing.T) {
 	skips := logs.matching("go.shadow.skipped")
 	if len(skips) != 1 || skips[0]["reason"] != "client disconnected" {
 		t.Fatalf("go.shadow.skipped = %v, want one client-disconnected skip", skips)
+	}
+}
+
+// TestShadowSkipsComparisonWhenUpstreamFails: when the upstream call itself fails, the gateway
+// writes its own 503 envelope. That is not TypeScript's answer, so the request is served but not
+// compared, and no diff is logged for the failure.
+func TestShadowSkipsComparisonWhenUpstreamFails(t *testing.T) {
+	logs := &shadowLogs{}
+	upstream := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		connection, _, err := w.(http.Hijacker).Hijack()
+		if err != nil {
+			t.Errorf("hijack: %v", err)
+			return
+		}
+		connection.Close()
+	})
+	server, _ := shadowGateway(t, logs, upstream)
+
+	request, err := http.NewRequest(http.MethodPost, server.URL+"/rpc/availability/items", strings.NewReader(`{"json":{}}`))
+	if err != nil {
+		t.Fatalf("new request: %v", err)
+	}
+	request.Header.Set("content-type", "application/json")
+	request.Header.Set("origin", "https://app.example.test")
+	response, err := (&http.Client{}).Do(request)
+	if err != nil {
+		t.Fatalf("post: %v", err)
+	}
+	body, _ := io.ReadAll(response.Body)
+	response.Body.Close()
+	if response.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d body = %s, want the gateway's 503", response.StatusCode, body)
+	}
+	logs.waitForSkip(t, "upstream failed", 5*time.Second)
+
+	time.Sleep(200 * time.Millisecond)
+	if got := logs.comparisons(); got != 0 {
+		t.Fatalf("shadow comparisons = %d, want 0 for the gateway's own 503", got)
+	}
+	if diffs := logs.matching("go.wire.diff"); len(diffs) != 0 {
+		t.Fatalf("wire diffs = %v, want none for an upstream failure", diffs)
+	}
+}
+
+// TestShadowSkipsComparisonWhenSlotsAreFull: the comparison bound skips a request rather than
+// queueing it, and a finished comparison hands its slot back.
+func TestShadowSkipsComparisonWhenSlotsAreFull(t *testing.T) {
+	logs := &shadowLogs{}
+	server, gateway := shadowGateway(t, logs, typescriptUnauthorized(t))
+	if got := cap(gateway.shadowSlots); got != shadowComparisons {
+		t.Fatalf("comparison slots = %d, want %d", got, shadowComparisons)
+	}
+	for range shadowComparisons {
+		gateway.shadowSlots <- struct{}{}
+	}
+
+	client := &http.Client{}
+	shadowPost(t, client, server.URL)
+	logs.waitForSkip(t, "comparison slots full", 5*time.Second)
+	time.Sleep(200 * time.Millisecond)
+	if got := logs.comparisons(); got != 0 {
+		t.Fatalf("shadow comparisons = %d, want 0 while every slot is busy", got)
+	}
+
+	// One slot freed: the next request is compared and gives the slot back when it finishes.
+	<-gateway.shadowSlots
+	shadowPost(t, client, server.URL)
+	logs.waitForComparisons(t, 1, 5*time.Second)
+	deadline := time.Now().Add(5 * time.Second)
+	for len(gateway.shadowSlots) != shadowComparisons-1 {
+		if time.Now().After(deadline) {
+			t.Fatalf("comparison slots in use = %d, want %d after the comparison finished",
+				len(gateway.shadowSlots), shadowComparisons-1)
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }
