@@ -105,6 +105,10 @@ type Deployment struct {
 	// Me is the deployment configuration `me` (account.Me) answers from: the same env.ts
 	// values the TypeScript API reads. config.MeEnv fills it at startup.
 	Me MeConfig
+	// Messaging is the deps.messaging snapshot messaging.status reports: the chat platforms
+	// this unit's environment mounts, their line addresses, and open signup. Filled from
+	// config.MessagingConfig at startup, as TypeScript composes it once in app.ts.
+	Messaging MessagingConfig
 	// Waker wakes a ticket's worker bots through the task queue (retries, backoff, coalescing).
 	// nil in tests that never wake one.
 	Waker TicketWaker
@@ -167,6 +171,17 @@ type NavLink struct {
 	Label   string `json:"label"`
 	Path    string `json:"path"`
 	Trusted bool   `json:"trusted"`
+}
+
+// MessagingConfig is deps.messaging, read by messaging.status: which chat platforms this
+// deployment mounts (in mount order), the line each is reached through where there is one, and
+// whether unknown senders provision accounts. config.MessagingStatus computes it with the same
+// rules as apps/api/src/app.ts:417-432.
+type MessagingConfig struct {
+	Enabled    bool
+	Providers  []string
+	Addresses  map[string]string
+	OpenSignup bool
 }
 
 // TicketWaker queues a wake for each bot, with a short note saying what changed on the ticket.

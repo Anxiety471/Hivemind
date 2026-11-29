@@ -9,7 +9,7 @@ describe("wakeSender", () => {
         message: "PR #42 is ready",
         detail: "PR #42 is ready | host=h user=u cwd=/x",
       }),
-    ).toEqual({ kind: "bot", botId: "bot-1", text: "PR #42 is ready" });
+    ).toEqual({ kind: "bot", botId: "bot-1", text: "PR #42 is ready", verified: false });
   });
 
   it("names an outside agent by its own label, never as a bot", () => {
@@ -17,10 +17,25 @@ describe("wakeSender", () => {
       kind: "agent",
       name: "Oh My Pi",
       text: "hello",
+      verified: false,
     });
     expect(wakeSender({ fromAgent: "a".repeat(200), message: "hi" })).toMatchObject({
       kind: "agent",
       name: "a".repeat(80),
+    });
+  });
+
+  it("takes the id a sender token proved over the label the payload claims", () => {
+    expect(wakeSender({ fromBotId: "claimed", message: "hi" }, "proven")).toEqual({
+      kind: "bot",
+      botId: "proven",
+      text: "hi",
+      verified: true,
+    });
+    expect(wakeSender({ fromAgent: "harness", message: "hi" }, "proven")).toMatchObject({
+      kind: "bot",
+      botId: "proven",
+      verified: true,
     });
   });
 

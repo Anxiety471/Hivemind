@@ -1,0 +1,600 @@
+{
+ "source": "apps/api-go/tools/messagingplatforms-fixture.mts",
+ "cases": [
+  {
+   "name": "nothing-configured",
+   "env": {},
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": false,
+    "providers": [],
+    "addresses": {},
+    "openSignup": false
+   }
+  },
+  {
+   "name": "nothing-configured-with-model",
+   "env": {},
+   "deploymentModelConfigured": true,
+   "expected": {
+    "enabled": false,
+    "providers": [],
+    "addresses": {},
+    "openSignup": false
+   }
+  },
+  {
+   "name": "sendblue",
+   "env": {
+    "SENDBLUE_API_KEY_ID": "key-id",
+    "SENDBLUE_API_SECRET": "api-secret",
+    "SENDBLUE_SIGNING_SECRET": "signing-secret",
+    "SENDBLUE_PHONE_NUMBER": "+15550001111"
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": true,
+    "providers": [
+     "sendblue"
+    ],
+    "addresses": {
+     "sendblue": "+15550001111"
+    },
+    "openSignup": false
+   }
+  },
+  {
+   "name": "sendblue-trimmed",
+   "env": {
+    "SENDBLUE_API_KEY_ID": "  key-id  ",
+    "SENDBLUE_API_SECRET": "\tapi-secret\n",
+    "SENDBLUE_SIGNING_SECRET": " signing-secret ",
+    "SENDBLUE_PHONE_NUMBER": " +15550001111 "
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": true,
+    "providers": [
+     "sendblue"
+    ],
+    "addresses": {
+     "sendblue": "+15550001111"
+    },
+    "openSignup": false
+   }
+  },
+  {
+   "name": "sendblue-missing-signing-secret",
+   "env": {
+    "SENDBLUE_API_KEY_ID": "key-id",
+    "SENDBLUE_API_SECRET": "api-secret",
+    "SENDBLUE_PHONE_NUMBER": "+15550001111"
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": false,
+    "providers": [],
+    "addresses": {},
+    "openSignup": false
+   }
+  },
+  {
+   "name": "sendblue-blank-phone-number",
+   "env": {
+    "SENDBLUE_API_KEY_ID": "key-id",
+    "SENDBLUE_API_SECRET": "api-secret",
+    "SENDBLUE_SIGNING_SECRET": "signing-secret",
+    "SENDBLUE_PHONE_NUMBER": "   "
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": false,
+    "providers": [],
+    "addresses": {},
+    "openSignup": false
+   }
+  },
+  {
+   "name": "slack-env",
+   "env": {
+    "SLACK_BOT_TOKEN": "xoxb-token",
+    "SLACK_SIGNING_SECRET": "slack-signing"
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": true,
+    "providers": [
+     "slack"
+    ],
+    "addresses": {},
+    "openSignup": false
+   }
+  },
+  {
+   "name": "slack-install",
+   "env": {
+    "SLACK_CLIENT_ID": "client-id",
+    "SLACK_CLIENT_SECRET": "client-secret",
+    "SLACK_SIGNING_SECRET": "slack-signing",
+    "API_URL": "https://api.contract.test"
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": true,
+    "providers": [
+     "slack"
+    ],
+    "addresses": {},
+    "openSignup": false
+   }
+  },
+  {
+   "name": "slack-install-supersedes-env-slack",
+   "env": {
+    "SLACK_CLIENT_ID": "client-id",
+    "SLACK_CLIENT_SECRET": "client-secret",
+    "SLACK_SIGNING_SECRET": "slack-signing",
+    "API_URL": "https://api.contract.test",
+    "SLACK_BOT_TOKEN": "xoxb-token",
+    "SENDBLUE_PHONE_NUMBER": "not-mounted"
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": true,
+    "providers": [
+     "slack"
+    ],
+    "addresses": {},
+    "openSignup": false
+   }
+  },
+  {
+   "name": "slack-install-with-sendblue",
+   "env": {
+    "SLACK_CLIENT_ID": "client-id",
+    "SLACK_CLIENT_SECRET": "client-secret",
+    "SLACK_SIGNING_SECRET": "slack-signing",
+    "API_URL": "https://api.contract.test",
+    "SENDBLUE_API_KEY_ID": "key-id",
+    "SENDBLUE_API_SECRET": "api-secret",
+    "SENDBLUE_SIGNING_SECRET": "signing-secret",
+    "SENDBLUE_PHONE_NUMBER": "+15550001111"
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": true,
+    "providers": [
+     "sendblue",
+     "slack"
+    ],
+    "addresses": {
+     "sendblue": "+15550001111"
+    },
+    "openSignup": false
+   }
+  },
+  {
+   "name": "slack-install-open-signup-without-model",
+   "env": {
+    "SLACK_CLIENT_ID": "client-id",
+    "SLACK_CLIENT_SECRET": "client-secret",
+    "SLACK_SIGNING_SECRET": "slack-signing",
+    "API_URL": "https://api.contract.test",
+    "SENDBLUE_API_KEY_ID": "key-id",
+    "SENDBLUE_API_SECRET": "api-secret",
+    "SENDBLUE_SIGNING_SECRET": "signing-secret",
+    "SENDBLUE_PHONE_NUMBER": "+15550001111",
+    "MESSAGING_OPEN_SIGNUP": "true"
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": true,
+    "providers": [
+     "slack"
+    ],
+    "addresses": {},
+    "openSignup": true
+   }
+  },
+  {
+   "name": "slack-install-partial",
+   "env": {
+    "SLACK_CLIENT_ID": "client-id",
+    "API_URL": "https://api.contract.test"
+   },
+   "deploymentModelConfigured": false,
+   "error": "Slack workspace installs require client ID, client secret, signing secret and API_URL"
+  },
+  {
+   "name": "slack-install-empty-api-url",
+   "env": {
+    "SLACK_CLIENT_ID": "client-id",
+    "SLACK_CLIENT_SECRET": "client-secret",
+    "SLACK_SIGNING_SECRET": "slack-signing",
+    "API_URL": ""
+   },
+   "deploymentModelConfigured": false,
+   "error": "Slack workspace installs require client ID, client secret, signing secret and API_URL"
+  },
+  {
+   "name": "teams",
+   "env": {
+    "TEAMS_APP_ID": "app-id",
+    "TEAMS_APP_PASSWORD": "password",
+    "TEAMS_APP_TENANT_ID": "tenant"
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": true,
+    "providers": [
+     "teams"
+    ],
+    "addresses": {},
+    "openSignup": false
+   }
+  },
+  {
+   "name": "whatsapp",
+   "env": {
+    "WHATSAPP_ACCESS_TOKEN": "access-token",
+    "WHATSAPP_PHONE_NUMBER_ID": "phone-id",
+    "WHATSAPP_APP_SECRET": "app-secret",
+    "WHATSAPP_VERIFY_TOKEN": "verify-token"
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": true,
+    "providers": [
+     "whatsapp"
+    ],
+    "addresses": {},
+    "openSignup": false
+   }
+  },
+  {
+   "name": "telegram",
+   "env": {
+    "TELEGRAM_BOT_TOKEN": "123:bot-token",
+    "TELEGRAM_WEBHOOK_SECRET_TOKEN": "webhook-secret"
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": true,
+    "providers": [
+     "telegram"
+    ],
+    "addresses": {},
+    "openSignup": false
+   }
+  },
+  {
+   "name": "lark",
+   "env": {
+    "LARK_APP_ID": "lark-app",
+    "LARK_APP_SECRET": "lark-secret",
+    "LARK_VERIFICATION_TOKEN": "lark-token"
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": true,
+    "providers": [
+     "lark"
+    ],
+    "addresses": {},
+    "openSignup": false
+   }
+  },
+  {
+   "name": "photon",
+   "env": {
+    "PHOTON_PROJECT_ID": "project",
+    "PHOTON_PROJECT_SECRET": "project-secret"
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": true,
+    "providers": [
+     "photon"
+    ],
+    "addresses": {},
+    "openSignup": false
+   }
+  },
+  {
+   "name": "every-platform",
+   "env": {
+    "SENDBLUE_API_KEY_ID": "key-id",
+    "SENDBLUE_API_SECRET": "api-secret",
+    "SENDBLUE_SIGNING_SECRET": "signing-secret",
+    "SENDBLUE_PHONE_NUMBER": "+15550001111",
+    "SLACK_BOT_TOKEN": "xoxb-token",
+    "SLACK_SIGNING_SECRET": "slack-signing",
+    "TEAMS_APP_ID": "app-id",
+    "TEAMS_APP_PASSWORD": "password",
+    "TEAMS_APP_TENANT_ID": "tenant",
+    "WHATSAPP_ACCESS_TOKEN": "access-token",
+    "WHATSAPP_PHONE_NUMBER_ID": "phone-id",
+    "WHATSAPP_APP_SECRET": "app-secret",
+    "WHATSAPP_VERIFY_TOKEN": "verify-token",
+    "TELEGRAM_BOT_TOKEN": "123:bot-token",
+    "TELEGRAM_WEBHOOK_SECRET_TOKEN": "webhook-secret",
+    "LARK_APP_ID": "lark-app",
+    "LARK_APP_SECRET": "lark-secret",
+    "LARK_VERIFICATION_TOKEN": "lark-token",
+    "PHOTON_PROJECT_ID": "project",
+    "PHOTON_PROJECT_SECRET": "project-secret"
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": true,
+    "providers": [
+     "sendblue",
+     "slack",
+     "teams",
+     "whatsapp",
+     "telegram",
+     "lark",
+     "photon"
+    ],
+    "addresses": {
+     "sendblue": "+15550001111"
+    },
+    "openSignup": false
+   }
+  },
+  {
+   "name": "named-telegram-bots",
+   "env": {
+    "TELEGRAM_BOT_TOKEN": "123:bot-token",
+    "TELEGRAM_WEBHOOK_SECRET_TOKEN": "webhook-secret",
+    "TELEGRAM_BOT_TOKEN_A": "111:a-token",
+    "TELEGRAM_WEBHOOK_SECRET_TOKEN_A": "a-secret",
+    "TELEGRAM_BOT_TOKEN_B": "222:b-token",
+    "TELEGRAM_WEBHOOK_SECRET_TOKEN_B": "b-secret"
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": true,
+    "providers": [
+     "telegram",
+     "telegram-a",
+     "telegram-b"
+    ],
+    "addresses": {},
+    "openSignup": false
+   }
+  },
+  {
+   "name": "named-telegram-skips-the-default-token",
+   "env": {
+    "TELEGRAM_BOT_TOKEN": "123:bot-token",
+    "TELEGRAM_WEBHOOK_SECRET_TOKEN": "webhook-secret",
+    "TELEGRAM_BOT_TOKEN_A": "123:bot-token",
+    "TELEGRAM_WEBHOOK_SECRET_TOKEN_A": "a-secret",
+    "TELEGRAM_BOT_TOKEN_B": "222:b-token",
+    "TELEGRAM_WEBHOOK_SECRET_TOKEN_B": "b-secret"
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": true,
+    "providers": [
+     "telegram",
+     "telegram-b"
+    ],
+    "addresses": {},
+    "openSignup": false
+   }
+  },
+  {
+   "name": "named-telegram-keeps-the-first-sorted-name",
+   "env": {
+    "TELEGRAM_BOT_TOKEN_Z": "same:token",
+    "TELEGRAM_WEBHOOK_SECRET_TOKEN_Z": "z-secret",
+    "TELEGRAM_BOT_TOKEN_A": "same:token",
+    "TELEGRAM_WEBHOOK_SECRET_TOKEN_A": "a-secret"
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": true,
+    "providers": [
+     "telegram-a"
+    ],
+    "addresses": {},
+    "openSignup": false
+   }
+  },
+  {
+   "name": "named-telegram-needs-its-secret",
+   "env": {
+    "TELEGRAM_BOT_TOKEN": "123:bot-token",
+    "TELEGRAM_WEBHOOK_SECRET_TOKEN": "webhook-secret",
+    "TELEGRAM_BOT_TOKEN_A": "111:a-token",
+    "TELEGRAM_BOT_TOKEN_B": "222:b-token",
+    "TELEGRAM_WEBHOOK_SECRET_TOKEN_B": "b-secret"
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": true,
+    "providers": [
+     "telegram",
+     "telegram-b"
+    ],
+    "addresses": {},
+    "openSignup": false
+   }
+  },
+  {
+   "name": "named-telegram-lowercase-suffix-is-not-a-name",
+   "env": {
+    "TELEGRAM_BOT_TOKEN": "123:bot-token",
+    "TELEGRAM_WEBHOOK_SECRET_TOKEN": "webhook-secret",
+    "TELEGRAM_BOT_TOKEN_a": "111:a-token",
+    "TELEGRAM_WEBHOOK_SECRET_TOKEN_a": "a-secret"
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": true,
+    "providers": [
+     "telegram"
+    ],
+    "addresses": {},
+    "openSignup": false
+   }
+  },
+  {
+   "name": "named-photon-projects",
+   "env": {
+    "PHOTON_PROJECT_ID": "project",
+    "PHOTON_PROJECT_SECRET": "project-secret",
+    "PHOTON_PROJECT_ID_A": "a-project",
+    "PHOTON_PROJECT_SECRET_A": "a-secret",
+    "PHOTON_PROJECT_ID_B": "b-project",
+    "PHOTON_PROJECT_SECRET_B": "b-secret",
+    "PHOTON_WEBHOOK_SECRET_B": "b-webhook"
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": true,
+    "providers": [
+     "photon",
+     "photon-a",
+     "photon-b"
+    ],
+    "addresses": {},
+    "openSignup": false
+   }
+  },
+  {
+   "name": "named-photon-skips-the-default-project",
+   "env": {
+    "PHOTON_PROJECT_ID": "project",
+    "PHOTON_PROJECT_SECRET": "project-secret",
+    "PHOTON_PROJECT_ID_A": "project",
+    "PHOTON_PROJECT_SECRET_A": "a-secret",
+    "PHOTON_PROJECT_ID_B": "b-project",
+    "PHOTON_PROJECT_SECRET_B": "b-secret"
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": true,
+    "providers": [
+     "photon",
+     "photon-b"
+    ],
+    "addresses": {},
+    "openSignup": false
+   }
+  },
+  {
+   "name": "named-photon-keeps-the-first-sorted-name",
+   "env": {
+    "PHOTON_PROJECT_ID_Z": "same-project",
+    "PHOTON_PROJECT_SECRET_Z": "z-secret",
+    "PHOTON_PROJECT_ID_A": "same-project",
+    "PHOTON_PROJECT_SECRET_A": "a-secret"
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": true,
+    "providers": [
+     "photon-a"
+    ],
+    "addresses": {},
+    "openSignup": false
+   }
+  },
+  {
+   "name": "open-signup-with-a-model",
+   "env": {
+    "SENDBLUE_API_KEY_ID": "key-id",
+    "SENDBLUE_API_SECRET": "api-secret",
+    "SENDBLUE_SIGNING_SECRET": "signing-secret",
+    "SENDBLUE_PHONE_NUMBER": "+15550001111",
+    "MESSAGING_OPEN_SIGNUP": "true"
+   },
+   "deploymentModelConfigured": true,
+   "expected": {
+    "enabled": true,
+    "providers": [
+     "sendblue"
+    ],
+    "addresses": {
+     "sendblue": "+15550001111"
+    },
+    "openSignup": true
+   }
+  },
+  {
+   "name": "open-signup-without-a-model-hides-the-platforms",
+   "env": {
+    "SENDBLUE_API_KEY_ID": "key-id",
+    "SENDBLUE_API_SECRET": "api-secret",
+    "SENDBLUE_SIGNING_SECRET": "signing-secret",
+    "SENDBLUE_PHONE_NUMBER": "+15550001111",
+    "MESSAGING_OPEN_SIGNUP": "true"
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": false,
+    "providers": [],
+    "addresses": {},
+    "openSignup": true
+   }
+  },
+  {
+   "name": "open-signup-is-an-exact-string",
+   "env": {
+    "SENDBLUE_API_KEY_ID": "key-id",
+    "SENDBLUE_API_SECRET": "api-secret",
+    "SENDBLUE_SIGNING_SECRET": "signing-secret",
+    "SENDBLUE_PHONE_NUMBER": "+15550001111",
+    "MESSAGING_OPEN_SIGNUP": "TRUE"
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": true,
+    "providers": [
+     "sendblue"
+    ],
+    "addresses": {
+     "sendblue": "+15550001111"
+    },
+    "openSignup": false
+   }
+  },
+  {
+   "name": "open-signup-is-not-trimmed",
+   "env": {
+    "SENDBLUE_API_KEY_ID": "key-id",
+    "SENDBLUE_API_SECRET": "api-secret",
+    "SENDBLUE_SIGNING_SECRET": "signing-secret",
+    "SENDBLUE_PHONE_NUMBER": "+15550001111",
+    "MESSAGING_OPEN_SIGNUP": " true "
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": true,
+    "providers": [
+     "sendblue"
+    ],
+    "addresses": {
+     "sendblue": "+15550001111"
+    },
+    "openSignup": false
+   }
+  },
+  {
+   "name": "slack-signing-secret-alone-is-tolerated",
+   "env": {
+    "SLACK_SIGNING_SECRET": "slack-signing"
+   },
+   "deploymentModelConfigured": false,
+   "expected": {
+    "enabled": false,
+    "providers": [],
+    "addresses": {},
+    "openSignup": false
+   }
+  }
+ ]
+}

@@ -274,9 +274,15 @@ func TestSettingsProceduresAreAuditedWithTheTypeScriptMetadata(t *testing.T) {
 			t.Errorf("%s must pass the gate: %v", value, err)
 		}
 	}
-	// approvalRules.remove records the caller's own id, which the gate cannot prove safe: not served.
-	if _, ok := SecurityEventFor("approvalRules.remove", map[string]any{"id": "x"}, actor); ok {
-		t.Error("approvalRules.remove is not served here")
+	// approvalRules.remove records the caller's own id; the procedure declines an id the
+	// redaction gate cannot prove safe instead of storing a redacted or dropped event.
+	remove, ok := SecurityEventFor("approvalRules.remove", map[string]any{"id": "abc-123", "scope": "account"}, actor)
+	want = []Meta{{"procedure", "approvalRules.remove"}, {"id", "abc-123"}}
+	if !ok || remove.Type != "approval.policy.changed" || !reflect.DeepEqual(remove.Metadata, want) {
+		t.Fatalf("approvalRules.remove = %+v", remove)
+	}
+	if !AuditedMetadataServable("abc-123") || AuditedMetadataServable("sk-live") || AuditedMetadataServable("two words") {
+		t.Error("the remove id gate must accept identifiers and refuse the rest")
 	}
 }
 

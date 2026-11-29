@@ -20,13 +20,11 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/local"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/labs"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/modelcredentials"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/models"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
 )
-
-// labFeatures is LAB_FEATURES (packages/contracts/src/labs.ts).
-var labFeatures = []string{"board", "code", "codeFirst", "doc", "data"}
 
 // MeView is MeSchema (packages/contracts/src/account/me.ts:14) as meDto fills it. Fields the
 // schema makes optional are always sent, as meDto sends them.
@@ -159,7 +157,7 @@ func Me(
 		return nil, local.ErrDecline
 	}
 
-	labs := resolveLabs(row.labs, config.DeploymentLabs)
+	resolvedLabs := labs.Resolve(row.labs, config.DeploymentLabs)
 	sandboxProvider := effectiveSandboxProvider(settings, config.SandboxProvider)
 
 	provider, model := defaultModel(main, settings, config)
@@ -168,9 +166,9 @@ func Me(
 	me := MeView{
 		MaxUploadSizeBytes:       config.MaxUploadBytes,
 		MaxAttachmentsPerMessage: config.MaxAttachmentsPerMessage,
-		Labs:                     labs,
-		LabsAvailable:            labsAvailable(config.DeploymentLabs),
-		TicketBoardEnabled:       contains(labs, "board"),
+		Labs:                     resolvedLabs,
+		LabsAvailable:            labs.Available(config.DeploymentLabs),
+		TicketBoardEnabled:       labs.Has(resolvedLabs, "board"),
 		PhoneCallsEnabled:        deployment.PhoneCallsEnabled,
 		NavLinks:                 config.NavLinks,
 		DriveURL:                 config.DriveURL,
@@ -308,28 +306,6 @@ func computerHostFor(settings *deploymentRow, sandboxProvider string) *string {
 	return nil
 }
 
-// resolveLabs is resolveLabs: known features the account stored, plus the deployment's.
-func resolveLabs(stored, deployment []string) []string {
-	labs := []string{}
-	for _, feature := range labFeatures {
-		if contains(deployment, feature) || contains(stored, feature) {
-			labs = append(labs, feature)
-		}
-	}
-	return labs
-}
-
-// labsAvailable is LAB_FEATURES the deployment does not turn on for everyone.
-func labsAvailable(deployment []string) []string {
-	available := []string{}
-	for _, feature := range labFeatures {
-		if !contains(deployment, feature) {
-			available = append(available, feature)
-		}
-	}
-	return available
-}
-
 func paymentWallet(kind string) *PaymentWallet {
 	switch kind {
 	case "link":
@@ -367,15 +343,6 @@ func resolveAvatarSet(value string) string {
 		return "rakazo"
 	}
 	return "organic"
-}
-
-func contains(values []string, want string) bool {
-	for _, value := range values {
-		if value == want {
-			return true
-		}
-	}
-	return false
 }
 
 // emailPattern is MeSchema's z.string().email() for the values a deployment stores: an

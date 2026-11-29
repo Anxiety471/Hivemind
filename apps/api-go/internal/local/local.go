@@ -38,6 +38,9 @@ type Procedure struct {
 	// MayDecline lets Serve return ErrDecline for a request it cannot answer exactly. The
 	// gateway buffers such a procedure's answer so a declined request can still go to TypeScript.
 	MayDecline bool
+	// Public skips the session lookup: the TypeScript router builds these on its unauthenticated
+	// builder (health), so the answer is the same signed out as signed in.
+	Public bool
 	// Stream, when set, replaces Serve: the procedure answers with an event stream. It is never
 	// shadowed (a comparison would wait for a stream that does not end).
 	Stream *Stream
@@ -318,24 +321,36 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, procedure string)
 		status.Header().Set("x-rakazo-build", s.config.BuildID)
 	}
 
-	session, renewal, failure := s.auth.Authenticate(r.Context(), r)
-	if failure != nil {
-		s.fail(status, r, procedure, failure)
-		s.log(r, procedure, status.Status(), started)
-		return
-	}
-	actor, failure := s.auth.Actor(r.Context(), session, r.Header.Get("x-rakazo-space-id"))
-	if failure != nil {
-		s.fail(status, r, procedure, failure)
-		s.log(r, procedure, status.Status(), started)
-		return
-	}
-	if session.ViaCookie && renewal != nil {
-		status.Header().Add("Set-Cookie", renewal.String())
+	handler, known := s.procs[procedure]
+	var actor db.Actor
+	if !known || !handler.Public {
+		session, renewal, failure := s.auth.Authenticate(r.Context(), r)
+		if failure != nil {
+			s.fail(status, r, procedure, failure)
+			s.log(r, procedure, status.Status(), started)
+			return
+		}
+		actor, failure = s.auth.Actor(r.Context(), session, r.Header.Get("x-rakazo-space-id"))
+		if failure != nil {
+			s.fail(status, r, procedure, failure)
+			s.log(r, procedure, status.Status(), started)
+			return
+		}
+		if session.ViaCookie && renewal != nil {
+			status.Header().Add("Set-Cookie", renewal.String())
+		}
+	} else {
+		// TypeScript's /rpc/* middleware reads the session (and may renew its cookie) for every
+		// request before dispatch, including the public builder (app.ts:895-919,1125-1127). The
+		// body ignores the actor, so an absent or failed session stays anonymous; a renewal is
+		// still appended. Membership is not resolved again: it cannot change the answer.
+		session, renewal, failure := s.auth.Authenticate(r.Context(), r)
+		if failure == nil && session.ViaCookie && renewal != nil {
+			status.Header().Add("Set-Cookie", renewal.String())
+		}
 	}
 
-	handler, ok := s.procs[procedure]
-	if !ok {
+	if !known {
 		s.fail(status, r, procedure, orpc.New("NOT_IMPLEMENTED", http.StatusNotImplemented, "Not Implemented"))
 		s.log(r, procedure, status.Status(), started)
 		return

@@ -1183,7 +1183,17 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     },
     sessionActor,
   );
-  mountWebhookHttpRoutes(app, { prisma, secrets, events, jobs, onTicketChange: ticketChanges });
+  // Off until every bot run carries a sender token: turning it on before that refuses every wake
+  // a bot sends, so it stays a switch the host flips after the mints (TASK-456).
+  const requireWakeSender = /^(1|true)$/i.test(process.env.WAKE_SENDER_REQUIRED ?? "");
+  mountWebhookHttpRoutes(app, {
+    prisma,
+    secrets,
+    events,
+    jobs,
+    onTicketChange: ticketChanges,
+    requireWakeSender,
+  });
   if (env.inboundEmail) {
     mountEmailInboundRoute(app, {
       prisma,

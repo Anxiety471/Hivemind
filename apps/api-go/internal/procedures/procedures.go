@@ -55,9 +55,24 @@ import (
 	runslib "github.com/Anxiety471/Hivemind/apps/api-go/internal/runs"
 )
 
+// HealthResult is os.health's output: the same two fields the TypeScript route answers.
+type HealthResult struct {
+	OK      bool   `json:"ok"`
+	Version string `json:"version"`
+}
+
 // All returns every locally served procedure.
 func All(database *db.DB, deployment shared.Deployment) []local.Procedure {
 	procedures := []local.Procedure{
+		{
+			// os.health is the router's unauthenticated builder: no session, no actor.
+			Name:     "health",
+			ReadOnly: true,
+			Public:   true,
+			Serve: func(_ context.Context, _ db.Actor, _ orpc.Input) (any, *orpc.Error) {
+				return HealthResult{OK: true, Version: "0.1.0"}, nil
+			},
+		},
 		{
 			Name:     "availability.items",
 			ReadOnly: true,
@@ -158,6 +173,13 @@ func All(database *db.DB, deployment shared.Deployment) []local.Procedure {
 			},
 		},
 		{
+			Name:     "messaging.status",
+			ReadOnly: true,
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return messaging.StatusOf(ctx, database, deployment, actor)
+			},
+		},
+		{
 			Name: "messaging.link.start",
 			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
 				return messaging.LinkStart(ctx, database, actor, input)
@@ -220,6 +242,14 @@ func All(database *db.DB, deployment shared.Deployment) []local.Procedure {
 			MayDecline: true,
 			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
 				return threads.Get(ctx, database, deployment, actor, input)
+			},
+		},
+		{
+			Name:       "threads.helperGet",
+			ReadOnly:   true,
+			MayDecline: true,
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return threads.HelperGet(ctx, database, deployment, actor, input)
 			},
 		},
 		{
@@ -293,6 +323,13 @@ func All(database *db.DB, deployment shared.Deployment) []local.Procedure {
 			},
 		},
 		{
+			Name:       "approvalRules.remove",
+			MayDecline: true,
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return approvalrules.Remove(ctx, database, actor, input)
+			},
+		},
+		{
 			Name:     "spaceSettings.overrides",
 			ReadOnly: true,
 			Serve: func(ctx context.Context, actor db.Actor, _ orpc.Input) (any, *orpc.Error) {
@@ -338,6 +375,13 @@ func All(database *db.DB, deployment shared.Deployment) []local.Procedure {
 			ReadOnly: true,
 			Serve: func(ctx context.Context, actor db.Actor, _ orpc.Input) (any, *orpc.Error) {
 				return usage.SummaryOf(ctx, database, actor)
+			},
+		},
+		{
+			Name:     "usage.breakdown",
+			ReadOnly: true,
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return usage.Breakdown(ctx, database, actor, input)
 			},
 		},
 		{
@@ -656,6 +700,32 @@ func All(database *db.DB, deployment shared.Deployment) []local.Procedure {
 			},
 		},
 		{
+			Name:     "memory.roamer",
+			ReadOnly: true,
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return memory.Roamer(ctx, database, actor)
+			},
+		},
+		{
+			Name: "memory.setRoamer",
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return memory.SetRoamer(ctx, database, actor, input)
+			},
+		},
+		{
+			Name:     "memory.systemPrompt",
+			ReadOnly: true,
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return memory.SystemPrompt(ctx, database, deployment, actor)
+			},
+		},
+		{
+			Name: "memory.setSystemPrompt",
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return memory.SetSystemPrompt(ctx, database, deployment, actor, input)
+			},
+		},
+		{
 			Name:     "memory.list",
 			ReadOnly: true,
 			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
@@ -920,6 +990,13 @@ func All(database *db.DB, deployment shared.Deployment) []local.Procedure {
 			},
 		},
 		{
+			Name:     "pages.get",
+			ReadOnly: true,
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return pages.Get(ctx, database, deployment, actor, input)
+			},
+		},
+		{
 			Name: "pages.remove",
 			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
 				return pages.Remove(ctx, database, deployment, actor, input)
@@ -1032,6 +1109,7 @@ func VaultProcedures() []string {
 	return []string{
 		"bots.rotateWebhookSecret",
 		"bots.revealWebhookSecret",
+		"pages.get",
 		"pages.remove",
 		"pages.setVisibility",
 		"vault.list",

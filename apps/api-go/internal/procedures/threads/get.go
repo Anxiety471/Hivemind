@@ -93,21 +93,35 @@ type botTarget struct {
 
 // bot is resolveThreadTarget with includeArchived, then the bot variant of threadSnapshot.
 func (s snapshotReader) bot(actor db.Actor, botID string) (map[string]any, error) {
+	target, err := s.chatBot(actor, botID)
+	if err != nil {
+		return nil, err
+	}
+	return s.botSnapshot(target)
+}
+
+// chatBot looks a chat bot up by id, archived or not, and needs its thread to exist.
+func (s snapshotReader) chatBot(actor db.Actor, botID string) (botTarget, error) {
 	var target botTarget
 	var threadID, computerID *string
 	err := s.tx.QueryRow(s.ctx, `SELECT b.id, b.name, b."spaceId", b."computerId", t.id
 		FROM bots b LEFT JOIN threads t ON t."botId" = b.id
 		WHERE b.id = $1 AND b."spaceId" = $2`, botID, actor.SpaceID).Scan(&target.ID, &target.Name, &target.SpaceID, &computerID, &threadID)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && threadID == nil) {
-		return nil, errIsolation
+		return botTarget{}, errIsolation
 	}
 	if err != nil {
-		return nil, err
+		return botTarget{}, err
 	}
 	target.ThreadID = *threadID
 	if computerID != nil {
 		target.ComputerID = *computerID
 	}
+	return target, nil
+}
+
+// botSnapshot is threadSnapshot's bot variant for a resolved target.
+func (s snapshotReader) botSnapshot(target botTarget) (map[string]any, error) {
 	if err := s.lock(target.ThreadID); err != nil {
 		return nil, err
 	}

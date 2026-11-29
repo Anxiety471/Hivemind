@@ -10,25 +10,31 @@ import { bestEffort } from "@rakazo/logging";
 import type { InboundTarget, WebhookDeps } from "./webhook-inbound.js";
 
 export type WakeSender =
-  | { kind: "bot"; botId: string; text: string }
-  | { kind: "agent"; name: string; text: string };
+  | { kind: "bot"; botId: string; text: string; verified: boolean }
+  | { kind: "agent"; name: string; text: string; verified: false };
 
 /**
  * A `wake` message names who sent it. A bot of the receiver's Space shows as a message between two
  * bots ("Message from X" in the receiver's chat, "Messaged X" in the sender's); any other agent
- * (a coding agent, a script) shows under its own name and is never made to look like a bot. The
- * sender is a label the caller claims, never proof: the receiver's own webhook key already lets
- * the caller put any prompt in front of it, so this only adds the chips.
+ * (a coding agent, a script) shows under its own name and is never made to look like a bot.
+ *
+ * `fromBotId` alone is a label the caller claims, never proof: the receiver's own webhook key lets
+ * the caller put any prompt in front of the bot, so it only adds the chips. A verified sender is
+ * the one an `X-Wake-Sender` token named (`verifiedBotId`), and it wins over the claim.
  */
-export function wakeSender(payload: Record<string, unknown>): WakeSender | null {
+export function wakeSender(
+  payload: Record<string, unknown>,
+  verifiedBotId?: string | null,
+): WakeSender | null {
   const message = [payload.message, payload.detail].find(
     (value): value is string => typeof value === "string" && value.trim() !== "",
   );
   const text = clampBotMessage(message ?? "");
+  if (verifiedBotId) return { kind: "bot", botId: verifiedBotId, text, verified: true };
   const botId = typeof payload.fromBotId === "string" ? payload.fromBotId.trim() : "";
-  if (botId) return { kind: "bot", botId, text };
+  if (botId) return { kind: "bot", botId, text, verified: false };
   const name = typeof payload.fromAgent === "string" ? payload.fromAgent.trim().slice(0, 80) : "";
-  return name ? { kind: "agent", name, text } : null;
+  return name ? { kind: "agent", name, text, verified: false } : null;
 }
 
 /** The chips for one delivered wake; the delivery's own message id keeps a retry from doubling them. */

@@ -70,8 +70,10 @@ type audited struct {
 // values checked against the redaction gate (redact.go) and a contract case.
 var auditedProcedures = map[string]audited{
 	"spendingLimit.set": {Type: "approval.policy.changed", Kind: "spending_limit", Fields: []string{"limit.currency", "limit.period"}},
-	// approvalRules.remove is not served: it records the caller's own `id`, free text.
+	// approvalRules.remove records the caller's `id`, an arbitrary non-empty string: the handler
+	// declines a value the redactor could rewrite (effects.AuditedMetadataServable).
 	"approvalRules.set":         {Type: "approval.policy.changed", Fields: []string{"effect", "matchKind"}},
+	"approvalRules.remove":      {Type: "approval.policy.changed", Fields: []string{"id"}},
 	"spaceSettings.setOverride": {Type: "approval.policy.changed", Fields: []string{"setting", "enabled"}},
 	"bots.rotateWebhookSecret":  {Type: "credential.changed", Kind: "webhook", Fields: []string{"botId"}},
 	"mcp.assignments.approve":   {Type: "approval.decided", Kind: "mcp", Fields: []string{"botId", "serverId"}},

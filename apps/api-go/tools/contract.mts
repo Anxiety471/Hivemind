@@ -36,6 +36,7 @@ import { laneKReviewCases } from "./contract-k-review.mts";
 import { laneLPushCases, laneLPushState } from "./contract-l-push.mts";
 import { laneMReviewCases } from "./contract-m-review.mts";
 import { laneMSecretCases, laneMState } from "./contract-m-secrets.mts";
+import { lanePSettingsCases } from "./contract-p-settings.mts";
 import { oStreamErrorCases } from "./contract-o-wired.mts";
 import { laneLReviewCases } from "./contract-l-review.mts";
 import { membershipCases, membershipReset, membershipState } from "./contract-membership.mts";
@@ -124,6 +125,8 @@ export type Seeded = {
   sessionToken: string;
   cookie: string;
   activeSpace?: number;
+  /** Send a space header that names no membership, as a stale browser tab would. */
+  staleSpace?: boolean;
 };
 
 /** The parts of one side's result that a retry predicate may inspect. */
@@ -137,6 +140,13 @@ export type Case = {
   seed?: (seeded: Seeded) => Promise<void>;
   /** Send the request without a session cookie. */
   anonymous?: boolean;
+  /**
+   * Send `x-rakazo-space-id` naming a space the user is not a member of. The TypeScript /rpc
+   * middleware resolves membership through actorFromMembership, which turns the IsolationError
+   * into a null actor (apps/api/src/app.ts:1339-1347), so the request still dispatches; this
+   * flag pins that a public procedure answers as it does without the header.
+   */
+  staleSpace?: boolean;
   /** Call repeatedly, feeding each nextCursor back in, and compare every page. */
   paginate?: boolean;
   /** Active Space for the call: an index into the case's three Spaces (default 0). */
@@ -213,6 +223,11 @@ function cookieFor(token: string) {
 }
 
 const dataDir = await mkdtemp(join(tmpdir(), "rakazo-contract-"));
+// memory.systemPrompt reports whether the deployment adds operator instructions; TypeScript and
+// the Go child both read this file per call, and every systemPrompt case seeds its content.
+const OPERATOR_INSTRUCTIONS_FILE = join(dataDir, "operator-instructions.md");
+// biome-ignore lint/suspicious/noUndeclaredEnvVars: manual harness, not a turbo task
+process.env.RAKAZO_RUN_INSTRUCTIONS_FILE = OPERATOR_INSTRUCTIONS_FILE;
 const handles = await createApp({
   databaseUrl: DATABASE_URL,
   dataDir,
@@ -271,6 +286,7 @@ await writeFile(
     default: "proxy",
     routes: {
       "availability.items": { mode: "go", readOnly: true },
+      "health": { mode: "go", readOnly: true },
       "availability.set": { mode: "go" },
       "availability.chooseForSpace": { mode: "go" },
       "trustedLinkSites.list": { mode: "go", readOnly: true },
@@ -286,6 +302,7 @@ await writeFile(
       "messaging.link.start": { mode: "go" },
       "messaging.identities.setBot": { mode: "go" },
       "messaging.identities.unlink": { mode: "go" },
+      "messaging.status": { mode: "go", readOnly: true },
       "messaging.channels.list": { mode: "go", readOnly: true },
       "messaging.channels.respond": { mode: "go" },
       "messaging.channels.leave": { mode: "go" },
@@ -296,6 +313,7 @@ await writeFile(
       "notifications.subscribe": { mode: "go" },
       "notifications.subscribeCalls": { mode: "go" },
       "threads.head": { mode: "go", readOnly: true },
+      "threads.helperGet": { mode: "go", readOnly: true },
       "threads.get": { mode: "go", readOnly: true },
       "threads.messages": { mode: "go", readOnly: true },
       "threads.markRead": { mode: "go" },
@@ -310,10 +328,16 @@ await writeFile(
       "scratchpad.remove": { mode: "go" },
       "approvalRules.list": { mode: "go", readOnly: true },
       "approvalRules.set": { mode: "go" },
+      "approvalRules.remove": { mode: "go" },
       "spaceSettings.overrides": { mode: "go", readOnly: true },
       "connections.list": { mode: "go", readOnly: true },
       "connections.rename": { mode: "go" },
       "capabilities.list": { mode: "go", readOnly: true },
+      "memory.roamer": { mode: "go", readOnly: true },
+      "memory.systemPrompt": { mode: "go", readOnly: true },
+      "memory.setSystemPrompt": { mode: "go" },
+      "memory.setRoamer": { mode: "go" },
+      "usage.breakdown": { mode: "go", readOnly: true },
       "usage.list": { mode: "go", readOnly: true },
       "usage.summary": { mode: "go", readOnly: true },
       "computer.updates": { mode: "go", readOnly: true },
@@ -405,6 +429,7 @@ await writeFile(
       "mcp.servers.list": { mode: "go", readOnly: true },
       "models.credentials": { mode: "go", readOnly: true },
       "bots.revealWebhookSecret": { mode: "go", readOnly: true },
+      "pages.get": { mode: "go", readOnly: true },
       "pages.remove": { mode: "go" },
       "computer.dismissUpdate": { mode: "go" },
       "computer.dismissDiskWarning": { mode: "go" },
@@ -787,6 +812,7 @@ const cases: Case[] = [
   ...threadMoreCases(system),
   ...laneLPushCases(system),
   ...laneMSecretCases(system),
+  ...lanePSettingsCases(system),
   ...laneMReviewCases(system),
   ...laneLReviewCases(system),
   ...oStreamErrorCases(),
@@ -6475,7 +6501,8 @@ async function seed(caseIds: ReturnType<typeof ids>): Promise<Seeded> {
 
 function called(seeded: Seeded, testCase: Case): Seeded {
   const active = testCase.space === undefined ? seeded : { ...seeded, activeSpace: testCase.space };
-  return testCase.anonymous ? { ...active, cookie: "" } : active;
+  const stale = testCase.staleSpace ? { ...active, staleSpace: true } : active;
+  return testCase.anonymous ? { ...stale, cookie: "" } : stale;
 }
 
 function withIds(input: unknown, seeded: ReturnType<typeof ids>) {
@@ -7946,7 +7973,9 @@ function callHeaders(seeded: Seeded) {
     "content-type": "application/json",
     origin: WEB_ORIGIN,
     cookie: seeded.cookie,
-    "x-rakazo-space-id": seeded.spaces[seeded.activeSpace ?? 0],
+    "x-rakazo-space-id": seeded.staleSpace
+      ? `${seeded.userId}-stale-space`
+      : seeded.spaces[seeded.activeSpace ?? 0],
     // What a security event records about the caller.
     "user-agent": "contract-harness/1",
     "x-forwarded-for": "198.51.100.77",
@@ -7982,6 +8011,9 @@ const WRITE_PROCEDURES = new Set([
   "bots.restore",
   "bots.claimEmailAddress",
   "memory.setDefaultScope",
+  "memory.setRoamer",
+  "memory.setSystemPrompt",
+  "approvalRules.remove",
   "groups.restore",
   "agentSkills.remove",
   "memory.update",
@@ -8306,6 +8338,11 @@ async function databaseState(seeded: ReturnType<typeof ids>, procedure?: string)
       updatedAt: true,
     },
     orderBy: { id: "asc" },
+  });
+  const pageVersions = await system.pageVersion.findMany({
+    where: { page: { spaceId: { in: seeded.spaces } } },
+    select: { pageId: true, version: true, title: true, code: true },
+    orderBy: [{ pageId: "asc" }, { version: "asc" }],
   });
   const botSections = await system.botSection.findMany({
     where: { spaceId: { in: seeded.spaces } },
@@ -8810,7 +8847,20 @@ async function databaseState(seeded: ReturnType<typeof ids>, procedure?: string)
       orderBy: [{ threadId: "asc" }, { seq: "asc" }],
     })
   ).filter((row) => JSON.stringify(row.blocks).includes('"routine_event"'));
+  // Lane P: the memory roamer's row (its two JSON columns verbatim) and the Space system-prompt
+  // append that memory.setSystemPrompt writes.
+  const memoryRoamerSettings = await system.memoryRoamerSettings.findMany({
+    where: { userId: { in: [seeded.userId, `${seeded.userId}-other`] } },
+    orderBy: { userId: "asc" },
+  });
+  const spaceSystemPrompts = await system.space.findMany({
+    where: { id: { in: seeded.spaces } },
+    select: { id: true, systemPromptAppend: true },
+    orderBy: { id: "asc" },
+  });
   return {
+    memoryRoamerSettings,
+    spaceSystemPrompts,
     skills,
     skillSpaces,
     servers,
@@ -8823,6 +8873,7 @@ async function databaseState(seeded: ReturnType<typeof ids>, procedure?: string)
     spendingLimits,
     botSections,
     pages,
+    pageVersions,
     securityEvents,
     auditEvents,
     bots,
