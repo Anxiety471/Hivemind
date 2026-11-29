@@ -369,6 +369,19 @@ function toIndexedTokens(tokens: readonly string[]): IndexedToken[] {
   return tokens.map((raw) => ({ raw, stem: stemToken(raw) }));
 }
 
+/** For each token, the positions (heading, section, or line) whose tokens include it. */
+function positionsByToken(lists: readonly (readonly string[])[]): Map<string, number[]> {
+  const index = new Map<string, number[]>();
+  lists.forEach((tokens, position) => {
+    for (const raw of new Set(tokens)) {
+      const positions = index.get(raw);
+      if (positions) positions.push(position);
+      else index.set(raw, [position]);
+    }
+  });
+  return index;
+}
+
 function stringListFromUnknown(value: unknown): string[] {
   if (typeof value === "string") {
     return value
@@ -438,21 +451,30 @@ function extractSkillSections(skill: SearchableSkill): {
   return { aliases, triggerPhrases, headings, headingSections, cleanBody, bodyLines };
 }
 
-interface IndexedSkill {
-  skill: SearchableSkill;
+interface SkillIndex {
   normalizedNames: Set<string>;
   normalizedTriggers: Set<string>;
   headings: string[];
-  headingTokens: IndexedToken[][];
-  headingSectionTokens: IndexedToken[][];
+  headingIndex: Map<string, number[]>;
+  headingSectionIndex: Map<string, number[]>;
+  /** Body lines worth quoting as a snippet, and where each token appears among them. */
   bodyLines: string[];
+  bodyLineIndex: Map<string, number[]>;
   fields: Record<SkillMatchField, IndexedToken[]>;
+  /** Occurrences of each token per field. */
+  fieldCounts: Record<SkillMatchField, Map<string, number>>;
+  /** Every distinct token of the skill, the candidates query terms are matched against. */
+  vocabulary: IndexedToken[];
   allTokens: Set<string>;
   highSignalPhrase: string;
   bodyPhrase: string;
 }
 
-function indexSkill(skill: SearchableSkill): IndexedSkill {
+interface IndexedSkill extends SkillIndex {
+  skill: SearchableSkill;
+}
+
+function buildSkillIndex(skill: SearchableSkill): SkillIndex {
   const { aliases, triggerPhrases, headings, headingSections, cleanBody, bodyLines } =
     extractSkillSections(skill);
   const nameRawTokens = tokenizeSkillText([skill.name, ...aliases].join(" "));
@@ -472,6 +494,21 @@ function indexSkill(skill: SearchableSkill): IndexedSkill {
     files: toIndexedTokens(fileRawTokens),
     body: toIndexedTokens(bodyRawTokens),
   };
+  const fieldCounts = {} as Record<SkillMatchField, Map<string, number>>;
+  const vocabulary = new Map<string, IndexedToken>();
+  for (const [field, tokens] of Object.entries(fields) as [SkillMatchField, IndexedToken[]][]) {
+    const counts = new Map<string, number>();
+    for (const token of tokens) {
+      counts.set(token.raw, (counts.get(token.raw) ?? 0) + 1);
+      vocabulary.set(token.raw, token);
+    }
+    fieldCounts[field] = counts;
+  }
+  const snippetLines = bodyLines.filter((line) => !line.startsWith("---"));
+  const snippetLineTokens = snippetLines.map((line) => tokenizeSkillText(line));
+  for (const raw of [...headingSectionRawTokens, ...snippetLineTokens].flat()) {
+    if (!vocabulary.has(raw)) vocabulary.set(raw, { raw, stem: stemToken(raw) });
+  }
 
   const allTokens = new Set<string>();
   for (const tokens of Object.values(fields)) {
@@ -485,14 +522,16 @@ function indexSkill(skill: SearchableSkill): IndexedSkill {
   const normalizedTriggers = new Set(triggerPhrases.map(normalizePhrase).filter(Boolean));
 
   return {
-    skill,
     normalizedNames,
     normalizedTriggers,
     headings,
-    headingTokens: headingLinesTokens.map(toIndexedTokens),
-    headingSectionTokens: headingSectionRawTokens.map(toIndexedTokens),
-    bodyLines,
+    headingIndex: positionsByToken(headingLinesTokens),
+    headingSectionIndex: positionsByToken(headingSectionRawTokens),
+    bodyLines: snippetLines,
+    bodyLineIndex: positionsByToken(snippetLineTokens),
     fields,
+    fieldCounts,
+    vocabulary: [...vocabulary.values()],
     allTokens,
     highSignalPhrase: [
       ...nameRawTokens,
@@ -504,12 +543,54 @@ function indexSkill(skill: SearchableSkill): IndexedSkill {
   };
 }
 
+/** Indexes outlive a turn: the same skills are matched on every turn of every run. */
+const SKILL_INDEX_CACHE_MAX = 512;
+const skillIndexCache = new Map<string, { signature: string; index: SkillIndex }>();
+
+function indexSkill(skill: SearchableSkill): IndexedSkill {
+  const signature = [
+    skill.name,
+    skill.description,
+    skill.whenToUse ?? "",
+    ...(skill.filePaths ?? []),
+    skill.content,
+  ].join("\u0000");
+  const cached = skillIndexCache.get(skill.id);
+  let index: SkillIndex;
+  if (cached && cached.signature === signature) {
+    index = cached.index;
+    skillIndexCache.delete(skill.id);
+  } else {
+    index = buildSkillIndex(skill);
+  }
+  skillIndexCache.set(skill.id, { signature, index });
+  if (skillIndexCache.size > SKILL_INDEX_CACHE_MAX) {
+    const oldest = skillIndexCache.keys().next().value;
+    if (oldest !== undefined) skillIndexCache.delete(oldest);
+  }
+  return { ...index, skill };
+}
+
+interface TokenMatch {
+  raw: string;
+  tier: number;
+}
+
 interface QueryToken {
   raw: string;
   stem: string;
   synonyms?: ReadonlySet<string>;
   idf: number;
+  /** Corpus tokens this term matches, with their tier: strict, then with fallbacks. */
+  matches: [TokenMatch[], TokenMatch[]];
 }
+
+/**
+ * Query terms scored per search. Scoring compares each term with every distinct skill token,
+ * so a pasted log or long message must not grow the work without bound; its opening words
+ * carry the request.
+ */
+const MAX_QUERY_TOKENS = 48;
 
 function normalizeQueryPhrases(rawQuery: string): string {
   return rawQuery
@@ -531,10 +612,14 @@ function buildQueryTokens(
     ? allRaw.filter((token) => !CONVERSATIONAL_STOPWORDS.has(token))
     : allRaw;
   const chosen = nonStop.length > 0 ? nonStop : allRaw;
-  const uniqueRaw = [...new Set(chosen)];
+  const uniqueRaw = [...new Set(chosen)].slice(0, MAX_QUERY_TOKENS);
   const totalDocs = indexedCorpus.length;
+  const vocabulary = new Map<string, IndexedToken>();
+  for (const doc of indexedCorpus) {
+    for (const token of doc.vocabulary) vocabulary.set(token.raw, token);
+  }
 
-  const tokens = uniqueRaw.map((raw) => {
+  const tokens = uniqueRaw.map((raw): QueryToken => {
     const stem = stemToken(raw);
     const synonyms = SKILL_SYNONYM_MAP.get(raw) ?? SKILL_SYNONYM_MAP.get(stem);
     let df = 0;
@@ -543,13 +628,27 @@ function buildQueryTokens(
     }
     const rawIdf = Math.log(1 + (totalDocs - df + 0.5) / (df + 0.5));
     const idf = Math.max(0.75, rawIdf);
-    return { raw, stem, synonyms, idf };
+    // Match each distinct corpus token once; scoring then looks up only the tokens that matched.
+    const term = { raw, stem, synonyms };
+    const strict: TokenMatch[] = [];
+    const loose: TokenMatch[] = [];
+    for (const candidate of vocabulary.values()) {
+      const strictTier = tokenMatchTier(term, candidate, false);
+      if (strictTier > 0) strict.push({ raw: candidate.raw, tier: strictTier });
+      const looseTier = strictTier > 0 ? strictTier : tokenMatchTier(term, candidate, true);
+      if (looseTier > 0) loose.push({ raw: candidate.raw, tier: looseTier });
+    }
+    return { raw, stem, synonyms, idf, matches: [strict, loose] };
   });
 
   return { tokens, rawTokens: uniqueRaw, normalizedQuery };
 }
 
-function tokenMatchTier(q: QueryToken, candidate: IndexedToken, allowFallback: boolean): number {
+function tokenMatchTier(
+  q: Pick<QueryToken, "raw" | "stem" | "synonyms">,
+  candidate: IndexedToken,
+  allowFallback: boolean,
+): number {
   if (candidate.raw === q.raw) return TIER_EXACT;
   if (
     candidate.stem === q.stem ||
@@ -573,15 +672,29 @@ function tokenMatchTier(q: QueryToken, candidate: IndexedToken, allowFallback: b
 
 function fieldTermFrequency(
   q: QueryToken,
-  fieldTokens: readonly IndexedToken[],
+  fieldCounts: ReadonlyMap<string, number>,
   allowFallback: boolean,
 ): number {
   let tf = 0;
-  for (const token of fieldTokens) {
-    const tier = tokenMatchTier(q, token, allowFallback);
-    if (tier > 0) tf += tier;
+  for (const { raw, tier } of q.matches[allowFallback ? 1 : 0]) {
+    const count = fieldCounts.get(raw);
+    if (count) tf += tier * count;
   }
   return tf;
+}
+
+/** The best tier `matches` reach at each position of `index`. */
+function bestTierByPosition(
+  matches: readonly TokenMatch[],
+  index: ReadonlyMap<string, readonly number[]>,
+): Map<number, number> {
+  const best = new Map<number, number>();
+  for (const { raw, tier } of matches) {
+    for (const position of index.get(raw) ?? []) {
+      if (tier > (best.get(position) ?? 0)) best.set(position, tier);
+    }
+  }
+  return best;
 }
 
 function computeAvgFieldLengths(corpus: readonly IndexedSkill[]): Record<SkillMatchField, number> {
@@ -619,29 +732,22 @@ function bestMatchedHeading(
   doc: IndexedSkill,
   queryTokens: readonly QueryToken[],
 ): string | undefined {
+  const scores = new Array<number>(doc.headings.length).fill(0);
+  const hits = new Array<number>(doc.headings.length).fill(0);
+  for (const q of queryTokens) {
+    const headingTiers = bestTierByPosition(q.matches[1], doc.headingIndex);
+    const sectionTiers = bestTierByPosition(q.matches[1], doc.headingSectionIndex);
+    for (const index of new Set([...headingTiers.keys(), ...sectionTiers.keys()])) {
+      hits[index]! += 1;
+      scores[index]! +=
+        (headingTiers.get(index) ?? 0) * 1.5 * q.idf + (sectionTiers.get(index) ?? 0) * 1.2 * q.idf;
+    }
+  }
   let bestHeading: string | undefined;
   let bestScore = 0;
   for (let index = 0; index < doc.headings.length; index += 1) {
-    const hTokens = doc.headingTokens[index] ?? [];
-    const sTokens = doc.headingSectionTokens[index] ?? [];
-    let hits = 0;
-    let score = 0;
-    for (const q of queryTokens) {
-      let bestHeadingTier = 0;
-      for (const token of hTokens) {
-        const tier = tokenMatchTier(q, token, true);
-        if (tier > bestHeadingTier) bestHeadingTier = tier;
-      }
-      let bestSectionTier = 0;
-      for (const token of sTokens) {
-        const tier = tokenMatchTier(q, token, true);
-        if (tier > bestSectionTier) bestSectionTier = tier;
-      }
-      if (bestHeadingTier > 0 || bestSectionTier > 0) hits += 1;
-      score += bestHeadingTier * 1.5 * q.idf + bestSectionTier * 1.2 * q.idf;
-    }
-    if (hits > 0 && score > bestScore) {
-      bestScore = score;
+    if (hits[index]! > 0 && scores[index]! > bestScore) {
+      bestScore = scores[index]!;
       bestHeading = doc.headings[index];
     }
   }
@@ -653,23 +759,21 @@ function bestBodySnippet(
   queryTokens: readonly QueryToken[],
   allowFallback: boolean,
 ): string | undefined {
+  const scores = new Array<number>(doc.bodyLines.length).fill(0);
+  for (const q of queryTokens) {
+    for (const [index, tier] of bestTierByPosition(
+      q.matches[allowFallback ? 1 : 0],
+      doc.bodyLineIndex,
+    )) {
+      scores[index]! += tier * q.idf;
+    }
+  }
   let bestLine: string | undefined;
   let bestScore = 0;
-  for (const line of doc.bodyLines) {
-    if (line.startsWith("---")) continue;
-    const lineTokens = toIndexedTokens(tokenizeSkillText(line));
-    let score = 0;
-    for (const q of queryTokens) {
-      let bestTier = 0;
-      for (const token of lineTokens) {
-        const tier = tokenMatchTier(q, token, allowFallback);
-        if (tier > bestTier) bestTier = tier;
-      }
-      score += bestTier * q.idf;
-    }
-    if (score > bestScore) {
-      bestScore = score;
-      bestLine = line;
+  for (let index = 0; index < doc.bodyLines.length; index += 1) {
+    if (scores[index]! > bestScore) {
+      bestScore = scores[index]!;
+      bestLine = doc.bodyLines[index];
     }
   }
   if (!bestLine) return undefined;
@@ -720,7 +824,7 @@ function scoreSkill(
     for (const field of Object.keys(FIELD_WEIGHTS) as SkillMatchField[]) {
       const tokens = doc.fields[field];
       if (tokens.length === 0) continue;
-      const tf = fieldTermFrequency(q, tokens, allowFallback);
+      const tf = fieldTermFrequency(q, doc.fieldCounts[field], allowFallback);
       if (tf <= 0) continue;
       matchedAny = true;
       matchedFields.add(field);
