@@ -22,12 +22,14 @@ func main() {
 		"pi-ai anthropic provider data")
 	presetPath := flag.String("presets", "../../packages/adapters/src/models/endpoints/openai-compatible-url.ts",
 		"TypeScript endpoint presets source")
+	decisionPath := flag.String("decisions", "../../packages/adapters/src/approvals/decision-models.ts",
+		"TypeScript decision model catalog")
 	output := flag.String("o", "internal/procedures/modelcredentials/tables_gen.go",
 		"generated Go file")
 	check := flag.Bool("check", false, "compare instead of writing; exit 1 on drift")
 	flag.Parse()
 
-	generated, err := gentables.Generate(*piPath, *presetPath)
+	generated, err := gentables.Generate(*piPath, *presetPath, *decisionPath)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "gen-model-tables:", err)
 		os.Exit(1)

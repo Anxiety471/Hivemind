@@ -23,14 +23,16 @@ func TestGeneratedModelTablesMatchSources(t *testing.T) {
 		"packages/adapters/node_modules/@earendil-works/pi-ai/dist/providers/data/anthropic.json")
 	presets := filepath.Join(root,
 		"packages/adapters/src/models/endpoints/openai-compatible-url.ts")
+	decisions := filepath.Join(root,
+		"packages/adapters/src/approvals/decision-models.ts")
 	committedPath := filepath.Join(root,
 		"apps/api-go/internal/procedures/modelcredentials/tables_gen.go")
-	for _, path := range []string{pi, presets} {
+	for _, path := range []string{pi, presets, decisions} {
 		if _, err := os.Stat(path); err != nil {
 			t.Skipf("%s is absent; install the repository dependencies to run the drift gate", path)
 		}
 	}
-	generated, err := gentables.Generate(pi, presets)
+	generated, err := gentables.Generate(pi, presets, decisions)
 	if err != nil {
 		t.Fatal(err)
 	}

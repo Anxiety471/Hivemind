@@ -34,6 +34,13 @@ var compatibleEndpointPresets = []compatibleEndpointPreset{
 	{Name: "Alibaba Cloud (Qwen, Singapore)", BaseURL: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"},
 }
 
+// decisionModels is the decision catalog (approvals/decision-models.ts): the models the
+// approval role may use, each under the provider whose key runs it. Never a chat model.
+var decisionModels = []decisionModel{
+	{"openrouter", "typesafe/jev-1.14"},
+	{"typesafe", "jev-1.14.0"},
+}
+
 // catalogModels is listPiCatalog's model metadata from the pinned pi-ai provider data:
 // whether the model reads images, and the thinking levels it accepts (empty means off only).
 var catalogModels = []catalogModel{
