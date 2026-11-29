@@ -19,6 +19,7 @@ import {
   rankTools,
   shortenOpaqueId,
   splitTimestamps,
+  splitToolName,
   TOOL_LINE_MAX,
   visibleToolLine,
 } from "@rakazo/chat-ui/tool-output";
@@ -336,11 +337,10 @@ function CodeBody({ block, tokens }: { block: ModeResultBlock; tokens: Tokens })
 }
 
 /** A tool's output as people read it; long output folds to a few lines and scrolls inside. */
-/** A tool's name, with its call count when it was called more than once. */
-/** A tool's category symbol, name and call count when it was called more than once. */
 /**
- * A tool's category symbol, name and call count when it was called more than once. The tool that
- * failed the script takes the alert symbol and the destructive tone.
+ * A tool's category symbol, name and call count when it was called more than once; a connected
+ * server's tool drops its `mcp__server__` prefix. The tool that failed the script takes the alert
+ * symbol and the destructive tone.
  */
 function ToolName({
   tool,
@@ -366,7 +366,7 @@ function ToolName({
       ) : (
         <NativeSymbol ios={symbol.ios} android={symbol.android as never} size={12} color={color} />
       )}
-      <Text style={{ color: tone }}> {tool.name}</Text>
+      <Text style={{ color: tone }}> {splitToolName(tool.name).name}</Text>
       {tool.count > 1 ? <Text style={{ color: tone, opacity: 0.6 }}> ×{tool.count}</Text> : null}
     </>
   );
