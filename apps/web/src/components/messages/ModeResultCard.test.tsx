@@ -335,11 +335,11 @@ describe("ModeResultCard tool counts and tables", () => {
       returnPreview: undefined,
       outputPreview: "done",
     });
-    expect(header()?.textContent).toContain("ticket_get ×6");
+    expect(header()?.textContent).toContain("ticket_get×6");
     await openReceipt();
     const line = container.querySelector("p.font-mono")?.textContent ?? "";
-    expect(line.indexOf("ticket_get ×6")).toBeLessThan(line.indexOf("memory ×3"));
-    expect(line.indexOf("memory ×3")).toBeLessThan(line.indexOf("shell"));
+    expect(line.indexOf("ticket_get×6")).toBeLessThan(line.indexOf("memory×3"));
+    expect(line.indexOf("memory×3")).toBeLessThan(line.indexOf("shell"));
     expect(line).not.toContain("shell ×");
   });
 

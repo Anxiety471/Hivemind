@@ -3,6 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { DataEntry, ValueView } from "@rakazo/chat-ui/data-view";
 import { ChatMarkdown, useNativeLinkConfirm } from "@rakazo/chat-ui/native";
 import { useTomlView } from "@rakazo/chat-ui/toml-view";
+import { STEP_CATEGORY_SYMBOLS, toolCategory } from "@rakazo/chat-ui/tool-category";
 import type {
   RankedTool,
   ToolOutputDiffLine,
@@ -289,10 +290,13 @@ function CodeBody({ block, tokens }: { block: ModeResultBlock; tokens: Tokens })
 
 /** A tool's output as people read it; long output folds to a few lines and scrolls inside. */
 /** A tool's name, with its call count when it was called more than once. */
+/** A tool's category symbol, name and call count when it was called more than once. */
 function ToolName({ tool, color }: { tool: RankedTool; color: string }) {
+  const symbol = STEP_CATEGORY_SYMBOLS[toolCategory(tool.name)];
   return (
     <>
-      {tool.name}
+      <NativeSymbol ios={symbol.ios} android={symbol.android as never} size={12} color={color} />
+      <Text> {tool.name}</Text>
       {tool.count > 1 ? <Text style={{ color, opacity: 0.6 }}> ×{tool.count}</Text> : null}
     </>
   );

@@ -1,4 +1,5 @@
-import { Trans } from "@lingui/react/macro";
+import { useLingui } from "@lingui/react/macro";
+import type { StepCategory } from "@rakazo/chat-ui/tool-category";
 import { cn } from "@rakazo/ui-web";
 import {
   FileText,
@@ -13,7 +14,7 @@ import {
   Terminal,
   Wrench,
 } from "lucide-react";
-import type { StepCategory } from "../../../lib/chat/checkpoint-graph";
+import { lazy, Suspense } from "react";
 
 export function StepCategoryIcon({
   category,
@@ -45,7 +46,31 @@ export function StepCategoryIcon({
       return <Monitor className={className} aria-hidden="true" />;
     case "tool":
       return <Wrench className={className} aria-hidden="true" />;
+    default:
+      return <ExtendedCategoryIcon category={category} className={className} />;
   }
+}
+
+/**
+ * The icons of the less common categories live in their own module, loaded the first time one is
+ * drawn, so they stay out of the chat's first paint. Until then the slot is empty, at the same size.
+ */
+const LazyExtendedStepIcon = lazy(() =>
+  import("./step-icons-extended").then((module) => ({ default: module.ExtendedStepIcon })),
+);
+
+function ExtendedCategoryIcon({
+  category,
+  className,
+}: {
+  category: StepCategory;
+  className: string;
+}) {
+  return (
+    <Suspense fallback={<span aria-hidden="true" className={className} />}>
+      <LazyExtendedStepIcon category={category} className={className} />
+    </Suspense>
+  );
 }
 
 export function StepIconPlate({
@@ -74,29 +99,62 @@ export function StepIconPlate({
   );
 }
 
+/** The name of each category, as text: a visible name, and an accessible label where a name is needed. */
+export function useCategoryLabel(): (category: StepCategory) => string {
+  const { t } = useLingui();
+  return (category) => {
+    switch (category) {
+      case "terminal":
+        return t`Terminal`;
+      case "files":
+        return t`Files`;
+      case "search":
+        return t`Search`;
+      case "git":
+        return t`Source`;
+      case "skill":
+        return t`Skill`;
+      case "docs":
+        return t`Notes`;
+      case "web":
+        return t`Web`;
+      case "mail":
+        return t`Mail`;
+      case "chat":
+        return t`Messages`;
+      case "computer":
+        return t`Computer`;
+      case "code":
+        return t`Code`;
+      case "ticket":
+        return t`Tickets`;
+      case "schedule":
+        return t`Schedule`;
+      case "calendar":
+        return t`Calendar`;
+      case "memory":
+        return t`Memory`;
+      case "bot":
+        return t`Bots`;
+      case "drive":
+        return t`Drive`;
+      case "approval":
+        return t`Approval`;
+      case "database":
+        return t`Database`;
+      case "media":
+        return t`Media`;
+      case "agent":
+        return t`Agents`;
+      case "integration":
+        return t`Integration`;
+      case "tool":
+        return t`Tool`;
+    }
+  };
+}
+
 export function StepCategoryName({ category }: { category: StepCategory }) {
-  switch (category) {
-    case "terminal":
-      return <Trans>Terminal</Trans>;
-    case "files":
-      return <Trans>Files</Trans>;
-    case "search":
-      return <Trans>Search</Trans>;
-    case "git":
-      return <Trans>Source</Trans>;
-    case "skill":
-      return <Trans>Skill</Trans>;
-    case "docs":
-      return <Trans>Notes</Trans>;
-    case "web":
-      return <Trans>Web</Trans>;
-    case "mail":
-      return <Trans>Mail</Trans>;
-    case "chat":
-      return <Trans>Messages</Trans>;
-    case "computer":
-      return <Trans>Computer</Trans>;
-    case "tool":
-      return <Trans>Tool</Trans>;
-  }
+  const label = useCategoryLabel();
+  return <>{label(category)}</>;
 }

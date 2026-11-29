@@ -1,16 +1,15 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import { runCategoryUses } from "@rakazo/chat-ui/tool-category";
 import { cn, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@rakazo/ui-web";
 import { Maximize2 } from "lucide-react";
 import type { CheckpointGraph } from "../../../lib/chat/checkpoint-graph";
-import {
-  formatClockDuration,
-  formatModelTitle,
-  formatStepDuration,
-  stepCategory,
-} from "../../../lib/chat/checkpoint-graph";
-import { stepCalledSkills } from "../../../lib/chat/tool-activity-view";
+import { formatClockDuration, formatModelTitle } from "../../../lib/chat/checkpoint-graph";
 import { OdometerCost } from "./OdometerCost";
-import { StepCategoryIcon } from "./step-icons";
+import { StepCategoryIcon, useCategoryLabel } from "./step-icons";
+import { categoryStates, useReceiptTools } from "./tool-receipt";
+
+/** Categories the collapsed pill shows before it counts the rest. */
+const MAX_CATEGORY_CHIPS = 5;
 
 export interface CollapsedMonitorPillProps {
   graph: CheckpointGraph;
@@ -33,8 +32,16 @@ export function CollapsedMonitorPill({
 }: CollapsedMonitorPillProps) {
   const { t } = useLingui();
   const displayTitle = formatModelTitle(modelId, title);
-  const chipNodes = graph.nodes.slice(-5);
-  const overflowCount = Math.max(0, graph.nodes.length - chipNodes.length);
+  const receiptTools = useReceiptTools();
+  const categoryLabel = useCategoryLabel();
+  // One chip per category the run used, in order of first use, so repeats read as a count.
+  const uses = runCategoryUses(
+    graph.nodes.map((node) => node.step),
+    receiptTools,
+  );
+  const chipUses = uses.slice(0, MAX_CATEGORY_CHIPS);
+  const overflowCount = uses.length - chipUses.length;
+  const states = categoryStates(graph.nodes, receiptTools);
   const clockLabel = formatClockDuration(
     totalDurationMs && totalDurationMs > 0 ? totalDurationMs : graph.totalDurationMs,
   );
@@ -66,50 +73,40 @@ export function CollapsedMonitorPill({
           </span>
         </button>
 
-        {chipNodes.length > 0 ? (
+        {chipUses.length > 0 ? (
           <div className="flex items-center gap-1">
-            {chipNodes.map((node) => {
-              const category = stepCategory(node.step.label, node.step.detail);
-              const duration = formatStepDuration(node.durationMs);
+            {chipUses.map((use) => {
+              const name = categoryLabel(use.category);
+              const state = states.get(use.category);
               return (
-                <Tooltip key={`chip-${node.index}`}>
+                <Tooltip key={`chip-${use.category}`}>
                   <TooltipTrigger
                     render={
                       <button
                         type="button"
                         onClick={onExpand}
-                        aria-label={node.step.label}
+                        aria-label={`${name}: ${use.names.join(", ")}`}
                         className={cn(
-                          "inline-flex h-5 w-5 items-center justify-center rounded-md border border-border/80 bg-background text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground",
-                          node.state === "running" &&
+                          "inline-flex h-5 items-center justify-center gap-0.5 rounded-md border border-border/80 bg-background px-1 text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground",
+                          state === "running" &&
                             "border-status-working/40 bg-status-working/10 text-status-working",
-                          node.state === "waiting" &&
-                            "border-warning/40 bg-warning/15 text-warning",
-                          node.state === "failed" &&
+                          state === "waiting" && "border-warning/40 bg-warning/15 text-warning",
+                          state === "failed" &&
                             "border-destructive/35 bg-destructive/10 text-destructive",
-                          node.isAbandonedBranch && "opacity-50",
                         )}
                       >
-                        <StepCategoryIcon category={category} className="h-3 w-3" />
+                        <StepCategoryIcon category={use.category} className="h-3 w-3" />
+                        {use.count > 1 ? (
+                          <span className="text-caption tabular-nums">×{use.count}</span>
+                        ) : null}
                       </button>
                     }
                   />
                   <TooltipContent>
-                    <span>{node.step.label}</span>
-                    {node.step.detail ? (
-                      <span className="max-w-52 truncate font-mono text-background/80">
-                        {node.step.detail}
-                      </span>
-                    ) : null}
-                    {!/^skill[ _]read$/i.test(node.step.label.trim()) &&
-                    stepCalledSkills(node.step).length > 0 ? (
-                      <span className="max-w-52 truncate text-background/80">
-                        {stepCalledSkills(node.step).join(", ")}
-                      </span>
-                    ) : null}
-                    {duration ? (
-                      <span className="font-mono text-background/75 tabular-nums">{duration}</span>
-                    ) : null}
+                    <span>{name}</span>
+                    <span className="max-w-52 truncate font-mono text-background/80">
+                      {use.names.join(", ")}
+                    </span>
                   </TooltipContent>
                 </Tooltip>
               );

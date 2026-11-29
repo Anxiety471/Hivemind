@@ -2,6 +2,7 @@ import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { DataEntry, ValueView } from "@rakazo/chat-ui/data-view";
 import { useTomlView } from "@rakazo/chat-ui/toml-view";
+import { toolCategory } from "@rakazo/chat-ui/tool-category";
 import type {
   RankedTool,
   ToolOutputDiffLine,
@@ -35,6 +36,7 @@ import {
 } from "lucide-react";
 import { Fragment, useId, useState } from "react";
 import { formatStepDuration } from "../../lib/chat/checkpoint-graph";
+import { StepCategoryIcon } from "./activity/step-icons";
 
 /** Rows a data-mode preview shows before the card offers the rest. */
 const INITIAL_ROWS = 8;
@@ -183,13 +185,19 @@ function ToolHint({ tools }: { tools: RankedTool[] }) {
   );
 }
 
-/** A tool's name, with its call count when it was called more than once. */
+/** A tool's category icon, name and call count when it was called more than once. */
 function ToolName({ tool }: { tool: RankedTool }) {
   return (
-    <>
-      {tool.name}
-      {tool.count > 1 ? <span className="text-muted-foreground/60"> ×{tool.count}</span> : null}
-    </>
+    <span className="inline-flex max-w-full items-center gap-1 align-middle">
+      <StepCategoryIcon
+        category={toolCategory(tool.name)}
+        className="size-3.5 shrink-0 text-muted-foreground"
+      />
+      <span className="min-w-0 truncate">{tool.name}</span>
+      {tool.count > 1 ? (
+        <span className="shrink-0 text-muted-foreground/60">×{tool.count}</span>
+      ) : null}
+    </span>
   );
 }
 

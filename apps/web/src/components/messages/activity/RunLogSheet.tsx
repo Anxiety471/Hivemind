@@ -15,11 +15,11 @@ import {
   formatClockDuration,
   formatModelTitle,
   formatStepDuration,
-  stepCategory,
 } from "../../../lib/chat/checkpoint-graph";
 import { stepCalledSkills } from "../../../lib/chat/tool-activity-view";
 import { OdometerCost } from "./OdometerCost";
 import { StepIconPlate } from "./step-icons";
+import { stepIconCategory, useReceiptTools } from "./tool-receipt";
 
 export interface RunLogSheetProps {
   open: boolean;
@@ -48,6 +48,7 @@ export default function RunLogSheet({
   onRewind,
   rewinding = false,
 }: RunLogSheetProps) {
+  const receiptTools = useReceiptTools();
   const displayTitle = formatModelTitle(modelId, title);
   const clockLabel = formatClockDuration(
     totalDurationMs && totalDurationMs > 0 ? totalDurationMs : graph.totalDurationMs,
@@ -118,7 +119,7 @@ export default function RunLogSheet({
             </h3>
             <div className="space-y-2">
               {graph.nodes.map((node) => {
-                const category = stepCategory(node.step.label, node.step.detail);
+                const category = stepIconCategory(node.step, receiptTools);
                 const duration = formatStepDuration(node.durationMs);
                 const isDirectSkillStep = /^skill[ _]read$/i.test(node.step.label.trim());
                 const stepSkills = isDirectSkillStep ? [] : stepCalledSkills(node.step);

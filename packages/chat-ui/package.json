@@ -9,6 +9,7 @@
     "./native": "./src/markdown.native.tsx",
     "./data-view": "./src/data-view.ts",
     "./tool-output": "./src/tool-output.ts",
+    "./tool-category": "./src/tool-category.ts",
     "./toml-view": "./src/toml-view.ts",
     "./web": "./src/markdown.web.tsx"
   },
