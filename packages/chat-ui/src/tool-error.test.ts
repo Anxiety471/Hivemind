@@ -1,3 +1,4 @@
+import { expectLinearTime } from "@rakazo/contracts/test-timing";
 import { describe, expect, it } from "vitest";
 import { formatToolError, wrapSignature } from "./tool-error";
 import { formatToolOutput } from "./tool-output";
@@ -96,5 +97,15 @@ describe("labeled JSON output", () => {
     expect(formatToolOutput('MEM fix: {"ok":true}\nand more prose').sections[0]?.kind).not.toBe(
       "labeled",
     );
+  });
+});
+
+describe("formatToolError on hostile input", () => {
+  it("reads long runs of whitespace, parentheses and arrows in linear time", () => {
+    expectLinearTime(() => {
+      formatToolError(`Bad.\nExpected: codemode.a(${"\t".repeat(50_000)}`);
+      formatToolError(`Bad.\nExpected: codemode.a(${")=>!".repeat(20_000)}`);
+      formatToolError(`Bad.\nExpected: codemode.a({ x: 1 })${" ".repeat(50_000)}Call codemode.b(`);
+    });
   });
 });

@@ -28,15 +28,25 @@ export function formatToolError(raw: string): ToolErrorView {
   const message = text.slice(0, at).trim();
   if (!message) return { message: text };
   const rest = text.slice(text.indexOf("codemode.", at)).trim();
-  const hintAt = rest.search(/\s*Call codemode\.\w+\(/);
-  const signature = (hintAt < 0 ? rest : rest.slice(0, hintAt)).trim();
-  if (!/\)\s*(?:=>\s*\S.*)?$/.test(signature)) return { message: text };
-  const hint = hintAt < 0 ? undefined : rest.slice(hintAt).trim();
+  // Found by a plain search and an anchored test, so a long run of whitespace costs one pass.
+  const hintStart = rest.indexOf("Call codemode.");
+  const hintFits = hintStart >= 0 && /^Call codemode\.\w+\(/.test(rest.slice(hintStart));
+  const signature = (hintFits ? rest.slice(0, hintStart) : rest).trim();
+  if (!endsAsCallSignature(signature)) return { message: text };
+  const hint = hintFits ? rest.slice(hintStart).trim() : undefined;
   return {
     message,
     signature: wrapSignature(signature),
     ...(hint ? { hint } : {}),
   };
+}
+
+/** A call ends in `)`, optionally followed by `=> ` and the result type. */
+function endsAsCallSignature(signature: string): boolean {
+  const arrow = signature.lastIndexOf("=>");
+  const head = arrow < 0 ? signature : signature.slice(0, arrow);
+  if (!head.trimEnd().endsWith(")")) return false;
+  return arrow < 0 || signature.slice(arrow + 2).trim() !== "";
 }
 
 /**
