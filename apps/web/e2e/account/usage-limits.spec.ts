@@ -67,6 +67,10 @@ const breakdown = {
       totalTokens: 996_000,
       costUsd: 4.2,
       modelCalls: 180,
+      cacheReadTokens: 546_000,
+      cacheWriteTokens: 12_000,
+      untrackedCalls: 0,
+      unpricedCalls: 0,
     },
   ],
   modelOptions: [{ provider: "subscription", model: "example-large" }],
@@ -77,6 +81,10 @@ const breakdown = {
     totalTokens: 996_000,
     costUsd: 4.2,
     modelCalls: 180,
+    cacheReadTokens: 546_000,
+    cacheWriteTokens: 12_000,
+    untrackedCalls: 0,
+    unpricedCalls: 0,
   },
   models: summary.models,
   overTimeUnit: "day",
@@ -88,6 +96,10 @@ const breakdown = {
       totalTokens: 336_000,
       costUsd: 1.4,
       modelCalls: 60,
+      cacheReadTokens: 186_000,
+      cacheWriteTokens: 12_000,
+      untrackedCalls: 0,
+      unpricedCalls: 0,
     },
     {
       date: "2026-11-11",
@@ -96,6 +108,10 @@ const breakdown = {
       totalTokens: 330_000,
       costUsd: 1.4,
       modelCalls: 60,
+      cacheReadTokens: 180_000,
+      cacheWriteTokens: 12_000,
+      untrackedCalls: 0,
+      unpricedCalls: 0,
     },
     {
       date: "2026-11-12",
@@ -104,6 +120,10 @@ const breakdown = {
       totalTokens: 330_000,
       costUsd: 1.4,
       modelCalls: 60,
+      cacheReadTokens: 180_000,
+      cacheWriteTokens: 12_000,
+      untrackedCalls: 0,
+      unpricedCalls: 0,
     },
   ],
 };
@@ -206,7 +226,8 @@ test("account menu shows the usage hint and Usage shows allowances and credits o
     .poll(() => requests.some((body) => body.includes('"botId":"bot-1"') && body.includes('"7d"')))
     .toBe(true);
   const totals = settings.getByTestId("usage-settings").locator("dl");
-  await expect(totals).toContainText("330,000");
+  await expect(totals).toContainText("330K");
+  await expect(totals).toContainText("60%");
   await expect(totals).toContainText("$1.40");
   await expect(settings.getByRole("row").filter({ hasText: "example-large" })).toContainText(
     "300,000",
