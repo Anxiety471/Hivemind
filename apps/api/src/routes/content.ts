@@ -44,6 +44,78 @@ import { listSpaceRuns } from "../threads/runs.js";
 import { loadAllMessages } from "../threads/thread-message-pages.js";
 import type { RouterContext } from "./context.js";
 
+/**
+ * The figures of a group of usage_records, each summed over the calls that have it. Input is
+ * uncached input plus both cache buckets, so cached input counts once. The Go usage.summary runs
+ * the same columns (apps/api-go/internal/procedures/usage/usage.go); keep them in step.
+ */
+const usageAggregateSelect = Prisma.sql`
+  COUNT(*)::bigint AS "modelCalls",
+  COUNT(*) FILTER (WHERE u."inputTokens" IS NULL OR u."outputTokens" IS NULL)::bigint AS "untrackedCalls",
+  COUNT(*) FILTER (WHERE u."costUsd" IS NULL)::bigint AS "unpricedCalls",
+  SUM(u."inputTokens" + COALESCE(u."cacheReadTokens", 0) + COALESCE(u."cacheWriteTokens", 0))::bigint AS "inputTokens",
+  SUM(u."outputTokens")::bigint AS "outputTokens",
+  SUM(u."cacheReadTokens")::bigint AS "cacheReadTokens",
+  SUM(u."cacheWriteTokens")::bigint AS "cacheWriteTokens",
+  SUM(u."totalTokens")::bigint AS "totalTokens",
+  SUM(u."costUsd")::double precision AS "costUsd"
+`;
+
+type UsageAggregate = {
+  modelCalls: bigint | number;
+  untrackedCalls: bigint | number;
+  unpricedCalls: bigint | number;
+  inputTokens: bigint | number | null;
+  outputTokens: bigint | number | null;
+  cacheReadTokens: bigint | number | null;
+  cacheWriteTokens: bigint | number | null;
+  totalTokens: bigint | number | null;
+  costUsd: number | null;
+};
+
+const toNum = (v: bigint | number | null | undefined) =>
+  v == null ? 0 : typeof v === "bigint" ? Number(v) : v;
+
+/**
+ * UsageTotalsSchema's figures for one group. A group with no calls reads 0 throughout; otherwise
+ * a figure is null only when no counted call has it.
+ */
+function usageTotals(row?: UsageAggregate) {
+  const calls = toNum(row?.modelCalls);
+  const tokens = (value: bigint | number | null | undefined) =>
+    calls === 0 ? 0 : value == null ? null : Math.round(toNum(value));
+  return {
+    modelCalls: calls,
+    untrackedCalls: toNum(row?.untrackedCalls),
+    unpricedCalls: toNum(row?.unpricedCalls),
+    inputTokens: tokens(row?.inputTokens),
+    outputTokens: tokens(row?.outputTokens),
+    cacheReadTokens: tokens(row?.cacheReadTokens),
+    cacheWriteTokens: tokens(row?.cacheWriteTokens),
+    totalTokens: tokens(row?.totalTokens),
+    costUsd: calls === 0 ? 0 : (row?.costUsd ?? null),
+  };
+}
+type UsageTotalsPoint = ReturnType<typeof usageTotals>;
+
+/** Adds two buckets: a figure stays null only when neither bucket has it. */
+function mergeUsagePoints(a: UsageTotalsPoint, b: UsageTotalsPoint): UsageTotalsPoint {
+  if (a.modelCalls === 0) return b;
+  if (b.modelCalls === 0) return a;
+  const add = (x: number | null, y: number | null) => (x == null ? y : y == null ? x : x + y);
+  return {
+    modelCalls: a.modelCalls + b.modelCalls,
+    untrackedCalls: a.untrackedCalls + b.untrackedCalls,
+    unpricedCalls: a.unpricedCalls + b.unpricedCalls,
+    inputTokens: add(a.inputTokens, b.inputTokens),
+    outputTokens: add(a.outputTokens, b.outputTokens),
+    cacheReadTokens: add(a.cacheReadTokens, b.cacheReadTokens),
+    cacheWriteTokens: add(a.cacheWriteTokens, b.cacheWriteTokens),
+    totalTokens: add(a.totalTokens, b.totalTokens),
+    costUsd: add(a.costUsd, b.costUsd),
+  };
+}
+
 const EXPORT_MESSAGE_PAGE_SIZE = 500;
 
 export function contentRoutes(ctx: RouterContext) {
@@ -229,49 +301,29 @@ export function contentRoutes(ctx: RouterContext) {
       ),
       summary: authed.usage.summary.handler(async ({ context }) => {
         const where = { spaceId: context.actor.spaceId, userId: context.actor.userId };
-        const sums = {
-          inputTokens: true,
-          outputTokens: true,
-          totalTokens: true,
-          costUsd: true,
-        } as const;
-        const counts = { _all: true, ...sums } as const;
-        const [result, modelGroups, runGroups] = await Promise.all([
-          deps.prisma.usageRecord.aggregate({ where, _sum: sums, _count: counts }),
-          deps.prisma.usageRecord.groupBy({
-            by: ["provider", "model"],
-            where,
-            _sum: sums,
-            _count: counts,
-          }),
+        const [totalsRows, modelRows, runGroups] = await Promise.all([
+          deps.prisma.$queryRaw<UsageAggregate[]>(Prisma.sql`
+            SELECT ${usageAggregateSelect}
+            FROM usage_records u
+            WHERE u."spaceId" = ${where.spaceId} AND u."userId" = ${where.userId}
+          `),
+          deps.prisma.$queryRaw<
+            (UsageAggregate & { provider: string; model: string })[]
+          >(Prisma.sql`
+            SELECT u.provider, u.model, ${usageAggregateSelect}
+            FROM usage_records u
+            WHERE u."spaceId" = ${where.spaceId} AND u."userId" = ${where.userId}
+            GROUP BY u.provider, u.model
+          `),
           deps.prisma.usageRecord.groupBy({ by: ["runId", "parentRunId"], where }),
         ]);
         const runs = new Set(runGroups.map((row) => row.parentRunId ?? row.runId).filter(Boolean))
           .size;
-        // A total that skips rows without a count would understate spend, so it reads as unknown.
-        const completeSums = (group: {
-          _sum: Record<keyof typeof sums, number | null>;
-          _count: Record<keyof typeof counts, number>;
-        }) => {
-          const complete = (field: keyof typeof sums) =>
-            group._count[field] === group._count._all ? (group._sum[field] ?? 0) : null;
-          return {
-            inputTokens: complete("inputTokens"),
-            outputTokens: complete("outputTokens"),
-            totalTokens: complete("totalTokens"),
-            costUsd: complete("costUsd"),
-            modelCalls: group._count._all,
-          };
-        };
         return {
-          ...completeSums(result),
+          ...usageTotals(totalsRows[0]),
           runs,
-          models: modelGroups
-            .map((group) => ({
-              provider: group.provider,
-              model: group.model,
-              ...completeSums(group),
-            }))
+          models: modelRows
+            .map((row) => ({ provider: row.provider, model: row.model, ...usageTotals(row) }))
             .sort(
               (a, b) => (b.totalTokens ?? 0) - (a.totalTokens ?? 0) || b.modelCalls - a.modelCalls,
             ),
@@ -310,62 +362,24 @@ export function contentRoutes(ctx: RouterContext) {
                 : Prisma.empty;
         const botFilter = input.botId ? Prisma.sql`AND u."botId" = ${input.botId}` : Prisma.empty;
 
-        type TotalsRow = {
-          modelCalls: bigint | number;
-          runs: bigint | number;
-          inputTokens: number | bigint | null;
-          inputComplete: boolean;
-          outputTokens: number | bigint | null;
-          outputComplete: boolean;
-          totalTokens: number | bigint | null;
-          totalComplete: boolean;
-          costUsd: number | null;
-          costComplete: boolean;
-        };
-        type ModelRow = TotalsRow & { provider: string; model: string };
-        type TimeRow = Omit<TotalsRow, "runs"> & { bucket: string };
-        type BotRow = TotalsRow & { botId: string; name: string | null; deleted: boolean };
-
-        const toNum = (v: bigint | number | null | undefined) =>
-          v == null ? 0 : typeof v === "bigint" ? Number(v) : v;
-        const toNullableInt = (v: number | bigint | null, complete: boolean) =>
-          complete ? Math.round(toNum(v)) : null;
-        const toNullableFloat = (v: number | null, complete: boolean) =>
-          complete ? (v ?? 0) : null;
-        const totalsOf = (row: TotalsRow) => ({
-          runs: "runs" in row ? toNum((row as { runs?: bigint | number }).runs) : 0,
-          modelCalls: toNum(row.modelCalls),
-          inputTokens: toNullableInt(row.inputTokens, Boolean(row.inputComplete)),
-          outputTokens: toNullableInt(row.outputTokens, Boolean(row.outputComplete)),
-          totalTokens: toNullableInt(row.totalTokens, Boolean(row.totalComplete)),
-          costUsd: toNullableFloat(row.costUsd, Boolean(row.costComplete)),
-        });
-
-        const totalsSelect = Prisma.sql`
-          COUNT(*)::bigint AS "modelCalls",
-          COUNT(DISTINCT COALESCE(u."parentRunId", u."runId")) FILTER (WHERE COALESCE(u."parentRunId", u."runId") IS NOT NULL)::bigint AS runs,
-          SUM(u."inputTokens")::double precision AS "inputTokens",
-          BOOL_AND(u."inputTokens" IS NOT NULL) AS "inputComplete",
-          SUM(u."outputTokens")::double precision AS "outputTokens",
-          BOOL_AND(u."outputTokens" IS NOT NULL) AS "outputComplete",
-          SUM(u."totalTokens")::double precision AS "totalTokens",
-          BOOL_AND(u."totalTokens" IS NOT NULL) AS "totalComplete",
-          SUM(u."costUsd")::double precision AS "costUsd",
-          BOOL_AND(u."costUsd" IS NOT NULL) AS "costComplete"
-        `;
+        type BreakdownRow = UsageAggregate & { runs: bigint | number };
+        type ModelRow = UsageAggregate & { provider: string; model: string };
+        type TimeRow = UsageAggregate & { bucket: string };
+        type BotRow = BreakdownRow & { botId: string; name: string | null; deleted: boolean };
+        const runsSelect = Prisma.sql`COUNT(DISTINCT COALESCE(u."parentRunId", u."runId")) FILTER (WHERE COALESCE(u."parentRunId", u."runId") IS NOT NULL)::bigint AS runs`;
 
         const [totalsRows, modelRows, timeRows, botRows, modelOptionRows] =
           await deps.prisma.$transaction(
             (tx) =>
               Promise.all([
-                tx.$queryRaw<TotalsRow[]>(Prisma.sql`
-            SELECT ${totalsSelect}
+                tx.$queryRaw<BreakdownRow[]>(Prisma.sql`
+            SELECT ${usageAggregateSelect}, ${runsSelect}
             FROM usage_records u
             WHERE u."spaceId" = ${where.spaceId} AND u."userId" = ${where.userId}
               ${rangeFilter} ${modelFilter} ${botFilter}
           `),
                 tx.$queryRaw<ModelRow[]>(Prisma.sql`
-            SELECT u.provider, u.model, ${totalsSelect}
+            SELECT u.provider, u.model, ${usageAggregateSelect}
             FROM usage_records u
             WHERE u."spaceId" = ${where.spaceId} AND u."userId" = ${where.userId}
               ${rangeFilter} ${modelFilter} ${botFilter}
@@ -374,15 +388,7 @@ export function contentRoutes(ctx: RouterContext) {
           `),
                 tx.$queryRaw<TimeRow[]>(Prisma.sql`
             SELECT to_char(u."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE ${timezone}, 'YYYY-MM-DD') AS bucket,
-              COUNT(*)::bigint AS "modelCalls",
-              SUM(u."inputTokens")::double precision AS "inputTokens",
-              BOOL_AND(u."inputTokens" IS NOT NULL) AS "inputComplete",
-              SUM(u."outputTokens")::double precision AS "outputTokens",
-              BOOL_AND(u."outputTokens" IS NOT NULL) AS "outputComplete",
-              SUM(u."totalTokens")::double precision AS "totalTokens",
-              BOOL_AND(u."totalTokens" IS NOT NULL) AS "totalComplete",
-              SUM(u."costUsd")::double precision AS "costUsd",
-              BOOL_AND(u."costUsd" IS NOT NULL) AS "costComplete"
+              ${usageAggregateSelect}
             FROM usage_records u
             WHERE u."spaceId" = ${where.spaceId} AND u."userId" = ${where.userId}
               ${rangeFilter} ${modelFilter} ${botFilter}
@@ -394,7 +400,7 @@ export function contentRoutes(ctx: RouterContext) {
             SELECT u."botId" AS "botId",
               COALESCE(b.name, bd.name) AS name,
               (b.id IS NULL) AS deleted,
-              ${totalsSelect}
+              ${usageAggregateSelect}, ${runsSelect}
             FROM usage_records u
             LEFT JOIN bots b ON b.id = u."botId"
             LEFT JOIN bot_deletions bd ON bd.id = u."botId"
@@ -416,57 +422,9 @@ export function contentRoutes(ctx: RouterContext) {
             { isolationLevel: "RepeatableRead" },
           );
 
-        const rawTotals =
-          totalsRows[0] ??
-          ({
-            modelCalls: 0,
-            runs: 0,
-            inputTokens: null,
-            inputComplete: true,
-            outputTokens: null,
-            outputComplete: true,
-            totalTokens: null,
-            totalComplete: true,
-            costUsd: null,
-            costComplete: true,
-          } satisfies TotalsRow);
-        const totals = (() => {
-          if (toNum(rawTotals.modelCalls) === 0) {
-            return {
-              runs: 0,
-              modelCalls: 0,
-              inputTokens: 0,
-              outputTokens: 0,
-              totalTokens: 0,
-              costUsd: 0,
-            };
-          }
-          return totalsOf({
-            ...rawTotals,
-            inputComplete: Boolean(rawTotals.inputComplete),
-            outputComplete: Boolean(rawTotals.outputComplete),
-            totalComplete: Boolean(rawTotals.totalComplete),
-            costComplete: Boolean(rawTotals.costComplete),
-          });
-        })();
-
         const nextDay = (day: string) =>
           new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-        const points = new Map(
-          timeRows.map((row) => {
-            const t = totalsOf({ ...row, runs: 0 });
-            return [
-              row.bucket,
-              {
-                modelCalls: t.modelCalls,
-                inputTokens: t.inputTokens,
-                outputTokens: t.outputTokens,
-                totalTokens: t.totalTokens,
-                costUsd: t.costUsd,
-              },
-            ] as const;
-          }),
-        );
+        const points = new Map(timeRows.map((row) => [row.bucket, usageTotals(row)] as const));
         const firstDay = since ? localDay(since) : timeRows[0]?.bucket;
         const lastDay = localDay(now);
         const overTimeUnit =
@@ -475,22 +433,7 @@ export function contentRoutes(ctx: RouterContext) {
           Date.parse(lastDay) - Date.parse(firstDay) > 60 * 86_400_000
             ? "month"
             : "day";
-        type Point = {
-          modelCalls: number;
-          inputTokens: number | null;
-          outputTokens: number | null;
-          totalTokens: number | null;
-          costUsd: number | null;
-        };
-        const empty: Point = {
-          modelCalls: 0,
-          inputTokens: 0,
-          outputTokens: 0,
-          totalTokens: 0,
-          costUsd: 0,
-        };
-        const add = (a: number | null, b: number | null) => (a == null || b == null ? null : a + b);
-        const overTime: ({ date: string } & Point)[] = [];
+        const overTime: ({ date: string } & UsageTotalsPoint)[] = [];
         // Every day or month in the range gets a point, so quiet stretches show as gaps.
         for (
           let day = timeRows.length > 0 ? firstDay : undefined;
@@ -498,42 +441,32 @@ export function contentRoutes(ctx: RouterContext) {
           day = nextDay(day)
         ) {
           const date = overTimeUnit === "month" ? `${day.slice(0, 7)}-01` : day;
-          const point = points.get(day) ?? empty;
+          const point = points.get(day);
           const last = overTime.at(-1);
           if (last?.date !== date) {
-            overTime.push({ date, ...point });
-            continue;
+            overTime.push({ date, ...(point ?? usageTotals()) });
+          } else if (point) {
+            Object.assign(last, mergeUsagePoints(last, point));
           }
-          last.modelCalls += point.modelCalls;
-          last.inputTokens = add(last.inputTokens, point.inputTokens);
-          last.outputTokens = add(last.outputTokens, point.outputTokens);
-          last.totalTokens = add(last.totalTokens, point.totalTokens);
-          last.costUsd = add(last.costUsd, point.costUsd);
         }
 
         return {
           range: input.range,
-          totals,
+          totals: { ...usageTotals(totalsRows[0]), runs: toNum(totalsRows[0]?.runs) },
           modelOptions: modelOptionRows.map(({ provider, model }) => ({ provider, model })),
-          models: modelRows.map((row) => {
-            const t = totalsOf({ ...row, runs: 0 });
-            return {
-              provider: row.provider,
-              model: row.model,
-              modelCalls: t.modelCalls,
-              inputTokens: t.inputTokens,
-              outputTokens: t.outputTokens,
-              totalTokens: t.totalTokens,
-              costUsd: t.costUsd,
-            };
-          }),
+          models: modelRows.map((row) => ({
+            provider: row.provider,
+            model: row.model,
+            ...usageTotals(row),
+          })),
           overTimeUnit,
           overTime,
           bots: botRows.map((row) => ({
             id: row.botId,
             name: row.name,
             deleted: row.deleted,
-            ...totalsOf(row),
+            runs: toNum(row.runs),
+            ...usageTotals(row),
           })),
         };
       }),
