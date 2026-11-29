@@ -74,17 +74,12 @@ export const UsageBreakdownPointSchema = UsageTotalsSchema.extend({
 });
 export type UsageBreakdownPoint = z.infer<typeof UsageBreakdownPointSchema>;
 
-export const UsageBreakdownBotSchema = z.object({
+export const UsageBreakdownBotSchema = UsageTotalsSchema.extend({
   id: Id,
   /** Null for a bot removed without a record of its name. */
   name: z.string().nullable(),
   deleted: z.boolean(),
   runs: z.number(),
-  inputTokens: z.number().nullable(),
-  outputTokens: z.number().nullable(),
-  totalTokens: z.number().nullable(),
-  costUsd: z.number().nullable(),
-  modelCalls: z.number(),
 });
 export type UsageBreakdownBot = z.infer<typeof UsageBreakdownBotSchema>;
 
