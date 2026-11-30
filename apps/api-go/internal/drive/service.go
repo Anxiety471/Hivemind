@@ -27,6 +27,7 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstime"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/wtf8"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -512,9 +513,9 @@ func (s *Service) UploadStream(ctx context.Context, actor db.Actor, params Uploa
 	}
 	var desc *string
 	if params.Description != nil {
-		trimmed := strings.TrimSpace(*params.Description)
+		trimmed := validate.JSTrim(*params.Description)
 		if trimmed != "" {
-			if len([]rune(trimmed)) > 280 {
+			if wtf8.CodePoints(trimmed) > 280 {
 				return DriveFile{}, orpc.BadRequest("Description exceeds 280 characters")
 			}
 			desc = &trimmed
@@ -630,131 +631,96 @@ func (s *Service) UploadStream(ctx context.Context, actor db.Actor, params Uploa
 		return DriveFile{}, orpc.Internal()
 	}
 
+	// withResolvedArtifactVersion is keyed by the folder the file lands in, so a bot's folder is
+	// settled first, in its own transaction, as ensureBotDriveFolder is.
+	effectiveFolderID := folderID
+	if effectiveFolderID == nil && source == "bot" && botID != nil && !isHiddenDriveMime(mimeType) {
+		var botFolderID string
+		err = s.db.Tenant(ctx, actor, func(tx pgx.Tx) error {
+			var folderErr error
+			botFolderID, folderErr = ensureBotFolderTx(ctx, tx, actor.SpaceID, actor.UserID, *botID)
+			return folderErr
+		})
+		if err != nil {
+			s.removeBlobs(ctx, actor.SpaceID, []string{blob.ID})
+			s.logger.Error("drive bot folder failed", "error", err, "spaceId", actor.SpaceID)
+			return DriveFile{}, orpc.Internal()
+		}
+		if botFolderID != "" {
+			effectiveFolderID = &botFolderID
+		}
+	}
+
 	var created DriveFile
-	var txFailure *orpc.Error
 	var replayed bool
-	err = s.db.Tenant(ctx, actor, func(tx pgx.Tx) error {
-		if clientNonce != nil {
-			found, ok, findErr := s.findByClientNonceTx(ctx, tx, actor, *clientNonce)
-			if findErr != nil {
-				return findErr
+	err = s.withResolvedArtifactVersion(ctx, actor,
+		artifactVersionTarget{SpaceID: actor.SpaceID, BotID: botID, GroupID: groupID, FolderID: effectiveFolderID, Name: name},
+		func(tx pgx.Tx, rootID *string, nextVersion int) error {
+			if clientNonce != nil {
+				found, ok, findErr := s.findByClientNonceTx(ctx, tx, actor, *clientNonce)
+				if findErr != nil {
+					return findErr
+				}
+				if ok {
+					created, replayed = found, true
+					return nil
+				}
 			}
-			if ok {
-				created = found
-				replayed = true
-				// Racing retry already persisted its own blob/row; remove the duplicate blob.
-				_ = s.store.Remove(context.Background(), actor.SpaceID, blob.ID)
-				return nil
-			}
-		}
-
-		effectiveFolderID := folderID
-		if effectiveFolderID == nil && source == "bot" && botID != nil && !isHiddenDriveMime(mimeType) {
-			botFolderID, folderErr := ensureBotFolderTx(ctx, tx, actor.SpaceID, actor.UserID, *botID)
-			if folderErr != nil {
-				return folderErr
-			}
-			if botFolderID != "" {
-				effectiveFolderID = &botFolderID
-			}
-		}
-
-		// Lock and compute version family for active files matching (folderId, botId, name).
-		var matchID string
-		var matchRoot *string
-		var matchErr error
-		matchErr = tx.QueryRow(ctx, `
-			SELECT id, "rootArtifactId"
-			FROM "artifacts"
-			WHERE "spaceId" = $1
-			  AND COALESCE("folderId", '') = COALESCE($2, '')
-			  AND COALESCE("botId", '') = COALESCE($3, '')
-			  AND COALESCE("groupId", '') = COALESCE($5, '')
-			  AND LOWER(name) = LOWER($4)
-			  AND "trashedAt" IS NULL
-			  AND standalone = false
-			ORDER BY version DESC, "createdAt" DESC
-			LIMIT 1
-			FOR UPDATE
-		`, actor.SpaceID, effectiveFolderID, botID, name, groupID).Scan(&matchID, &matchRoot)
-
-		var rootID *string
-		nextVersion := 1
-		if matchErr == nil {
-			rID := matchID
-			if matchRoot != nil && *matchRoot != "" {
-				rID = *matchRoot
-			}
-			rootID = &rID
-			var rootLock string
-			_ = tx.QueryRow(ctx, `SELECT id FROM "artifacts" WHERE id = $1 FOR UPDATE`, rID).Scan(&rootLock)
-			var maxVer int
-			if err := tx.QueryRow(ctx, `SELECT COALESCE(MAX(version), 0) FROM "artifacts" WHERE "spaceId" = $1 AND (id = $2 OR "rootArtifactId" = $2)`,
-				actor.SpaceID, rID).Scan(&maxVer); err != nil {
+			newID := effects.NewID()
+			var createdAt, updatedAt time.Time
+			var trashedAt *time.Time
+			err := tx.QueryRow(ctx, `
+				INSERT INTO "artifacts" (
+					id, "spaceId", "botId", "groupId", "folderId", "userId", "runId",
+					source, name, slug, description, "mimeType", size, hash, "storageKey",
+					"rootArtifactId", version, standalone, "clientNonce", "createdAt", "updatedAt"
+				) VALUES (
+					$1, $2, $3, $4, $5, $6, $7,
+					$8, $9, $10, $11, $12, $13, $14, $15,
+					$16, $17, false, $18, NOW(), NOW()
+				)
+				RETURNING "createdAt", "updatedAt", "trashedAt"
+			`,
+				db.Data(newID, actor.SpaceID, botID, groupID, effectiveFolderID, actor.UserID, runID,
+					source, name, slug, desc, mimeType, int(blob.SizeBytes), blob.Hash, blob.ID,
+					rootID, nextVersion, clientNonce)...,
+			).Scan(&createdAt, &updatedAt, &trashedAt)
+			if err != nil {
 				return err
 			}
-			nextVersion = maxVer + 1
-		} else if !errors.Is(matchErr, pgx.ErrNoRows) {
-			return matchErr
-		}
-
-		newID := effects.NewID()
-		var createdAt, updatedAt time.Time
-		var trashedAt *time.Time
-		err := tx.QueryRow(ctx, `
-			INSERT INTO "artifacts" (
-				id, "spaceId", "botId", "groupId", "folderId", "userId", "runId",
-				source, name, slug, description, "mimeType", size, hash, "storageKey",
-				"rootArtifactId", version, standalone, "clientNonce", "createdAt", "updatedAt"
-			) VALUES (
-				$1, $2, $3, $4, $5, $6, $7,
-				$8, $9, $10, $11, $12, $13, $14, $15,
-				$16, $17, false, $18, NOW(), NOW()
-			)
-			RETURNING "createdAt", "updatedAt", "trashedAt"
-		`,
-			db.Data(newID, actor.SpaceID, botID, groupID, effectiveFolderID, actor.UserID, runID,
-				source, name, slug, desc, mimeType, int(blob.SizeBytes), blob.Hash, blob.ID,
-				rootID, nextVersion, clientNonce)...,
-		).Scan(&createdAt, &updatedAt, &trashedAt)
-		if err != nil {
-			if pgErr := mapPgErr(err, "Upload conflict"); pgErr != nil {
-				txFailure = pgErr
-				return nil
-			}
-			return err
-		}
-
-		created = DriveFile{
-			ID:           newID,
-			BotID:        botID,
-			GroupID:      groupID,
-			RunID:        runID,
-			FolderID:     effectiveFolderID,
-			Source:       source,
-			Name:         name,
-			Slug:         &slug,
-			Description:  desc,
-			MimeType:     mimeType,
-			Size:         blob.SizeBytes,
-			Hash:         blob.Hash,
-			Version:      nextVersion,
-			VersionCount: nextVersion,
-			TrashedAt:    formatOptTime(trashedAt),
-			CreatedAt:    formatTime(createdAt),
-			UpdatedAt:    formatTime(updatedAt),
-			ContentURL:   contentURLFor(newID),
-		}
-		return nil
-	})
+			created, replayed = DriveFile{
+				ID:           newID,
+				BotID:        botID,
+				GroupID:      groupID,
+				RunID:        runID,
+				FolderID:     effectiveFolderID,
+				Source:       source,
+				Name:         name,
+				Slug:         &slug,
+				Description:  desc,
+				MimeType:     mimeType,
+				Size:         blob.SizeBytes,
+				Hash:         blob.Hash,
+				Version:      nextVersion,
+				VersionCount: nextVersion,
+				TrashedAt:    formatOptTime(trashedAt),
+				CreatedAt:    formatTime(createdAt),
+				UpdatedAt:    formatTime(updatedAt),
+				ContentURL:   contentURLFor(newID),
+			}, false
+			return nil
+		})
 	if err != nil {
-		_ = s.store.Remove(context.Background(), actor.SpaceID, blob.ID)
+		s.removeBlobs(ctx, actor.SpaceID, []string{blob.ID})
+		if mapped := mapPgErr(err, "Upload conflict"); mapped != nil {
+			return DriveFile{}, mapped
+		}
 		s.logger.Error("drive artifact insert failed", "error", err, "spaceId", actor.SpaceID)
 		return DriveFile{}, orpc.Internal()
 	}
-	if txFailure != nil {
-		_ = s.store.Remove(context.Background(), actor.SpaceID, blob.ID)
-		return DriveFile{}, txFailure
+	if replayed {
+		// A racing retry already persisted its own blob and row; the duplicate blob goes.
+		s.removeBlobs(ctx, actor.SpaceID, []string{blob.ID})
 	}
 	s.publishFilesChange(actor.SpaceID)
 	if !replayed && s.organizer != nil && (source == "upload" || (source == "chat" && runID == nil)) {

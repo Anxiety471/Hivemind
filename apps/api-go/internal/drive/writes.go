@@ -6,13 +6,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/effects"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/filepolicy"
-	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -89,13 +87,21 @@ func loadFileTx(ctx context.Context, tx pgx.Tx, spaceID, fileID string) (DriveFi
 	return file, nil
 }
 
-// removeBlobs is the best-effort blob cleanup after a committed delete: a failure is logged
-// and never changes the answer.
+// blobCleanupTimeout bounds one best-effort blob removal that outlives its request.
+const blobCleanupTimeout = 30 * time.Second
+
+// removeBlobs is the best-effort blob cleanup after a committed write: a failure is logged
+// and never changes the answer. A client that disconnects right after the commit must not
+// skip it (an object store honours the context), so it runs detached from the request with
+// its own deadline.
 func (s *Service) removeBlobs(ctx context.Context, spaceID string, keys []string) {
+	detached := context.WithoutCancel(ctx)
 	for _, key := range keys {
-		if err := s.store.Remove(ctx, spaceID, key); err != nil {
+		removeCtx, cancel := context.WithTimeout(detached, blobCleanupTimeout)
+		if err := s.store.Remove(removeCtx, spaceID, key); err != nil {
 			s.logger.Warn("drive blob removal failed", "key", key, "error", err)
 		}
+		cancel()
 	}
 }
 
@@ -202,6 +208,7 @@ func (s *Service) MoveFolder(ctx context.Context, actor db.Actor, folderID strin
 		if err != nil {
 			return err
 		}
+		parentDepth := 0
 		if parentID != nil {
 			crumbs, failure := s.loadBreadcrumbsTx(ctx, tx, actor.SpaceID, *parentID)
 			if failure != nil {
@@ -212,13 +219,15 @@ func (s *Service) MoveFolder(ctx context.Context, actor db.Actor, folderID strin
 					return orpc.BadRequest("Cannot move a folder into one of its descendants")
 				}
 			}
-			height, err := activeSubtreeHeightTx(ctx, tx, actor.SpaceID, folderID)
-			if err != nil {
-				return err
-			}
-			if len(crumbs)+height > maxFolderDepth {
-				return orpc.BadRequest("Folder nesting limit reached")
-			}
+			parentDepth = len(crumbs)
+		}
+		// The nesting limit applies to a move to the root as well (folders.ts:152-163).
+		height, err := activeSubtreeHeightTx(ctx, tx, actor.SpaceID, folderID)
+		if err != nil {
+			return err
+		}
+		if parentDepth+height > maxFolderDepth {
+			return orpc.BadRequest("Folder nesting limit reached")
 		}
 		folder, err := scanFolder(tx.QueryRow(ctx, `UPDATE "file_folders" SET "parentId" = $3, "updatedAt" = NOW()
 			WHERE id = $1 AND "spaceId" = $2 RETURNING `+folderColumns,
@@ -715,18 +724,9 @@ func (s *Service) CreateArtifact(ctx context.Context, actor db.Actor, input Crea
 	}
 	var out LegacyArtifact
 	var replay bool
-	var lastErr error
-	for attempt := 0; attempt < maxVersionAllocationAttempts; attempt++ {
-		lastErr = s.db.Tenant(ctx, actor, func(tx pgx.Tx) error {
-			//writeaudit:dynamic transaction-scoped advisory lock; no row payload
-			if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))::text`,
-				artifactVersionLockKey(actor.SpaceID, botID, input.GroupID, input.Name)); err != nil {
-				return err
-			}
-			root, version, err := resolveNextArtifactVersionTx(ctx, tx, actor.SpaceID, botID, input.GroupID, input.Name)
-			if err != nil {
-				return err
-			}
+	lastErr := s.withResolvedArtifactVersion(ctx, actor,
+		artifactVersionTarget{SpaceID: actor.SpaceID, BotID: &botID, GroupID: input.GroupID, Name: input.Name},
+		func(tx pgx.Tx, root *string, version int) error {
 			// A retry of the same upload has the same name and target, so it waits on the same lock.
 			if raced, err := findReplayedArtifactTx(ctx, tx, actor, botID, input); err != nil || raced != nil {
 				if raced != nil {
@@ -744,23 +744,18 @@ func (s *Service) CreateArtifact(ctx context.Context, actor db.Actor, input Crea
 			out, replay = created, false
 			return err
 		})
-		if lastErr == nil || !isUniqueViolation(lastErr) {
-			break
-		}
-	}
 	if lastErr != nil {
-		_ = s.store.Remove(ctx, actor.SpaceID, blob.ID)
+		s.removeBlobs(ctx, actor.SpaceID, []string{blob.ID})
 		return LegacyArtifact{}, s.failed("artifacts.create", lastErr)
 	}
 	if replay {
-		_ = s.store.Remove(ctx, actor.SpaceID, blob.ID)
+		s.removeBlobs(ctx, actor.SpaceID, []string{blob.ID})
 	}
 	return out, nil
 }
 
 const (
-	maxVersionAllocationAttempts = 5
-	legacyArtifactColumns        = `id, "botId", "groupId", "runId", name, description, "mimeType", size, version, "createdAt"`
+	legacyArtifactColumns = `id, "botId", "groupId", "runId", name, description, "mimeType", size, version, "createdAt"`
 )
 
 func scanLegacyArtifact(row pgx.Row) (LegacyArtifact, error) {
@@ -828,43 +823,6 @@ func findReplayedArtifactTx(ctx context.Context, tx pgx.Tx, actor db.Actor, botI
 		return nil, artifactNotFound
 	}
 	return &found, nil
-}
-
-// artifactVersionLockKey is artifactVersionLockKey (artifact-versions.ts) for a call with a
-// bot and no folder: the same identity as the name lookup.
-func artifactVersionLockKey(spaceID, botID string, groupID *string, name string) string {
-	group := ""
-	if groupID != nil {
-		group = *groupID
-	}
-	return strings.Join([]string{spaceID, botID, group, jstext.Lower(name)}, "\x1f")
-}
-
-// resolveNextArtifactVersionTx is resolveNextArtifactVersion: the newest listed, active,
-// non-standalone file of this bot and group whose name matches case-insensitively (ILIKE
-// over the raw name, so "%" and "_" in it are wildcards, as Prisma's `insensitive` makes
-// them) is the previous version.
-func resolveNextArtifactVersionTx(ctx context.Context, tx pgx.Tx, spaceID, botID string, groupID *string, name string) (*string, int, error) {
-	var previousID string
-	var previousRoot *string
-	var previousVersion int
-	err := tx.QueryRow(ctx, `SELECT id, "rootArtifactId", version FROM "artifacts"
-		WHERE "spaceId" = $1 AND "botId" = $2 AND "groupId" IS NOT DISTINCT FROM $3::text
-			AND "trashedAt" IS NULL AND name ILIKE $4 AND standalone = false
-			AND "mimeType" <> ALL($5::text[])
-		ORDER BY version DESC, "createdAt" DESC LIMIT 1`,
-		spaceID, botID, groupID, name, hiddenDriveMIMETypes).Scan(&previousID, &previousRoot, &previousVersion)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, 1, nil
-	}
-	if err != nil {
-		return nil, 0, err
-	}
-	root := previousID
-	if previousRoot != nil {
-		root = *previousRoot
-	}
-	return &root, previousVersion + 1, nil
 }
 
 // DeleteArtifactFamily is artifacts.remove (content/artifacts.ts deleteArtifactFamily): the
