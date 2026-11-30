@@ -21,7 +21,7 @@ import { errorText } from "../../lib/query/user-error";
 import { SettingsGroup, SettingsRow } from "./SettingsRows";
 
 /** The name the installer and the JSON snippet give the server. */
-const SERVER_NAME = "rakazo-memory";
+const SERVER_NAME = "hivemind-memory";
 
 /** The shell command, the endpoint and the mcp.json entry, all for the origin this app is on. */
 export function aiToolsInstall(origin: string, key: string) {

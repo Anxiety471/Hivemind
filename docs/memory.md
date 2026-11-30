@@ -112,15 +112,16 @@ it.
    ```
 
    The installer finds Claude Code, Codex, OpenCode, Cursor, Gemini CLI, VS Code, Windsurf and
-   Claude Desktop on your computer and adds one `rakazo-memory` entry to each. It keeps every other
-   entry, saves a backup of any file it changes, and runs again without harm. Use
+   Claude Desktop on your computer and adds one `hivemind-memory` entry to each. It keeps every other
+   entry, saves a backup of any file it changes, and runs again without harm. Running it again
+   also replaces the `rakazo-memory` entry that installs before the rename left behind. Use
    `--client claude` to choose one tool, and `--uninstall` to remove the entries again.
 4. For any other tool, add this to its MCP settings, with your key in place of the placeholder:
 
    ```json
    {
      "mcpServers": {
-       "rakazo-memory": {
+       "hivemind-memory": {
          "url": "https://your-rakazo-address/api/mcp",
          "headers": { "Authorization": "Bearer your-key" }
        }
