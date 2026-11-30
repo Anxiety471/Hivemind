@@ -1,0 +1,242 @@
+[
+ {
+  "raw": "null",
+  "want": "null"
+ },
+ {
+  "raw": "{}",
+  "want": "null"
+ },
+ {
+  "raw": "[]",
+  "want": "null"
+ },
+ {
+  "raw": "\"x\"",
+  "want": "null"
+ },
+ {
+  "raw": "1",
+  "want": "null"
+ },
+ {
+  "raw": "true",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}"
+ },
+ {
+  "raw": "{\"verdict\":\"bot_can_proceed\",\"category\":\"bot_can_do\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "{\"verdict\":\"bot_can_proceed\",\"category\":\"bot_can_do\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"unsure\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "{\"verdict\":\"needs_person\",\"category\":\"unsure\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"returned\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "{\"verdict\":\"needs_person\",\"category\":\"returned\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"payment\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "{\"verdict\":\"needs_person\",\"category\":\"payment\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"irreversible\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "{\"verdict\":\"needs_person\",\"category\":\"irreversible\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"preference\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "{\"verdict\":\"needs_person\",\"category\":\"preference\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"physical\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "{\"verdict\":\"needs_person\",\"category\":\"physical\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"bogus\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":null,\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"maybe\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":1,\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\"}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":3,\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":null,\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":false}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":null,\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":null,\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":[],\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":\"x\",\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":0.5,\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"a\":1.5},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"a\":-0.1},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"a\":\"0.5\"},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"a\":null},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"a\":0,\"b\":1},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"a\":0,\"b\":1},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"z\":0.25,\"a\":0.75,\"m\":0.5},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"z\":0.25,\"a\":0.75,\"m\":0.5},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"2\":0.3,\"10\":0.1,\"4294967294\":0.7,\"b\":0.5,\"a\":0.2,\"01\":0.4,\"4294967295\":0.6},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"2\":0.3,\"10\":0.1,\"4294967294\":0.7,\"b\":0.5,\"a\":0.2,\"01\":0.4,\"4294967295\":0.6},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"a\":1e-7,\"b\":0.30000000000000004,\"c\":0.1,\"d\":5e-7,\"e\":0.000001},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"a\":1e-7,\"b\":0.30000000000000004,\"c\":0.1,\"d\":5e-7,\"e\":0.000001},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"a\":0.10,\"b\":1.0,\"c\":0e0,\"d\":1E0},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"t\",\"triagedAt\":\"t\"}",
+  "want": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"a\":0.1,\"b\":1,\"c\":0,\"d\":1},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"t\",\"triagedAt\":\"t\"}"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\",\"steerCount\":0}",
+  "want": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\",\"steerCount\":0}"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\",\"steerCount\":1,\"steeredAt\":\"2026-11-30T00:00:02.000Z\"}",
+  "want": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\",\"steerCount\":1,\"steeredAt\":\"2026-11-30T00:00:02.000Z\"}"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\",\"steerCount\":-1}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\",\"steerCount\":1.5}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\",\"steerCount\":\"1\"}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\",\"steerCount\":null}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\",\"steerCount\":true}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\",\"steerCount\":9007199254740991}",
+  "want": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\",\"steerCount\":9007199254740991}"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\",\"steerCount\":9007199254740992}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\",\"steeredAt\":null}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\",\"steeredAt\":5}",
+  "want": "null"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\",\"steeredAt\":\"x\"}",
+  "want": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\",\"steeredAt\":\"x\"}"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":null,\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"t\",\"triagedAt\":\"t\",\"steerCount\":1.0}",
+  "want": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":null,\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"t\",\"triagedAt\":\"t\",\"steerCount\":1}"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":null,\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"t\",\"triagedAt\":\"t\",\"steerCount\":1e2}",
+  "want": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":null,\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"t\",\"triagedAt\":\"t\",\"steerCount\":100}"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\",\"extra\":1,\"nested\":{\"a\":1}}",
+  "want": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"m\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"café   😀\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"café   😀\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}"
+ },
+ {
+  "raw": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"line\\nbreak \\\"quoted\\\" back\\\\slash \\u0001\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}",
+  "want": "{\"verdict\":\"needs_person\",\"category\":\"credential\",\"probabilities\":{\"bot_can_do\":0.1,\"credential\":0.9},\"model\":\"line\\nbreak \\\"quoted\\\" back\\\\slash \\u0001\",\"rubricVersion\":\"v1\",\"ticketUpdatedAt\":\"2026-11-30T00:00:00.000Z\",\"triagedAt\":\"2026-11-30T00:00:01.000Z\"}"
+ }
+]

@@ -280,7 +280,7 @@ type Ticket struct {
 	UpdatedAt       string                 `json:"updatedAt"`
 	CompletedAt     *string                `json:"completedAt"`
 	Decision        *TicketDecision        `json:"decision,omitempty"`
-	AttentionTriage *TicketAttentionTriage `json:"attentionTriage,omitempty"`
+	AttentionTriage *TicketAttentionTriage `json:"attentionTriage"`
 	PullRequests    []TicketPullRequest    `json:"pullRequests"`
 	Issues          []TicketIssue          `json:"issues"`
 	Repository      *string                `json:"repository"`
