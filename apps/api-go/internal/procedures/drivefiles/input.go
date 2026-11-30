@@ -175,38 +175,7 @@ func parseArtifactGet(raw orpc.Input) (artifactGetInput, *orpc.Error) {
 		return parsed, validate.Fail(append(append([]validate.Issue{}, issues...), issues...))
 	}
 	var found []validate.Issue
-	// threadTarget (packages/contracts/src/threads/thread-send.ts:6): two optional
-	// ids refined to exactly one. A type error aborts the refinement; a length
-	// error does not.
-	aborted := false
-	read := func(key string, into **string) {
-		value, present := object.Get(key)
-		if !present {
-			return
-		}
-		if value == nil {
-			// threadSend's ids are Id.optional(), not nullable: a present null is a
-			// type issue, and a type issue aborts the exactly-one refinement.
-			found = append(found, validate.TypeIssue("string", "null", validate.Path{key}))
-			aborted = true
-			return
-		}
-		text, problems := validate.String(validate.Path{key}, value, validate.StringRules{Min: 1})
-		if _, isString := value.(string); !isString {
-			aborted = true
-		}
-		found = append(found, problems...)
-		if problems == nil {
-			*into = &text
-		}
-	}
-	read("botId", &parsed.BotID)
-	read("groupId", &parsed.GroupID)
-	if !aborted && (parsed.BotID != nil) == (parsed.GroupID != nil) {
-		found = append(found, validate.Issue{
-			"code": "custom", "path": []any{"botId"}, "message": "Provide exactly one of botId or groupId",
-		})
-	}
+	parsed.BotID, parsed.GroupID, found = readThreadTarget(object)
 	parsed.ArtifactID, issues = validate.String(validate.Path{"artifactId"}, object.Field("artifactId"), validate.StringRules{Min: 1})
 	found = append(found, issues...)
 	if found != nil {
@@ -228,14 +197,4 @@ func parseArtifactID(raw orpc.Input) (string, *orpc.Error) {
 		return "", validate.Fail(found)
 	}
 	return id, nil
-}
-
-// decodeID keeps the write procedures' shape (routed separately): a trimmed id up
-// to 128 characters. The reads above use their zod schemas instead.
-func decodeID(raw string, label string) (string, *orpc.Error) {
-	trimmed := validate.JSTrim(raw)
-	if trimmed == "" || len(trimmed) > 128 {
-		return "", orpc.InvalidInput(map[string]any{"message": "Invalid " + label})
-	}
-	return trimmed, nil
 }

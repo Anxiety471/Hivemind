@@ -94,3 +94,9 @@ func validArtifactContent(item drive.LegacyArtifactContent) bool {
 	return item.ID != "" &&
 		nullableID(item.BotID) && nullableID(item.GroupID) && nullableID(item.RunID)
 }
+
+// validLegacyArtifact is ArtifactSchema, what artifacts.create answers.
+func validLegacyArtifact(item drive.LegacyArtifact) bool {
+	return item.ID != "" &&
+		nullableID(item.BotID) && nullableID(item.GroupID) && nullableID(item.RunID)
+}
