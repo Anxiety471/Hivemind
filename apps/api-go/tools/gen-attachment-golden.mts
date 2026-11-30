@@ -2,9 +2,9 @@
  * Regenerates internal/filepolicy/testdata/attachment_golden.json: what the TypeScript chat-attachment
  * and drive-name functions answer for a spread of names, MIME types, base64 payloads and slugs. The Go
  * port (internal/filepolicy/attachment.go, policy.go) must give the same answers
- * (attachment_golden_test.go). Run from the repo root: `node_modules/.bin/tsx apps/api-go/tools/gen-attachment-golden.mts`.
+ * (attachment_golden_test.go). attachment_golden_test.go regenerates it and requires it byte-identical. Run from the repo root:
+ * `node_modules/.bin/tsx apps/api-go/tools/gen-attachment-golden.mts > apps/api-go/internal/filepolicy/testdata/attachment_golden.json`.
  */
-import { writeFileSync } from "node:fs";
 import {
   decodeAttachmentBase64, inferAttachmentMimeType, normalizeFileSlug, slugifyFileName, validateDriveName,
 } from "../../../packages/core/src/messages/attachments.ts";
@@ -33,4 +33,4 @@ const nameInputs = ["a.txt","  a.txt  ","","   ",".","..","a/b","a\\b","a\u0001b
 const driveName = nameInputs.map((input) => {
   try { return { input, out: validateDriveName(input), err: null }; } catch (e) { return { input, out: null, err: (e as Error).message }; }
 });
-writeFileSync(new URL("../internal/filepolicy/testdata/attachment_golden.json", import.meta.url), JSON.stringify({ infer, decode, small, slug, driveName }));
+process.stdout.write(JSON.stringify({ infer, decode, small, slug, driveName }));
