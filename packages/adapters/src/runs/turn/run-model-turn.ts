@@ -217,7 +217,7 @@ function modelTurnRequest(
         parentRunId: runId,
         operationId: runId,
       });
-      await recordLiveRunUsage(ctx, event.costUsd);
+      await recordLiveRunUsage(ctx, event.modelCostUsd);
     },
     prompt,
     ...(requestText ? { requestText } : {}),

@@ -409,7 +409,7 @@ func (s snapshotReader) runCosts(runIDs []string) (map[string]float64, error) {
 	if len(runIDs) == 0 {
 		return costs, nil
 	}
-	rows, err := s.tx.Query(s.ctx, `SELECT "runId", SUM("costUsd")::double precision FROM usage_records WHERE "runId" = ANY($1) GROUP BY "runId"`, runIDs)
+	rows, err := s.tx.Query(s.ctx, `SELECT "runId", SUM("modelCostUsd")::double precision FROM usage_records WHERE "runId" = ANY($1) GROUP BY "runId"`, runIDs)
 	if err != nil {
 		return nil, err
 	}

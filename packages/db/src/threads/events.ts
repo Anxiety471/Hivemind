@@ -975,11 +975,11 @@ async function finalizeRunOnce(
         typeof (tx as Partial<typeof tx>).usageRecord?.aggregate === "function"
           ? tx.usageRecord.aggregate({
               where: { runId: input.runId },
-              _sum: { costUsd: true },
+              _sum: { modelCostUsd: true },
             })
           : null,
       ]);
-      const aggregatedCost = usageSum?._sum?.costUsd;
+      const aggregatedCost = usageSum?._sum?.modelCostUsd;
       const meta: CompletedRunBlockMeta = {
         status: input.outcome === "completed" ? "completed" : "failed",
         ...(typeof aggregatedCost === "number" &&

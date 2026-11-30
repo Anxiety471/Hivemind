@@ -170,7 +170,7 @@ export async function consumeRunEvents(
           parentRunId: runId,
           operationId: runId,
         });
-        await recordLiveRunUsage(ctx, event.costUsd);
+        await recordLiveRunUsage(ctx, event.modelCostUsd);
       } else if (event.type === "done") {
         recordExplicitNoResponse(reply, event.text ?? "");
         if (event.emptyResponse) reply.emptyResponse = true;

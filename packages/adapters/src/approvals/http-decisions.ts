@@ -10,6 +10,7 @@ import type {
 import { DecisionProviderError } from "@rakazo/adapter-kit";
 import { z } from "zod";
 import { estimateTextTokens, lowTextTokens } from "../runtime/context/context-selection.js";
+import { modelPriceFor, priceCall } from "../runtime/pi/models/model-pricing.js";
 import { readBodyCapped } from "../web/web-ssrf.js";
 import { decisionModel } from "./decision-models.js";
 
@@ -129,9 +130,17 @@ export class HttpDecisionProvider implements DecisionProvider {
       );
       if (parsed.id && reservation)
         await this.options.callObserver?.onRequestId?.(reservation, parsed.id);
+      const inputTokens = parsed.usage?.input_tokens ?? null;
+      const outputTokens = parsed.usage?.output_tokens ?? null;
+      // The model's own list price, as the Pi path records it (the decision endpoint has no Pi stream).
+      const modelPrice = modelPriceFor(parsed.model ?? request.model);
       usage = {
-        inputTokens: parsed.usage?.input_tokens ?? null,
-        outputTokens: parsed.usage?.output_tokens ?? null,
+        inputTokens,
+        outputTokens,
+        modelCostUsd: modelPrice
+          ? priceCall(modelPrice.rates, { inputTokens, outputTokens })
+          : null,
+        modelPricingVersion: modelPrice?.pricingVersion ?? null,
         costUsd: parsed.usage?.cost ?? null,
         costSource: parsed.usage?.cost === undefined ? null : "provider-reported",
         pricingSnapshot,

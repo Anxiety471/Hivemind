@@ -186,6 +186,32 @@ describe("decision provider failures", () => {
     );
   });
 
+  it("prices a decision's tokens at the model's own list price", async () => {
+    // Tokens priced at the TypeSafe alias's list rate: 1,000,000 input tokens at $0.042, output free.
+    const priced = { ...request, model: "jev-latest" };
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          id: "fake-request",
+          model: priced.model,
+          answers: { decision: { type: "choice", choice: "pass", confidence: 0.9 } },
+          usage: { input_tokens: 1_000_000, output_tokens: 0 },
+        }),
+      ),
+    );
+    const onUsage = vi.fn();
+    await new HttpDecisionProvider("typesafe", {
+      apiKey: "fake-key",
+      fetch: fetchMock,
+      onUsage,
+    }).decide(priced, context);
+    expect(onUsage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        modelCostUsd: 0.042,
+        modelPricingVersion: expect.stringContaining("table-"),
+      }),
+    );
+  });
   it("keeps a prompt count for a response without usage", async () => {
     const afterCall = vi.fn();
     await new HttpDecisionProvider("openrouter", {

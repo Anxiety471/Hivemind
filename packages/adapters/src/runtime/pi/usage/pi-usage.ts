@@ -24,7 +24,7 @@ import type { ContextBudget } from "../../context/context-selection.js";
 import { estimateTextTokens, lowTextTokens } from "../../context/context-selection.js";
 import type { RejectedProviderRequest } from "../../provider-request-shape.js";
 import { withRejectedRequestCapture } from "../../provider-request-shape.js";
-import { MODEL_PRICING_VERSION, modelRatesFor, priceCall } from "../models/model-pricing.js";
+import { MODEL_PRICING_VERSION, modelPriceFor, priceCall } from "../models/model-pricing.js";
 import { requestedPiCacheWriteRetention, resolvePiCacheRetention } from "./pi-cache-retention.js";
 import { recordPiTelemetryContent, withPiTelemetrySpan } from "./pi-telemetry.js";
 
@@ -81,11 +81,11 @@ export function normalizePiUsage(
   const providerCost = reportedCosts.get(reported);
   // The model's own catalog price, whichever provider served the call. A rejected call generated
   // nothing, so it costs nothing without a price.
-  const rates = modelRatesFor(model.id);
+  const price = modelPriceFor(model.id);
   const modelCostUsd = rejected
     ? 0
-    : rates
-      ? priceCall(rates, { inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens })
+    : price
+      ? priceCall(price.rates, { inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens })
       : null;
   return {
     providerRequestId: reportedRequestIds.get(reported) ?? null,
@@ -112,7 +112,8 @@ export function normalizePiUsage(
     pricingVersion:
       rejected || providerCost !== undefined ? null : costKnown ? MODEL_PRICING_VERSION : null,
     modelCostUsd,
-    modelPricingVersion: modelCostUsd === null ? null : MODEL_PRICING_VERSION,
+    modelPricingVersion:
+      modelCostUsd === null ? null : (price?.pricingVersion ?? MODEL_PRICING_VERSION),
     usageSource: rejected
       ? "provider-rejected"
       : reported.size
