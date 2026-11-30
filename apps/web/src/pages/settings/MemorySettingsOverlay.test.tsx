@@ -22,6 +22,7 @@ const memory = vi.hoisted(() => ({
   setRoamer: vi.fn(),
   systemPrompt: vi.fn(),
   setSystemPrompt: vi.fn(),
+  apiKeys: { list: vi.fn(), create: vi.fn(), revoke: vi.fn() },
 }));
 vi.mock("../../lib/query/rpc", () => {
   const client = { memory };
@@ -70,7 +71,10 @@ let root: Root;
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  for (const call of Object.values(memory)) call.mockReset();
+  const { apiKeys, ...procedures } = memory;
+  for (const call of Object.values(procedures)) call.mockReset();
+  for (const call of Object.values(apiKeys)) call.mockReset();
+  memory.apiKeys.list.mockResolvedValue([]);
   memory.providers.mockResolvedValue(providers);
   memory.roamer.mockResolvedValue({
     enabled: false,

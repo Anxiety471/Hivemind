@@ -22,7 +22,7 @@ import {
 } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlert, CircleCheck, Clock3, XIcon } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useState } from "react";
 import type { ProviderSettingsDraft } from "../../components/models/ProviderSettingsForm";
 import { ProviderSettingsForm } from "../../components/models/ProviderSettingsForm";
 import { SETTINGS_CONTENT_WIDTH } from "../../components/settings/SettingsRows";
@@ -30,6 +30,13 @@ import { useSave, useSpaceQueries } from "../../lib/query/query";
 import { errorCode, errorText } from "../../lib/query/user-error";
 import { useEventListener } from "../../lib/use-event-listener";
 import { SpaceMemorySection } from "../space/KnowledgeSection";
+
+// Loaded with Memory settings, so the key and install screen stays out of the startup bundle.
+const ConnectAiToolsSettings = lazy(() =>
+  import("../../components/settings/ConnectAiToolsSettings").then((module) => ({
+    default: module.ConnectAiToolsSettings,
+  })),
+);
 
 type MemoryScope = "isolated" | "shared";
 
@@ -648,6 +655,10 @@ export function MemorySettingsOverlay({
               <Trans>The selected memory provider is not available in this build.</Trans>
             </p>
           )}
+
+          <Suspense fallback={<Spinner aria-label={t`Loading memory settings…`} />}>
+            <ConnectAiToolsSettings />
+          </Suspense>
         </div>
       </div>
 

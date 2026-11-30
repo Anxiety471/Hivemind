@@ -95,6 +95,42 @@ There is no per-run clean flag or ancestry graph. This avoids both claiming that
 attest a clean source and making ordinary work wait on provenance bookkeeping. Cross-bot learning
 remains enabled, and sharing knowledge never bypasses the receiving Space's access checks.
 
+## Use memory from other AI tools
+
+Your AI tools can read and change this space's memory too, once you connect them with a key.
+Keys are personal: each one works for one [space](./spaces.md) and only while you are a member of
+it.
+
+1. In **Settings → Memory**, under **Connect an AI tool**, choose **Create key**. Give it a name
+   and pick **Read only** or **Read and write**.
+2. Copy the key. It is shown once; if you lose it, revoke it and create another.
+3. On macOS or Linux, install the connection in a terminal. The command asks for the key, so it
+   stays out of your shell history (on Windows, use step 4):
+
+   ```sh
+   curl -fsSL https://your-rakazo-address/install-mcp.sh | sh
+   ```
+
+   The installer finds Claude Code, Codex, OpenCode, Cursor, Gemini CLI, VS Code, Windsurf and
+   Claude Desktop on your computer and adds one `rakazo-memory` entry to each. It keeps every other
+   entry, saves a backup of any file it changes, and runs again without harm. Use
+   `--client claude` to choose one tool, and `--uninstall` to remove the entries again.
+4. For any other tool, add this to its MCP settings, with your key in place of the placeholder:
+
+   ```json
+   {
+     "mcpServers": {
+       "rakazo-memory": {
+         "url": "https://your-rakazo-address/api/mcp",
+         "headers": { "Authorization": "Bearer your-key" }
+       }
+     }
+   }
+   ```
+
+Read keys can list shared notes and each bot's notes, and search memory. Read and write keys can
+also save and delete shared notes. A key stops working as soon as you revoke it or leave the space.
+
 ## Open work
 
 Separate from memory, each bot keeps a short list of **Open work**: things it has started and not

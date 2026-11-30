@@ -72,6 +72,7 @@ model User {
   /// Operator-approved recipients for requested reports or other expected workflow mail.
   botEmailAllowedRecipients   String[]                     @default([])
   sessions                    Session[]
+  apiKeys                     ApiKey[]
   accounts                    Account[]
   scimSubject                 ScimSubject?
   scimUsers                   ScimUser[]
@@ -702,6 +703,7 @@ model Space {
   connections                 Connection[]
   capabilities                CapabilityInstall[]
   memoryDocuments             MemoryDocument[]
+  apiKeys                     ApiKey[]
   agentHomes                  AgentHome[]
   browserProfiles             BrowserProfile[]
   artifacts                   Artifact[]
@@ -751,6 +753,28 @@ model Space {
 /// A space's data encryption key, wrapped by a master key. There is no foreign key:
 /// keys are created on their own connection, possibly before the space row commits.
 /// A trigger deletes them with the space, which crypto-shreds anything left behind.
+/// A personal key that lets one AI tool reach one Space's memory over the remote memory endpoint.
+/// Only a SHA-256 digest of the secret is stored; `prefix` is the visible start shown in lists.
+model ApiKey {
+  id         String    @id
+  spaceId    String
+  space      Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  prefix     String
+  secretHash String    @unique
+  /// `read` or `read_write`.
+  scope      String
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+
+  @@index([spaceId, userId])
+  @@index([prefix])
+  @@map("api_keys")
+}
+
 model SpaceKey {
   id          String   @id
   spaceId     String
