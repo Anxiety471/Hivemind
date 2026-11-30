@@ -202,6 +202,7 @@ func setupLocal(buildIDFile string, wantsVault bool, logger *slog.Logger) (*loca
 		database.Close()
 		return nil, nil, nil, nil, nil, err
 	}
+	logDeploymentFlags(logger, deployment)
 	sessions := auth.New(database, auth.Config{
 		Secret:          deployment.AuthSecret,
 		AuthURL:         deployment.AuthURL,
@@ -480,4 +481,21 @@ func driveAppURL(driveURL, webOrigin string) string {
 		return ""
 	}
 	return strings.TrimRight(webOrigin, "/")
+}
+
+// logDeploymentFlags reports what the gateway derived from its own environment for the procedures
+// that read deployment configuration: whether model credits (billing) are configured, whether
+// Slack workspace installs are, and how many admin addresses are listed. The unit's environment is
+// not the TypeScript API's, so an operator compares these with `me` and `messaging.status` before
+// routing accessGrants or messaging.installations.list. Booleans and a count only, never a value.
+func logDeploymentFlags(logger *slog.Logger, deployment config.Config) {
+	logger.Info("deployment flags derived from the environment", deploymentFlagFields(deployment)...)
+}
+
+func deploymentFlagFields(deployment config.Config) []any {
+	return []any{
+		"billingConfigured", deployment.MeEnv.BillingConfigured,
+		"slackInstalls", deployment.Messaging.Installs,
+		"adminListCount", len(deployment.MeEnv.AdminEmails),
+	}
 }
