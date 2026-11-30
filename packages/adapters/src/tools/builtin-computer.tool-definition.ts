@@ -208,21 +208,27 @@ export const computerTools: ConnectorTool[] = [
   {
     name: "attach_file",
     description:
-      "Attach a workspace file to the chat thread and automatically save it into Space Drive (auto-organized into your bot's folder with a searchable slug and description). The user sees it; you do not. The file stays in place; users and every bot can open and search it in Space Drive (Files). For a self-contained HTML page, document, report, or anything meant to be viewed or reused — give it name, description, and optional lowercase kebab-case slug. To update something you made, reuse its exact name: it becomes a new version, while a different name starts a new artifact. Attach each file once; it shows under your reply, so never list it again in your text.",
+      "Attach a workspace file to the chat and save it into Space Drive (your bot's folder, searchable by slug and description). The user sees it; you do not. Give anything meant to be viewed or reused a name, description, and optional kebab-case slug. Reusing an exact name makes a new version of that file. To attach several, pass `files` instead of `path`: they post together, in order. Attach each file once; attachments show under your reply, never list them again. The result's artifactId lets your reply point at a file inline with [label](attachment:<artifactId>).",
     inputSchema: {
       type: "object",
       properties: {
         path: { type: "string" },
         name: { type: "string" },
         description: { type: "string" },
-        slug: {
-          type: "string",
-          maxLength: ARTIFACT_SLUG_MAX_LENGTH,
-          description:
-            "Optional lowercase kebab-case search slug; auto-generated from name when omitted.",
+        slug: { type: "string", maxLength: ARTIFACT_SLUG_MAX_LENGTH },
+        files: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              path: { type: "string" },
+              name: { type: "string" },
+              description: { type: "string" },
+            },
+            required: ["path"],
+          },
         },
       },
-      required: ["path"],
     },
   },
   {

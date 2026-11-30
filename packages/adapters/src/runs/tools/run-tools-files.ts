@@ -160,47 +160,66 @@ export const fileTools: ToolHandlers = {
   },
   async attach_file(ctx, call) {
     const { deps, run, bot } = ctx;
-    const filePath = String(call.args.path ?? "");
-    const fail = async (error: string) => {
+    // `files` attaches several in one message, in order; `path` (with name, description, slug)
+    // attaches one.
+    const batch = Array.isArray(call.args.files);
+    const files = (batch ? (call.args.files as unknown[]) : [call.args]).map((entry) => {
+      const item = (entry && typeof entry === "object" ? entry : {}) as Record<string, unknown>;
+      const text = (key: string) => (typeof item[key] === "string" ? item[key] : undefined);
+      return {
+        path: String(item.path ?? ""),
+        meta: { name: text("name"), description: text("description"), slug: text("slug") },
+      };
+    });
+    const fail = async (filePath: string, error: string) => {
       await recordComputerAction(ctx, call, "attach_file", filePath, { error });
       return call.finish({ error, path: filePath });
     };
-    const read = await readWorkspaceFile(ctx, call, filePath);
-    if ("error" in read) return fail(read.error);
+    if (files.length === 0) return fail("", "no files to attach");
+    // Every file is read before any is saved, so one bad path attaches nothing.
+    const reads: Uint8Array[] = [];
+    for (const file of files) {
+      const read = await readWorkspaceFile(ctx, call, file.path);
+      if ("error" in read) return fail(file.path, read.error);
+      reads.push(read.bytes);
+    }
+    const saved: { path: string; artifactId: string }[] = [];
     try {
       // Background runs post no message (publishMessage drops attachment blocks).
       const background = isBackgroundRunTrigger(run.trigger);
       const lease = runLeaseFor(deps, run.id);
+      const owner = { botId: bot.id, groupId: await artifactGroupId(ctx) };
+      const blocks: MessageBlock[] = [];
       let committed: Awaited<ReturnType<typeof persistMessageInTransaction>> | undefined;
-      const saved = await saveWorkspaceFile(
-        ctx,
-        call,
-        filePath,
-        read.bytes,
-        { botId: bot.id, groupId: await artifactGroupId(ctx) },
-        {
-          name: typeof call.args.name === "string" ? call.args.name : undefined,
-          description:
-            typeof call.args.description === "string" ? call.args.description : undefined,
-          slug: typeof call.args.slug === "string" ? call.args.slug : undefined,
-        },
-        // The message commits with the artifact row, so a post that fails leaves no artifact
-        // the user was never shown.
-        background
-          ? undefined
-          : async (tx, artifact) => {
-              committed = await persistMessageInTransaction(
-                tx,
-                run,
-                "bot",
-                [messageBlockForArtifact(artifact)],
-                run.trigger === "bot_message" ? false : undefined,
-                undefined,
-                false,
-                lease,
-              );
-            },
-      );
+      for (const [index, file] of files.entries()) {
+        const last = index === files.length - 1;
+        const result = await saveWorkspaceFile(
+          ctx,
+          batch ? { ...call, executionId: `${call.executionId}:${index}` } : call,
+          file.path,
+          reads[index]!,
+          owner,
+          file.meta,
+          // The message commits with the last artifact row, so a post that fails leaves no
+          // message pointing at files that were never saved.
+          background || !last
+            ? undefined
+            : async (tx, artifact) => {
+                committed = await persistMessageInTransaction(
+                  tx,
+                  run,
+                  "bot",
+                  [...blocks, messageBlockForArtifact(artifact)],
+                  run.trigger === "bot_message" ? false : undefined,
+                  undefined,
+                  false,
+                  lease,
+                );
+              },
+        );
+        blocks.push(result.block);
+        saved.push({ path: file.path, artifactId: result.artifactId });
+      }
       if (committed)
         await deps.events
           .notify(run.threadId, committed.eventSeq, committed.firstResponseRunId)
@@ -209,10 +228,17 @@ export const fileTools: ToolHandlers = {
         "attach_file space files change",
         Promise.resolve(deps.events.publishSpaceChange?.(run.spaceId, "files")),
       );
-      await recordComputerAction(ctx, call, "attach_file", filePath);
-      return call.finish({ ok: true, artifactId: saved.artifactId, path: filePath });
+      for (const file of saved) await recordComputerAction(ctx, call, "attach_file", file.path);
+      return call.finish(batch ? { ok: true, files: saved } : { ok: true, ...saved[0] });
     } catch (error) {
-      return fail(error instanceof Error ? error.message : "could not attach file");
+      const message = error instanceof Error ? error.message : "could not attach file";
+      const failed = files[saved.length]?.path ?? "";
+      return saved.length > 0
+        ? fail(
+            failed,
+            `${message} (saved to Space Drive before the failure: ${saved.map((file) => file.path).join(", ")})`,
+          )
+        : fail(failed, message);
     }
   },
 };

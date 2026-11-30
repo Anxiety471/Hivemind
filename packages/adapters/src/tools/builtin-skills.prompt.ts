@@ -49,6 +49,8 @@ export const COMPUTER_SKILL_NAME = "Computer";
 export const SUBAGENTS_SKILL_NAME = "Subagents";
 /** Needs a shell and the computer workspace to build and check files, so it follows the computer gate. */
 export const DOCUMENTS_SKILL_NAME = "Documents";
+/** Needs attach_file to post the media a brief points at. */
+export const BRIEFS_SKILL_NAME = "Briefs";
 
 /** Whether the run has a computer, shell, or files: the gate for the Computer and Documents skills. */
 export function computerToolsOffered(offeredToolNames: ReadonlySet<string>): boolean {
@@ -177,6 +179,22 @@ Rakazo is open source; its code is at github.com/elie222/rakazo.`,
 2. Read existing documents: use drive_read for a quick text preview of a PDF, DOCX, XLSX, or PPTX in Space Drive. For full tables or edits, copy the file with save_to_workspace, then run docutil to-markdown file (or use pdfplumber, openpyxl, python-docx).
 3. Check before you deliver: run docutil check file. It catches corrupt OOXML or ZIP structure, empty tables, unrendered {{...}} template tags, placeholder text, and spreadsheet formula errors (#REF!, #DIV/0!, #VALUE!, #NAME?, #N/A, #NUM!, #NULL!). For a PDF, run docutil render-pages file.pdf -o /tmp/doc-qa and look at every page image. Fix clipped tables, overflowing text, orphan headings and awkward page breaks, then check again.
 4. Deliver: attach the file with attach_file (clear name, short description, kebab-case slug) or save it with drive_save. Reuse the same name for a revision so Space Drive keeps one file with new versions instead of a duplicate. Leave no placeholder text (TODO, TBD, Lorem ipsum), no stray temp files, and no AI attribution the user did not ask for.`,
+  },
+  {
+    name: BRIEFS_SKILL_NAME,
+    description: "Write a digest or brief of posts, news, or feeds with media attached",
+    aliases: ["Digest", "Roundup"],
+    body: `Write a scannable brief (feed digest, news roundup, daily summary) whose media sits under the reply and is pointed at from the text.
+
+1. Pick, then cut: keep only items worth the reader's time, most important first. Merge near-duplicates into one item.
+2. Prepare media before writing: crop screenshots to the part that matters, keep clips short (under about 30 seconds), and save each as a common format (PNG, JPEG, MP4). Name each file for what it shows ("Jobs exposure chart", not "image1.png"); reuse the same name for a later revision.
+3. Attach everything in one attach_file call with files: [...], in the order the reply mentions them. Attach each file once. Keep the artifactId of each result.
+4. Write the reply after attaching:
+   - One opening line saying what this covers (source, time window, how many items).
+   - One bullet per item: **who · when · the claim in a few words**, then numbers, then the source link.
+   - Point at its media inline: [chart](attachment:<artifactId>), [clip](attachment:<artifactId>).
+   - Mark claims you did not verify, and say when text is your translation.
+5. Attachments show under the reply on their own: never add a Files section, never repeat file names or sizes, never say "see attached" without an inline link.`,
   },
 ];
 

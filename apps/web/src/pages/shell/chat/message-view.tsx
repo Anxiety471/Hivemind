@@ -65,7 +65,7 @@ import { ImportSetupCard } from "../bots/import-setup-card";
 import { ReplyLine } from "./chat-context";
 import { useChatReferences, useOpenTicket } from "./chat-references";
 import { FALLBACK_BOT_COLOR, previewMessageText } from "./chat-shared";
-import { MessageAttachments } from "./message-attachments";
+import { MessageAttachments, showAttachment } from "./message-attachments";
 import {
   AppConnectCard,
   ArtifactImage,
@@ -450,6 +450,7 @@ export const MessageView = memo(function MessageView({
                         renderMention={renderMention}
                         onOpenPage={openPage}
                         onOpenTicket={openTicket}
+                        onOpenAttachment={showAttachment}
                         onDecideTicket={decideTicket}
                         referenceContext={effectiveReferenceContext}
                       >
@@ -605,6 +606,7 @@ export const MessageView = memo(function MessageView({
                     renderMention={renderMention}
                     onOpenPage={openPage}
                     onOpenTicket={openTicket}
+                    onOpenAttachment={showAttachment}
                     onDecideTicket={decideTicket}
                     referenceContext={effectiveReferenceContext}
                   >
@@ -718,6 +720,7 @@ export const MessageView = memo(function MessageView({
             return (
               <div
                 key={i}
+                data-attachment-id={block.artifactId}
                 className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
               >
                 <ArtifactImage artifactId={block.artifactId} name={block.name} />
@@ -737,6 +740,7 @@ export const MessageView = memo(function MessageView({
             return (
               <div
                 key={i}
+                data-attachment-id={block.artifactId}
                 className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
               >
                 <ArtifactFileCard
@@ -797,6 +801,7 @@ export const MessageView = memo(function MessageView({
                       renderMention={renderMention}
                       onOpenPage={openPage}
                       onOpenTicket={openTicket}
+                      onOpenAttachment={showAttachment}
                       onDecideTicket={decideTicket}
                       referenceContext={effectiveReferenceContext}
                     >

@@ -938,6 +938,32 @@ describe("web markdown page links", () => {
     expect(html).not.toContain("<button");
     expect(html).not.toContain("<a");
   });
+
+  it("draws an attachment link as a chip that shows the attachment, or as its label without a handler", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const openAttachment = vi.fn();
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(
+        <ChatMarkdown onOpenAttachment={openAttachment}>
+          {"Chart [here](attachment:art_1) and [bad](attachment:a/b)"}
+        </ChatMarkdown>,
+      );
+    });
+    const chip = container.querySelector<HTMLButtonElement>("button.rk-chat-page-chip");
+    expect(chip?.textContent).toBe("here");
+    await act(async () => chip?.click());
+    expect(openAttachment).toHaveBeenCalledWith("art_1");
+    expect(container.querySelector("a")).toBeNull();
+    await act(async () => root.unmount());
+    container.remove();
+
+    const html = renderToStaticMarkup(<ChatMarkdown>{"[here](attachment:art_1)"}</ChatMarkdown>);
+    expect(html).toContain("<span>here</span>");
+    expect(html).not.toContain("<button");
+  });
 });
 
 describe("web markdown parser failure", () => {

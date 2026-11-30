@@ -32,9 +32,9 @@ export function projectAttachments<
   for (const [id, blocks] of attachments) {
     const latest = new Map<string, AttachmentBlock>();
     for (const block of blocks) {
-      // One file sent twice (same name and size) shows once, as its latest copy.
-      const key =
-        block.kind === "file" ? `file:${block.name}:${block.size}` : `image:${block.artifactId}`;
+      // Attaching the same name again makes a new version of that file, so it shows once,
+      // as its latest copy.
+      const key = `${block.kind}:${block.name}`;
       latest.delete(key);
       latest.set(key, block);
     }

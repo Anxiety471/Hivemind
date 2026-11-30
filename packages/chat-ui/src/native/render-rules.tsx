@@ -12,6 +12,7 @@ import {
   inlineMarkdownImageSrc,
   isProseFence,
   linkLabel,
+  markdownAttachmentId,
   markdownMentionId,
   markdownPageId,
   markdownTicketRef,
@@ -169,6 +170,10 @@ function renderMarkdownLink(
         {children}
       </MarkdownPageChip>
     );
+  }
+  // The attachment itself shows with the message, so its link reads as its label.
+  if (markdownAttachmentId(node.attributes.href)) {
+    return <Fragment key={node.key}>{children}</Fragment>;
   }
   const ticketRef = markdownTicketRef(node.attributes.href);
   if (ticketRef) {

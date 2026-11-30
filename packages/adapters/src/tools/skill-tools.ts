@@ -12,6 +12,7 @@ import { availableInSpace } from "@rakazo/db";
 import { parsePlaybook } from "../bots/teaching-session.js";
 import {
   BOARD_SKILL_NAME,
+  BRIEFS_SKILL_NAME,
   BUILTIN_AGENT_SKILLS,
   COMPUTER_SKILL_NAME,
   computerToolsOffered,
@@ -369,6 +370,7 @@ export function filterRunAgentSkills<T extends SkillRecord & { id?: string }>(
         (routinesOffered || skill.name !== ROUTINES_SKILL_NAME) &&
         (computerOffered || skill.name !== COMPUTER_SKILL_NAME) &&
         (computerOffered || skill.name !== DOCUMENTS_SKILL_NAME) &&
+        (offeredToolNames.has("attach_file") || skill.name !== BRIEFS_SKILL_NAME) &&
         (subagentsOffered || skill.name !== SUBAGENTS_SKILL_NAME)),
   );
 }
