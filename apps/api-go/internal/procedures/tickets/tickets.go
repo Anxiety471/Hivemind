@@ -1840,8 +1840,8 @@ func Create(ctx context.Context, database *db.DB, deployment shared.Deployment, 
 			}
 		}
 		var nextNumber int64
-		if err := tx.QueryRow(ctx, `UPDATE boards SET "nextNumber" = "nextNumber" + 1 WHERE id = $1 RETURNING "nextNumber"`,
-			board.ID).Scan(&nextNumber); err != nil {
+		if err := tx.QueryRow(ctx, `UPDATE boards SET "nextNumber" = "nextNumber" + 1, "updatedAt" = $2 WHERE id = $1 RETURNING "nextNumber"`,
+			append([]any{board.ID}, db.Data(now())...)...).Scan(&nextNumber); err != nil {
 			return err
 		}
 		number := nextNumber - 1
