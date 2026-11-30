@@ -13,6 +13,7 @@ import (
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/contentcrypto"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/effects"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/local"
 )
 
@@ -104,16 +105,16 @@ type Config struct {
 // secrets, so a proxy-only gateway starts without them.
 func Load() (Config, error) {
 	config := Config{
-		DatabaseURL: strings.TrimSpace(os.Getenv("DATABASE_URL")),
-		AuthURL:     strings.TrimSpace(os.Getenv("BETTER_AUTH_URL")),
-		WebOrigin:   strings.TrimSpace(os.Getenv("WEB_ORIGIN")),
-		APIURL:      strings.TrimSpace(os.Getenv("API_URL")),
+		DatabaseURL: jstext.Trim(os.Getenv("DATABASE_URL")),
+		AuthURL:     jstext.Trim(os.Getenv("BETTER_AUTH_URL")),
+		WebOrigin:   jstext.Trim(os.Getenv("WEB_ORIGIN")),
+		APIURL:      jstext.Trim(os.Getenv("API_URL")),
 	}
 	if config.DatabaseURL == "" {
 		return Config{}, fmt.Errorf("DATABASE_URL is required to serve procedures")
 	}
 	secret := os.Getenv("BETTER_AUTH_SECRET")
-	if strings.TrimSpace(secret) == "" {
+	if jstext.Trim(secret) == "" {
 		return Config{}, fmt.Errorf("BETTER_AUTH_SECRET is required to serve procedures")
 	}
 	config.AuthSecret = []byte(secret)
@@ -128,11 +129,11 @@ func Load() (Config, error) {
 	}
 	config.ExtraOrigins = splitList(os.Getenv("RAKAZO_EXTRA_AUTH_ORIGINS"))
 	config.SignupAllowlist = splitList(os.Getenv("SIGNUP_ALLOWLIST"))
-	config.CookieDomain = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(os.Getenv("COOKIE_DOMAIN"))), ".")
-	config.OIDCBypass = os.Getenv("OIDC_ALLOW_SIGNUP_BYPASS") == "true" && strings.TrimSpace(os.Getenv("OIDC_ISSUER")) != ""
+	config.CookieDomain = strings.TrimPrefix(strings.ToLower(jstext.Trim(os.Getenv("COOKIE_DOMAIN"))), ".")
+	config.OIDCBypass = os.Getenv("OIDC_ALLOW_SIGNUP_BYPASS") == "true" && jstext.Trim(os.Getenv("OIDC_ISSUER")) != ""
 	config.MaxUploadBytes = uploadBytes(os.Getenv("MAX_UPLOAD_SIZE_MB"))
 	config.MaxFileUploadBytes = fileUploadBytes(os.Getenv("MAX_FILE_UPLOAD_SIZE_MB"), config.MaxUploadBytes)
-	config.DataDir = strings.TrimSpace(os.Getenv("DATA_DIR"))
+	config.DataDir = jstext.Trim(os.Getenv("DATA_DIR"))
 	if config.DataDir == "" {
 		config.DataDir = "./data"
 	}
@@ -142,8 +143,8 @@ func Load() (Config, error) {
 	}
 	config.ObjectStorage = objectStorage
 	config.EmailDelivery = emailDelivery(os.Getenv)
-	config.InboundEmailDomain = strings.ToLower(strings.TrimSpace(os.Getenv("INBOUND_EMAIL_DOMAIN")))
-	config.MaxComputersPerUser = strings.TrimSpace(os.Getenv("SANDBOX_MAX_COMPUTERS_PER_USER"))
+	config.InboundEmailDomain = strings.ToLower(jstext.Trim(os.Getenv("INBOUND_EMAIL_DOMAIN")))
+	config.MaxComputersPerUser = jstext.Trim(os.Getenv("SANDBOX_MAX_COMPUTERS_PER_USER"))
 
 	// A process that serves content reads these before listening: an unsupported key provider or
 	// missing master keys must stop startup rather than turn every encrypted read into a 500
@@ -168,7 +169,7 @@ func Load() (Config, error) {
 	config.DataModeLab = os.Getenv("DATA_MODE_ENABLED") == "true"
 	config.PhoneCallsEnabled = os.Getenv("PHONE_CALLS_ENABLED") == "true"
 	config.PhoneCallRingSeconds = positiveNumber(os.Getenv("PHONE_CALL_RING_SECONDS"), 45)
-	config.RedisURL = strings.TrimSpace(os.Getenv("REDIS_URL"))
+	config.RedisURL = jstext.Trim(os.Getenv("REDIS_URL"))
 	config.TaskBumpInterval = max(durationSeconds(os.Getenv("TASK_BUMP_INTERVAL_SEC"), 60), 30*time.Second)
 	config.TaskBumpIdle = durationSeconds(os.Getenv("TASK_BUMP_IDLE_SEC"), 300)
 	config.TaskBumpCooldown = durationSeconds(os.Getenv("TASK_BUMP_COOLDOWN_SEC"), 900)
@@ -217,7 +218,7 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	config.ClientIP = resolver
-	config.ClientIPHeader = strings.ToLower(strings.TrimSpace(os.Getenv("CLIENT_IP_HEADER")))
+	config.ClientIPHeader = strings.ToLower(jstext.Trim(os.Getenv("CLIENT_IP_HEADER")))
 	if config.ClientIPHeader == "" {
 		config.ClientIPHeader = "x-forwarded-for"
 	}
@@ -244,7 +245,7 @@ func environment(entries []string) map[string]string {
 // empty and "local" wrap Space keys here; any other provider needs a key manager this build does not
 // have, and a deployment that keeps one must not start and quietly wrap keys with the local master keys.
 func keyProviderName(getenv func(string) string) (string, error) {
-	provider := strings.TrimSpace(getenv("MASTER_KEY_PROVIDER"))
+	provider := jstext.Trim(getenv("MASTER_KEY_PROVIDER"))
 	switch provider {
 	case "", "local":
 		return "local", nil
@@ -259,7 +260,7 @@ func keyProviderName(getenv func(string) string) (string, error) {
 // contentEncryptionEnabled is resolveContentEncryption (packages/core/src/node/secrets-guard.ts:35-41):
 // CONTENT_ENCRYPTION "on"/"off"; unset means on outside a development secret setup.
 func contentEncryptionEnabled(getenv func(string) string) (bool, error) {
-	switch strings.ToLower(strings.TrimSpace(getenv("CONTENT_ENCRYPTION"))) {
+	switch strings.ToLower(jstext.Trim(getenv("CONTENT_ENCRYPTION"))) {
 	case "on":
 		return true, nil
 	case "off":
@@ -276,9 +277,9 @@ func contentEncryptionEnabled(getenv func(string) string) (bool, error) {
 // does), or the emulator outside production. TypeScript refuses to start for a provider it
 // does not know, so any value but "none" counts as configured: the stricter reading.
 func emailDelivery(getenv func(string) string) bool {
-	provider := strings.TrimSpace(getenv("EMAIL_PROVIDER"))
+	provider := jstext.Trim(getenv("EMAIL_PROVIDER"))
 	if provider == "" {
-		if strings.TrimSpace(getenv("SMTP_URL")) != "" {
+		if jstext.Trim(getenv("SMTP_URL")) != "" {
 			provider = "smtp"
 		} else {
 			provider = "none"
@@ -293,7 +294,7 @@ func emailDelivery(getenv func(string) string) bool {
 func splitList(raw string) []string {
 	var values []string
 	for _, entry := range strings.Split(raw, ",") {
-		if entry = strings.TrimSpace(entry); entry != "" {
+		if entry = jstext.Trim(entry); entry != "" {
 			values = append(values, entry)
 		}
 	}
@@ -313,7 +314,7 @@ type ObjectStorageConfig struct {
 }
 
 func uploadBytes(raw string) int64 {
-	if value, err := strconv.Atoi(strings.TrimSpace(raw)); err == nil && value > 0 {
+	if value, err := strconv.Atoi(jstext.Trim(raw)); err == nil && value > 0 {
 		return int64(value) * 1024 * 1024
 	}
 	return 10 * 1024 * 1024
@@ -322,7 +323,7 @@ func uploadBytes(raw string) int64 {
 func fileUploadBytes(raw string, maxUploadBytes int64) int64 {
 	const defaultBytes = 250 * 1024 * 1024
 	const ceilingBytes = 2000 * 1024 * 1024
-	if value, err := strconv.Atoi(strings.TrimSpace(raw)); err == nil && value > 0 {
+	if value, err := strconv.Atoi(jstext.Trim(raw)); err == nil && value > 0 {
 		limit := int64(value) * 1024 * 1024
 		if limit > ceilingBytes {
 			return ceilingBytes
@@ -339,38 +340,38 @@ func fileUploadBytes(raw string, maxUploadBytes int64) int64 {
 }
 
 func objectStorageFromEnv(getenv func(string) string) (*ObjectStorageConfig, error) {
-	bucket := strings.TrimSpace(getenv("OBJECT_STORAGE_BUCKET"))
+	bucket := jstext.Trim(getenv("OBJECT_STORAGE_BUCKET"))
 	if bucket == "" {
 		return nil, nil
 	}
-	protocol := strings.ToLower(strings.TrimSpace(getenv("OBJECT_STORAGE_PROTOCOL")))
+	protocol := strings.ToLower(jstext.Trim(getenv("OBJECT_STORAGE_PROTOCOL")))
 	if protocol == "" {
 		protocol = "s3"
 	}
 	if protocol != "s3" {
 		return nil, fmt.Errorf(`OBJECT_STORAGE_PROTOCOL must be "s3"`)
 	}
-	accessKey := strings.TrimSpace(getenv("OBJECT_STORAGE_ACCESS_KEY_ID"))
-	secretKey := strings.TrimSpace(getenv("OBJECT_STORAGE_SECRET_ACCESS_KEY"))
+	accessKey := jstext.Trim(getenv("OBJECT_STORAGE_ACCESS_KEY_ID"))
+	secretKey := jstext.Trim(getenv("OBJECT_STORAGE_SECRET_ACCESS_KEY"))
 	if accessKey == "" || secretKey == "" {
 		return nil, fmt.Errorf("OBJECT_STORAGE_ACCESS_KEY_ID and OBJECT_STORAGE_SECRET_ACCESS_KEY are required with OBJECT_STORAGE_BUCKET")
 	}
-	endpoint := strings.TrimSpace(getenv("OBJECT_STORAGE_ENDPOINT"))
+	endpoint := jstext.Trim(getenv("OBJECT_STORAGE_ENDPOINT"))
 	if endpoint != "" {
 		parsed, err := url.Parse(endpoint)
 		if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 			return nil, fmt.Errorf("OBJECT_STORAGE_ENDPOINT must be an http(s) URL")
 		}
 	}
-	pathStyleRaw := strings.ToLower(strings.TrimSpace(getenv("OBJECT_STORAGE_PATH_STYLE")))
+	pathStyleRaw := strings.ToLower(jstext.Trim(getenv("OBJECT_STORAGE_PATH_STYLE")))
 	if pathStyleRaw != "" && pathStyleRaw != "true" && pathStyleRaw != "false" {
 		return nil, fmt.Errorf(`OBJECT_STORAGE_PATH_STYLE must be "true" or "false"`)
 	}
-	region := strings.TrimSpace(getenv("OBJECT_STORAGE_REGION"))
+	region := jstext.Trim(getenv("OBJECT_STORAGE_REGION"))
 	if region == "" {
 		region = "us-east-1"
 	}
-	prefix := strings.Trim(strings.TrimSpace(getenv("OBJECT_STORAGE_PREFIX")), "/")
+	prefix := strings.Trim(jstext.Trim(getenv("OBJECT_STORAGE_PREFIX")), "/")
 	return &ObjectStorageConfig{
 		Protocol:        protocol,
 		Bucket:          bucket,
@@ -384,14 +385,14 @@ func objectStorageFromEnv(getenv func(string) string) (*ObjectStorageConfig, err
 }
 
 func durationSeconds(raw string, fallbackSec int) time.Duration {
-	if value, err := strconv.Atoi(strings.TrimSpace(raw)); err == nil && value > 0 {
+	if value, err := strconv.Atoi(jstext.Trim(raw)); err == nil && value > 0 {
 		return time.Duration(value) * time.Second
 	}
 	return time.Duration(fallbackSec) * time.Second
 }
 
 func positiveInt(raw string, fallback int) int {
-	if value, err := strconv.Atoi(strings.TrimSpace(raw)); err == nil && value > 0 {
+	if value, err := strconv.Atoi(jstext.Trim(raw)); err == nil && value > 0 {
 		return value
 	}
 	return fallback
@@ -410,7 +411,7 @@ func positiveNumber(raw string, fallback float64) float64 {
 // numberValue is Number(text) for the forms a deployment variable holds: decimal and
 // exponent notation, hexadecimal/binary/octal prefixes, and Infinity.
 func numberValue(raw string) (float64, bool) {
-	text := strings.TrimSpace(raw)
+	text := jstext.Trim(raw)
 	if text == "" {
 		return 0, true
 	}

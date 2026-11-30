@@ -34,3 +34,23 @@ func TestSplitEnvListSplitsOnJavaScriptWhitespaceAndCommas(t *testing.T) {
 		t.Errorf("empty: %q", got)
 	}
 }
+
+// Environment values are trimmed with String.prototype.trim, not strings.TrimSpace: U+FEFF is
+// trimmed, U+0085 is kept.
+func TestEnvironmentValuesTrimLikeJavaScript(t *testing.T) {
+	t.Setenv("WEB_ORIGIN", "\ufeff\u00a0https://web.test\u3000\ufeff")
+	t.Setenv("API_URL", "\u0085https://api.test\u0085")
+	t.Setenv("DATABASE_URL", "postgres://x@127.0.0.1:1/x")
+	t.Setenv("BETTER_AUTH_SECRET", "test-secret-0123456789abcdef0123456789")
+	t.Setenv("ENCRYPTION_KEY", "test-encryption-key-0123456789abcdef")
+	config, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.WebOrigin != "https://web.test" {
+		t.Errorf("WebOrigin = %q", config.WebOrigin)
+	}
+	if config.APIURL != "\u0085https://api.test\u0085" {
+		t.Errorf("APIURL = %q: U+0085 is not whitespace to JavaScript", config.APIURL)
+	}
+}

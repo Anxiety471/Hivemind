@@ -1,6 +1,10 @@
 package config
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
+)
 
 // deploymentKeyEnv is modelProviderDefinition(...).deployment.keyEnv: the providers whose
 // deployment-wide model runs on a key from the environment.
@@ -40,15 +44,15 @@ type modelDefaults struct {
 }
 
 func resolveModelDefaults(getenv func(string) string) modelDefaults {
-	provider := strings.TrimSpace(getenv("PI_DEFAULT_PROVIDER"))
+	provider := jstext.Trim(getenv("PI_DEFAULT_PROVIDER"))
 	if provider == "" {
 		provider = "openrouter"
 	}
-	explicitModel := strings.TrimSpace(getenv("PI_DEFAULT_MODEL"))
+	explicitModel := jstext.Trim(getenv("PI_DEFAULT_MODEL"))
 	keyEnv := deploymentKeyEnv[provider]
 	key := ""
 	if keyEnv != "" {
-		key = strings.TrimSpace(getenv(keyEnv))
+		key = jstext.Trim(getenv(keyEnv))
 	}
 	model := explicitModel
 	if model == "" {
@@ -59,7 +63,7 @@ func resolveModelDefaults(getenv func(string) string) modelDefaults {
 	}
 	hostCredentials := false
 	hostCredentialsUnknown := false
-	if key == "" && explicitModel != "" && strings.TrimSpace(getenv("PI_DEFAULT_CREDENTIALS")) == "host" {
+	if key == "" && explicitModel != "" && jstext.Trim(getenv("PI_DEFAULT_CREDENTIALS")) == "host" {
 		switch provider {
 		case "local":
 			// A local server's declared model.
@@ -86,9 +90,9 @@ func resolveModelDefaults(getenv func(string) string) modelDefaults {
 
 // resolveAutoReviewChecker is resolveAutoReviewChecker (auto-review.ts:96-124).
 func resolveAutoReviewChecker(getenv func(string) string) (string, string) {
-	requested := strings.ToLower(strings.TrimSpace(getenv("RAKAZO_AUTO_REVIEW_PROVIDER")))
+	requested := strings.ToLower(jstext.Trim(getenv("RAKAZO_AUTO_REVIEW_PROVIDER")))
 	kind := "llm"
-	if requested == "jev" && strings.TrimSpace(getenv("TYPESAFE_API_KEY")) != "" {
+	if requested == "jev" && jstext.Trim(getenv("TYPESAFE_API_KEY")) != "" {
 		kind = "jev"
 	}
 	if requested == "scripted" && getenv("AGENT_RUNTIME") == "scripted" {
@@ -96,7 +100,7 @@ func resolveAutoReviewChecker(getenv func(string) string) (string, string) {
 	}
 	switch kind {
 	case "jev":
-		model := strings.TrimSpace(getenv("RAKAZO_AUTO_REVIEW_MODEL"))
+		model := jstext.Trim(getenv("RAKAZO_AUTO_REVIEW_MODEL"))
 		if model == "" {
 			model = "jev-1.14.0"
 		}
@@ -104,8 +108,8 @@ func resolveAutoReviewChecker(getenv func(string) string) (string, string) {
 	case "scripted":
 		return "scripted", "scripted"
 	}
-	overrideProvider := strings.TrimSpace(getenv("RAKAZO_AUTO_REVIEW_PROVIDER"))
-	overrideModel := strings.TrimSpace(getenv("RAKAZO_AUTO_REVIEW_MODEL"))
+	overrideProvider := jstext.Trim(getenv("RAKAZO_AUTO_REVIEW_PROVIDER"))
+	overrideModel := jstext.Trim(getenv("RAKAZO_AUTO_REVIEW_MODEL"))
 	if overrideProvider != "" && overrideModel != "" && !isVerifierKind(overrideProvider) {
 		return overrideProvider, overrideModel
 	}
@@ -113,11 +117,11 @@ func resolveAutoReviewChecker(getenv func(string) string) (string, string) {
 		return "local", local[0]
 	}
 	// The deployment's own model is the last resort; resolveDeploymentModel always names one.
-	provider := strings.TrimSpace(getenv("PI_DEFAULT_PROVIDER"))
+	provider := jstext.Trim(getenv("PI_DEFAULT_PROVIDER"))
 	if provider == "" {
 		provider = "openrouter"
 	}
-	model := strings.TrimSpace(getenv("PI_DEFAULT_MODEL"))
+	model := jstext.Trim(getenv("PI_DEFAULT_MODEL"))
 	if model == "" {
 		model = deploymentDefaultModel[provider]
 	}
@@ -128,7 +132,7 @@ func resolveAutoReviewChecker(getenv func(string) string) (string, string) {
 }
 
 func isVerifierKind(value string) bool {
-	normalized := strings.ToLower(strings.TrimSpace(value))
+	normalized := strings.ToLower(jstext.Trim(value))
 	return normalized == "jev" || normalized == "scripted"
 }
 
@@ -136,7 +140,7 @@ func isVerifierKind(value string) bool {
 func autoReviewCheckerConfigured(defaults modelDefaults, getenv func(string) string) bool {
 	switch defaults.approvalProvider {
 	case "jev":
-		return strings.TrimSpace(getenv("TYPESAFE_API_KEY")) != ""
+		return jstext.Trim(getenv("TYPESAFE_API_KEY")) != ""
 	case "scripted":
 		return true
 	case "local":
@@ -145,10 +149,10 @@ func autoReviewCheckerConfigured(defaults modelDefaults, getenv func(string) str
 	if defaults.approvalProvider == defaults.provider && defaults.configured {
 		return true
 	}
-	if defaults.approvalProvider == "openrouter" && strings.TrimSpace(getenv("OPENROUTER_API_KEY")) != "" {
+	if defaults.approvalProvider == "openrouter" && jstext.Trim(getenv("OPENROUTER_API_KEY")) != "" {
 		return true
 	}
-	if defaults.approvalProvider == "anthropic" && strings.TrimSpace(getenv("ANTHROPIC_API_KEY")) != "" {
+	if defaults.approvalProvider == "anthropic" && jstext.Trim(getenv("ANTHROPIC_API_KEY")) != "" {
 		return true
 	}
 	return false

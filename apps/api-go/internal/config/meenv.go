@@ -60,7 +60,7 @@ type meEnv struct {
 func loadMeEnv(lookup func(string) (string, bool)) meEnv {
 	env := meEnv{
 		ComputerSettingsEnabled:  lookupIs(lookup, "COMPUTER_SETTINGS_ENABLED", "true"),
-		DesktopHostChoiceEnabled: strings.TrimSpace(lookupValue(lookup, "RAKAZO_DESKTOP_STACK_TOKEN")) != "",
+		DesktopHostChoiceEnabled: jstext.Trim(lookupValue(lookup, "RAKAZO_DESKTOP_STACK_TOKEN")) != "",
 		SandboxProvider:          resolveSandboxProvider(lookup),
 		McpStdioEnabled:          lookupIs(lookup, "MCP_STDIO_ENABLED", "true"),
 		McpStdioAllowedCommands:  splitCommaList(lookupValue(lookup, "MCP_STDIO_ALLOWED_COMMANDS")),
@@ -100,7 +100,7 @@ func splitCommaList(value string) []string {
 	parts := strings.Split(value, ",")
 	kept := []string{}
 	for _, part := range parts {
-		if trimmed := strings.TrimSpace(part); trimmed != "" {
+		if trimmed := jstext.Trim(part); trimmed != "" {
 			kept = append(kept, trimmed)
 		}
 	}
@@ -119,7 +119,7 @@ func lowerAll(values []string) []string {
 // attachmentCount is attachmentCountFromEnv: a whole number 1..100, else the default 4.
 // An invalid value is reported so `me` can decline; the TypeScript server refuses to start.
 func attachmentCount(value string) (int, bool) {
-	trimmed := strings.TrimSpace(value)
+	trimmed := jstext.Trim(value)
 	if trimmed == "" {
 		return 4, false
 	}
@@ -149,7 +149,7 @@ func digitsOnly(value string) bool {
 // emulator: what makes Boolean(deps.billing) true.
 func billingConfigured(lookup func(string) (string, bool)) bool {
 	for _, name := range []string{"STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PRICE_ID"} {
-		if strings.TrimSpace(lookupValue(lookup, name)) != "" {
+		if jstext.Trim(lookupValue(lookup, name)) != "" {
 			return true
 		}
 	}
@@ -159,7 +159,7 @@ func billingConfigured(lookup func(string) (string, bool)) bool {
 // resolvePaymentWalletProvider is resolvePaymentWalletProvider (packages/adapters/src/
 // payments/payment-wallet-factory.ts:7).
 func resolvePaymentWalletProvider(raw string) string {
-	switch strings.ToLower(strings.TrimSpace(raw)) {
+	switch strings.ToLower(jstext.Trim(raw)) {
 	case "link":
 		return "link"
 	case "emulator":
@@ -195,10 +195,10 @@ var sandboxRequiredEnv = map[string][]string{
 // without a supervisor token means none. An unknown kind is answered as given.
 func resolveSandboxProvider(lookup func(string) (string, bool)) string {
 	configured, present := lookup("SANDBOX_PROVIDER")
-	if present && strings.TrimSpace(configured) == "" {
+	if present && jstext.Trim(configured) == "" {
 		return "none"
 	}
-	requested := strings.TrimSpace(configured)
+	requested := jstext.Trim(configured)
 	if requested == "" {
 		requested = "docker"
 	}
@@ -207,12 +207,12 @@ func resolveSandboxProvider(lookup func(string) (string, bool)) string {
 		return requested
 	}
 	for _, name := range required {
-		if strings.TrimSpace(lookupValue(lookup, name)) == "" {
+		if jstext.Trim(lookupValue(lookup, name)) == "" {
 			return "none"
 		}
 	}
 	if requested == "docker" && lookupValue(lookup, "NODE_ENV") == "production" &&
-		strings.TrimSpace(lookupValue(lookup, "SANDBOX_SUPERVISOR_TOKEN")) == "" {
+		jstext.Trim(lookupValue(lookup, "SANDBOX_SUPERVISOR_TOKEN")) == "" {
 		return "none"
 	}
 	return requested
@@ -227,7 +227,7 @@ var navPathWhitespace = regexp.MustCompile(`[\t\n\v\f\r \x{a0}\x{1680}\x{2000}-\
 // when the value is not something this port can confirm the TypeScript parses the same
 // way, so `me` declines rather than guess.
 func parseNavLinks(value string) ([]NavLink, bool) {
-	if strings.TrimSpace(value) == "" {
+	if jstext.Trim(value) == "" {
 		return []NavLink{}, false
 	}
 	var raw any
@@ -267,7 +267,7 @@ func parseNavLinks(value string) ([]NavLink, bool) {
 			return []NavLink{}, true
 		}
 		seen[id] = true
-		trimmedLabel := strings.TrimSpace(label)
+		trimmedLabel := jstext.Trim(label)
 		labelLength := len([]rune(trimmedLabel))
 		if labelLength < 1 || labelLength > 40 {
 			return []NavLink{}, true
@@ -318,7 +318,7 @@ var errMeEnv = errors.New("unsupported navigation link configuration")
 // driveURL is parseExtraAuthOrigins' acceptance for DRIVE_URL: a bare https origin, or http on a
 // private or loopback host. Anything else is ignored, as the TypeScript side does.
 func driveURL(value string) string {
-	parsed, err := url.Parse(strings.TrimSpace(value))
+	parsed, err := url.Parse(jstext.Trim(value))
 	if err != nil || parsed.Host == "" || (parsed.Path != "" && parsed.Path != "/") ||
 		parsed.RawQuery != "" || parsed.Fragment != "" || parsed.User != nil {
 		return ""
