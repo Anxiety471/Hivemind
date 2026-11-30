@@ -20,6 +20,7 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/wtf8"
 )
 
@@ -47,7 +48,7 @@ func parseGet(input orpc.Input) (GetInput, *orpc.Error) {
 		dec := json.NewDecoder(bytes.NewReader(input.Raw))
 		dec.UseNumber()
 		_ = dec.Decode(&any)
-		return parsed, invalid(typeIssue("object", jsType(any)))
+		return parsed, invalid(typeIssue("object", validate.JSType(any)))
 	}
 	var issues []map[string]any
 	if raw, ok := values["pageId"]; ok {
@@ -74,7 +75,7 @@ func parseGet(input orpc.Input) (GetInput, *orpc.Error) {
 	if raw, ok := values["link"]; ok {
 		flag, isBool := raw.(bool)
 		if !isBool {
-			issues = append(issues, typeIssue("boolean", jsType(raw), "link"))
+			issues = append(issues, typeIssue("boolean", validate.JSType(raw), "link"))
 		} else {
 			parsed.Link, parsed.HasLink = flag, true
 		}
@@ -111,7 +112,7 @@ func parseGet(input orpc.Input) (GetInput, *orpc.Error) {
 func versionIssues(field string, raw any) (int64, []map[string]any) {
 	number, ok := raw.(json.Number)
 	if !ok {
-		return 0, []map[string]any{typeIssue("number", jsType(raw), field)}
+		return 0, []map[string]any{typeIssue("number", validate.JSType(raw), field)}
 	}
 	value, err := strconv.ParseFloat(number.String(), 64)
 	if err != nil {
@@ -127,7 +128,7 @@ func versionIssues(field string, raw any) (int64, []map[string]any) {
 			name = "-Infinity"
 		}
 		return 0, []map[string]any{{
-			"expected": "number", "code": "invalid_type", "path": path,
+			"expected": "number", "code": "invalid_type", "received": name, "path": path,
 			"message": "Invalid input: expected number, received " + name,
 		}}
 	}

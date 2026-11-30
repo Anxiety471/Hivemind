@@ -231,7 +231,7 @@ func JSType(value any) string {
 		return "null"
 	case []any:
 		return "array"
-	case *Object:
+	case *Object, map[string]any:
 		return "object"
 	case string:
 		return "string"

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/wtf8"
 )
 
@@ -51,7 +52,7 @@ func parseList(input orpc.Input) (ListInput, *orpc.Error) {
 		dec := json.NewDecoder(bytes.NewReader(input.Raw))
 		dec.UseNumber()
 		_ = dec.Decode(&any)
-		return parsed, invalid(typeIssue("object", jsType(any)))
+		return parsed, invalid(typeIssue("object", validate.JSType(any)))
 	}
 	var issues []map[string]any
 
@@ -159,7 +160,7 @@ func stringValue(raw any, field string, minimum, maximum int) (string, []map[str
 	if ok {
 		return text, nil
 	}
-	issues := []map[string]any{typeIssue("string", jsType(raw), field)}
+	issues := []map[string]any{typeIssue("string", validate.JSType(raw), field)}
 	length, origin, has := lengthOf(raw)
 	if !has {
 		return "", issues
@@ -236,7 +237,7 @@ func tooBigString(field string, maximum int) map[string]any {
 func numberIssues(field string, raw any) (int, []map[string]any) {
 	number, ok := raw.(json.Number)
 	if !ok {
-		return 0, []map[string]any{typeIssue("number", jsType(raw), field)}
+		return 0, []map[string]any{typeIssue("number", validate.JSType(raw), field)}
 	}
 	value, err := strconv.ParseFloat(number.String(), 64)
 	if err != nil {
@@ -254,7 +255,7 @@ func numberIssues(field string, raw any) (int, []map[string]any) {
 			name = "-Infinity"
 		}
 		return 0, []map[string]any{{
-			"expected": "number", "code": "invalid_type", "path": path,
+			"expected": "number", "code": "invalid_type", "received": name, "path": path,
 			"message": "Invalid input: expected number, received " + name,
 		}}
 	}
@@ -364,24 +365,6 @@ func isArrayIndex(key string) bool {
 	}
 	number, err := strconv.ParseUint(key, 10, 64)
 	return err == nil && number < 4294967295
-}
-
-// jsType names a decoded JSON value the way zod's parsedType does.
-func jsType(value any) string {
-	switch value.(type) {
-	case nil:
-		return "null"
-	case []any:
-		return "array"
-	case map[string]any:
-		return "object"
-	case string:
-		return "string"
-	case bool:
-		return "boolean"
-	default:
-		return "number"
-	}
 }
 
 // jsTrim is String.prototype.trim: ECMAScript WhiteSpace and LineTerminator.
