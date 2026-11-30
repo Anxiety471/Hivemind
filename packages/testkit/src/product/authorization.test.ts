@@ -554,6 +554,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["tickets/comment"],
       ["tickets/comments"],
       ["tickets/decide", { ticketId: "missing-ticket", customAnswer: "Nope" }],
+      ["tickets/triageNeedsYou", { spaceId: "missing-space" }],
       ["files/list"],
       ["files/get", { fileId: "missing-file" }],
       ["files/folderTree"],
