@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/wtf8"
 )
@@ -674,15 +675,7 @@ func Enum(path Path, raw any, values ...string) (string, []Issue) {
 }
 
 // JSTrim is String.prototype.trim: ECMAScript WhiteSpace and LineTerminator.
-func JSTrim(text string) string {
-	return strings.TrimFunc(text, IsJSSpace)
-}
+func JSTrim(text string) string { return jstext.Trim(text) }
 
 // IsJSSpace is what the regular expression class \s matches, and what trim removes.
-func IsJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200a
-}
+func IsJSSpace(r rune) bool { return jstext.IsSpace(r) }

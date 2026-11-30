@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Anxiety471/Hivemind/apps/api-go/internal/publicsuffix"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
 )
 
@@ -111,7 +111,7 @@ func splitCommaList(value string) []string {
 func lowerAll(values []string) []string {
 	lowered := make([]string, len(values))
 	for index, value := range values {
-		lowered[index] = publicsuffix.LowerJS(value)
+		lowered[index] = jstext.Lower(value)
 	}
 	return lowered
 }

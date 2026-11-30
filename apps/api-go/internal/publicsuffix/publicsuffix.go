@@ -20,10 +20,9 @@ import (
 	"fmt"
 	"slices"
 	"sync"
-	"unicode"
 	"unicode/utf16"
-	"unicode/utf8"
 
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/whatwgurl"
 )
 
@@ -33,20 +32,15 @@ var trieJSON []byte
 // HostSite is hostSite(hostname): ok is false where TypeScript returns undefined (an empty host
 // after trim, lowercase and removal of one trailing dot).
 func HostSite(hostname string) (string, bool) {
-	host := normalizedHost(fromString(whatwgurl.TrimJS(hostname)))
+	host := normalizedHost(jstext.Units(whatwgurl.TrimJS(hostname)))
 	if len(host) == 0 {
 		return "", false
 	}
 	if site, ok := siteOf(host); ok {
-		return toString(site), true
+		return jstext.String(site), true
 	}
-	return toString(host), true
+	return jstext.String(host), true
 }
-
-// LowerJS is String.prototype.toLowerCase of a Go string (UTF-8, lone surrogates as WTF-8). Go's
-// strings.ToLower differs from it for U+0130 and a final capital sigma, so every comparison that
-// TypeScript makes on a lowered string must come through here.
-func LowerJS(text string) string { return toString(lowerJS(fromString(text))) }
 
 // URLSite is urlSite(input): new URL(input.trim()), http: or https: only, then
 // HostSite(url.hostname). ok is false where TypeScript returns undefined.
@@ -64,7 +58,7 @@ func URLSite(input string) (string, bool) {
 // normalizedHost is the part of egress.ts normalizedHost after trim:
 // toLowerCase().replace(/\.$/, "").
 func normalizedHost(trimmed []uint16) []uint16 {
-	lowered := lowerJS(trimmed)
+	lowered := jstext.LowerUnits(trimmed)
 	if n := len(lowered); n > 0 && lowered[n-1] == '.' {
 		lowered = lowered[:n-1]
 	}
@@ -364,7 +358,7 @@ func extractHostname(url []uint16, urlIsValid bool) ([]uint16, bool) {
 		}
 		if at(url, start) == '[' {
 			if indexOfClosingBracket != -1 {
-				return lowerJS(sliceJS(url, start+1, indexOfClosingBracket)), true
+				return jstext.LowerUnits(sliceJS(url, start+1, indexOfClosingBracket)), true
 			}
 			return nil, false
 		} else if indexOfPort != -1 && indexOfPort > start && indexOfPort < end &&
@@ -381,7 +375,7 @@ func extractHostname(url []uint16, urlIsValid bool) ([]uint16, bool) {
 	}
 	hostname := url[start:end]
 	if hasUpper {
-		return lowerJS(hostname), true
+		return jstext.LowerUnits(hostname), true
 	}
 	return hostname, true
 }
@@ -646,149 +640,4 @@ func suffixLookup(hostname []uint16) []uint16 {
 		}
 	}
 	return hostname
-}
-
-// ---- JavaScript string conversions ----
-
-// fromString is the UTF-16 of a Go string: UTF-8, plus WTF-8 lone surrogates as their own unit.
-func fromString(s string) []uint16 {
-	out := make([]uint16, 0, len(s))
-	for i := 0; i < len(s); {
-		b := s[i]
-		if b < utf8.RuneSelf {
-			out = append(out, uint16(b))
-			i++
-			continue
-		}
-		if b == 0xED && i+2 < len(s) && s[i+1] >= 0xA0 && s[i+1] <= 0xBF && s[i+2]&0xC0 == 0x80 {
-			out = append(out, uint16(0xD000|int(s[i+1]&0x3F)<<6|int(s[i+2]&0x3F)))
-			i += 3
-			continue
-		}
-		r, size := utf8.DecodeRuneInString(s[i:])
-		out = utf16.AppendRune(out, r)
-		i += size
-	}
-	return out
-}
-
-// toString is the inverse of fromString: valid pairs become UTF-8, lone surrogates WTF-8.
-func toString(u []uint16) string {
-	out := make([]byte, 0, len(u))
-	for i := 0; i < len(u); i++ {
-		c := rune(u[i])
-		switch {
-		case c < utf8.RuneSelf:
-			out = append(out, byte(c))
-		case c >= 0xD800 && c <= 0xDBFF && i+1 < len(u) && u[i+1] >= 0xDC00 && u[i+1] <= 0xDFFF:
-			out = utf8.AppendRune(out, utf16.DecodeRune(c, rune(u[i+1])))
-			i++
-		case c >= 0xD800 && c <= 0xDFFF:
-			out = append(out, 0xE0|byte(c>>12), 0x80|byte(c>>6)&0x3F, 0x80|byte(c)&0x3F)
-		default:
-			out = utf8.AppendRune(out, c)
-		}
-	}
-	return string(out)
-}
-
-// lowerJS is String.prototype.toLowerCase: the full (locale-independent) Unicode lower-casing of
-// each code point, which differs from Go's simple mapping in U+0130 (to "i" + U+0307) and in the
-// context-sensitive capital sigma (U+03A3), which is final-form U+03C2 at the end of a word.
-func lowerJS(u []uint16) []uint16 {
-	needs := false
-	for _, c := range u {
-		if c >= 'A' && c <= 'Z' || c >= utf8.RuneSelf {
-			needs = true
-			break
-		}
-	}
-	if !needs {
-		return u
-	}
-	out := make([]uint16, 0, len(u)+1)
-	for i := 0; i < len(u); i++ {
-		c := rune(u[i])
-		if c >= 0xD800 && c <= 0xDBFF && i+1 < len(u) && u[i+1] >= 0xDC00 && u[i+1] <= 0xDFFF {
-			c = utf16.DecodeRune(c, rune(u[i+1]))
-			i++
-		} else if c >= 0xD800 && c <= 0xDFFF {
-			out = append(out, uint16(c)) // lone surrogate: unchanged
-			continue
-		}
-		switch c {
-		case 0x130:
-			out = append(out, 'i', 0x307)
-		case 0x3A3:
-			if finalSigma(u, i) {
-				out = append(out, 0x3C2)
-			} else {
-				out = append(out, 0x3C3)
-			}
-		default:
-			out = utf16.AppendRune(out, unicode.ToLower(c))
-		}
-	}
-	return out
-}
-
-// finalSigma is Unicode's Final_Sigma context for the capital sigma that ends at u[i]: a cased
-// letter before it (skipping case-ignorable characters) and none after.
-func finalSigma(u []uint16, i int) bool {
-	before := false
-	for j := i - 1; j >= 0; {
-		c, size := runeBefore(u, j+1)
-		j -= size
-		if isCaseIgnorable(c) {
-			continue
-		}
-		before = isCased(c)
-		break
-	}
-	if !before {
-		return false
-	}
-	for j := i + 1; j < len(u); {
-		c, size := runeAt(u, j)
-		j += size
-		if isCaseIgnorable(c) {
-			continue
-		}
-		return !isCased(c)
-	}
-	return true
-}
-
-func runeAt(u []uint16, i int) (rune, int) {
-	if c := rune(u[i]); c >= 0xD800 && c <= 0xDBFF && i+1 < len(u) && u[i+1] >= 0xDC00 && u[i+1] <= 0xDFFF {
-		return utf16.DecodeRune(c, rune(u[i+1])), 2
-	}
-	return rune(u[i]), 1
-}
-
-// runeBefore is the code point ending just before u[end].
-func runeBefore(u []uint16, end int) (rune, int) {
-	if end >= 2 {
-		if hi, lo := rune(u[end-2]), rune(u[end-1]); hi >= 0xD800 && hi <= 0xDBFF && lo >= 0xDC00 && lo <= 0xDFFF {
-			return utf16.DecodeRune(hi, lo), 2
-		}
-	}
-	return rune(u[end-1]), 1
-}
-
-// isCased is the Unicode Cased property: Lowercase, Uppercase or titlecase letters.
-func isCased(c rune) bool {
-	return unicode.IsUpper(c) || unicode.IsLower(c) || unicode.IsTitle(c) ||
-		unicode.Is(unicode.Other_Lowercase, c) || unicode.Is(unicode.Other_Uppercase, c)
-}
-
-// isCaseIgnorable is the Unicode Case_Ignorable property: Mn, Me, Cf, Lm, Sk, and the word-break
-// MidLetter, MidNumLet and Single_Quote characters.
-func isCaseIgnorable(c rune) bool {
-	switch c {
-	case '\'', '.', ':', 0xB7, 0x387, 0x55F, 0x5F4, 0x2018, 0x2019, 0x2024, 0x2027,
-		0xFE13, 0xFE52, 0xFE55, 0xFF07, 0xFF0E, 0xFF1A:
-		return true
-	}
-	return unicode.In(c, unicode.Mn, unicode.Me, unicode.Cf, unicode.Lm, unicode.Sk)
 }

@@ -7,8 +7,8 @@ import (
 	"os"
 	"strings"
 	"testing"
-	"unicode/utf16"
 
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/tsoracle"
 )
 
@@ -19,7 +19,6 @@ type corpusFile struct {
 	TLDTS string   `json:"tldts"`
 	URL   [][2]any `json:"url"`
 	Host  [][2]any `json:"host"`
-	Lower [][2]any `json:"lower"`
 }
 
 // TestPSLFixtureIsCurrent pins the embedded trie to what the installed tldts ships.
@@ -103,36 +102,6 @@ func TestHostSiteMatchesTypeScript(t *testing.T) {
 	checkEntries(t, "HostSite", loadCorpus(t).Host, HostSite)
 }
 
-// TestLowerJSMatchesTypeScript checks every code point: the ones whose lower-casing JavaScript
-// changes map to the corpus string, every other one is fixed.
-func TestLowerJSMatchesTypeScript(t *testing.T) {
-	c := loadCorpus(t)
-	changed := make(map[rune]string, len(c.Lower))
-	for _, e := range c.Lower {
-		changed[rune(e[0].(float64))] = e[1].(string)
-	}
-	bad := 0
-	for cp := rune(0); cp <= 0x10FFFF; cp++ {
-		if cp >= 0xD800 && cp <= 0xDFFF {
-			continue
-		}
-		in := utf16.Encode([]rune{cp})
-		wantLower, isChanged := changed[cp]
-		if !isChanged {
-			wantLower = string(cp)
-		}
-		if got := string(utf16.Decode(lowerJS(in))); got != wantLower {
-			bad++
-			if bad <= 20 {
-				t.Errorf("lowerJS(U+%04X) = %q, JavaScript %q", cp, got, wantLower)
-			}
-		}
-	}
-	if bad > 0 {
-		t.Errorf("%d code points lower-case differently from JavaScript", bad)
-	}
-}
-
 func TestTrieShape(t *testing.T) {
 	tr := loadTrie()
 	for _, root := range []int{tr.rules, tr.exceptions} {
@@ -204,39 +173,19 @@ func TestQuirks(t *testing.T) {
 
 func TestWTF8RoundTrip(t *testing.T) {
 	lone := "a\xed\xa0\x80.example.com"
-	u := fromString(lone)
+	u := jstext.Units(lone)
 	if len(u) != 14 || u[1] != 0xD800 {
-		t.Fatalf("fromString(%q) = %x", lone, u)
+		t.Fatalf("jstext.Units(%q) = %x", lone, u)
 	}
-	if got := toString(u); got != lone {
-		t.Fatalf("toString(fromString(%q)) = %q", lone, got)
+	if got := jstext.String(u); got != lone {
+		t.Fatalf("jstext.String(jstext.Units(%q)) = %q", lone, got)
 	}
 	if got, ok := HostSite(lone); !ok || got != "example.com" {
 		t.Fatalf("HostSite(%q) = %q,%v", lone, got, ok)
 	}
 	pair := "x.\U0001F600"
-	if got := toString(fromString(pair)); got != pair {
+	if got := jstext.String(jstext.Units(pair)); got != pair {
 		t.Fatalf("round trip of %q gave %q", pair, got)
-	}
-}
-
-func TestLowerJSSpecialCasing(t *testing.T) {
-	for in, want := range map[string]string{
-		"İ":          "i\u0307",
-		"ΑΣ":         "ας",
-		"ΑΣΑ":        "ασα",
-		"Σ":          "σ",
-		"ΑΣ.Σ":       "ασ.ς",
-		"Α'Σ":        "α'ς",
-		"ΑΣ'Α":       "ασ'α",
-		"Α\u00b7Σ":   "α\u00b7ς",
-		"ΑΣ\u0301":   "ας\u0301",
-		"A.B":        "a.b",
-		"\U00010400": "\U00010428",
-	} {
-		if got := string(utf16.Decode(lowerJS(utf16.Encode([]rune(in))))); got != want {
-			t.Errorf("lowerJS(%q) = %q, want %q", in, got, want)
-		}
 	}
 }
 

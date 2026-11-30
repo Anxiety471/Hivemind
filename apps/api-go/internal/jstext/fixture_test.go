@@ -1,0 +1,145 @@
+package jstext
+
+import (
+	"bytes"
+	_ "embed"
+	"encoding/json"
+	"os"
+	"testing"
+	"unicode/utf16"
+
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/tsoracle"
+)
+
+//go:embed testdata/fixture.json
+var fixtureJSON []byte
+
+type fixture struct {
+	Lower [][2]any  `json:"lower"`
+	Space []float64 `json:"space"`
+}
+
+// TestFixtureIsCurrent pins the embedded data to what the installed Node's String.prototype
+// returns today.
+func TestFixtureIsCurrent(t *testing.T) {
+	got := tsoracle.Generate(t, "apps/api-go/tools/jstext-fixture.mts")
+	want, err := os.ReadFile("testdata/fixture.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Fatal("testdata/fixture.json is stale: regenerate with\n" +
+			"  node_modules/.bin/tsx apps/api-go/tools/jstext-fixture.mts > apps/api-go/internal/jstext/testdata/fixture.json")
+	}
+}
+
+func loadFixture(t *testing.T) fixture {
+	t.Helper()
+	var f fixture
+	if err := json.Unmarshal(fixtureJSON, &f); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Lower) < 1000 || len(f.Space) < 20 {
+		t.Fatalf("fixture is too small: %d lower, %d space", len(f.Lower), len(f.Space))
+	}
+	return f
+}
+
+// TestLowerMatchesJavaScript checks every code point: the ones whose lower-casing JavaScript
+// changes map to the fixture string, every other one is fixed.
+func TestLowerMatchesJavaScript(t *testing.T) {
+	f := loadFixture(t)
+	changed := make(map[rune]string, len(f.Lower))
+	for _, e := range f.Lower {
+		changed[rune(e[0].(float64))] = e[1].(string)
+	}
+	bad := 0
+	for cp := rune(0); cp <= 0x10FFFF; cp++ {
+		if cp >= 0xD800 && cp <= 0xDFFF {
+			continue
+		}
+		want, isChanged := changed[cp]
+		if !isChanged {
+			want = string(cp)
+		}
+		if got := Lower(string(cp)); got != want {
+			bad++
+			if bad <= 20 {
+				t.Errorf("Lower(U+%04X) = %q, JavaScript %q", cp, got, want)
+			}
+		}
+	}
+	if bad > 0 {
+		t.Errorf("%d code points lower-case differently from JavaScript", bad)
+	}
+}
+
+func TestLowerUnitsContext(t *testing.T) {
+	for in, want := range map[string]string{
+		"İ":          "i\u0307",
+		"ΑΣ":         "ας",
+		"ΑΣΑ":        "ασα",
+		"Σ":          "σ",
+		"ΑΣ.Σ":       "ασ.ς",
+		"Α'Σ":        "α'ς",
+		"ΑΣ'Α":       "ασ'α",
+		"Α\u00b7Σ":   "α\u00b7ς",
+		"ΑΣ\u0301":   "ας\u0301",
+		"A.B":        "a.b",
+		"\U00010400": "\U00010428",
+	} {
+		if got := string(utf16.Decode(LowerUnits(utf16.Encode([]rune(in))))); got != want {
+			t.Errorf("LowerUnits(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// TestUnitsKeepLoneSurrogates: a Go string carries a lone surrogate as WTF-8, and the UTF-16
+// conversion keeps it as its own unit instead of replacing it.
+func TestUnitsKeepLoneSurrogates(t *testing.T) {
+	lone := "x\xed\xa0\x80y"
+	u := Units(lone)
+	if len(u) != 3 || u[1] != 0xD800 {
+		t.Fatalf("Units(%q) = %x", lone, u)
+	}
+	if got := String(u); got != lone {
+		t.Fatalf("String(Units(%q)) = %q", lone, got)
+	}
+	if got := Lower("A" + lone); got != "a"+lone {
+		t.Fatalf("Lower kept %q", got)
+	}
+	pair := "x.\U0001F600"
+	if got := String(Units(pair)); got != pair {
+		t.Fatalf("round trip of %q gave %q", pair, got)
+	}
+}
+
+// TestTrimMatchesJavaScript: IsSpace is exactly the set trim removes, and Trim keeps what
+// strings.TrimSpace would wrongly remove (U+0085) and removes what it keeps (U+FEFF).
+func TestTrimMatchesJavaScript(t *testing.T) {
+	f := loadFixture(t)
+	spaces := map[rune]bool{}
+	for _, cp := range f.Space {
+		spaces[rune(cp)] = true
+	}
+	for cp := rune(0); cp <= 0x10FFFF; cp++ {
+		if cp >= 0xD800 && cp <= 0xDFFF {
+			continue
+		}
+		if IsSpace(cp) != spaces[cp] {
+			t.Fatalf("IsSpace(U+%04X) = %v, JavaScript trim says %v", cp, !spaces[cp], spaces[cp])
+		}
+	}
+	for in, want := range map[string]string{
+		"":                    "",
+		"  a b \t\n":          "a b",
+		"\u0085x\u0085":       "\u0085x\u0085",
+		"\ufeffx\ufeff":       "x",
+		"\u00a0\u2003x\u3000": "x",
+		"\u200bx":             "\u200bx",
+	} {
+		if got := Trim(in); got != want {
+			t.Errorf("Trim(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

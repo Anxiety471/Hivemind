@@ -7,7 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
-	"github.com/Anxiety471/Hivemind/apps/api-go/internal/publicsuffix"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 )
 
 // IsAdmin is isAdmin (apps/api/src/auth/admins.ts:7): listed in RAKAZO_ADMIN_EMAILS with a
@@ -17,7 +17,7 @@ func IsAdmin(admins []string, email string, verified bool) bool {
 	if len(admins) == 0 || !verified {
 		return false
 	}
-	lowered := publicsuffix.LowerJS(email)
+	lowered := jstext.Lower(email)
 	for _, admin := range admins {
 		if admin == lowered {
 			return true

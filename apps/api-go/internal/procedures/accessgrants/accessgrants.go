@@ -22,9 +22,9 @@ import (
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/effects"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
-	"github.com/Anxiety471/Hivemind/apps/api-go/internal/publicsuffix"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/wtf8"
 )
@@ -81,7 +81,7 @@ func parseCreate(raw orpc.Input) (createInput, []validate.Issue) {
 	path := validate.Path{"email"}
 	var email string
 	if text, ok := object.Field("email").(string); ok {
-		email = publicsuffix.LowerJS(validate.JSTrim(text))
+		email = jstext.Lower(validate.JSTrim(text))
 		if !wtf8.ZodMaxPass(email, 254) {
 			found = append(found, validate.Issue{
 				"origin": "string", "code": "too_big", "maximum": 254, "inclusive": true,

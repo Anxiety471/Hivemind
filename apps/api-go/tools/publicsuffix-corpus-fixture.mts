@@ -9,8 +9,6 @@
  *   seeded pseudo-random section (real suffix labels, byte/punctuation mutations of URLs).
  * - `host`: inputs to hostSite, which accepts any string: non-URL shapes, control characters,
  *   brackets, colons, case-mapping edge cases, plus rule-derived and random hosts.
- * - `lower`: every code point whose String.prototype.toLowerCase differs from itself (the trim /
- *   lowercase step of hostSite is JS-specific); Go checks these and that all others are fixed.
  *
  * No input holds a lone surrogate (JSON round-trips them through U+FFFD in Go).
  *
@@ -241,14 +239,6 @@ for (let i = 0; i < 1600; i += 1) {
   hosts.push(host(input));
 }
 
-const lower: [number, string][] = [];
-for (let cp = 0; cp <= 0x10ffff; cp += 1) {
-  if (cp >= 0xd800 && cp <= 0xdfff) continue;
-  const s = String.fromCodePoint(cp);
-  const l = s.toLowerCase();
-  if (l !== s) lower.push([cp, l]);
-}
-
 process.stdout.write(
-  `${JSON.stringify({ tldts: trie.tldts, url: urls, host: hosts, lower })}\n`,
+  `${JSON.stringify({ tldts: trie.tldts, url: urls, host: hosts })}\n`,
 );
