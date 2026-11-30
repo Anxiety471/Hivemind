@@ -317,7 +317,7 @@ describe("appends, prefix cache order, and duplicates", () => {
     // the Documents trigger, which runs with a computer or file tools need before office files,
     // and for the code-mode receipt note, which keeps a script's output out of the final reply.
     expect(preview.length).toBeLessThan(7_400);
-    const catalogAt = preview.indexOf("Available skills (8):");
+    const catalogAt = preview.indexOf("Available skills (9):");
     expect(catalogAt).toBeGreaterThan(-1);
     expect(preview).toContain("- Computer: ");
     expect(catalogAt).toBeLessThan(preview.indexOf(PRIVATE_WORKSPACE_INSTRUCTION));

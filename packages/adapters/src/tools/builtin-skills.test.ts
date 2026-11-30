@@ -58,6 +58,10 @@ describe("built-in skills", () => {
         name: "Documents",
         description: "Create, edit, convert, check PDF, DOCX, XLSX, and PPTX reports and files",
       },
+      {
+        name: "Briefs",
+        description: "Write a digest or brief of posts, news, or feeds with media attached",
+      },
     ]);
   });
 

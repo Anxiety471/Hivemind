@@ -314,7 +314,7 @@ function VideoArtifactPreview({ artifactId, name }: ArtifactFileCardProps) {
         playsInline
         preload="metadata"
         aria-label={name}
-        className="block max-h-80 w-full bg-muted object-contain"
+        className="block h-48 w-full bg-muted object-contain"
       />
       <div className="flex items-center gap-2 py-1 ps-4 pe-1">
         <span className="min-w-0 flex-1 truncate text-body font-medium">{name}</span>

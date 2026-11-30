@@ -51,6 +51,7 @@ import {
   LinkFaviconsPausedContext,
   linkFaviconOrigin,
   linkLabel,
+  markdownAttachmentId,
   markdownLinkDisplayParts,
   markdownLinkNeedsPrompt,
   markdownLinkSite,
@@ -522,6 +523,7 @@ function MarkdownAnchor({
     renderMention,
     onOpenPage: openPage,
     onOpenTicket: openTicket,
+    onOpenAttachment: openAttachment,
     onDecideTicket: decideTicket,
     referenceContext,
   } = useContext(InlineChipsContext);
@@ -532,6 +534,20 @@ function MarkdownAnchor({
       <PageChip pageId={pageId} openPage={openPage}>
         {props.children}
       </PageChip>
+    );
+  }
+  const attachmentId = markdownAttachmentId(href);
+  if (attachmentId) {
+    return openAttachment ? (
+      <button
+        type="button"
+        className="rk-chat-page-chip"
+        onClick={() => openAttachment(attachmentId)}
+      >
+        <span className="rk-chat-page-chip-title">{props.children}</span>
+      </button>
+    ) : (
+      <span>{props.children}</span>
     );
   }
   const ticketRef = markdownTicketRef(href);
@@ -644,7 +660,12 @@ function TicketChip({
 const InlineChipsContext = createContext<
   Pick<
     ChatMarkdownProps,
-    "renderMention" | "onOpenPage" | "onOpenTicket" | "onDecideTicket" | "referenceContext"
+    | "renderMention"
+    | "onOpenPage"
+    | "onOpenTicket"
+    | "onOpenAttachment"
+    | "onDecideTicket"
+    | "referenceContext"
   >
 >({});
 
@@ -789,7 +810,11 @@ const rehypePlugins = [preserveSkippedTableText];
 
 // MarkdownImage decides what an image source may do, so it receives the source as written.
 function urlTransform(url: string, key: string) {
-  return key === "src" || markdownMentionId(url) || markdownPageId(url) || markdownTicketRef(url)
+  return key === "src" ||
+    markdownMentionId(url) ||
+    markdownPageId(url) ||
+    markdownTicketRef(url) ||
+    markdownAttachmentId(url)
     ? url
     : (sanitizeMarkdownUrl(url, true) ?? "");
 }
@@ -903,6 +928,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   renderMention,
   onOpenPage,
   onOpenTicket,
+  onOpenAttachment,
   onDecideTicket,
   referenceContext,
 }: ChatMarkdownProps) {
@@ -928,8 +954,15 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   }, [source, split]);
 
   const inlineChips = useMemo(
-    () => ({ renderMention, onOpenPage, onOpenTicket, onDecideTicket, referenceContext }),
-    [renderMention, onOpenPage, onOpenTicket, onDecideTicket, referenceContext],
+    () => ({
+      renderMention,
+      onOpenPage,
+      onOpenTicket,
+      onOpenAttachment,
+      onDecideTicket,
+      referenceContext,
+    }),
+    [renderMention, onOpenPage, onOpenTicket, onOpenAttachment, onDecideTicket, referenceContext],
   );
   return (
     <ConfirmLinkContext.Provider value={request}>

@@ -103,9 +103,12 @@ function rawDetailForTool(toolName: string, args: Record<string, unknown>): stri
     case "search_memory_docs":
     case "browser_snapshot":
       return nonEmptyString(args.query);
+    case "attach_file":
+      return Array.isArray(args.files)
+        ? `${args.files.length} files`
+        : (nonEmptyString(args.path) ?? nonEmptyString(args.name));
     case "read_file":
     case "write_file":
-    case "attach_file":
     case "list_files":
     case "drive_list":
     case "drive_read":

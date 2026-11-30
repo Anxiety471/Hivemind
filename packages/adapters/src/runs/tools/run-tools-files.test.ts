@@ -259,4 +259,84 @@ describe("write_file and attach_file Space Drive defaults", () => {
       }),
     );
   });
+
+  it("attaches several files in order, and none when one cannot be read", async () => {
+    let created = 0;
+    const artifact = {
+      findFirst: vi.fn().mockResolvedValue(null),
+      create: vi.fn(async ({ data }) => ({ id: `art-${++created}`, ...data })),
+    };
+    const fileFolder = { findFirst: vi.fn().mockResolvedValue({ id: "folder-bot-1" }) };
+    const tx = { artifact, fileFolder, $queryRaw: vi.fn().mockResolvedValue([]) };
+    const readFile = vi.fn(async (_computer: unknown, filePath: string) => {
+      if (filePath.includes("missing")) throw new Error("ENOENT");
+      return new TextEncoder().encode(filePath);
+    });
+    const ctx = {
+      bot: { id: "bot-1" },
+      runId: "run-1",
+      run: {
+        id: "run-1",
+        spaceId: "space-1",
+        userId: "user-1",
+        threadId: "t-1",
+        trigger: "tickets",
+      },
+      thread: { id: "t-1", groupId: null },
+      source: { conversationThreadId: "t-1" },
+      secrets: [],
+      computer: {
+        mode: "team",
+        kind: "docker",
+        held: false,
+        lazy: {},
+        get: vi.fn().mockResolvedValue({ id: "computer-1", kind: "docker" }),
+      },
+      context: { signal: new AbortController().signal },
+      deps: {
+        prisma: {
+          artifact,
+          fileFolder,
+          $transaction: async (work: (client: typeof tx) => Promise<unknown>) => work(tx),
+        },
+        artifacts: {
+          put: vi.fn().mockResolvedValue({ id: "blob-1" }),
+          remove: vi.fn().mockResolvedValue(undefined),
+        },
+        sandbox: { readFile },
+        events: {
+          append: vi.fn().mockResolvedValue(undefined),
+          notify: vi.fn().mockResolvedValue(undefined),
+          publishSpaceChange: vi.fn(),
+        },
+      },
+    } as unknown as RunContext;
+    const attach = (files: unknown[]) =>
+      fileTools.attach_file!(ctx, {
+        name: "attach_file",
+        executionId: "exec-1",
+        args: { files },
+        finish: (result: unknown) => result,
+      } as unknown as ToolCall);
+
+    expect(await attach([{ path: "out/chart.png" }, { path: "out/missing.mp4" }])).toMatchObject({
+      error: "file not found or unreadable",
+      path: "out/missing.mp4",
+    });
+    expect(artifact.create).not.toHaveBeenCalled();
+
+    expect(
+      await attach([{ path: "out/chart.png", name: "Chart" }, { path: "out/clip.mp4" }]),
+    ).toEqual({
+      ok: true,
+      files: [
+        { path: "out/chart.png", artifactId: "art-1" },
+        { path: "out/clip.mp4", artifactId: "art-2" },
+      ],
+    });
+    expect(artifact.create.mock.calls.map(([{ data }]) => data.name)).toEqual([
+      "Chart",
+      "clip.mp4",
+    ]);
+  });
 });

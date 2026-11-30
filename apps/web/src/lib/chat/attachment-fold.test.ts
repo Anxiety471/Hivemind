@@ -22,25 +22,16 @@ const text = (value: string): MessageBlock => ({ kind: "text", text: value });
 describe("projectAttachments", () => {
   it("moves a run's attachments under the same bot's reply, once each", () => {
     const messages: Message[] = [
-      { id: "m1", role: "bot", botId: "b1", blocks: [file("a1", "cards")] },
+      { id: "m1", role: "bot", botId: "b1", blocks: [file("a1", "cards", 3_800_001)] },
       { id: "m2", role: "bot", botId: "b1", blocks: [image("i1")] },
-      { id: "m3", role: "bot", botId: "b1", blocks: [file("a2", "cards")] },
+      { id: "m3", role: "bot", botId: "b1", blocks: [file("a2", "cards", 3_800_002)] },
       { id: "m4", role: "bot", botId: "b1", blocks: [text("Brief.")] },
     ];
     const view = projectAttachments(messages);
     expect(view.visibleMessages.map((message) => message.id)).toEqual(["m4"]);
-    // The repeated file shows once, as its latest copy.
-    expect(view.attachments.get("m4")).toEqual([image("i1"), file("a2", "cards")]);
+    // Re-attaching a name is a new version of that file: it shows once, as its latest copy.
+    expect(view.attachments.get("m4")).toEqual([image("i1"), file("a2", "cards", 3_800_002)]);
     expect(view.foldedInto.get("m1")).toBe("m4");
-  });
-
-  it("keeps files with the same name but different contents", () => {
-    const messages: Message[] = [
-      { id: "m1", role: "bot", botId: "b1", blocks: [file("a1", "clip", 1)] },
-      { id: "m2", role: "bot", botId: "b1", blocks: [file("a2", "clip", 2)] },
-      { id: "m3", role: "bot", botId: "b1", blocks: [text("Two clips.")] },
-    ];
-    expect(projectAttachments(messages).attachments.get("m3")).toHaveLength(2);
   });
 
   it("never folds into another bot's reply, across the user's turn, or before a reply exists", () => {

@@ -28,6 +28,8 @@ export type ChatMarkdownProps = {
   onOpenPage?: (pageId: string) => void;
   /** Opens a ticket linked as `[TASK-1](rakazo-ticket:TASK-1)`; without it the ticket stays plain text. */
   onOpenTicket?: (ticketRef: string) => void;
+  /** Shows an attachment linked as `[label](attachment:<artifactId>)`; without it the label stays plain text. */
+  onOpenAttachment?: (artifactId: string) => void;
   /** Answers a ticket's pending decision from its hover card, as `(ticketId, optionId)`. */
   onDecideTicket?: (ticketId: string, optionId: string) => void | Promise<void>;
   /** The board and job cards that a reference's hover card reads (pull requests, commits, tickets). */
@@ -39,6 +41,13 @@ const PAGE_URL_PATTERN = /^page:([A-Za-z0-9_-]{1,64})$/;
 /** The page id of a `page:<pageId>` link, if this href is one. */
 export function markdownPageId(href: string | undefined): string | undefined {
   return href ? PAGE_URL_PATTERN.exec(href)?.[1] : undefined;
+}
+
+const ATTACHMENT_URL_PATTERN = /^attachment:([A-Za-z0-9_-]{1,64})$/;
+
+/** The artifact id of an `attachment:<artifactId>` link, if this href is one. */
+export function markdownAttachmentId(href: string | undefined): string | undefined {
+  return href ? ATTACHMENT_URL_PATTERN.exec(href)?.[1] : undefined;
 }
 
 const MENTION_URL_PREFIX = "rakazo-mention:";
