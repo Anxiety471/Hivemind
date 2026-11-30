@@ -113,11 +113,11 @@ json_edit() {
     set +e
     RM_ACTION=$action RM_FILE=$file RM_OUT=$out RM_PATH=$jpath RM_NAME=$jname RM_URL=$jurl RM_VALUE=$jvalue node - <<'RAKAZO_JS'
 var fs = require("fs");
-var env = process.env;
-var file = env.RM_FILE, out = env.RM_OUT, action = env.RM_ACTION;
-var path = env.RM_PATH ? env.RM_PATH.split(".") : [];
-var name = env.RM_NAME, url = env.RM_URL;
-var value = env.RM_VALUE ? JSON.parse(env.RM_VALUE) : null;
+var settings = process.env;
+var file = settings.RM_FILE, out = settings.RM_OUT, action = settings.RM_ACTION;
+var path = settings.RM_PATH ? settings.RM_PATH.split(".") : [];
+var name = settings.RM_NAME, url = settings.RM_URL;
+var value = settings.RM_VALUE ? JSON.parse(settings.RM_VALUE) : null;
 function fail(code) { process.exit(code); }
 var data = {};
 if (fs.existsSync(file)) {
@@ -153,11 +153,11 @@ RAKAZO_JS
     set +e
     RM_ACTION=$action RM_FILE=$file RM_OUT=$out RM_PATH=$jpath RM_NAME=$jname RM_URL=$jurl RM_VALUE=$jvalue python3 - <<'RAKAZO_PY'
 import json, os, sys
-env = os.environ
-file, out, action = env["RM_FILE"], env["RM_OUT"], env["RM_ACTION"]
-path = [part for part in env["RM_PATH"].split(".") if part]
-name, url = env["RM_NAME"], env["RM_URL"]
-value = json.loads(env["RM_VALUE"]) if env["RM_VALUE"] else None
+settings = os.environ
+file, out, action = settings["RM_FILE"], settings["RM_OUT"], settings["RM_ACTION"]
+path = [part for part in settings["RM_PATH"].split(".") if part]
+name, url = settings["RM_NAME"], settings["RM_URL"]
+value = json.loads(settings["RM_VALUE"]) if settings["RM_VALUE"] else None
 data = {}
 if os.path.exists(file):
     text = open(file, encoding="utf8").read()

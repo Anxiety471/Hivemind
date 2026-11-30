@@ -26,7 +26,7 @@ test("a memory key is created once, works on the endpoint, and can be revoked", 
   expect(value).toMatch(/^rkm_[A-Za-z0-9_-]{43}$/);
   await expect(section.getByText("Read only")).toBeVisible();
   const origin = new URL(page.url()).origin;
-  await expect(section.getByLabel("Install command")).toHaveValue(
+  await expect(section.getByLabel("Install", { exact: true })).toHaveValue(
     `curl -fsSL ${origin}/install-mcp.sh | sh`,
   );
   await captureScreenshot(page, testInfo, "settings-memory-ai-tools");
