@@ -2619,7 +2619,8 @@ describe("Pi runtime thinking blocks bound to a different conversation", () => {
                 "toolUse",
               ),
             )
-          : stream(target, message(target, [], "error", "429 rate_limit_error"));
+          : // A spent balance: the run stays on the backup instead of returning to the primary.
+            stream(target, message(target, [], "error", "402 Insufficient Balance"));
       }
       backupCalls += 1;
       return backupCalls === 1
@@ -3135,13 +3136,65 @@ describe("Pi runtime fallback error classes and mid-run switches", () => {
       { value: "one" },
       { value: "two" },
     ]);
+    // The primary failed with an outage, so the next call goes back to it once; failing again
+    // walks the reopened chain.
     expect(providers()).toEqual([
       primary.provider,
       primary.provider,
       backupA.provider,
+      primary.provider,
       backupA.provider,
     ]);
   });
+
+  it.each([
+    ["an outage", "529 overloaded_error", true],
+    ["an empty balance", "402 Insufficient Balance", false],
+  ])(
+    "after %s on the primary, the next call returns to it only if it may clear",
+    async (_name, error, returns) => {
+      const input = request(backups());
+      let primaryCalls = 0;
+      let backupCalls = 0;
+      providerState.stream.mockImplementation((target: Model<"openai-completions">) => {
+        if (target.provider === primary.provider) {
+          primaryCalls += 1;
+          return primaryCalls === 1
+            ? stream(target, message(target, [], "error", error))
+            : stream(target, message(target, [{ type: "text", text: "from primary" }], "stop"));
+        }
+        backupCalls += 1;
+        return backupCalls === 1
+          ? stream(
+              target,
+              message(
+                target,
+                [
+                  {
+                    type: "toolCall",
+                    id: "first",
+                    name: "write_effect",
+                    arguments: { value: "one" },
+                  },
+                ],
+                "toolUse",
+              ),
+            )
+          : stream(target, message(target, [{ type: "text", text: "from backup" }], "stop"));
+      });
+
+      const events = await run(input);
+
+      expect(providers()).toEqual([
+        primary.provider,
+        backupA.provider,
+        returns ? primary.provider : backupA.provider,
+      ]);
+      expect(events).toContainEqual(
+        expect.objectContaining({ type: "text", text: returns ? "from primary" : "from backup" }),
+      );
+    },
+  );
 });
 
 describe("Pi runtime reasoning efforts an endpoint refuses", () => {
