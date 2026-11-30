@@ -63,6 +63,12 @@ before saving. The bot-to-bot message check uses the member's approval decision 
 is saved, else that saved TypeSafe key or the deployment's `TYPESAFE_API_KEY`, and refuses a message
 to a teammate whose role does not cover its subject; `RAKAZO_BOT_MESSAGE_GATE=off` disables it.
 
+The same key classifies each request a person sends before the run starts (job triage): it may
+switch to the member's Quick replies model, raise the thinking level, start the computer early, add
+short hints for document, code or long work, or end a group run that needs no answer. A slow or
+failed answer is dropped after 1.5 seconds and the run starts as usual. What it answered is stored
+on the run (`runs.jobTriage`); `RAKAZO_JOB_TRIAGE=off` disables it.
+
 With TypeSafe, `RAKAZO_AUTO_REVIEW_MODEL` defaults to `jev-1.14.0`, and
 `RAKAZO_AUTO_REVIEW_MIN_PASS_PROBABILITY` (0.5 to 1, default `0.75`) is the probability Jev must put
 on running the action without asking; below it Auto asks the person instead. The older

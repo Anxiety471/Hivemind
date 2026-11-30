@@ -223,6 +223,9 @@ describe("model roles", () => {
         env: { RAKAZO_AUTO_REVIEW_PROVIDER: "local-provider", RAKAZO_AUTO_REVIEW_MODEL: "judge" },
       }),
     ).toEqual({ primary: { provider: "local-provider", modelId: "judge" }, backups: [] });
+    // Quick replies and the screen have no deployment default: the main model serves them.
+    for (const role of ["light", "computer"] as const)
+      expect(deploymentModelRole(role, deploymentDefaults)).toEqual({ primary: null, backups: [] });
   });
 
   it("uses the deployment's defaults for a member who chose nothing", async () => {

@@ -22,7 +22,7 @@ func TestApprovalRoleAcceptsDecisionModels(t *testing.T) {
 }
 
 func TestChatRolesRefuseDecisionModels(t *testing.T) {
-	for _, role := range []string{"main", "computer"} {
+	for _, role := range []string{"main", "light", "computer"} {
 		for _, choice := range []struct{ provider, modelID string }{
 			{"typesafe", "jev-1.14.0"},
 			{"openrouter", "typesafe/jev-1.14"},

@@ -242,7 +242,7 @@ async function click(element: Element | null | undefined) {
   });
 }
 
-function section(role: "main" | "approval" | "computer") {
+function section(role: "main" | "light" | "approval" | "computer") {
   const found = document.querySelector(`[data-testid="model-role-${role}"]`);
   if (!found) throw new Error(`Missing ${role} model list`);
   return found;

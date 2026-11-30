@@ -1,5 +1,6 @@
 import { runApprovalSuite } from "./approval-eval.js";
 import { runBotMessageGateSuite } from "./bot-message-gate-eval.js";
+import { runJobTriageSuite } from "./job-triage-eval.js";
 import { runNeedsYouSuite } from "./needs-you-eval.js";
 
 /** Suites that grade one checker call per case: no bots, no product run. */
@@ -7,6 +8,7 @@ const DECISION_SUITES = {
   approval: runApprovalSuite,
   "needs-you": runNeedsYouSuite,
   "bot-message-gate": runBotMessageGateSuite,
+  "job-triage": runJobTriageSuite,
 };
 
 export const DECISION_SUITE_NAMES = Object.keys(DECISION_SUITES);

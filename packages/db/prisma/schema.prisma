@@ -1335,6 +1335,8 @@ model Run {
   groupReplyOptional   Boolean           @default(false)
   // The prompt and history replay version the run's latest attempt used, to compare outcomes across releases.
   promptVersion        String?
+  // What job triage answered for the run's first turn and what the run did with it; null when untriaged.
+  jobTriage            Json?
   error                String?
   leaseOwner           String?
   leaseFence           Int               @default(0)

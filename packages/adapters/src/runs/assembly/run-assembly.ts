@@ -1,6 +1,10 @@
+import { computerToolsOffered } from "../../tools/builtin-skills.prompt.js";
 import type { RunExecutorServices, RunHold } from "../lifecycle/run-attempt.js";
+import { completeRun, groupSilenceStillAllowed } from "../lifecycle/run-complete.js";
 import { mayOpenModelStream, requeueComputerRun } from "../lifecycle/run-lifecycle.js";
 import { takeoverCheckpointOf } from "../turn/takeover-resume.js";
+import type { JobTriageActions } from "./job-triage.js";
+import { jobTriagePlan, saveJobTriage, startJobTriage } from "./job-triage.js";
 import {
   loadComputerInstructions,
   loadModelFallbacks,
@@ -20,9 +24,14 @@ export async function assembleRunTurn(services: RunExecutorServices, hold: RunHo
   const saved = await loadSavedTurn(services, hold);
   const records = await loadRunRecords(services, hold, { saved });
   const connected = await connectRun(services, hold, { records });
+  // Asked now, answered while history, memory and tools load; awaited before the model is chosen.
+  const triaged = startJobTriage(hold, { saved, records, connected });
+  const triagePlan = triaged.then(jobTriagePlan);
   const thread = await readThreadHistory(hold, { saved, records });
-  const turnContext = await loadTurnContext(hold, { records, connected, thread });
-  const model = await startTurnModel(hold, { saved, records });
+  const turnContext = await loadTurnContext(hold, { records, connected, thread, triagePlan });
+  const triage = { plan: await triagePlan, actions: {} as JobTriageActions };
+  if (turnContext.widenedHistory) triage.actions.longerHistory = true;
+  const model = await startTurnModel(hold, { saved, records, triage });
   if (!model) return;
   const computer = await prepareRunComputer(hold, { records, connected, turnContext, model });
   const capabilities = await resolveRunCapabilities(services, hold, {
@@ -40,6 +49,13 @@ export async function assembleRunTurn(services: RunExecutorServices, hold: RunHo
     turnContext,
     capabilities,
   });
+  if (
+    triage.plan.warmComputer &&
+    computerToolsOffered(new Set(tools.tools.map((tool) => tool.name)))
+  ) {
+    triage.actions.warmComputer = true;
+    computer.runComputer.warm();
+  }
   const computerInstructions = await loadComputerInstructions(hold, {
     records,
     connected,
@@ -58,6 +74,18 @@ export async function assembleRunTurn(services: RunExecutorServices, hold: RunHo
     tools,
     computerInstructions,
   });
+  // A group member nobody needs an answer from ends here, before any model call.
+  if (
+    triage.plan.silent &&
+    ctx.groupReplyOptional &&
+    !ctx.allowSilentEmptyRun &&
+    (await groupSilenceStillAllowed(ctx))
+  ) {
+    triage.actions.silent = true;
+    saveJobTriage(hold, await triaged, triage.actions);
+    await completeRun(ctx);
+    return;
+  }
   // A routine's prepare command runs before the model and may finish the run without it.
   if (await prepareRoutineRun(ctx, records.task, Boolean(saved.turnCheckpoint))) return;
   const prompt = await buildTurnPrompt(hold, {
@@ -71,7 +99,9 @@ export async function assembleRunTurn(services: RunExecutorServices, hold: RunHo
     capabilities,
     tools,
     ctx,
+    triage,
   });
+  saveJobTriage(hold, await triaged, triage.actions);
   if (!(await turnMayStillStart(hold, { connected }))) return;
   const fallbacks = await loadModelFallbacks(hold, { records, model, capabilities });
   return {
