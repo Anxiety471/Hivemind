@@ -5,10 +5,10 @@ import { ClientError } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { IsolationError, runAsSystem } from "@rakazo/db";
 
-/** Every memory key starts with this, so a secret scanner and a person can both tell it apart. */
-export const API_KEY_PREFIX = "rkm_";
+/** Every memory bearer token starts with this, so a secret scanner and a person can both tell it apart. */
+export const BEARER_TOKEN_PREFIX = "rkm_";
 /** The visible start kept in clear for lists: the prefix plus eight characters of the secret. */
-const VISIBLE_PREFIX_LENGTH = API_KEY_PREFIX.length + 8;
+const VISIBLE_PREFIX_LENGTH = BEARER_TOKEN_PREFIX.length + 8;
 /** 256 bits of randomness, base64url encoded. */
 const SECRET_BYTES = 32;
 export const MEMORY_API_KEY_LIMIT = 20;
@@ -65,7 +65,7 @@ export async function createApiKey(
       `Revoke a key before creating another. ${MEMORY_API_KEY_LIMIT} keys at most.`,
     );
   }
-  const token = `${API_KEY_PREFIX}${randomBytes(SECRET_BYTES).toString("base64url")}`;
+  const token = `${BEARER_TOKEN_PREFIX}${randomBytes(SECRET_BYTES).toString("base64url")}`;
   const row = await prisma.apiKey.create({
     data: {
       id: randomUUID(),
@@ -108,7 +108,7 @@ export async function authenticateApiKey(
   bearer: string,
   now: Date = new Date(),
 ): Promise<AuthenticatedApiKey | null> {
-  if (!bearer.startsWith(API_KEY_PREFIX)) return null;
+  if (!bearer.startsWith(BEARER_TOKEN_PREFIX)) return null;
   const digest = Buffer.from(hashApiKey(bearer), "hex");
   return runAsSystem("authenticate a memory API key", async () => {
     // The visible prefix narrows the lookup; the digest comparison itself is constant-time.
