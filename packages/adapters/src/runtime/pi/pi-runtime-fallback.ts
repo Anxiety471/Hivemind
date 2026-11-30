@@ -42,6 +42,8 @@ import { modelRetryDecision } from "./model-retry-rules.js";
 import { OPENAI_COMPATIBLE_PROVIDER_ID } from "./models/pi-openai-compatible-provider.js";
 import { estimatePiImageTokens } from "./pi-image-context.js";
 import { assistantText, messageHasToolCall, sanitizeProviderError } from "./pi-runtime-errors.js";
+import type { FallbackStreamState } from "./pi-runtime-fallback-state.js";
+import { rememberTransientFailure, returnToTransientModel } from "./pi-runtime-fallback-state.js";
 import {
   effectiveOutputReserve,
   modelStreamTimeoutMs,
@@ -64,62 +66,6 @@ import { MODEL_STREAM_IDLE_TIMEOUT_MESSAGE } from "./stream/pi-runtime-stream.js
 const MODEL_PROVIDER_RETRY_DELAYS_MS = [2_000, 8_000, 20_000] as const;
 /** Same-model repeats of a call that ended normally with nothing to show, before a backup. */
 const EMPTY_REPLY_RETRIES = 2;
-
-/** Why a reply ended before the model finished it. */
-export type CutReplyReason = "connection" | "limit";
-
-export interface FallbackStreamState {
-  request: AgentRunRequest;
-  getActive(): RuntimeModelTarget;
-  signal: AbortSignal;
-  attempted: Set<string>;
-  nextIndex: number;
-  primaryFailure?: string;
-  backupOutcomes: Map<string, ModelBackupOutcome>;
-  /** Calls repeated, given more room or continued after a cut; bounded per run. */
-  selfRecoveries: number;
-  /** More room for the next call, after a call ran out of it inside a tool call. */
-  nextCallRecovery?: { maxTokens?: number; thinkingLevel?: ModelThinkingLevel };
-  /**
-   * Replies ended early by a dropped connection or the output limit; the runtime asks the model
-   * to continue them. Absent where nothing asks (subagents), so a cut there is not continued.
-   */
-  cutReplies?: WeakMap<AssistantMessage["content"], CutReplyReason>;
-  /** The next call continues a cut reply, so a dropped connection there is not continued again. */
-  continuingCutReply?: boolean;
-  /**
-   * Whether an empty reply now would leave the user with nothing at all. Such a reply is repeated
-   * and then tried on the backups. Once the run has shown text or run tools, the runtime handles
-   * an empty reply itself, so it passes through. Absent where nothing repeats one (subagents).
-   */
-  retriesEmptyReply?(): boolean;
-  onSwitch(target: RuntimeModelTarget): Promise<void>;
-  onContextLimit(contextWindow: number): void;
-  /**
-   * The context a backup's own context policy would send on its first call. The policy shortens
-   * older tool results and drops older turns to fit the backup's window, so a backup is judged on
-   * that, not on a transcript sized for the primary. Throws ContextBudgetError when nothing fits.
-   */
-  prepareForTarget?(target: RuntimeModelTarget, context: TranscriptContext): TranscriptContext;
-  isProviderFailure(message: AssistantMessage): boolean;
-  /** Set once a provider rejected replayed thinking signatures; see thinking-signatures.ts. */
-  dropThinkingBlocks?: boolean;
-  /** Output reservations reduced by a rejected request, scoped to this run and model. */
-  outputCaps?: Map<string, number>;
-  /** Thinking levels narrowed to the reasoning efforts an endpoint accepts, scoped to this run and connection. */
-  thinkingLevelMaps?: Map<string, ThinkingLevelMap>;
-  /**
-   * Messages written before the last switch to a backup model. Their thinking is bound to the
-   * model and transcript it was written for, and the backup's policy starts with a rebuild that
-   * can rewrite earlier messages, so requests leave that thinking out from the switch on.
-   */
-  messagesBeforeSwitch?: number;
-  stream(
-    target: RuntimeModelTarget,
-    context: TranscriptContext,
-    options: ModelsSimpleStreamOptions | undefined,
-  ): AssistantMessageEventStream;
-}
 
 /**
  * Whether reply text counts as shown. With `blankIsEmpty`, whitespace-only text does not: a call
@@ -463,6 +409,10 @@ export function fallbackAwareModelStream(
     // Set once this call has been repeated after spending its output budget on nothing visible.
     let lengthRecovered = false;
     let emptyRetries = 0;
+    // A model left after a failure expected to clear gets this call back, with its own budgets.
+    if (await returnToTransientModel(state, context.messages.length)) {
+      state.nextCallRecovery = undefined;
+    }
     let outputBudget = state.nextCallRecovery?.maxTokens;
     let thinkingOverride = state.nextCallRecovery?.thinkingLevel;
     state.nextCallRecovery = undefined;
@@ -732,6 +682,7 @@ export function fallbackAwareModelStream(
               const switched = await switchToNext(target);
               if (failIfAborted(target)) return;
               if (switched) {
+                if (decision.retrySameModel) rememberTransientFailure(state, target);
                 if (handledFailures++ === 0) firstFailureAt = Date.now();
                 logRetryAction(target, "backup", {
                   "retry.to_provider": state.getActive().config.provider,

@@ -83,8 +83,8 @@ import {
   sanitizeError,
   sanitizeProviderError,
 } from "./pi-runtime-errors.js";
-import type { FallbackStreamState } from "./pi-runtime-fallback.js";
 import { fallbackAwareModelStream, MAX_SELF_RECOVERIES_PER_RUN } from "./pi-runtime-fallback.js";
+import type { FallbackStreamState } from "./pi-runtime-fallback-state.js";
 import {
   isHistoryReply,
   scriptToolMap,
