@@ -337,6 +337,9 @@ export function laneN2DriveCases(system: System, dataDir: string): Case[] {
     return out;
   };
 
+  const tall21 = async (seeded: Seeded) => {
+    await chain(seeded, "d", 21);
+  };
   const tooTall = async (seeded: Seeded) => {
     await chain(seeded, "d", 20);
     // A four-level subtree of its own (t1 .. t4) and a trashed tail that must not count.
@@ -428,6 +431,11 @@ export function laneN2DriveCases(system: System, dataDir: string): Case[] {
     moveFolder("depth-trashed-tail-ignored", { folderId: "__s-t3__", parentId: "__s-d18__" }, { seed: tooTall as never }),
     moveFolder("depth-tall-to-root", { folderId: "__s-d1__", parentId: null }, { seed: tooTall as never }),
     moveFolder("depth-tall-into-shallow", { folderId: "__s-d3__", parentId: "__s-t4__" }, { seed: tooTall as never }),
+    // folders.ts:152-163 checks the nesting limit for a move to the root too: a 21-level subtree
+    // cannot be built through the API, but a restore or another writer can leave one.
+    moveFolder("depth-tall21-to-root", { folderId: "__s-d1__", parentId: null }, { seed: tall21 as never }),
+    moveFolder("depth-tall21-to-blank-root", { folderId: "__s-d1__", parentId: "  " }, { seed: tall21 as never }),
+    moveFolder("depth-tall21-subtree-to-root", { folderId: "__s-d2__", parentId: null }, { seed: tall21 as never }),
     moveFolder("bot-folder", { folderId: "__s-fbot__", parentId: "__s-fb__" }),
     ...shapeCases(moveFolder, { folderId: "__s-fa1__", parentId: "__s-fb__" }, ["folderId"]),
 
@@ -873,6 +881,21 @@ export function laneN2DriveCases(system: System, dataDir: string): Case[] {
       }) as never,
     }),
     ...shapeCases(artRemove, { artifactId: "__s-am1__" }, ["artifactId"]),
+    // rpcBodyLimit caps a signed-in caller's body only (request-body-limit.ts:73-90): the public
+    // health procedure answers a signed-out caller's oversized body, and 413s a signed-in one.
+    {
+      name: "n2-drive-health-body-17mib-anonymous",
+      procedure: "health",
+      input: { pad: "x".repeat(17 * 1024 * 1024) },
+      anonymous: true,
+      settleMs: 100,
+    } as Case,
+    {
+      name: "n2-drive-health-body-17mib-signed-in",
+      procedure: "health",
+      input: { pad: "x".repeat(17 * 1024 * 1024) },
+      settleMs: 100,
+    } as Case,
   ];
   return cases;
 }
