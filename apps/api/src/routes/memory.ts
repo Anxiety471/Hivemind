@@ -28,6 +28,7 @@ import {
   updateMemoryProviderConfig,
   updateMemoryProviderDefaultScope,
 } from "../integrations/memory-provider-config.js";
+import { createApiKey, listApiKeys, revokeApiKey } from "../memory-keys/api-keys.js";
 import type { RouterContext } from "./context.js";
 
 function memoryRoamerDto(
@@ -228,6 +229,18 @@ export function memoryRoutes(ctx: RouterContext) {
       disconnectProvider: authed.memory.disconnectProvider.handler(async ({ context }) =>
         disconnectMemoryProvider(deps, context.actor),
       ),
+      apiKeys: {
+        list: authed.memory.apiKeys.list.handler(async ({ context }) =>
+          listApiKeys(deps.prisma, context.actor),
+        ),
+        create: authed.memory.apiKeys.create.handler(async ({ context, input }) =>
+          createApiKey(deps.prisma, context.actor, input),
+        ),
+        revoke: authed.memory.apiKeys.revoke.handler(async ({ context, input }) => {
+          await revokeApiKey(deps.prisma, context.actor, input.keyId);
+          return { ok: true as const };
+        }),
+      },
       roamer: authed.memory.roamer.handler(async ({ context }) => {
         const row = await deps.prisma.memoryRoamerSettings.findUnique({
           where: { userId: context.actor.userId },

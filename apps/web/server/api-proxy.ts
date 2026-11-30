@@ -18,6 +18,8 @@ export const API_ROUTES: Readonly<Record<string, boolean>> = {
   "/api": false,
   [DEVICE_SOCKET]: true,
   "/rpc": false,
+  // The memory installer, which the API serves with this deployment's origin filled in.
+  "/install-mcp.sh": false,
   // Native app domain association, served by the API from deployment settings.
   "/.well-known/apple-app-site-association": false,
   "/.well-known/assetlinks.json": false,

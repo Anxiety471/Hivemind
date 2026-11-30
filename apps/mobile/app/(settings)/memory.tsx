@@ -5,6 +5,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -46,6 +47,18 @@ export default function MemoryScreen() {
   const { data: notes, error: failure, refetch } = useQuery(read, queryClient);
   const visibleNotes = notes?.filter((note) => !isArchiveMemoryPath(note.path));
   const error = failure ? errorText(failure, t`Could not load memory`) : null;
+  const keysRead = rpcQuery("memory/apiKeys/list");
+  const { data: keys } = useQuery(keysRead, queryClient);
+  const revokeKey = useSave({
+    save: async (keyId: string, send) => send("memory/apiKeys/revoke", { keyId }),
+    stale: [keysRead.queryKey],
+  });
+  function confirmRevoke(key: { id: string; name: string }) {
+    Alert.alert(t`Revoke ${key.name}?`, t`AI tools using this key lose access.`, [
+      { text: t`Cancel`, style: "cancel" },
+      { text: t`Revoke`, style: "destructive", onPress: () => revokeKey.run(key.id) },
+    ]);
+  }
   const roamerRead = rpcQuery("memory/roamer");
   const { data: roamer, error: roamerFailure } = useQuery(roamerRead, queryClient);
   const failedTargets = roamer?.lastReport?.filter((target) => target.status === "failed") ?? [];
@@ -143,6 +156,21 @@ export default function MemoryScreen() {
                 chevron="right"
                 onPress={() => router.push({ pathname: "/memory-note", params: { id: note.id } })}
                 title={note.path}
+              />
+            ))}
+          </SettingsGroup>
+        ) : null}
+        {keys?.length ? (
+          <SettingsGroup label={t`AI tools`}>
+            {keys.map((key) => (
+              <SettingsRow
+                key={key.id}
+                accessibilityRole="button"
+                destructive
+                disabled={revokeKey.pending}
+                onPress={() => confirmRevoke(key)}
+                title={t`Revoke ${key.name}`}
+                detail={key.scope === "read" ? t`Read only` : t`Read and write`}
               />
             ))}
           </SettingsGroup>

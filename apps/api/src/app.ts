@@ -182,6 +182,7 @@ import { mountScriptAssets } from "./http/script-assets.js";
 import { SYSTEM_CONTEXT_PATHS } from "./http/system-context-routes.js";
 import { moveMcpArgsIntoSecrets } from "./integrations/mcp-args-migration.js";
 import { pluginSubmissionRoutes } from "./integrations/plugin-submissions.js";
+import { mountMemoryMcp } from "./memory-keys/memory-mcp-route.js";
 import { startMessagingRuntime } from "./messaging/messaging-runtime.js";
 import { settleWithTimeout } from "./messaging/team-chat-startup.js";
 import { createRouter } from "./router.js";
@@ -1170,6 +1171,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     if (!requestHitDatabaseOutage() && actor && reply.status < 500) databaseOutage.succeeded();
     return reply;
   });
+  mountMemoryMcp(app, { prisma, memory, providers: memoryProviders, webOrigin: env.webOrigin });
   mountAccountExportRoute(app, { prisma, auth, artifacts, home });
   mountAuditExportRoute(app, { prisma, sessionActor });
   mountMobileAppDownloadRoute(app, { sessionActor, filePath: env.mobileAppAndroidFile });

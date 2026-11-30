@@ -52,6 +52,12 @@ import {
   CreateBotFromTemplateOutput,
 } from "./bot-template.js";
 import {
+  ApiKeyName,
+  ApiKeySchema,
+  ApiKeyScopeSchema,
+  CreatedApiKeySchema,
+} from "./memory-api-keys.js";
+import {
   CreateScratchpadItemInput,
   ScratchpadItemSchema,
   ScratchpadItemStatusSchema,
@@ -164,6 +170,14 @@ export const botsRpc = {
       )
       .output(SpaceMemoryConfigSchema),
     disconnectProvider: oc.output(z.object({ ok: z.literal(true) })),
+    /** The signed-in member's keys for AI tools that reach this Space's memory over the endpoint. */
+    apiKeys: {
+      list: oc.output(z.array(ApiKeySchema)),
+      create: oc
+        .input(z.object({ name: ApiKeyName, scope: ApiKeyScopeSchema }))
+        .output(CreatedApiKeySchema),
+      revoke: oc.input(z.object({ keyId: Id })).output(z.object({ ok: z.literal(true) })),
+    },
     roamer: oc.output(MemoryRoamerSettingsSchema),
     setRoamer: oc
       .input(
