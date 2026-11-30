@@ -1,3 +1,4 @@
+import type { JobPublisher } from "@rakazo/adapter-kit";
 import type {
   TicketDecisionInput,
   TicketIssueInput,
@@ -34,11 +35,15 @@ import {
   toTicketCommentDto,
   toTicketDto,
 } from "@rakazo/db";
+import { syncNeedsYouBackup } from "./needs-you-backup.js";
 import type { TicketChangeNotifier } from "./ticket-changes.js";
+import { escapeRegExp, textMentionsUser } from "./user-mention.js";
 
 type TicketToolDeps = {
   prisma: PrismaClient;
   onTicketChange?: TicketChangeNotifier;
+  /** Records the Needs-you triage backup in the write's own transaction; absent skips the backup. */
+  jobs?: JobPublisher;
 };
 
 function ticketInputError(error: { issues: Array<{ path: PropertyKey[]; message: string }> }) {
@@ -87,10 +92,6 @@ function ticketWorkers(row: { workerBotIds: string[]; assigneeBotId: string | nu
   return dedupeIds(
     row.workerBotIds.length > 0 ? row.workerBotIds : row.assigneeBotId ? [row.assigneeBotId] : [],
   );
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function botCandidateHandles(name: string): string[] {
@@ -149,31 +150,6 @@ export function ticketWaitingOnBotIds(
   const text = [ticket.title, ticket.description, latestCommentBody].filter(Boolean).join("\n");
   const workers = new Set(ticketWorkers(ticket));
   return extractMentionedBotIds(text, bots).filter((id) => !workers.has(id));
-}
-
-/**
- * Checks whether text mentions the user via @user, @me, @owner, @<UserName>, or "blocked/waiting on <UserName>".
- */
-export function textMentionsUser(
-  text: string | null | undefined,
-  userNames: readonly string[] = [],
-): boolean {
-  if (!text?.trim()) return false;
-  if (/(?:^|[^\w])@(?:user|me|owner|you)(?=$|[^\w])/i.test(text)) return true;
-  if (/\b(?:blocked|waiting)\s+on\s+@?(?:user|me|owner|you)\b/i.test(text)) return true;
-  for (const rawName of userNames) {
-    const trimmed = rawName.trim();
-    if (!trimmed) continue;
-    const first = trimmed.split(/\s+/)[0]?.trim() ?? "";
-    for (const candidate of [trimmed, first]) {
-      if (candidate.length < 2) continue;
-      const escaped = escapeRegExp(candidate);
-      const atRe = new RegExp(`(?:^|[^\\w])@${escaped}(?=$|[^\\w])`, "i");
-      const blockedRe = new RegExp(`\\b(?:blocked|waiting)\\s+on\\s+@?${escaped}(?=$|[^\\w])`, "i");
-      if (atRe.test(text) || blockedRe.test(text)) return true;
-    }
-  }
-  return false;
 }
 
 function hasAnyAtMentionToken(text: string | null | undefined): boolean {
@@ -575,7 +551,7 @@ export async function createTicket(
   const finished = pullRequestMergeFinishesTicket([], pullRequests);
   const row = await deps.prisma.$transaction(async (tx) => {
     const number = await allocateTicketNumber(tx, board.id);
-    return tx.ticket.create({
+    const created = await tx.ticket.create({
       data: {
         boardId: board.id,
         spaceId: input.spaceId,
@@ -598,6 +574,8 @@ export async function createTicket(
         ...(finished ? { status: "done", completedAt: new Date() } : {}),
       },
     });
+    await syncNeedsYouBackup(deps.jobs, tx, created);
+    return created;
   });
   const mentionedBots = extractMentionedBotIds(data.description, spaceBots, input.botId);
   const wakeBotIds = dedupeIds([
@@ -782,6 +760,7 @@ export async function updateTicket(
           : {}),
       },
     });
+    await syncNeedsYouBackup(deps.jobs, tx, row);
     const addedWorkers = nextWorkers
       ? nextWorkers.filter((id) => !prevWorkers.has(id) && id !== input.botId)
       : [];
@@ -956,6 +935,7 @@ export async function decideTicket(
         updatedAt: now,
       },
     });
+    await syncNeedsYouBackup(deps.jobs, tx, updatedTicket);
     const comment = await tx.ticketComment.create({
       include: { authorBot: { select: { name: true } }, authorUser: { select: { name: true } } },
       data: {

@@ -56,6 +56,7 @@ import { createStrategicInitiativeReconciler } from "../../routines/strategic-in
 import { localModelsApiKey } from "../../runtime/pi/models/pi-local-provider-id.js";
 import type { SecretCleanupDeps } from "../../secrets/secret-cleanup.js";
 import { workspaceSaveLimits } from "../../storage/workspace-save-policy.js";
+import type { NeedsYouTriage } from "../../tasks/needs-you-triage.js";
 import { createTicketArchiver } from "../../tasks/ticket-archive.js";
 import { createWebProvider } from "../../web/web-provider-factory.js";
 import { auditLogConfig, createAuditLogReconciler } from "../../webhooks/audit-forwarding.js";
@@ -236,9 +237,11 @@ export function createRunRuntime(
     messaging?: MessagingSurface;
     /** Whether a connected workspace still has its bot installed. */
     isMessagingInstallationActive?: (installationId: string) => Promise<boolean>;
+    /** The Needs-you triage; the same instance the ticket writes trigger. */
+    needsYou?: NeedsYouTriage;
   },
 ) {
-  const { messaging, isMessagingInstallationActive, ...executorDeps } = deps;
+  const { messaging, isMessagingInstallationActive, needsYou, ...executorDeps } = deps;
   const runtime = cliModelRuntime(env, deps.runtime, deps);
   const messagingDelivery = messaging
     ? new MessagingDelivery({
@@ -320,6 +323,7 @@ export function createRunRuntime(
     deploymentModelConfigured: env.deploymentModelConfigured,
     messagingDelivery,
     teamChat,
+    needsYou,
     connectors: connectors.stack.connector,
     cloudAgent: deps.cloudAgent,
     userCloudAgents: connectors.userCloudAgents,

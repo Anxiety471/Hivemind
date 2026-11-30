@@ -20,6 +20,9 @@ const modalProps = vi.hoisted(() => ({
   last: null as { open: boolean; target: unknown; botId?: string } | null,
 }));
 const moveTicket = vi.hoisted(() => vi.fn(async (_input: { id: string; status: string }) => {}));
+const triageNeedsYou = vi.hoisted(() =>
+  vi.fn(async (_input: { spaceId: string }) => ({ checked: 0, needsYou: 0, steered: 0 })),
+);
 
 vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({
@@ -41,9 +44,12 @@ vi.mock("../../../lib/query/query", () => ({
   useSave: <Input,>({
     save,
   }: {
-    save: (input: Input, rpc: { tickets: { move: typeof moveTicket } }) => Promise<unknown>;
+    save: (
+      input: Input,
+      rpc: { tickets: { move: typeof moveTicket; triageNeedsYou: typeof triageNeedsYou } },
+    ) => Promise<unknown>;
   }) => ({
-    run: (input: Input) => void save(input, { tickets: { move: moveTicket } }),
+    run: (input: Input) => void save(input, { tickets: { move: moveTicket, triageNeedsYou } }),
     pending: false,
     error: null,
   }),
@@ -213,6 +219,113 @@ it("puts tasks waiting on the user first and names the bots other blocked tasks 
     root.render(<ConversationTasksRail bot={bot} bots={[bot, eggbot]} />);
   });
   expect(host.querySelector('[data-testid="tasks-rail-activity"]')).toBeNull();
+});
+
+it("keeps a triaged task with the person only when its stored verdict says so", async () => {
+  const base: Omit<Ticket, "id" | "ref" | "title" | "status"> = {
+    boardId: "b-1",
+    spaceId: "s-1",
+    number: 1,
+    description: "Merge PR #245 once @user approves the docs",
+    priority: "normal",
+    assigneeBotId: "bot-1",
+    ownerUserId: null,
+    ownerBotId: "bot-1",
+    workerBotIds: ["bot-1"],
+    createdByBotId: "bot-1",
+    createdByUserId: "u-1",
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    completedAt: null,
+    pullRequests: [],
+    issues: [],
+    repository: null,
+  };
+  const triage = (
+    verdict: "needs_person" | "bot_can_proceed",
+    category: NonNullable<Ticket["attentionTriage"]>["category"],
+  ) => ({
+    verdict,
+    category,
+    probabilities: null,
+    model: "fixture",
+    rubricVersion: "needs-you-triage/v1",
+    ticketUpdatedAt: base.updatedAt,
+    triagedAt: base.updatedAt,
+  });
+  botTickets.current = [
+    // The text mentions the user, but the stored verdict says a bot can take it.
+    {
+      ...base,
+      id: "t-bot",
+      ref: "TASK-1",
+      title: "Merge PR #245",
+      status: "blocked",
+      attentionTriage: triage("bot_can_proceed", "bot_can_do"),
+    },
+    // No mention, but the stored verdict keeps it with the person and names what they need.
+    {
+      ...base,
+      id: "t-cred",
+      ref: "TASK-2",
+      title: "Rotate the deploy key",
+      description: null,
+      status: "review",
+      attentionTriage: triage("needs_person", "credential"),
+    },
+    // Not triaged yet: the text heuristic still decides.
+    { ...base, id: "t-new", ref: "TASK-3", title: "Ask the owner", status: "blocked" },
+  ];
+
+  await act(async () => {
+    root.render(<ConversationTasksRail bot={bot} bots={[bot]} />);
+  });
+
+  const section = (id: string) =>
+    host.querySelector(`[data-testid="tasks-rail-section-${id}"]`)?.textContent ?? "";
+  expect(section("needsYou")).toContain("Rotate the deploy key");
+  expect(section("needsYou")).toContain("Needs a credential");
+  expect(section("needsYou")).toContain("Ask the owner");
+  expect(section("needsYou")).not.toContain("Merge PR #245");
+  expect(section("blocked")).toContain("Merge PR #245");
+});
+
+it("re-checks the Needs-you tasks from the section header", async () => {
+  botTickets.current = [
+    {
+      id: "t-1",
+      boardId: "b-1",
+      spaceId: "s-1",
+      number: 1,
+      ref: "TASK-1",
+      title: "Ask the owner",
+      description: "Blocked on @user for approval",
+      status: "blocked",
+      priority: "normal",
+      assigneeBotId: "bot-1",
+      ownerUserId: "u-1",
+      ownerBotId: null,
+      workerBotIds: ["bot-1"],
+      createdByBotId: "bot-1",
+      createdByUserId: "u-1",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      completedAt: null,
+      pullRequests: [],
+      issues: [],
+      repository: null,
+    },
+  ];
+  await act(async () => {
+    root.render(<ConversationTasksRail bot={{ ...bot, spaceId: "s-1" } as Bot} bots={[bot]} />);
+  });
+
+  await act(async () => {
+    host.querySelector<HTMLElement>('[data-testid="tasks-rail-check-needs-you"]')?.click();
+    await flush();
+  });
+
+  expect(triageNeedsYou).toHaveBeenCalledWith({ spaceId: "s-1" });
 });
 
 it("changes a task's status from its right-click menu", async () => {

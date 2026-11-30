@@ -23,6 +23,8 @@ export interface DecisionAnswer {
   type: "choice";
   choice: string;
   confidence?: number;
+  /** The model's calibrated probability per criteria key, when it reports them. */
+  probabilities?: Record<string, number>;
 }
 export interface DecisionResult {
   model: string;

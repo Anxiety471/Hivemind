@@ -32,6 +32,49 @@ const response = (choice = "pass") =>
     }),
   );
 
+describe("decision probabilities", () => {
+  const answer = (decision: unknown) =>
+    new Response(
+      JSON.stringify({
+        id: "fake-request",
+        model: request.model,
+        answers: { decision },
+      }),
+    );
+
+  it("keeps the calibrated probabilities a choice reports", async () => {
+    const probabilities = { pass: 0.7, ask: 0.3 };
+    const result = await new HttpDecisionProvider("typesafe", {
+      apiKey: "fake-key",
+      fetch: vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(
+          answer({ type: "choice", choice: "pass", confidence: 0.7, probabilities }),
+        ),
+    }).decide(request, context);
+    expect(result.answers.decision).toEqual({
+      type: "choice",
+      choice: "pass",
+      confidence: 0.7,
+      probabilities,
+    });
+  });
+
+  it.each([
+    ["a probability above one", { pass: 1.4, ask: 0 }],
+    ["a probability that is not a number", { pass: "high", ask: 0 }],
+  ])("rejects a response with %s as an invalid response", async (_name, probabilities) => {
+    await expect(
+      new HttpDecisionProvider("typesafe", {
+        apiKey: "fake-key",
+        fetch: vi
+          .fn<typeof fetch>()
+          .mockResolvedValue(answer({ type: "choice", choice: "pass", probabilities })),
+      }).decide(request, context),
+    ).rejects.toMatchObject({ kind: "invalid_response" });
+  });
+});
+
 describe.each(["openrouter", "typesafe"] as const)("%s decision conformance", (provider) => {
   it("translates requests, validates choices, and reports paid usage", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(response());

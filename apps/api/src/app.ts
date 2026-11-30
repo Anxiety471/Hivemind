@@ -40,6 +40,7 @@ import {
   createConnectorRuntime,
   createDubPartnerProgram,
   createMediaGenerationProvider,
+  createNeedsYouTriage,
   createPaymentWalletProvider,
   createProductAnalytics,
   createRunReconciler,
@@ -390,13 +391,6 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       runs!,
     );
   secretCleanupJobs = jobs;
-  const ticketChanges = createTicketChangeNotifier({
-    boardEvents,
-    jobs,
-    prisma,
-    realtime,
-    deploymentLabs: env.deploymentLabs,
-  });
   const sandbox: SandboxProvider =
     sandboxOverride ??
     (await createRunSandbox(env.sandboxProvider, {
@@ -505,6 +499,29 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       : new PiAgentRuntime({
           sessionRoot: env.piSessionRecording ? piSessionsRoot(env.dataDir) : undefined,
         }));
+  // Needs-you triage runs in the process that wrote the ticket, so it needs this process's runtime.
+  const needsYou = createNeedsYouTriage({
+    prisma,
+    jobs,
+    runtime: baseRuntime,
+    secrets,
+    boardEvents,
+    deploymentLabs: env.deploymentLabs,
+    judge: {
+      deploymentProvider: runtimeEnv.defaultProvider,
+      deploymentModel: runtimeEnv.defaultModel,
+      deploymentModelKey: runtimeEnv.deploymentModelKey,
+      allowPrivateEndpoint: runtimeEnv.mcpAllowPrivateEndpoint,
+    },
+  });
+  const ticketChanges = createTicketChangeNotifier({
+    boardEvents,
+    jobs,
+    prisma,
+    realtime,
+    deploymentLabs: env.deploymentLabs,
+    needsYou,
+  });
   const pushTokens = new PrismaPushTokenStore(prisma, env.encryptionKey);
   const notifications =
     notificationsOverride ??
@@ -685,6 +702,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       jobs,
       events,
       onTicketChange: ticketChanges,
+      needsYou,
       email: botEmail,
       messaging,
       isMessagingInstallationActive: messagingInstallations
@@ -799,6 +817,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     workActivities,
     events,
     ticketChanges,
+    needsYou,
     boardEvents,
     auth,
     jobs,

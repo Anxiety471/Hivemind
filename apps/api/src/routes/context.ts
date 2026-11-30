@@ -486,6 +486,7 @@ export function createRouterContext(deps: RouterDeps) {
   const ticketDeps = {
     prisma: deps.prisma,
     onTicketChange: deps.ticketChanges,
+    jobs: deps.jobs,
   };
 
   return {

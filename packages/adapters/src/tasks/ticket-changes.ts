@@ -3,6 +3,7 @@ import type { LabFeature } from "@rakazo/contracts";
 import type { BoardEvents, PrismaClient } from "@rakazo/db";
 import { retireWaitingQuestionsForTicket } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
+import type { NeedsYouTriage } from "./needs-you-triage.js";
 import { dispatchTicketWakeViaGo } from "./ticket-queue.js";
 import { wakeTicketAssignee } from "./ticket-wake.js";
 
@@ -29,6 +30,8 @@ export function createTicketChangeNotifier(deps: {
   jobs: JobPublisher;
   realtime?: RealtimeFanout;
   deploymentLabs?: readonly LabFeature[];
+  /** Triages the ticket after its write commits, when it is now waiting on the person. */
+  needsYou?: NeedsYouTriage;
 }): TicketChangeNotifier {
   return async (change) => {
     await deps.boardEvents
@@ -68,5 +71,11 @@ export function createTicketChangeNotifier(deps: {
         });
       }
     }
+    // Not awaited: the model call can take seconds, and the write has already committed.
+    if (deps.needsYou)
+      void bestEffort(
+        "triage the ticket's needs-you state",
+        deps.needsYou.triageTicket(change.spaceId, change.ticketId),
+      );
   };
 }

@@ -15,6 +15,13 @@ Assign a ticket to a bot and it starts working on it. Bots can also create, upda
 tickets themselves. Ticket work stays out of your chats, but a bot that needs you still posts a
 card in its chat.
 
+**Needs you** lists the blocked or in-review tickets that wait on you. When a ticket is written
+that waits on you, a small decision model checks whether a bot could take the next step itself. If
+so, the ticket goes back to its bot with a note, and it leaves **Needs you**. Otherwise the ticket
+stays there, labelled with what you need to provide (a credential, a payment, an action that cannot
+be undone, your call, or something only you can do in person). Use the check icon in the section
+header to re-check the list.
+
 A week after a ticket is marked **Done** or **Won't do**, it moves to the archive and leaves the
 board. Open **Archive** at the top of the board to see archived tickets. Moving one back out of
 Done or Won't do returns it to the board.

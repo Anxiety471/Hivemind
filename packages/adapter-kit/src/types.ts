@@ -1068,6 +1068,11 @@ export interface BackgroundJobPayloads {
       source: { spaceId: string; userId: string; botId: string; threadId: string };
     };
   };
+  /**
+   * Backup for the Needs-you triage of one ticket version: the write that made it a candidate
+   * triages it directly, and this job fires only if the process died first.
+   */
+  "ticket.needs-you-triage": { spaceId: string; ticketId: string };
   /** Inspect one completed turn and sync missed tasks to the Space's Kanban board via Go. */
   "task.detect": {
     runId: string;

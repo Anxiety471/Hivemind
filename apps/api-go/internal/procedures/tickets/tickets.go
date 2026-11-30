@@ -261,29 +261,30 @@ func NormalizeTicketDecision(input TicketDecisionInput) (TicketDecision, bool) {
 
 // Ticket is TicketSchema (packages/contracts/src/artifacts/board.ts).
 type Ticket struct {
-	ID              string              `json:"id"`
-	BoardID         string              `json:"boardId"`
-	SpaceID         string              `json:"spaceId"`
-	Number          int64               `json:"number"`
-	Ref             string              `json:"ref"`
-	Title           string              `json:"title"`
-	Description     *string             `json:"description"`
-	Status          string              `json:"status"`
-	Priority        string              `json:"priority"`
-	AssigneeBotID   *string             `json:"assigneeBotId"`
-	OwnerUserID     *string             `json:"ownerUserId"`
-	OwnerBotID      *string             `json:"ownerBotId"`
-	WorkerBotIDs    []string            `json:"workerBotIds"`
-	CreatedByBotID  *string             `json:"createdByBotId"`
-	CreatedByUserID *string             `json:"createdByUserId"`
-	CreatedAt       string              `json:"createdAt"`
-	UpdatedAt       string              `json:"updatedAt"`
-	CompletedAt     *string             `json:"completedAt"`
-	Decision        *TicketDecision     `json:"decision,omitempty"`
-	PullRequests    []TicketPullRequest `json:"pullRequests"`
-	Issues          []TicketIssue       `json:"issues"`
-	Repository      *string             `json:"repository"`
-	WaitingOnBotIDs []string            `json:"waitingOnBotIds,omitempty"`
+	ID              string                 `json:"id"`
+	BoardID         string                 `json:"boardId"`
+	SpaceID         string                 `json:"spaceId"`
+	Number          int64                  `json:"number"`
+	Ref             string                 `json:"ref"`
+	Title           string                 `json:"title"`
+	Description     *string                `json:"description"`
+	Status          string                 `json:"status"`
+	Priority        string                 `json:"priority"`
+	AssigneeBotID   *string                `json:"assigneeBotId"`
+	OwnerUserID     *string                `json:"ownerUserId"`
+	OwnerBotID      *string                `json:"ownerBotId"`
+	WorkerBotIDs    []string               `json:"workerBotIds"`
+	CreatedByBotID  *string                `json:"createdByBotId"`
+	CreatedByUserID *string                `json:"createdByUserId"`
+	CreatedAt       string                 `json:"createdAt"`
+	UpdatedAt       string                 `json:"updatedAt"`
+	CompletedAt     *string                `json:"completedAt"`
+	Decision        *TicketDecision        `json:"decision,omitempty"`
+	AttentionTriage *TicketAttentionTriage `json:"attentionTriage,omitempty"`
+	PullRequests    []TicketPullRequest    `json:"pullRequests"`
+	Issues          []TicketIssue          `json:"issues"`
+	Repository      *string                `json:"repository"`
+	WaitingOnBotIDs []string               `json:"waitingOnBotIds,omitempty"`
 }
 
 // TicketComment is TicketCommentSchema (packages/contracts/src/board.ts:75-85).
@@ -318,6 +319,7 @@ type ticketRow struct {
 	UpdatedAt       time.Time
 	CompletedAt     *time.Time
 	Decision        []byte
+	AttentionTriage []byte
 	PullRequests    []byte
 	Issues          []byte
 	Repository      *string
@@ -325,14 +327,14 @@ type ticketRow struct {
 
 const ticketColumns = `id, "boardId", "spaceId", number, title, description, status, priority, "assigneeBotId",
 	"ownerUserId", "ownerBotId", "workerBotIds", "createdByBotId", "createdByUserId", "createdAt", "updatedAt", "completedAt", decision,
-	"pullRequests", issues, repository`
+	"attentionTriage", "pullRequests", issues, repository`
 
 func scanTicket(row pgx.Row) (ticketRow, error) {
 	var value ticketRow
 	err := row.Scan(&value.ID, &value.BoardID, &value.SpaceID, &value.Number, &value.Title, &value.Description,
 		&value.Status, &value.Priority, &value.AssigneeBotID, &value.OwnerUserID, &value.OwnerBotID,
 		&value.WorkerBotIDs, &value.CreatedByBotID, &value.CreatedByUserID,
-		&value.CreatedAt, &value.UpdatedAt, &value.CompletedAt, &value.Decision, &value.PullRequests,
+		&value.CreatedAt, &value.UpdatedAt, &value.CompletedAt, &value.Decision, &value.AttentionTriage, &value.PullRequests,
 		&value.Issues, &value.Repository)
 	return value, err
 }
@@ -621,10 +623,11 @@ func dto(value ticketRow, prefix string) (Ticket, bool) {
 		WorkerBotIDs: workers, CreatedByBotID: value.CreatedByBotID,
 		CreatedByUserID: value.CreatedByUserID,
 		CreatedAt:       shared.ISO(value.CreatedAt), UpdatedAt: shared.ISO(value.UpdatedAt),
-		Decision:     readStoredDecision(value.Decision),
-		PullRequests: readTicketPullRequests(value.PullRequests),
-		Issues:       readTicketIssues(value.Issues),
-		Repository:   value.Repository,
+		Decision:        readStoredDecision(value.Decision),
+		AttentionTriage: readStoredAttentionTriage(value.AttentionTriage),
+		PullRequests:    readTicketPullRequests(value.PullRequests),
+		Issues:          readTicketIssues(value.Issues),
+		Repository:      value.Repository,
 	}
 	if value.CompletedAt != nil {
 		at := shared.ISO(*value.CompletedAt)

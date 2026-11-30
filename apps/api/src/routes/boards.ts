@@ -265,6 +265,10 @@ export function boardsRoutes(ctx: RouterContext) {
         if ("error" in result) throw new ORPCError("BAD_REQUEST", { message: result.error });
         return result;
       }),
+      triageNeedsYou: boardEnabled.tickets.triageNeedsYou.handler(async ({ context, input }) => {
+        if (input.spaceId !== context.actor.spaceId) throw new ORPCError("FORBIDDEN");
+        return deps.needsYou.triageNeedsYou(context.actor.spaceId);
+      }),
       comments: boardEnabled.tickets.comments.handler(async ({ context, input }) => {
         const board = await ensureBoard(deps.prisma, context.actor.spaceId);
         const ticket = await deps.prisma.ticket.findFirst({
