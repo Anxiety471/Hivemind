@@ -1098,6 +1098,7 @@ func All(database *db.DB, deployment shared.Deployment) []local.Procedure {
 		audit = effects.NewRecorder(database, slog.Default())
 	}
 	procedures = append(procedures, drivefiles.Procedures(deployment.Drive)...)
+	procedures = append(procedures, leftovers(database, deployment)...)
 	return append(procedures, membership(database, deployment, audit)...)
 }
 
@@ -1128,5 +1129,7 @@ func VaultProcedures() []string {
 		"models.credentials",
 		"notifications.registerPush",
 		"notifications.registerCallPush",
+		"memory.disconnectProvider",
+		"spaceSettings.setOverride",
 	}
 }

@@ -80,6 +80,7 @@ var auditedProcedures = map[string]audited{
 	"mcp.assignments.dismiss":   {Type: "approval.decided", Kind: "mcp", Fields: []string{"botId", "serverId"}},
 	"mcp.servers.remove":        {Type: "credential.deleted", Kind: "mcp", Fields: []string{"id"}},
 	"mcp.oauth.disconnect":      {Type: "credential.deleted", Kind: "mcp_oauth", Fields: []string{"serverId"}},
+	"memory.disconnectProvider": {Type: "credential.deleted", Kind: "memory"},
 }
 
 // SecurityEventFor is procedureSecurityEvent: the event for a procedure that just

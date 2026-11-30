@@ -14,11 +14,11 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/tsunions"
 )
 
-// Generate runs `tsx <tool>` from the repository root and returns its stdout. Without tsx a
+// Generate runs `tsx <tool> [args...]` from the repository root and returns its stdout. Without tsx a
 // local run skips, but under CI=true a missing tsx fails: the workflow must install the
 // workspace, otherwise the guard would pass by never running. A generator failure fails the
 // test with its stderr, never a silent skip.
-func Generate(t testing.TB, tool string) []byte {
+func Generate(t testing.TB, tool string, args ...string) []byte {
 	t.Helper()
 	root, err := tsunions.Root()
 	if err != nil {
@@ -31,7 +31,7 @@ func Generate(t testing.TB, tool string) []byte {
 		}
 		t.Skip("tsx is not installed; run pnpm install to check the TypeScript oracle")
 	}
-	cmd := exec.Command(tsx, tool)
+	cmd := exec.Command(tsx, append([]string{tool}, args...)...)
 	cmd.Dir = root
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

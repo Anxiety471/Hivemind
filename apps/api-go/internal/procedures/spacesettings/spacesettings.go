@@ -2,12 +2,10 @@
 // (packages/db/src/space-settings.ts), and the helpers every member-settings
 // procedure shares: the membership lock and the choice of account or Space copy.
 //
-// Only overrides is registered. setOverride is not served: its credentials branch
-// deletes vault_credentials rows, and the API's Prisma client (withSecretPersistence,
-// packages/adapters/src/secret-persistence.ts) captures their secret refs, enqueues
-// write-ahead cleanup jobs and deletes remote secrets after commit, which a plain
-// DELETE here would skip. The code is kept, tested, and unregistered until that
-// cleanup is ported.
+// setOverride's credentials branch deletes vault_credentials rows, and the API's Prisma client
+// (withSecretPersistence, packages/adapters/src/secret-persistence.ts) captures their secret
+// refs before the delete and announces their cleanup after the commit. It runs that hook
+// through internal/secretstore's Persistence, so the procedure needs the credential store.
 package spacesettings
 
 import (
@@ -21,6 +19,7 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/effects"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/secretstore"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
 )
 
@@ -150,23 +149,30 @@ func parseSet(raw orpc.Input) (setInput, *orpc.Error) {
 // account's settings into the Space, ending it drops the Space's copy. It runs
 // serializable under the membership lock and is rerun on a conflict, as
 // withTransactionRetry does.
-func SetOverride(ctx context.Context, database *db.DB, actor db.Actor, raw orpc.Input) (any, *orpc.Error) {
+func SetOverride(ctx context.Context, database *db.DB, vault *shared.SecretVault, actor db.Actor, raw orpc.Input) (any, *orpc.Error) {
 	input, failure := parseSet(raw)
 	if failure != nil {
 		return nil, failure
 	}
+	vault, err := shared.VaultDeps(vault)
+	if err != nil {
+		return nil, shared.Failure(err)
+	}
+	// One state across the retries, as the hook's own: a rolled-back attempt's captures are
+	// checked against the rows again (a held reference is never deleted).
+	state := vault.Persistence.NewState()
 	var result []string
-	var err error
 	for attempt := 1; ; attempt++ {
 		err = database.TenantSerializable(ctx, actor, func(tx pgx.Tx) error {
 			var err error
-			result, err = setOverride(ctx, tx, actor, input)
+			result, err = setOverride(ctx, tx, vault.Persistence, state, actor, input)
 			return err
 		})
 		if err == nil || !conflict(err) || attempt >= maxTransactionTries {
 			break
 		}
 	}
+	vault.Persistence.Finish(ctx, state, err)
 	if err != nil {
 		return nil, shared.Failure(err)
 	}
@@ -187,7 +193,7 @@ func conflict(err error) bool {
 
 func now() time.Time { return time.Now().UTC().Truncate(time.Millisecond) }
 
-func setOverride(ctx context.Context, tx pgx.Tx, actor db.Actor, input setInput) ([]string, error) {
+func setOverride(ctx context.Context, tx pgx.Tx, persistence *secretstore.Persistence, state *secretstore.State, actor db.Actor, input setInput) ([]string, error) {
 	if err := Lock(ctx, tx, actor); err != nil {
 		return nil, err
 	}
@@ -201,7 +207,7 @@ func setOverride(ctx context.Context, tx pgx.Tx, actor db.Actor, input setInput)
 	if input.Enabled == exists {
 		return overrides(ctx, tx, actor)
 	}
-	if err := clearSpaceCopy(ctx, tx, actor, input.Setting); err != nil {
+	if err := clearSpaceCopy(ctx, tx, persistence, state, actor, input.Setting); err != nil {
 		return nil, err
 	}
 	if input.Enabled {
@@ -219,9 +225,9 @@ func setOverride(ctx context.Context, tx pgx.Tx, actor db.Actor, input setInput)
 	return overrides(ctx, tx, actor)
 }
 
-// clearSpaceCopy deletes the Space's copy of a setting. Credentials are only
-// deleted by their owner's Space scope; nothing in them is read.
-func clearSpaceCopy(ctx context.Context, tx pgx.Tx, actor db.Actor, setting string) error {
+// clearSpaceCopy deletes the Space's copy of a setting. Credentials are only deleted by their
+// owner's Space scope; no value is read, but the hook captures the references the rows held.
+func clearSpaceCopy(ctx context.Context, tx pgx.Tx, persistence *secretstore.Persistence, state *secretstore.State, actor db.Actor, setting string) error {
 	var statements []string
 	switch setting {
 	case "models":
@@ -229,6 +235,10 @@ func clearSpaceCopy(ctx context.Context, tx pgx.Tx, actor db.Actor, setting stri
 	case "voice":
 		statements = []string{`DELETE FROM space_voice_preferences WHERE "spaceId" = $1 AND "userId" = $2`}
 	case "credentials":
+		if err := persistence.CaptureDropped(ctx, tx, state, secretstore.VaultCredential,
+			`SELECT id FROM vault_credentials WHERE "spaceId" = $1 AND "userId" = $2`, actor.SpaceID, actor.UserID); err != nil {
+			return err
+		}
 		statements = []string{`DELETE FROM vault_credentials WHERE "spaceId" = $1 AND "userId" = $2`}
 	default:
 		statements = []string{

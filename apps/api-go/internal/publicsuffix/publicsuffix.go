@@ -43,6 +43,11 @@ func HostSite(hostname string) (string, bool) {
 	return toString(host), true
 }
 
+// LowerJS is String.prototype.toLowerCase of a Go string (UTF-8, lone surrogates as WTF-8). Go's
+// strings.ToLower differs from it for U+0130 and a final capital sigma, so every comparison that
+// TypeScript makes on a lowered string must come through here.
+func LowerJS(text string) string { return toString(lowerJS(fromString(text))) }
+
 // URLSite is urlSite(input): new URL(input.trim()), http: or https: only, then
 // HostSite(url.hostname). ok is false where TypeScript returns undefined.
 func URLSite(input string) (string, bool) {

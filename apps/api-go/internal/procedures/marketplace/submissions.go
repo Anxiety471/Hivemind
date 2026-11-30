@@ -5,7 +5,6 @@ package marketplace
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -40,7 +39,7 @@ func Submissions(ctx context.Context, database *db.DB, deployment shared.Deploym
 	if failure != nil {
 		return nil, failure
 	}
-	admin, err := requireAdmin(ctx, database, deployment, actor)
+	admin, err := shared.ActorIsAdmin(ctx, database, deployment, actor)
 	if err != nil {
 		return nil, shared.Failure(err)
 	}
@@ -115,23 +114,4 @@ func parseSubmissionsInput(raw orpc.Input) (string, *orpc.Error) {
 		}
 	}
 	return status, nil
-}
-
-func requireAdmin(ctx context.Context, database *db.DB, deployment shared.Deployment, actor db.Actor) (bool, error) {
-	if len(deployment.Me.AdminEmails) == 0 {
-		return false, nil
-	}
-	var email string
-	var verified bool
-	err := database.Tenant(ctx, actor, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT email, "emailVerified" FROM "user" WHERE id = $1`, actor.UserID).
-			Scan(&email, &verified)
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return shared.IsAdmin(deployment.Me.AdminEmails, email, verified), nil
 }

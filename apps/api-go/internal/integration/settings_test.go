@@ -58,7 +58,7 @@ func TestApprovalRuleSavesOfOneMatchNeverBothLand(t *testing.T) {
 		t.Fatalf("%d rules for one match, want 1", n)
 	}
 	// An override changes the copy the next save lands in, and never leaves a rule in the wrong one.
-	if _, failure := spacesettings.SetOverride(context.Background(), database, actor, raw(`{"setting":"confirmations","enabled":true}`)); failure != nil {
+	if _, failure := spacesettings.SetOverride(context.Background(), database, laneMVault(t, database).Vault, actor, raw(`{"setting":"confirmations","enabled":true}`)); failure != nil {
 		t.Fatal(failure)
 	}
 	if n := ruleCount(t, database, `SELECT count(*)::int FROM action_approval_rules WHERE "spaceId" = $1 AND "createdByUserId" = $2`, s.Space1, s.UserID); n != 1 {
@@ -85,7 +85,7 @@ func TestOverrideChangesAndRuleSavesSerialize(t *testing.T) {
 			if i%2 == 1 {
 				enabled = "false"
 			}
-			if _, failure := spacesettings.SetOverride(context.Background(), database, actor, raw(`{"setting":"confirmations","enabled":`+enabled+`}`)); failure != nil {
+			if _, failure := spacesettings.SetOverride(context.Background(), database, laneMVault(t, database).Vault, actor, raw(`{"setting":"confirmations","enabled":`+enabled+`}`)); failure != nil {
 				errors <- "override: " + failure.Message
 			}
 		}(i)
@@ -134,7 +134,7 @@ func TestCredentialsOverrideDeletesOnlyTheSpacesOwn(t *testing.T) {
 	insert("account", nil, s.UserID)
 	exec(t, database, `INSERT INTO space_setting_overrides ("spaceId", "userId", setting) VALUES ($1, $2, 'credentials')`, s.Space1, s.UserID)
 	before := systemScalar[string](t, database, `SELECT string_agg(id||ciphertext||"updatedAt"::text, ',' ORDER BY id) FROM vault_credentials WHERE "userId" = $1 AND "spaceId" IS DISTINCT FROM $2`, s.UserID, s.Space1)
-	if _, failure := spacesettings.SetOverride(context.Background(), database, actor, raw(`{"setting":"credentials","enabled":false}`)); failure != nil {
+	if _, failure := spacesettings.SetOverride(context.Background(), database, laneMVault(t, database).Vault, actor, raw(`{"setting":"credentials","enabled":false}`)); failure != nil {
 		t.Fatal(failure)
 	}
 	if n := ruleCount(t, database, `SELECT count(*)::int FROM vault_credentials WHERE "userId" = $1`, s.UserID); n != 2 {
@@ -145,7 +145,7 @@ func TestCredentialsOverrideDeletesOnlyTheSpacesOwn(t *testing.T) {
 		t.Fatalf("surviving credentials changed:\n%s\n%s", before, after)
 	}
 	// Enabling again copies nothing: a Space's own vault starts empty.
-	if _, failure := spacesettings.SetOverride(context.Background(), database, actor, raw(`{"setting":"credentials","enabled":true}`)); failure != nil {
+	if _, failure := spacesettings.SetOverride(context.Background(), database, laneMVault(t, database).Vault, actor, raw(`{"setting":"credentials","enabled":true}`)); failure != nil {
 		t.Fatal(failure)
 	}
 	if n := ruleCount(t, database, `SELECT count(*)::int FROM vault_credentials WHERE "userId" = $1 AND "spaceId" = $2`, s.UserID, s.Space1); n != 0 {

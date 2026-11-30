@@ -37,6 +37,7 @@ import { laneLPushCases, laneLPushState } from "./contract-l-push.mts";
 import { laneMReviewCases } from "./contract-m-review.mts";
 import { laneMSecretCases, laneMState } from "./contract-m-secrets.mts";
 import { lanePSettingsCases } from "./contract-p-settings.mts";
+import { laneQLeftoversCases, Q_LEFTOVERS_ROUTES, Q_LEFTOVERS_WRITES } from "./contract-q-leftovers.mts";
 import { oStreamErrorCases } from "./contract-o-wired.mts";
 import { laneLReviewCases } from "./contract-l-review.mts";
 import { membershipCases, membershipReset, membershipState } from "./contract-membership.mts";
@@ -87,6 +88,23 @@ let upstreamHits = 0;
 // sides must agree on whether email delivery is configured, which changes who may accept an invitation.
 // biome-ignore lint/suspicious/noUndeclaredEnvVars: manual harness, not a turbo task
 const EMAIL_ON = process.env.CONTRACT_EMAIL === "1";
+// CONTRACT_BILLING=1 runs only the cases flagged `billing` and CONTRACT_SLACK=1 only the `slack` ones:
+// TypeScript and the Go child read the same variables, and a deployment with credits (the billing
+// emulator) or Slack installs changes what accessGrants.* and messaging.installations.list answer.
+// Kept off for every other case, where they would change `me`, billing and the messaging surface.
+// biome-ignore lint/suspicious/noUndeclaredEnvVars: manual harness, not a turbo task
+const BILLING_ON = process.env.CONTRACT_BILLING === "1";
+// biome-ignore lint/suspicious/noUndeclaredEnvVars: manual harness, not a turbo task
+const SLACK_ON = process.env.CONTRACT_SLACK === "1";
+if (BILLING_ON) {
+  process.env.BILLING_EMULATOR = "true";
+}
+if (SLACK_ON) {
+  process.env.SLACK_CLIENT_ID = "contract-slack-client";
+  process.env.SLACK_CLIENT_SECRET = "contract-slack-secret";
+  process.env.SLACK_SIGNING_SECRET = "contract-slack-signing";
+  process.env.API_URL = "https://api.contract.test";
+}
 /** An email provider that sends nothing: TypeScript only asks whether one is configured. */
 const CONTRACT_EMAIL = {
   describe: () => ({ id: "contract-email", transactional: true }),
@@ -164,6 +182,10 @@ export type Case = {
   unorderedSections?: boolean;
   /** Runs only with CONTRACT_EMAIL=1 (email delivery configured on both sides); otherwise only without it. */
   email?: boolean;
+  /** Runs only with CONTRACT_BILLING=1 (the billing emulator on both sides, so model credits are on). */
+  billing?: boolean;
+  /** Runs only with CONTRACT_SLACK=1 (Slack workspace installs configured on both sides). */
+  slack?: boolean;
   /** Signs the seeded user in as CONTRACT_ADMIN_EMAIL, for admin-only procedures. */
   admin?: boolean;
   /**
@@ -359,6 +381,7 @@ await writeFile(
       "scratchpad.remove": { mode: "go" },
       "approvalRules.list": { mode: "go", readOnly: true },
       "approvalRules.set": { mode: "go" },
+      ...Q_LEFTOVERS_ROUTES,
       "approvalRules.remove": { mode: "go" },
       "spaceSettings.overrides": { mode: "go", readOnly: true },
       "connections.list": { mode: "go", readOnly: true },
@@ -853,6 +876,7 @@ const cases: Case[] = [
   ...laneLPushCases(system),
   ...laneMSecretCases(system),
   ...lanePSettingsCases(system),
+  ...laneQLeftoversCases(system, { seedSettings }),
   ...laneMReviewCases(system),
   ...laneLReviewCases(system),
   ...laneNDriveCases(system, dataDir, sealArtifactBlob),
@@ -8027,6 +8051,7 @@ function callHeaders(seeded: Seeded) {
 }
 
 const WRITE_PROCEDURES = new Set([
+  ...Q_LEFTOVERS_WRITES,
   "routines.testRun",
   "skills.testRun",
   "mcp.assignments.approve",
@@ -8991,7 +9016,12 @@ for (let position = 0; position < cases.length; position += 1) {
   // CASE_FILTER=<regexp> reruns only the matching cases.
   // biome-ignore lint/suspicious/noUndeclaredEnvVars: manual harness, not a turbo task
   if (process.env.CASE_FILTER && !new RegExp(process.env.CASE_FILTER).test(testCase.name)) continue;
-  if (Boolean(testCase.email) !== EMAIL_ON) continue;
+  if (
+    Boolean(testCase.email) !== EMAIL_ON ||
+    Boolean(testCase.billing) !== BILLING_ON ||
+    Boolean(testCase.slack) !== SLACK_ON
+  )
+    continue;
   const mode = routeMode(testCase.procedure);
   if (mode !== "go" && mode !== "shadow") {
     failures += 1;

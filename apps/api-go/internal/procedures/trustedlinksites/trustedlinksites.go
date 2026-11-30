@@ -1,6 +1,6 @@
-// Package trustedlinksites ports trustedLinkSites.list and trustedLinkSites.remove.
-// trustedLinkSites.trust stays on the TypeScript API: it needs WHATWG URL parsing and
-// the exact public-suffix list tldts ships, which Go cannot reproduce byte for byte.
+// Package trustedlinksites ports trustedLinkSites.list, trust and remove. trust names the site
+// with internal/publicsuffix, the byte-exact port of the WHATWG URL parse and the tldts suffix
+// list that TypeScript's urlSite uses.
 package trustedlinksites
 
 import (
@@ -10,8 +10,11 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/effects"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/publicsuffix"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/wtf8"
 )
 
@@ -41,6 +44,33 @@ func List(ctx context.Context, database *db.DB, actor db.Actor) ([]string, *orpc
 		return nil, shared.Failure(err)
 	}
 	return sites, nil
+}
+
+// Trust implements trustedLinkSites.trust (routes/account.ts:346-355): the server names the site
+// of the link, so the list only ever holds sites. A link that is not http(s) is BAD_REQUEST. The
+// insert is createMany with skipDuplicates, so trusting a site twice succeeds and keeps the row.
+func Trust(ctx context.Context, database *db.DB, actor db.Actor, input orpc.Input) (map[string]any, *orpc.Error) {
+	object, issues := validate.Decode(input.Raw, nil)
+	if issues != nil {
+		return nil, validate.Fail(issues)
+	}
+	link, issues := validate.String(validate.Path{"url"}, object.Field("url"), validate.StringRules{Min: 1, Max: 8192})
+	if issues != nil {
+		return nil, validate.Fail(issues)
+	}
+	site, ok := publicsuffix.URLSite(link)
+	if !ok || site == "" {
+		return nil, orpc.BadRequest("Not a web link.")
+	}
+	err := database.Tenant(ctx, actor, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO trusted_link_sites (id, "userId", site) VALUES ($1, $2, $3)
+			ON CONFLICT ("userId", site) DO NOTHING`, db.Data(effects.NewID(), actor.UserID, site)...)
+		return err
+	})
+	if err != nil {
+		return nil, shared.Failure(err)
+	}
+	return map[string]any{"site": site}, nil
 }
 
 // Remove implements trustedLinkSites.remove; removing an absent site succeeds.

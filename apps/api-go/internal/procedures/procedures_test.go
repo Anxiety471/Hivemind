@@ -25,7 +25,11 @@ func TestRegistryHasTheServedProceduresAndNotTrust(t *testing.T) {
 	for _, name := range []string{
 		"health",
 		"availability.items", "availability.set", "availability.chooseForSpace",
-		"trustedLinkSites.list", "trustedLinkSites.remove",
+		"trustedLinkSites.list", "trustedLinkSites.trust", "trustedLinkSites.remove",
+		"spaceSettings.setOverride", "memory.disconnectProvider",
+		"capabilities.sourcePresets", "memory.providers", "deployment.get", "deployment.update",
+		"integrationSetup.save", "security.events", "updater.status", "updater.check", "updater.apply",
+		"computer.releaseInterrupted",
 		"spendingLimit.payments", "spendingLimit.get", "botSections.list", "pages.list",
 		"spendingLimit.set",
 		"threads.head", "threads.get", "threads.helperGet", "threads.messages", "threads.markRead", "threads.markUnread", "threads.snooze", "externalConversations.updatePolicy",
@@ -67,14 +71,8 @@ func TestRegistryHasTheServedProceduresAndNotTrust(t *testing.T) {
 			t.Errorf("missing %s", name)
 		}
 	}
-	// trust needs WHATWG URL parsing and the tldts suffix list; it stays on TypeScript.
-	if seen["trustedLinkSites.trust"] {
-		t.Error("trustedLinkSites.trust must not be served locally")
-	}
-	// autoReview.get/set need the Auto Review checker's model; spaceSettings.setOverride deletes
-	// vault credentials, and the API's Prisma client runs secret persistence on that (write-ahead
-	// cleanup jobs, remote SecretStore deletes) that a plain DELETE skips.
-	for _, name := range []string{"autoReview.get", "autoReview.set", "spaceSettings.setOverride"} {
+	// autoReview.get/set need the Auto Review checker's model.
+	for _, name := range []string{"autoReview.get", "autoReview.set"} {
 		if seen[name] {
 			t.Errorf("%s must not be served locally", name)
 		}

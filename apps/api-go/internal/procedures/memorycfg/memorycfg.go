@@ -1,11 +1,12 @@
-// Package memorycfg ports memory.providerConfig and memory.setDefaultScope
-// (apps/api/src/routes/memory.ts:122-157 over apps/api/src/memory-provider-config.ts:262-341).
+// Package memorycfg ports memory.providerConfig, memory.setDefaultScope and
+// memory.disconnectProvider (apps/api/src/routes/memory.ts:122-157,228 over
+// apps/api/src/integrations/memory-provider-config.ts:262-341).
 //
 // The rest of the group stays on TypeScript: memory.remove/update/list and
 // exportMarkdown read or write the rkz1-sealed MemoryDocument and MemoryRevision
-// content, connectProvider/updateProvider/disconnectProvider put, load and delete the
-// provider's credentials through the SecretStore (and delete Secret rows, which the
-// secret-persistence hook backs up), and budget/scratchpad/skills run adapters.
+// content, connectProvider/updateProvider put and load the provider's credentials through the
+// SecretStore, and budget/scratchpad/skills run adapters. disconnectProvider only deletes: the
+// provider's Secret row goes through the secret-persistence hook (internal/secretstore).
 package memorycfg
 
 import (
@@ -20,6 +21,7 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/secretstore"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
 )
 
@@ -239,4 +241,48 @@ func SetDefaultScope(ctx context.Context, database *db.DB, actor db.Actor, raw o
 		return nil, shared.Failure(err)
 	}
 	return config, nil
+}
+
+// Disconnect implements memory.disconnectProvider (memory-provider-config.ts:327-341): the owner
+// drops the Space's provider configuration and its credential. It takes no input, and a Space
+// with no provider answers ok all the same. The delete runs serializable with
+// withTransactionRetry's three tries; the Secret row goes through the secret-persistence hook,
+// which captures its reference before the row goes and announces the cleanup after the commit.
+func Disconnect(ctx context.Context, database *db.DB, vault *shared.SecretVault, actor db.Actor) (any, *orpc.Error) {
+	persistence, err := shared.VaultDeps(vault)
+	if err != nil {
+		return nil, shared.Failure(err)
+	}
+	if err := database.Tenant(ctx, actor, func(tx pgx.Tx) error { return requireOwner(ctx, tx, actor) }); err != nil {
+		return nil, shared.Failure(err)
+	}
+	state := persistence.Persistence.NewState()
+	err = shared.Serializable(ctx, database, actor, func(tx pgx.Tx) error {
+		var id, secretID string
+		err := tx.QueryRow(ctx, `SELECT id, "secretId" FROM space_memory_configs WHERE "spaceId" = $1`, actor.SpaceID).
+			Scan(&id, &secretID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if deleted, err := tx.Exec(ctx, `DELETE FROM space_memory_configs WHERE id = $1`, id); err != nil {
+			return err
+		} else if deleted.RowsAffected() == 0 {
+			// Prisma's delete on a missing row is a fault: the row vanished under the transaction.
+			return errors.New("memory configuration disappeared during removal")
+		}
+		if err := persistence.Persistence.CaptureDropped(ctx, tx, state, secretstore.Secret,
+			`SELECT id FROM secrets WHERE id = $1`, secretID); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `DELETE FROM secrets WHERE id = $1`, secretID)
+		return err
+	})
+	persistence.Persistence.Finish(ctx, state, err)
+	if err != nil {
+		return nil, shared.Failure(err)
+	}
+	return map[string]any{"ok": true}, nil
 }

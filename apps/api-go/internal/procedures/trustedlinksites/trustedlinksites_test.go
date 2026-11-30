@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
 )
 
@@ -66,4 +67,25 @@ func jsonEqual(a, b string) bool {
 	l, _ := json.Marshal(left)
 	r, _ := json.Marshal(right)
 	return string(l) == string(r)
+}
+
+// Trust refuses a bad input and a link that is not a web link before it touches the database.
+func TestTrustRefusalsNeedNoDatabase(t *testing.T) {
+	for raw, message := range map[string]string{
+		`{"url":"ftp://example.com/"}`:         "Not a web link.",
+		`{"url":"not a url"}`:                  "Not a web link.",
+		`{"url":"https://exa mple.com/"}`:      "Not a web link.",
+		`{"url":"mailto:someone@example.com"}`: "Not a web link.",
+	} {
+		_, failure := Trust(nil, nil, db.Actor{}, orpc.Input{Raw: json.RawMessage(raw)})
+		if failure == nil || failure.Code != "BAD_REQUEST" || failure.Message != message {
+			t.Errorf("%s = %+v", raw, failure)
+		}
+	}
+	for _, raw := range []string{``, `{}`, `{"url":""}`, `{"url":null}`, `{"url":"` + strings.Repeat("a", 8193) + `"}`} {
+		_, failure := Trust(nil, nil, db.Actor{}, orpc.Input{Raw: json.RawMessage(raw)})
+		if failure == nil || failure.Message != "Input validation failed" {
+			t.Errorf("%.40s = %+v", raw, failure)
+		}
+	}
 }
