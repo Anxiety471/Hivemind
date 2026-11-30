@@ -21,6 +21,7 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/auth"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/effects"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/filepolicy"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
 )
 
@@ -166,9 +167,9 @@ func New(database *db.DB, sessions *auth.Service, procedures []Procedure, config
 	if config.Logger == nil {
 		config.Logger = slog.New(slog.NewJSONHandler(io.Discard, nil))
 	}
-	label := "10 MB"
+	label := filepolicy.AttachmentSizeLabel(10 * 1024 * 1024)
 	if config.MaxUploadBytes > 0 {
-		label = fmt.Sprintf("%d MB", config.MaxUploadBytes/(1024*1024))
+		label = filepolicy.AttachmentSizeLabel(config.MaxUploadBytes)
 	}
 	resolver := config.ClientIP
 	if resolver == nil {
@@ -358,7 +359,16 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, procedure string)
 	input, failure := orpc.DecodeInput(r, s.maxBody)
 	if failure != nil {
 		if failure.Status == 413 {
-			failure = orpc.TooLarge(fmt.Sprintf("Request body is too large. Upload limit: %s per file.", s.maxLabel))
+			// rpcBodyLimit (http/request-body-limit.ts:78) answers before oRPC: a bare
+			// {"error": message}, with the limit worded by attachmentSizeLabel.
+			body, _ := json.Marshal(map[string]string{
+				"error": fmt.Sprintf("Request body is too large. Upload limit: %s per file.", s.maxLabel),
+			})
+			status.Header().Set("Content-Type", "application/json")
+			status.WriteHeader(http.StatusRequestEntityTooLarge)
+			_, _ = status.Write(body)
+			s.log(r, procedure, status.Status(), started)
+			return
 		}
 		s.fail(status, r, procedure, failure)
 		s.log(r, procedure, status.Status(), started)
