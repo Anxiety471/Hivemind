@@ -3,12 +3,10 @@ package memory
 import (
 	"bytes"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"testing"
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/labs"
-	"github.com/Anxiety471/Hivemind/apps/api-go/internal/tsunions"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/tsoracle"
 )
 
 // TestSystemPromptFixtureIsCurrent regenerates the previews from TypeScript's renderer and
@@ -17,23 +15,7 @@ import (
 // changes the fixture and fails here until the Go side follows. A local Go-only run without an
 // install skips (CI has tsx).
 func TestSystemPromptFixtureIsCurrent(t *testing.T) {
-	root, err := tsunions.Root()
-	if err != nil {
-		t.Fatal(err)
-	}
-	tsx := filepath.Join(root, "node_modules", ".bin", "tsx")
-	if _, err := os.Stat(tsx); err != nil {
-		if os.Getenv("CI") == "true" {
-			t.Fatalf("tsx is missing at %s under CI: the workflow must install the workspace so the TypeScript oracle runs (%v)", tsx, err)
-		}
-		t.Skip("tsx is not installed; run pnpm install to check the TypeScript oracle")
-	}
-	cmd := exec.Command(tsx, "apps/api-go/tools/systemprompt-fixture.mts")
-	cmd.Dir = root
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("regenerate fixture: %v\n%s", err, out)
-	}
+	out := tsoracle.Generate(t, "apps/api-go/tools/systemprompt-fixture.mts")
 	want, err := os.ReadFile("testdata/system-prompt.json")
 	if err != nil {
 		t.Fatal(err)

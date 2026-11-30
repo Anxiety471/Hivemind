@@ -24,6 +24,11 @@ func Generate(t testing.TB, tool string, args ...string) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return generate(t, root, tool, args)
+}
+
+func generate(t testing.TB, root, tool string, args []string) []byte {
+	t.Helper()
 	tsx := filepath.Join(root, "node_modules", ".bin", "tsx")
 	if _, err := os.Stat(tsx); err != nil {
 		if os.Getenv("CI") == "true" {

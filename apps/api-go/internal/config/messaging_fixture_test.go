@@ -4,12 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"reflect"
 	"testing"
 
-	"github.com/Anxiety471/Hivemind/apps/api-go/internal/tsunions"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/tsoracle"
 )
 
 // The fixture is what messaging.status reports for a corpus of deployment environments,
@@ -83,23 +81,7 @@ func TestMessagingStatusMatchesTheTypeScriptComposition(t *testing.T) {
 // requires it to be byte-identical, so a platform, credential or rule added in TS cannot pass
 // without the Go side following. A local Go-only run without an install skips (CI has tsx).
 func TestMessagingFixtureIsCurrent(t *testing.T) {
-	root, err := tsunions.Root()
-	if err != nil {
-		t.Fatal(err)
-	}
-	tsx := filepath.Join(root, "node_modules", ".bin", "tsx")
-	if _, err := os.Stat(tsx); err != nil {
-		if os.Getenv("CI") == "true" {
-			t.Fatalf("tsx is missing at %s under CI: the workflow must install the workspace so the TypeScript oracle runs (%v)", tsx, err)
-		}
-		t.Skip("tsx is not installed; run pnpm install to check the TypeScript oracle")
-	}
-	cmd := exec.Command(tsx, "apps/api-go/tools/messagingplatforms-fixture.mts")
-	cmd.Dir = root
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("regenerate fixture: %v\n%s", err, out)
-	}
+	out := tsoracle.Generate(t, "apps/api-go/tools/messagingplatforms-fixture.mts")
 	want, err := os.ReadFile("testdata/messaging-platforms.json")
 	if err != nil {
 		t.Fatal(err)
