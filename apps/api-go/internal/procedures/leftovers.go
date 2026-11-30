@@ -6,6 +6,7 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/local"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/accessgrants"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/constants"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/memorycfg"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
@@ -17,6 +18,20 @@ import (
 // leftovers is Lane Q: the procedures that need no infrastructure beyond what exists.
 func leftovers(database *db.DB, deployment shared.Deployment) []local.Procedure {
 	var procedures []local.Procedure
+	procedures = append(procedures,
+		local.Procedure{Name: "accessGrants.list", ReadOnly: true,
+			Serve: func(ctx context.Context, actor db.Actor, _ orpc.Input) (any, *orpc.Error) {
+				return accessgrants.List(ctx, database, deployment, actor)
+			}},
+		local.Procedure{Name: "accessGrants.create",
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return accessgrants.Create(ctx, database, deployment, actor, input)
+			}},
+		local.Procedure{Name: "accessGrants.revoke",
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return accessgrants.Revoke(ctx, database, deployment, actor, input)
+			}},
+	)
 	procedures = append(procedures, local.Procedure{Name: "spaceSettings.setOverride",
 		Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
 			return spacesettings.SetOverride(ctx, database, deployment.Vault, actor, input)
