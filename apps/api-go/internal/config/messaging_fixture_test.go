@@ -36,6 +36,7 @@ type messagingReport struct {
 	Providers  []string          `json:"providers"`
 	Addresses  map[string]string `json:"addresses"`
 	OpenSignup bool              `json:"openSignup"`
+	Installs   bool              `json:"installs"`
 }
 
 func readMessagingFixture(t *testing.T) messagingFixture {
@@ -69,7 +70,7 @@ func TestMessagingStatusMatchesTheTypeScriptComposition(t *testing.T) {
 			}
 			got := messagingReport{
 				Enabled: status.Enabled, Providers: status.Providers,
-				Addresses: status.Addresses, OpenSignup: status.OpenSignup,
+				Addresses: status.Addresses, OpenSignup: status.OpenSignup, Installs: status.Installs,
 			}
 			if !reflect.DeepEqual(&got, entry.Expected) {
 				t.Fatalf("status = %+v, want %+v", got, *entry.Expected)

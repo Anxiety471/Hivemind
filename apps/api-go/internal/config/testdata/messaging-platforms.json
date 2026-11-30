@@ -9,7 +9,8 @@
     "enabled": false,
     "providers": [],
     "addresses": {},
-    "openSignup": false
+    "openSignup": false,
+    "installs": false
    }
   },
   {
@@ -20,7 +21,8 @@
     "enabled": false,
     "providers": [],
     "addresses": {},
-    "openSignup": false
+    "openSignup": false,
+    "installs": false
    }
   },
   {
@@ -40,7 +42,8 @@
     "addresses": {
      "sendblue": "+15550001111"
     },
-    "openSignup": false
+    "openSignup": false,
+    "installs": false
    }
   },
   {
@@ -60,7 +63,8 @@
     "addresses": {
      "sendblue": "+15550001111"
     },
-    "openSignup": false
+    "openSignup": false,
+    "installs": false
    }
   },
   {
@@ -75,7 +79,8 @@
     "enabled": false,
     "providers": [],
     "addresses": {},
-    "openSignup": false
+    "openSignup": false,
+    "installs": false
    }
   },
   {
@@ -91,7 +96,8 @@
     "enabled": false,
     "providers": [],
     "addresses": {},
-    "openSignup": false
+    "openSignup": false,
+    "installs": false
    }
   },
   {
@@ -107,7 +113,8 @@
      "slack"
     ],
     "addresses": {},
-    "openSignup": false
+    "openSignup": false,
+    "installs": false
    }
   },
   {
@@ -125,7 +132,8 @@
      "slack"
     ],
     "addresses": {},
-    "openSignup": false
+    "openSignup": false,
+    "installs": true
    }
   },
   {
@@ -145,7 +153,8 @@
      "slack"
     ],
     "addresses": {},
-    "openSignup": false
+    "openSignup": false,
+    "installs": true
    }
   },
   {
@@ -170,7 +179,8 @@
     "addresses": {
      "sendblue": "+15550001111"
     },
-    "openSignup": false
+    "openSignup": false,
+    "installs": true
    }
   },
   {
@@ -193,7 +203,8 @@
      "slack"
     ],
     "addresses": {},
-    "openSignup": true
+    "openSignup": true,
+    "installs": true
    }
   },
   {
@@ -230,7 +241,8 @@
      "teams"
     ],
     "addresses": {},
-    "openSignup": false
+    "openSignup": false,
+    "installs": false
    }
   },
   {
@@ -248,7 +260,8 @@
      "whatsapp"
     ],
     "addresses": {},
-    "openSignup": false
+    "openSignup": false,
+    "installs": false
    }
   },
   {
@@ -264,7 +277,8 @@
      "telegram"
     ],
     "addresses": {},
-    "openSignup": false
+    "openSignup": false,
+    "installs": false
    }
   },
   {
@@ -281,7 +295,8 @@
      "lark"
     ],
     "addresses": {},
-    "openSignup": false
+    "openSignup": false,
+    "installs": false
    }
   },
   {
@@ -297,7 +312,8 @@
      "photon"
     ],
     "addresses": {},
-    "openSignup": false
+    "openSignup": false,
+    "installs": false
    }
   },
   {
@@ -339,7 +355,8 @@
     "addresses": {
      "sendblue": "+15550001111"
     },
-    "openSignup": false
+    "openSignup": false,
+    "installs": false
    }
   },
   {
@@ -361,7 +378,8 @@
      "telegram-b"
     ],
     "addresses": {},
-    "openSignup": false
+    "openSignup": false,
+    "installs": false
    }
   },
   {
@@ -382,7 +400,8 @@
      "telegram-b"
     ],
     "addresses": {},
-    "openSignup": false
+    "openSignup": false,
+    "installs": false
    }
   },
   {
@@ -400,7 +419,8 @@
      "telegram-a"
     ],
     "addresses": {},
-    "openSignup": false
+    "openSignup": false,
+    "installs": false
    }
   },
   {
@@ -420,7 +440,8 @@
      "telegram-b"
     ],
     "addresses": {},
-    "openSignup": false
+    "openSignup": false,
+    "installs": false
    }
   },
   {
@@ -438,7 +459,8 @@
      "telegram"
     ],
     "addresses": {},
-    "openSignup": false
+    "openSignup": false,
+    "installs": false
    }
   },
   {
@@ -461,7 +483,8 @@
      "photon-b"
     ],
     "addresses": {},
-    "openSignup": false
+    "openSignup": false,
+    "installs": false
    }
   },
   {
@@ -482,7 +505,8 @@
      "photon-b"
     ],
     "addresses": {},
-    "openSignup": false
+    "openSignup": false,
+    "installs": false
    }
   },
   {
@@ -500,7 +524,8 @@
      "photon-a"
     ],
     "addresses": {},
-    "openSignup": false
+    "openSignup": false,
+    "installs": false
    }
   },
   {
@@ -521,7 +546,8 @@
     "addresses": {
      "sendblue": "+15550001111"
     },
-    "openSignup": true
+    "openSignup": true,
+    "installs": false
    }
   },
   {
@@ -538,7 +564,8 @@
     "enabled": false,
     "providers": [],
     "addresses": {},
-    "openSignup": true
+    "openSignup": true,
+    "installs": false
    }
   },
   {
@@ -559,7 +586,8 @@
     "addresses": {
      "sendblue": "+15550001111"
     },
-    "openSignup": false
+    "openSignup": false,
+    "installs": false
    }
   },
   {
@@ -580,7 +608,8 @@
     "addresses": {
      "sendblue": "+15550001111"
     },
-    "openSignup": false
+    "openSignup": false,
+    "installs": false
    }
   },
   {
@@ -593,7 +622,8 @@
     "enabled": false,
     "providers": [],
     "addresses": {},
-    "openSignup": false
+    "openSignup": false,
+    "installs": false
    }
   }
  ]

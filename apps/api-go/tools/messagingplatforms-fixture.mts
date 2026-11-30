@@ -20,8 +20,7 @@
  */
 import { isMessagingSurfaceEnabled, messagingEnvFromProcess, messagingPlatformsFromEnv } from "../../../packages/adapters/src/messaging/messaging-platforms.ts";
 import { ChatSdkMessagingSurface } from "../../../packages/adapters/src/messaging/chat-sdk-surface.ts";
-import { InstalledMessagingSurface } from "../../../packages/adapters/src/messaging/installed-messaging-surface.ts";
-import { SlackInstallProvider } from "../../../packages/adapters/src/providers/messaging/slack/slack-install-provider.ts";
+import { installedMessaging } from "../../../packages/adapters/src/messaging/messaging-composition.ts";
 
 type Env = Record<string, string | undefined>;
 
@@ -58,19 +57,15 @@ function reported(env: Env, deploymentModelConfigured: boolean) {
   })
     ? new ChatSdkMessagingSurface(platforms)
     : undefined;
-  const messaging =
-    slackClientId && slackClientSecret && slackSigningSecret && apiUrl
-      ? new InstalledMessagingSurface(
-          {} as never,
-          new SlackInstallProvider({
-            clientId: slackClientId,
-            clientSecret: slackClientSecret,
-            signingSecret: slackSigningSecret,
-            redirectUri: new URL("/api/v1/messaging/install/slack/callback", apiUrl).toString(),
-          }),
-          legacy,
-        )
-      : legacy;
+  // The shipped composition itself: `installations` is what routes/messaging.ts's
+  // installations.list reads as `deps.messagingInstallations` (available: true).
+  const { messaging, installations } = installedMessaging(
+    {} as never,
+    {} as never,
+    { slackClientId, slackClientSecret, slackSigningSecret, apiUrl },
+    legacy,
+    {} as never,
+  );
   const mounted = messaging?.platforms() ?? [];
   return {
     enabled: Boolean(messaging),
@@ -79,6 +74,7 @@ function reported(env: Env, deploymentModelConfigured: boolean) {
       mounted.flatMap((platform) => (platform.address ? [[platform.provider, platform.address]] : [])),
     ),
     openSignup,
+    installs: Boolean(installations),
   };
 }
 

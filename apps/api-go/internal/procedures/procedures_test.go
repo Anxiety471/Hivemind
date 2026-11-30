@@ -26,7 +26,7 @@ func TestRegistryHasTheServedProceduresAndNotTrust(t *testing.T) {
 		"health",
 		"availability.items", "availability.set", "availability.chooseForSpace",
 		"trustedLinkSites.list", "trustedLinkSites.trust", "trustedLinkSites.remove",
-		"spaceSettings.setOverride", "memory.disconnectProvider",
+		"spaceSettings.setOverride", "memory.disconnectProvider", "accessGrants.list", "accessGrants.create", "accessGrants.revoke",
 		"capabilities.sourcePresets", "memory.providers", "deployment.get", "deployment.update",
 		"integrationSetup.save", "security.events", "updater.status", "updater.check", "updater.apply",
 		"computer.releaseInterrupted",
@@ -35,7 +35,7 @@ func TestRegistryHasTheServedProceduresAndNotTrust(t *testing.T) {
 		"threads.head", "threads.get", "threads.helperGet", "threads.messages", "threads.markRead", "threads.markUnread", "threads.snooze", "externalConversations.updatePolicy",
 		"scratchpad.list", "scratchpad.create", "scratchpad.update", "scratchpad.remove",
 		"approvalRules.list", "approvalRules.set", "approvalRules.remove", "spaceSettings.overrides",
-		"messaging.status", "messaging.link.start", "messaging.identities.setBot", "messaging.identities.unlink", "messaging.channels.list",
+		"messaging.status", "messaging.installations.list", "messaging.link.start", "messaging.identities.setBot", "messaging.identities.unlink", "messaging.channels.list",
 		"messaging.channels.respond", "messaging.channels.leave", "messaging.connections.list", "messaging.connections.revoke", "botSections.create", "botSections.update", "botSections.remove",
 		"connections.list", "connections.rename", "capabilities.list",
 		"usage.list", "usage.summary", "usage.breakdown", "computer.updates",
@@ -84,10 +84,10 @@ func TestRegistryHasTheServedProceduresAndNotTrust(t *testing.T) {
 			t.Errorf("%s must not be served locally", name)
 		}
 	}
-	// installations.* need Slack and the delivery outbox; connections.respond writes the outbox.
-	// status reads deployment configuration from this unit's own environment, the same file
-	// TypeScript's API reads, so it answers the same.
-	for _, name := range []string{"messaging.installations.list", "messaging.installations.start",
+	// installations.start|complete|remove need Slack's OAuth exchange and the credential store;
+	// connections.respond writes the outbox. status and installations.list read deployment
+	// configuration from this unit's own environment, the same variables TypeScript's API reads.
+	for _, name := range []string{"messaging.installations.start",
 		"messaging.installations.complete", "messaging.installations.remove", "messaging.connections.respond"} {
 		if seen[name] {
 			t.Errorf("%s must not be served locally", name)

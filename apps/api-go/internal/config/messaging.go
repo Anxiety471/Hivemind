@@ -30,6 +30,10 @@ type MessagingConfig struct {
 	Addresses map[string]string
 	// OpenSignup is MESSAGING_OPEN_SIGNUP === "true" (an exact string, not trimmed).
 	OpenSignup bool
+	// Installs is Boolean(deps.messagingInstallations): Slack workspace installs are configured
+	// (installedMessaging built its MessagingInstallations), which messaging.installations.list
+	// reports as `available`.
+	Installs bool
 }
 
 // defaultMessagingAPIURL is env.apiUrl's fallback when API_URL is unset (env.ts:289).
@@ -224,7 +228,7 @@ func MessagingStatus(env map[string]string, deploymentModelConfigured bool) (Mes
 		}
 	}
 
-	result := MessagingConfig{Addresses: map[string]string{}, Providers: []string{}, OpenSignup: openSignup}
+	result := MessagingConfig{Addresses: map[string]string{}, Providers: []string{}, OpenSignup: openSignup, Installs: installs}
 	if installs {
 		// InstalledMessagingSurface.platforms (installed-messaging-surface.ts:41-52): the
 		// fallback's platforms without slack, then the install provider's slack.

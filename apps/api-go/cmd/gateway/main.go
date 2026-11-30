@@ -351,6 +351,7 @@ func setupLocal(buildIDFile string, wantsVault bool, logger *slog.Logger) (*loca
 			Providers:  deployment.Messaging.Providers,
 			Addresses:  deployment.Messaging.Addresses,
 			OpenSignup: deployment.Messaging.OpenSignup,
+			Installs:   deployment.Messaging.Installs,
 		},
 	}), local.Config{
 		BuildID:        readBuildID(buildIDFile),

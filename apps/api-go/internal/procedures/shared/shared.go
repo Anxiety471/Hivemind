@@ -182,6 +182,8 @@ type MessagingConfig struct {
 	Providers  []string
 	Addresses  map[string]string
 	OpenSignup bool
+	// Installs is Boolean(deps.messagingInstallations): Slack workspace installs are configured.
+	Installs bool
 }
 
 // TicketWaker queues a wake for each bot, with a short note saying what changed on the ticket.
