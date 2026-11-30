@@ -1750,6 +1750,8 @@ export interface AutoReviewResult {
   decision: AutoReviewDecision;
   reason?: string;
   model: string;
+  /** A calibrated checker's probabilities (pass, and yes per risk question), kept to tune thresholds. */
+  scores?: Record<string, number>;
 }
 
 /** Provider-neutral subscription state. Vendor-specific states map onto these. */

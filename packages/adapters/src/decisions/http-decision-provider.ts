@@ -17,12 +17,15 @@ import { readBodyCapped } from "../web/web-ssrf.js";
 import type { DecisionTransport } from "./decision-models.js";
 import { decisionEndpoint, decisionModel } from "./decision-models.js";
 
-const answerSchema = z.object({
-  type: z.literal("choice"),
-  choice: z.string(),
-  confidence: z.number().min(0).max(1).optional(),
-  probabilities: z.record(z.string(), z.number().min(0).max(1)).optional(),
-});
+const answerSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("choice"),
+    choice: z.string(),
+    confidence: z.number().min(0).max(1).optional(),
+    probabilities: z.record(z.string(), z.number().min(0).max(1)).optional(),
+  }),
+  z.object({ type: z.literal("noul"), noul: z.number().min(0).max(1) }),
+]);
 const responseSchema = z.object({
   id: z.string().optional(),
   model: z.string().optional(),
@@ -171,11 +174,18 @@ export class HttpDecisionProvider implements DecisionProvider {
       const answers: DecisionResult["answers"] = {};
       for (const [id, question] of Object.entries(request.questions)) {
         const answer = answerSchema.safeParse(parsed.answers[id]);
-        if (!answer.success || !Object.hasOwn(question.criteria, answer.data.choice))
+        // Each answer has its question's type, and a choice names one of the question's options.
+        if (
+          !answer.success ||
+          answer.data.type !== question.type ||
+          (answer.data.type === "choice" &&
+            question.type === "choice" &&
+            !Object.hasOwn(question.criteria, answer.data.choice))
+        )
           throw new DecisionProviderError("invalid_response");
         answers[id] = answer.data;
       }
-      return { model: parsed.model ?? request.model, answers, usage };
+      return { model: parsed.model ?? request.model, answers, calibrated: true, usage };
     } catch (error) {
       if (error instanceof DecisionProviderError) throw error;
       // Transport and validation errors can contain credentials or supplied state.

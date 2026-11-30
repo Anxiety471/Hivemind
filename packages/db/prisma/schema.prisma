@@ -1548,6 +1548,8 @@ model ExternalEffect {
   reviewDecision String?
   reviewReason   String?
   reviewModel    String?
+  /// The checker's calibrated probabilities (pass, and yes per risk) for tuning its thresholds.
+  reviewScores   Json?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 

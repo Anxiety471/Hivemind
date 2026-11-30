@@ -948,16 +948,16 @@ async function reviewToolCall(
       reason: judge.reason,
       decision: applyJudgeDecision({ decision: judge.decision, consequential: gated }),
     };
-    if (applied) {
+    if (applied)
       await deps.prisma.externalEffect.update({
         where: { id: applied.effect.id },
         data: {
           reviewDecision: judge.decision,
           reviewReason: judge.reason,
           reviewModel: judge.model,
+          reviewScores: judge.scores,
         },
       });
-    }
     await auditAutoReview(ctx, name, applied, judge.decision, judge.model);
     return verdict;
   } catch {

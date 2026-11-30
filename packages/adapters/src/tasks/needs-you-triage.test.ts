@@ -72,7 +72,7 @@ function fixture(overrides: Partial<Record<string, unknown>> = {}) {
 
 /**
  * The triage with a chat model replying `reply`, or, given `decision`, with a decision model
- * connected for the approval role that answers `decision` for the ticket's question.
+ * connected for the approval role that answers `decision` for the ticket's questions.
  */
 function setup(
   reply: string | undefined,
@@ -84,7 +84,7 @@ function setup(
     if (reply !== undefined) yield { type: "done", text: reply };
   });
   const endpoint = vi.fn<typeof fetch>(async () =>
-    Response.json({ model: "jev-1.14.0", answers: { next_step: decision } }),
+    Response.json({ model: "jev-1.14.0", answers: decision }),
   );
   if (decision) {
     vi.mocked(effectiveModelRole).mockResolvedValue({
@@ -108,11 +108,24 @@ function setup(
   return { state, triage, judged, ticketUpdate, commentCreate, jobs, boardEvents };
 }
 
+const noul = (p: number) => ({ type: "noul", noul: p });
+/** A calibrated answer: a bot can likely take the next step, and no person blocker is likely. */
 const BOT_CAN_DO = {
-  type: "choice",
-  choice: "bot_can_do",
-  probabilities: { bot_can_do: 0.92, credential: 0.02, preference: 0.06 },
+  bot_can_do: noul(0.92),
+  credential: noul(0.02),
+  payment: noul(0.01),
+  irreversible: noul(0.05),
+  preference: noul(0.06),
+  physical: noul(0.01),
 };
+
+/** A chat model's reply answering yes to the given triage questions and no to the rest. */
+function chatSaysYes(...yes: string[]): string {
+  const ids = Object.keys(BOT_CAN_DO);
+  return JSON.stringify({
+    answers: Object.fromEntries(ids.map((id) => [id, yes.includes(id) ? "yes" : "no"])),
+  });
+}
 
 describe("needs-you triage", () => {
   beforeEach(() => {
@@ -152,7 +165,7 @@ describe("needs-you triage", () => {
   });
 
   it("never steers on a chat model's pick, which carries no calibrated probability", async () => {
-    const s = setup('{"choice":"bot_can_do"}');
+    const s = setup(chatSaysYes("bot_can_do"));
     const result = await s.triage.triageTicket("space-1", "ticket-1");
     expect(result).toEqual({ status: "triaged", verdict: "needs_person", steered: false });
     expect(wakeTicketAssignee).not.toHaveBeenCalled();
@@ -160,7 +173,7 @@ describe("needs-you triage", () => {
   });
 
   it("leaves a ticket with the person, stores the category, and keeps its version", async () => {
-    const s = setup('{"choice":"credential"}');
+    const s = setup(chatSaysYes("credential"));
     const result = await s.triage.triageTicket("space-1", "ticket-1");
     expect(result).toEqual({ status: "triaged", verdict: "needs_person", steered: false });
     expect(s.state.row.attentionTriage).toMatchObject({
@@ -179,7 +192,7 @@ describe("needs-you triage", () => {
     expect(s.judged()).toBe(1);
   });
 
-  it("keeps the ticket with the person when the model output is not a choice", async () => {
+  it("keeps the ticket with the person when the model output is not an answer", async () => {
     const s = setup("I think the bot can handle this.");
     const result = await s.triage.triageTicket("space-1", "ticket-1");
     expect(result).toEqual({ status: "triaged", verdict: "needs_person", steered: false });
@@ -224,7 +237,7 @@ describe("needs-you triage", () => {
   });
 
   it("skips a ticket that is not waiting on the person", async () => {
-    const s = setup('{"choice":"bot_can_do"}', { status: "doing", attentionTriage: null });
+    const s = setup(chatSaysYes("bot_can_do"), { status: "doing", attentionTriage: null });
     expect(await s.triage.triageTicket("space-1", "ticket-1")).toEqual({ status: "skipped" });
     expect(s.judged()).toBe(0);
     expect(s.ticketUpdate).not.toHaveBeenCalled();

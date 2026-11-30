@@ -68,29 +68,31 @@ type SentRequest = {
   assets?: Record<string, { type: string; format: string; data_base64: string }>;
 };
 
-type Scripted = { choice: string; p: number };
+/** A noul's probability of yes, or a choice with the probability on the chosen option. */
+type Scripted = number | { choice: string; p: number };
 
 /**
- * A fake TypeSafe endpoint that answers with the given choices and records each request. `p` is the
- * probability on the chosen option; the rest is spread evenly over the other options.
+ * A fake TypeSafe endpoint that answers with the given answers and records each request. A choice's
+ * remaining probability is spread evenly over the other options. A question left unscripted answers
+ * no, or its first option at even odds.
  */
-function fakeTypesafe(
-  answers: Record<string, Scripted> | "unavailable" = { role_fit: { choice: "on_role", p: 0.9 } },
-) {
+function fakeTypesafe(answers: Record<string, Scripted> | "unavailable" = { role_fit: 0.9 }) {
   const endpoint = vi.fn<typeof fetch>(async (_url, init) => {
     if (answers === "unavailable") return new Response("", { status: 503 });
-    // Every asked question needs an answer; one left unscripted answers "none" (or its first option).
     const questions = JSON.parse(String(init?.body)).questions as Record<
       string,
-      { criteria: Record<string, string> }
+      { type: string; criteria?: Record<string, string> }
     >;
     const out: Record<string, unknown> = {};
     for (const [id, question] of Object.entries(questions)) {
-      const keys = Object.keys(question.criteria);
-      const { choice, p } = answers[id] ?? {
-        choice: keys.includes("none") ? "none" : keys[0]!,
-        p: 0.9,
-      };
+      const scripted = answers[id];
+      if (question.type === "noul") {
+        out[id] = { type: "noul", noul: typeof scripted === "number" ? scripted : 0.1 };
+        continue;
+      }
+      const keys = Object.keys(question.criteria ?? {});
+      const { choice, p } =
+        typeof scripted === "object" ? scripted : { choice: keys[0]!, p: 1 / keys.length };
       const rest = keys.length > 1 ? (1 - p) / (keys.length - 1) : 0;
       out[id] = {
         type: "choice",
@@ -107,14 +109,15 @@ function fakeTypesafe(
 
 describe("bot message gate", () => {
   it("delivers a message the recipient's role covers", async () => {
-    const api = fakeTypesafe({ role_fit: { choice: "on_role", p: 0.92 } });
+    const api = fakeTypesafe({ role_fit: 0.92 });
     const result = await new DecisionBotMessageGate({ fetch: api.fetch }).check(input(), context);
     expect(result).toEqual({ refused: false, gate: { verdict: "on_role", confidence: 0.92 } });
   });
 
   it("refuses an off-role message and names the teammate whose role fits", async () => {
     const api = fakeTypesafe({
-      role_fit: { choice: "off_role", p: 0.91 },
+      role_fit: 0.09,
+      owner_exists: 0.88,
       owner: { choice: "t2", p: 0.85 },
     });
     const result = await new DecisionBotMessageGate({ fetch: api.fetch }).check(
@@ -122,43 +125,30 @@ describe("bot message gate", () => {
       context,
     );
     expect(result).toEqual({ refused: true, confidence: 0.91, teammate: "Engineer" });
-    const sent = api.sent();
-    expect(sent.questions.role_fit!.criteria).toHaveProperty("off_role");
-    expect(sent.questions.owner!.criteria).toEqual({
-      t1: "Crumb",
-      t2: "Engineer",
-      none: "No listed teammate clearly covers this subject.",
-    });
+    // The owner question offers only teammates: whether any fits is its own question.
+    expect(api.sent().questions.owner!.criteria).toEqual({ t1: "Crumb", t2: "Engineer" });
   });
 
   it("refuses without a teammate when no listed bot clearly covers the subject", async () => {
     const api = fakeTypesafe({
-      role_fit: { choice: "off_role", p: 0.9 },
-      owner: { choice: "none", p: 0.95 },
+      role_fit: 0.1,
+      owner_exists: 0.2,
+      owner: { choice: "t1", p: 0.95 },
     });
     const result = await new DecisionBotMessageGate({ fetch: api.fetch }).check(input(), context);
     expect(result).toEqual({ refused: true, confidence: 0.9, teammate: undefined });
   });
 
-  it("delivers an off-role answer below the refusal probability, as unsure", async () => {
-    const api = fakeTypesafe({
-      role_fit: { choice: "off_role", p: 0.8 },
-      owner: { choice: "t1", p: 0.9 },
-    });
+  it("delivers a message whose role fit is unlikely but above the refusal bar, as unsure", async () => {
+    const api = fakeTypesafe({ role_fit: 0.2, owner_exists: 0.9, owner: { choice: "t1", p: 0.9 } });
     const result = await new DecisionBotMessageGate({ fetch: api.fetch }).check(input(), context);
-    expect(result).toMatchObject({ refused: false, gate: { verdict: "unsure" } });
-  });
-
-  it("reads the off-role probability, not confidence, whatever the roster size", async () => {
-    // 0.86 clears the 0.85 refusal bar; the owner question's option count has no bearing on it.
-    const api = fakeTypesafe({ role_fit: { choice: "off_role", p: 0.86 } });
-    const result = await new DecisionBotMessageGate({ fetch: api.fetch }).check(input(), context);
-    expect(result).toEqual({ refused: true, confidence: 0.86, teammate: undefined });
+    expect(result).toEqual({ refused: false, gate: { verdict: "unsure", confidence: 0.2 } });
   });
 
   it("drops a teammate pick the checker is unsure of but still refuses the message", async () => {
     const api = fakeTypesafe({
-      role_fit: { choice: "off_role", p: 0.9 },
+      role_fit: 0.1,
+      owner_exists: 0.9,
       owner: { choice: "t1", p: 0.5 },
     });
     const result = await new DecisionBotMessageGate({ fetch: api.fetch }).check(input(), context);
