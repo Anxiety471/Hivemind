@@ -60,11 +60,6 @@
   margin: 0.9em 0;
 }
 
-/* Prose stops at a readable line length; tables, code and diagrams keep the full column. */
-.rk-chat-markdown > :is(p, blockquote, ul, ol, h1, h2, h3, h4, h5, h6) {
-  max-width: 80ch;
-}
-
 .rk-chat-markdown h1,
 .rk-chat-markdown h2,
 .rk-chat-markdown h3,
