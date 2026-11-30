@@ -10,7 +10,6 @@ import {
 } from "@rakazo/core";
 import { recordUsage } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
-import { savedDecisionApiKey } from "../../approvals/decision-key.js";
 import {
   connectAgent,
   messageConnectedAgent,
@@ -26,8 +25,7 @@ import {
 import type { BotMessageGateRecord } from "../../messaging/bot-message-gate.js";
 import {
   BOT_MESSAGE_GATE_MAX_IMAGES,
-  BOT_MESSAGE_GATE_PROVIDER,
-  botMessageGateKey,
+  botMessageGateChecker,
 } from "../../messaging/bot-message-gate.js";
 import { declineBotMessage, messageBot } from "../../messaging/bot-messages.js";
 import { startBackgroundHelper } from "../../tasks/background-helpers.js";
@@ -189,18 +187,12 @@ async function gateBotSend(
   const { deps, run, bot } = ctx;
   const gate = deps.botMessageGate;
   if (!gate || (!recipient.botId && !recipient.name)) return {};
-  // A saved connection outranks the deployment's key; with neither there is nothing to check with.
-  const apiKey = botMessageGateKey(
-    await bestEffort(
-      "bot message gate saved key",
-      savedDecisionApiKey(
-        deps,
-        { userId: run.userId, spaceId: run.spaceId },
-        BOT_MESSAGE_GATE_PROVIDER,
-      ),
-    ),
+  // The member's decision model and saved key come first; with no checker there is nothing to check.
+  const checker = await bestEffort(
+    "bot message gate checker",
+    botMessageGateChecker(deps, { userId: run.userId, spaceId: run.spaceId }),
   );
-  if (!apiKey) return {};
+  if (!checker) return {};
   const found = await findRecipient(ctx, recipient);
   // An unknown recipient is reported by the send itself, with the teammates that exist.
   if (!("target" in found)) return {};
@@ -219,7 +211,7 @@ async function gateBotSend(
   if (!recipientCard) return {};
   const checked = await gate.check(
     {
-      apiKey,
+      checker,
       sender: { id: bot.id, name: bot.name, description: bot.description },
       recipient: recipientCard,
       roster,

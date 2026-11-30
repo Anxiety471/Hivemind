@@ -27,7 +27,9 @@ it("asks the checker one question, with criteria for the kind of action", async 
         asked.push(questions);
         return {
           model: "checker",
-          answers: { decision: { type: "choice", choice: "pass", confidence: 1 } },
+          answers: {
+            decision: { type: "choice", choice: "pass", probabilities: { pass: 1, ask: 0 } },
+          },
         };
       },
     },

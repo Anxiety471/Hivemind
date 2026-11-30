@@ -52,6 +52,9 @@ vi.mock("../../messaging/bot-messages.js", () => ({
 vi.mock("../../approvals/decision-key.js", () => ({
   savedDecisionApiKey: mocks.savedDecisionApiKey,
 }));
+vi.mock("../../models/model-roles.js", () => ({
+  effectiveModelRole: async () => ({ primary: null }),
+}));
 vi.mock("../../bots/group-handoff.js", () => ({ handoffToGroupBot: mocks.handoffToGroupBot }));
 vi.mock("../../bots/group-post.js", () => ({
   findPostableGroup: mocks.findPostableGroup,
@@ -636,7 +639,9 @@ describe("bot message gate on message_bot and handoff_to_bot", () => {
       "typesafe",
     );
     expect(check).toHaveBeenCalledWith(
-      expect.objectContaining({ apiKey: "saved-member-key" }),
+      expect.objectContaining({
+        checker: { provider: "typesafe", model: "jev-1.14.0", apiKey: "saved-member-key" },
+      }),
       expect.anything(),
     );
   });

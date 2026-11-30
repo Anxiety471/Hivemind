@@ -119,7 +119,7 @@ Ollama Cloud 可直接在“设置 → 模型”中填写其 API 密钥并查找
 `RAKAZO_AUTO_REVIEW_MODEL=typesafe/jev-1.14`；它使用 `OPENROUTER_API_KEY` 和 Decisions API。
 直接使用 TypeSafe 时设置 `RAKAZO_AUTO_REVIEW_PROVIDER=jev` 和 `TYPESAFE_API_KEY`。
 核心功能不依赖这两个托管服务。使用 TypeSafe 时，`RAKAZO_AUTO_REVIEW_MODEL` 默认是
-`jev-latest`，`RAKAZO_AUTO_REVIEW_MIN_CONFIDENCE`（0 到 1，默认 `0.5`）是低于此置信度时询问用户的阈值，
+`jev-1.14.0`，`RAKAZO_AUTO_REVIEW_MIN_PASS_PROBABILITY`（0.5 到 1，默认 `0.75`）是 Jev 判定可直接执行的最低概率，低于此值时询问用户（未设置时仍读取旧的 `RAKAZO_AUTO_REVIEW_MIN_CONFIDENCE`），
 `RAKAZO_AUTO_REVIEW_TIMEOUT_MS`（200 到 30000，默认 `10000`）限制每次检查。
 
 ## 图片与视频生成

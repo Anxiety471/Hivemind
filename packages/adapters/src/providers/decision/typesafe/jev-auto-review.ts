@@ -6,7 +6,7 @@ import { HttpDecisionProvider } from "../../../approvals/http-decisions.js";
 export interface JevAutoReviewOptions extends DecisionProviderOptions {
   timeoutMs?: number;
   model?: string;
-  minConfidence?: number;
+  minPassProbability?: number;
 }
 /** Compatibility entry point for existing self-hosted TypeSafe configuration. */
 export class JevAutoReviewProvider extends DecisionAutoReviewProvider {

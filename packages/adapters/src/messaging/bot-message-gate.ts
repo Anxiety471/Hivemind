@@ -15,19 +15,21 @@ import {
   DEFAULT_JEV_MODEL,
   typesafeApiKey,
 } from "../approvals/auto-review.js";
+import { savedDecisionApiKey } from "../approvals/decision-key.js";
+import type { DecisionTransport } from "../approvals/decision-models.js";
+import { decisionModel } from "../approvals/decision-models.js";
 import { HttpDecisionProvider } from "../approvals/http-decisions.js";
+import { effectiveModelRole } from "../models/model-roles.js";
 import {
   BOT_MESSAGE_GATE_RUBRIC_VERSION,
   botMessageOwnerQuestion,
   botMessageRoleQuestion,
 } from "./bot-message-gate.prompt.js";
 
-/**
- * Relevance filter for bot-to-bot messages: a message to a teammate whose description does not
- * cover its subject is refused before delivery. It is not a security boundary, so every failure
- * delivers the message as it would have without the gate.
- */
-export const BOT_MESSAGE_GATE_MIN_CONFIDENCE = 0.7;
+/** A message is refused only when the checker puts at least this probability on off_role. */
+export const BOT_MESSAGE_GATE_MIN_OFF_ROLE_PROBABILITY = 0.85;
+/** A refusal names a teammate only when the checker puts at least this probability on it. */
+export const BOT_MESSAGE_GATE_MIN_OWNER_PROBABILITY = 0.7;
 const MAX_ROSTER = 40;
 const MAX_DESCRIPTION_CHARS = 240;
 const MAX_MESSAGE_CHARS = 2_000;
@@ -39,12 +41,18 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 export type BotMessageCard = { id: string; name: string; description: string };
 
-/** The decisions provider the gate checks with; a member's saved key for it runs the check. */
-export const BOT_MESSAGE_GATE_PROVIDER = "typesafe";
+/** The deployment's decisions provider when the member has not picked a decision model. */
+const DEFAULT_GATE_PROVIDER: DecisionTransport = "typesafe";
+
+/** The decision model and key a check runs with. */
+export type BotMessageGateChecker = {
+  provider: DecisionTransport;
+  model: string;
+  apiKey: string;
+};
 
 export type BotMessageGateInput = {
-  /** The key that runs this check: the member's saved connection, else the deployment's. */
-  apiKey: string;
+  checker: BotMessageGateChecker;
   sender: BotMessageCard;
   recipient: BotMessageCard;
   /** Every active bot in the Space, the sender and recipient included. */
@@ -107,19 +115,16 @@ export function botMessageImageAssets(images: readonly Uint8Array[]): {
   return { assets, references: Object.keys(assets) };
 }
 
-/** The decision checker behind the gate; questions and rubric live in bot-message-gate.prompt.ts. */
+/**
+ * Relevance filter for bot-to-bot messages: a message to a teammate whose description does not
+ * cover its subject is refused before delivery. It is not a security boundary, so every failure
+ * delivers the message as it would have without the gate. Questions and rubric live in
+ * bot-message-gate.prompt.ts.
+ */
 export class DecisionBotMessageGate implements BotMessageGate {
-  constructor(
-    private readonly options: {
-      fetch?: typeof fetch;
-      timeoutMs?: number;
-      minConfidence?: number;
-      model?: string;
-    },
-  ) {}
+  constructor(private readonly options: { fetch?: typeof fetch; timeoutMs?: number }) {}
 
   async check(input: BotMessageGateInput, context: AdapterContext): Promise<BotMessageGateResult> {
-    const minConfidence = this.options.minConfidence ?? BOT_MESSAGE_GATE_MIN_CONFIDENCE;
     const teammates = input.roster
       .filter((bot) => bot.id !== input.sender.id && bot.id !== input.recipient.id)
       .slice(0, MAX_ROSTER)
@@ -132,7 +137,7 @@ export class DecisionBotMessageGate implements BotMessageGate {
       );
     }
     const request: DecisionRequest = {
-      model: this.options.model ?? DEFAULT_JEV_MODEL,
+      model: input.checker.model,
       state: {
         rubricVersion: BOT_MESSAGE_GATE_RUBRIC_VERSION,
         sender: card(input.sender),
@@ -153,8 +158,8 @@ export class DecisionBotMessageGate implements BotMessageGate {
     let answers: Record<string, DecisionAnswer>;
     let model: string;
     try {
-      const provider = new HttpDecisionProvider(BOT_MESSAGE_GATE_PROVIDER, {
-        apiKey: input.apiKey,
+      const provider = new HttpDecisionProvider(input.checker.provider, {
+        apiKey: input.checker.apiKey,
         fetch: this.options.fetch,
         onUsage: input.usage,
       });
@@ -177,50 +182,75 @@ export class DecisionBotMessageGate implements BotMessageGate {
 
     const role = answers.role_fit;
     const owner = answers.owner;
-    const roleConfidence = role?.confidence ?? 0;
+    const offRole = role?.probabilities?.off_role;
+    const onRole = role?.probabilities?.on_role;
     getLogger().info("bot message gate checked", {
       model,
       role: role?.choice,
-      roleConfidence,
+      offRole,
       recipientId: input.recipient.id,
       senderId: input.sender.id,
       rubric: BOT_MESSAGE_GATE_RUBRIC_VERSION,
     });
     if (role?.choice === "on_role")
-      return { refused: false, gate: { verdict: "on_role", confidence: roleConfidence } };
-    if (role?.choice !== "off_role" || roleConfidence < minConfidence)
-      // An unsure checker delivers: a refusal needs a confident off-role answer.
-      return { refused: false, gate: { verdict: "unsure", confidence: roleConfidence } };
+      return {
+        refused: false,
+        gate: { verdict: "on_role", ...(onRole === undefined ? {} : { confidence: onRole }) },
+      };
+    if (
+      role?.choice !== "off_role" ||
+      offRole === undefined ||
+      offRole < BOT_MESSAGE_GATE_MIN_OFF_ROLE_PROBABILITY
+    )
+      // An unsure checker delivers: a refusal needs a likely off-role answer.
+      return {
+        refused: false,
+        gate: { verdict: "unsure", ...(onRole === undefined ? {} : { confidence: onRole }) },
+      };
 
+    const ownerProbability = owner ? owner.probabilities?.[owner.choice] : undefined;
     const pick =
-      owner && (owner.confidence ?? 0) >= minConfidence && owner.choice !== "none"
+      owner &&
+      owner.choice !== "none" &&
+      ownerProbability !== undefined &&
+      ownerProbability >= BOT_MESSAGE_GATE_MIN_OWNER_PROBABILITY
         ? teammates.find(({ key }) => key === owner.choice)?.bot.name
         : undefined;
     getLogger().info("bot message gate refused", {
       recipientId: input.recipient.id,
       senderId: input.sender.id,
-      confidence: roleConfidence,
+      offRole,
       teammateFound: pick !== undefined,
       rubric: BOT_MESSAGE_GATE_RUBRIC_VERSION,
     });
-    return { refused: true, confidence: roleConfidence, teammate: pick };
+    return { refused: true, confidence: offRole, teammate: pick };
   }
 }
 
 /**
- * The key a check runs with: the member's saved connection first, then the deployment's
+ * The decision model and key a check runs with: the member's approval decision model when its
+ * provider has a saved key, else Jev with the member's saved TypeSafe key or the deployment's
  * TYPESAFE_API_KEY. Undefined means there is no checker, and the message is not checked.
  */
-export function botMessageGateKey(
-  savedKey: string | undefined,
+export async function botMessageGateChecker(
+  deps: Parameters<typeof savedDecisionApiKey>[0],
+  scope: { userId: string; spaceId: string },
   env: NodeJS.ProcessEnv = process.env,
-): string | undefined {
-  return savedKey?.trim() || typesafeApiKey(env);
+): Promise<BotMessageGateChecker | undefined> {
+  const approval = (await effectiveModelRole(deps.prisma, scope, "approval", {})).primary;
+  const chosen = approval ? decisionModel(approval.provider, approval.modelId) : undefined;
+  if (chosen) {
+    const apiKey = await savedDecisionApiKey(deps, scope, chosen.provider);
+    if (apiKey) return { provider: chosen.provider, model: chosen.id, apiKey };
+  }
+  const apiKey =
+    (await savedDecisionApiKey(deps, scope, DEFAULT_GATE_PROVIDER)) ?? typesafeApiKey(env);
+  return apiKey ? { provider: DEFAULT_GATE_PROVIDER, model: DEFAULT_JEV_MODEL, apiKey } : undefined;
 }
 
 /**
- * The gate for this deployment. It runs only when a key is available for a check (see
- * botMessageGateKey); `RAKAZO_BOT_MESSAGE_GATE=off` turns it off altogether.
+ * The gate for this deployment. It runs only when a checker is available (see
+ * botMessageGateChecker); `RAKAZO_BOT_MESSAGE_GATE=off` turns it off altogether.
  */
 export function createBotMessageGate(
   env: NodeJS.ProcessEnv = process.env,

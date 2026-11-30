@@ -3725,7 +3725,7 @@ describe("selected approval decision model execution", () => {
           JSON.stringify({
             id: "fake-decision-request",
             model: "typesafe/jev-1.14",
-            answers: { decision: { type: "choice", choice, confidence: 0.99 } },
+            answers: { decision: { type: "choice", choice, probabilities: { [choice]: 0.99 } } },
             usage: { input_tokens: 50, output_tokens: 5, cost: 0.0000021 },
           }),
         ),
@@ -3780,7 +3780,9 @@ it("tries a connected approval backup when the deployment checker is unavailable
   const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
     new Response(
       JSON.stringify({
-        answers: { decision: { type: "choice", choice: "pass", confidence: 0.99 } },
+        answers: {
+          decision: { type: "choice", choice: "pass", probabilities: { pass: 0.99, ask: 0.01 } },
+        },
       }),
     ),
   );
@@ -3838,7 +3840,9 @@ it("uses the OpenRouter environment key for a decision checker on another deploy
   const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
     new Response(
       JSON.stringify({
-        answers: { decision: { type: "choice", choice: "pass", confidence: 0.99 } },
+        answers: {
+          decision: { type: "choice", choice: "pass", probabilities: { pass: 0.99, ask: 0.01 } },
+        },
       }),
     ),
   );

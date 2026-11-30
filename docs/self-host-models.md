@@ -59,14 +59,15 @@ Jev, set `RAKAZO_AUTO_REVIEW_PROVIDER=openrouter` and
 TypeSafe direct remains available through `RAKAZO_AUTO_REVIEW_PROVIDER=jev` and
 `TYPESAFE_API_KEY`. Core runs without either hosted service. A member can also save a TypeSafe key
 under Settings → Models, which runs their own checks and is tested against TypeSafe's model list
-before saving. The bot-to-bot message check uses that saved key, or the deployment's
-`TYPESAFE_API_KEY`, and refuses a message to a teammate whose role does not cover its subject;
-`RAKAZO_BOT_MESSAGE_GATE=off` disables it.
+before saving. The bot-to-bot message check uses the member's approval decision model when its key
+is saved, else that saved TypeSafe key or the deployment's `TYPESAFE_API_KEY`, and refuses a message
+to a teammate whose role does not cover its subject; `RAKAZO_BOT_MESSAGE_GATE=off` disables it.
 
-With TypeSafe, `RAKAZO_AUTO_REVIEW_MODEL` defaults to `jev-latest`, and
-`RAKAZO_AUTO_REVIEW_MIN_CONFIDENCE` (0 to 1, default `0.5`) is the confidence below which Auto asks
-the person instead. `RAKAZO_AUTO_REVIEW_TIMEOUT_MS` (200 to 30000, default `10000`) bounds each
-check.
+With TypeSafe, `RAKAZO_AUTO_REVIEW_MODEL` defaults to `jev-1.14.0`, and
+`RAKAZO_AUTO_REVIEW_MIN_PASS_PROBABILITY` (0.5 to 1, default `0.75`) is the probability Jev must put
+on running the action without asking; below it Auto asks the person instead. The older
+`RAKAZO_AUTO_REVIEW_MIN_CONFIDENCE` is still read when the new setting is unset.
+`RAKAZO_AUTO_REVIEW_TIMEOUT_MS` (200 to 30000, default `10000`) bounds each check.
 
 ## Local models
 

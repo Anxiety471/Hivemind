@@ -45,8 +45,10 @@ export type AutoReviewProviderKind = "llm" | "jev" | "scripted";
 
 export const JEV_AUTO_REVIEW_PROVIDER = "jev";
 export const SCRIPTED_AUTO_REVIEW_PROVIDER = "scripted";
-export const DEFAULT_JEV_MODEL = "jev-latest";
-export const DEFAULT_AUTO_REVIEW_MIN_CONFIDENCE = 0.5;
+/** The versioned id: an alias would move to a newer release without a settings change. */
+export const DEFAULT_JEV_MODEL = "jev-1.14.0";
+/** Auto passes an action only when the checker puts at least this probability on pass. */
+export const DEFAULT_AUTO_REVIEW_MIN_PASS_PROBABILITY = 0.75;
 
 export function autoReviewTimeoutMs(env: NodeJS.ProcessEnv = process.env): number {
   const raw = env.RAKAZO_AUTO_REVIEW_TIMEOUT_MS?.trim();
@@ -62,12 +64,18 @@ export function typesafeApiKey(env: NodeJS.ProcessEnv = process.env): string | u
   return value || undefined;
 }
 
-export function autoReviewMinConfidence(env: NodeJS.ProcessEnv = process.env): number {
-  const raw = env.RAKAZO_AUTO_REVIEW_MIN_CONFIDENCE?.trim();
-  if (!raw) return DEFAULT_AUTO_REVIEW_MIN_CONFIDENCE;
-  const value = Number(raw);
-  if (!Number.isFinite(value) || value < 0 || value > 1) return DEFAULT_AUTO_REVIEW_MIN_CONFIDENCE;
-  return value;
+export function autoReviewMinPassProbability(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = env.RAKAZO_AUTO_REVIEW_MIN_PASS_PROBABILITY?.trim();
+  if (raw) {
+    const value = Number(raw);
+    return Number.isFinite(value) && value >= 0.5 && value <= 1
+      ? value
+      : DEFAULT_AUTO_REVIEW_MIN_PASS_PROBABILITY;
+  }
+  // compat-shim(after v0.12.0): the old setting was a two-option confidence, which is 2p - 1.
+  const legacy = Number(env.RAKAZO_AUTO_REVIEW_MIN_CONFIDENCE?.trim() || Number.NaN);
+  if (Number.isFinite(legacy) && legacy >= 0 && legacy <= 1) return (1 + legacy) / 2;
+  return DEFAULT_AUTO_REVIEW_MIN_PASS_PROBABILITY;
 }
 
 function isVerifierKind(value: string | undefined): value is "jev" | "scripted" {

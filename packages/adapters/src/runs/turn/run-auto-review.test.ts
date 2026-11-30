@@ -78,7 +78,9 @@ it("checks an action with the saved TypeSafe key through the decisions API", asy
   const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
     Response.json({
       model: "jev-1.14.0",
-      answers: { decision: { type: "choice", choice: "pass", confidence: 0.95 } },
+      answers: {
+        decision: { type: "choice", choice: "pass", probabilities: { pass: 0.95, ask: 0.05 } },
+      },
     }),
   );
   try {

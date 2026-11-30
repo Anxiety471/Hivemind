@@ -1,7 +1,7 @@
 import type { AgentRunModel } from "@rakazo/adapter-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  autoReviewMinConfidence,
+  autoReviewMinPassProbability,
   autoReviewTimeoutMs,
   isAutoReviewCheckerConfigured,
   LlmAutoReviewProvider,
@@ -52,7 +52,7 @@ describe("resolveAutoReviewChecker", () => {
         PI_DEFAULT_PROVIDER: "openrouter",
         PI_DEFAULT_MODEL: "cheap/fast",
       }),
-    ).toEqual({ provider: "jev", model: "jev-latest" });
+    ).toEqual({ provider: "jev", model: "jev-1.14.0" });
     expect(
       resolveAutoReviewChecker({
         RAKAZO_AUTO_REVIEW_PROVIDER: "jev",
@@ -161,12 +161,28 @@ describe("autoReviewTimeoutMs", () => {
   });
 });
 
-describe("autoReviewMinConfidence", () => {
-  it("defaults to 0.5 and clamps out of range", () => {
-    expect(autoReviewMinConfidence({})).toBe(0.5);
-    expect(autoReviewMinConfidence({ RAKAZO_AUTO_REVIEW_MIN_CONFIDENCE: "0.8" })).toBe(0.8);
-    expect(autoReviewMinConfidence({ RAKAZO_AUTO_REVIEW_MIN_CONFIDENCE: "2" })).toBe(0.5);
-    expect(autoReviewMinConfidence({ RAKAZO_AUTO_REVIEW_MIN_CONFIDENCE: "nope" })).toBe(0.5);
+describe("autoReviewMinPassProbability", () => {
+  it("defaults to 0.75 and ignores values outside 0.5 to 1", () => {
+    expect(autoReviewMinPassProbability({})).toBe(0.75);
+    expect(autoReviewMinPassProbability({ RAKAZO_AUTO_REVIEW_MIN_PASS_PROBABILITY: "0.9" })).toBe(
+      0.9,
+    );
+    expect(autoReviewMinPassProbability({ RAKAZO_AUTO_REVIEW_MIN_PASS_PROBABILITY: "0.3" })).toBe(
+      0.75,
+    );
+    expect(autoReviewMinPassProbability({ RAKAZO_AUTO_REVIEW_MIN_PASS_PROBABILITY: "nope" })).toBe(
+      0.75,
+    );
+  });
+
+  it("reads the older two-option confidence setting as the same pass probability", () => {
+    expect(autoReviewMinPassProbability({ RAKAZO_AUTO_REVIEW_MIN_CONFIDENCE: "0.6" })).toBe(0.8);
+    expect(
+      autoReviewMinPassProbability({
+        RAKAZO_AUTO_REVIEW_MIN_CONFIDENCE: "0.6",
+        RAKAZO_AUTO_REVIEW_MIN_PASS_PROBABILITY: "0.9",
+      }),
+    ).toBe(0.9);
   });
 });
 

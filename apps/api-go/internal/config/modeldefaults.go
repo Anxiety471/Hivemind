@@ -98,7 +98,7 @@ func resolveAutoReviewChecker(getenv func(string) string) (string, string) {
 	case "jev":
 		model := strings.TrimSpace(getenv("RAKAZO_AUTO_REVIEW_MODEL"))
 		if model == "" {
-			model = "jev-latest"
+			model = "jev-1.14.0"
 		}
 		return "jev", model
 	case "scripted":
