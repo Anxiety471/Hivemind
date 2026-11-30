@@ -26,6 +26,8 @@ type Job struct {
 	RunAt time.Time
 	// ReplaceKey is the job key: adding a job with a queued key replaces it.
 	ReplaceKey string
+	// MaxAttempts is maxAttempts; zero leaves graphile's default.
+	MaxAttempts int
 }
 
 // correlationField is CORRELATION_FIELD (packages/logging/src/jobs.ts).
@@ -55,6 +57,10 @@ func EnqueueIn(ctx context.Context, tx pgx.Tx, job Job) error {
 		return fmt.Errorf("encode %s payload: %w", job.Name, err)
 	}
 	var runAt, key *string
+	var maxAttempts *int
+	if job.MaxAttempts > 0 {
+		maxAttempts = &job.MaxAttempts
+	}
 	if !job.RunAt.IsZero() {
 		// As text with its zone, so a session in another time zone reads the same instant.
 		value := job.RunAt.UTC().Format(time.RFC3339Nano)
@@ -66,7 +72,7 @@ func EnqueueIn(ctx context.Context, tx pgx.Tx, job Job) error {
 	// writeaudit:dynamic graphile add_job stores its own json payload; TS uses $executeRawUnsafe + JSON.stringify without Prisma sanitization
 	_, err = tx.Exec(ctx, `select graphile_worker.add_job($1::text, $2::json, queue_name => $3::text,
 	   run_at => $4::timestamptz, max_attempts => $5::int, job_key => $6::text)`,
-		job.Name, string(payload), nil, runAt, nil, key)
+		job.Name, string(payload), nil, runAt, maxAttempts, key)
 	if err != nil {
 		return fmt.Errorf("add %s job: %w", job.Name, err)
 	}

@@ -1,0 +1,1367 @@
+{
+ "now": 1800000000000,
+ "mentions": [
+  {
+   "text": "",
+   "want": false
+  },
+  {
+   "text": "   ",
+   "want": false
+  },
+  {
+   "text": "@me",
+   "want": true
+  },
+  {
+   "text": "@ME",
+   "want": true
+  },
+  {
+   "text": "@User",
+   "want": true
+  },
+  {
+   "text": "@owner",
+   "want": true
+  },
+  {
+   "text": "@you",
+   "want": true
+  },
+  {
+   "text": "@you.",
+   "want": true
+  },
+  {
+   "text": "@me,",
+   "want": true
+  },
+  {
+   "text": "@me_",
+   "want": false
+  },
+  {
+   "text": "@me1",
+   "want": false
+  },
+  {
+   "text": "@meow",
+   "want": false
+  },
+  {
+   "text": "@users",
+   "want": false
+  },
+  {
+   "text": "@youth",
+   "want": false
+  },
+  {
+   "text": "x@me",
+   "want": false
+  },
+  {
+   "text": "_@me",
+   "want": false
+  },
+  {
+   "text": "1@me",
+   "want": false
+  },
+  {
+   "text": "-@me",
+   "want": true
+  },
+  {
+   "text": "(@me)",
+   "want": true
+  },
+  {
+   "text": "é@me",
+   "want": true
+  },
+  {
+   "text": "@@me",
+   "want": true
+  },
+  {
+   "text": "@ me",
+   "want": false
+  },
+  {
+   "text": "hello @me please",
+   "want": true
+  },
+  {
+   "text": "email a@me.com",
+   "want": false
+  },
+  {
+   "text": "@uſer",
+   "want": false
+  },
+  {
+   "text": "@Key",
+   "want": false
+  },
+  {
+   "text": "@owneré",
+   "want": true
+  },
+  {
+   "text": "@meé",
+   "want": true
+  },
+  {
+   "text": "blocked on me",
+   "want": true
+  },
+  {
+   "text": "blocked on you",
+   "want": true
+  },
+  {
+   "text": "Blocked on User",
+   "want": true
+  },
+  {
+   "text": "waiting on @owner",
+   "want": true
+  },
+  {
+   "text": "WAITING ON @YOU",
+   "want": true
+  },
+  {
+   "text": "waiting  on   you",
+   "want": true
+  },
+  {
+   "text": "waiting on you",
+   "want": true
+  },
+  {
+   "text": "waiting on　you",
+   "want": true
+  },
+  {
+   "text": "waiting﻿on you",
+   "want": true
+  },
+  {
+   "text": "waitingon you",
+   "want": false
+  },
+  {
+   "text": "waiting​on you",
+   "want": false
+  },
+  {
+   "text": "waiting\non\nme",
+   "want": true
+  },
+  {
+   "text": "blockedon me",
+   "want": false
+  },
+  {
+   "text": "xblocked on me",
+   "want": false
+  },
+  {
+   "text": "_blocked on me",
+   "want": false
+  },
+  {
+   "text": "1blocked on me",
+   "want": false
+  },
+  {
+   "text": "-blocked on me",
+   "want": true
+  },
+  {
+   "text": "éblocked on me",
+   "want": true
+  },
+  {
+   "text": "blocked on meow",
+   "want": false
+  },
+  {
+   "text": "blocked on me_",
+   "want": false
+  },
+  {
+   "text": "blocked on me.",
+   "want": true
+  },
+  {
+   "text": "blocked on @@me",
+   "want": true
+  },
+  {
+   "text": "blocked on @",
+   "want": false
+  },
+  {
+   "text": "blocked on",
+   "want": false
+  },
+  {
+   "text": "blocked on useré",
+   "want": true
+  },
+  {
+   "text": "blKocked on me",
+   "want": false
+  },
+  {
+   "text": "waſiting on me",
+   "want": false
+  },
+  {
+   "text": "waiting on ſuser",
+   "want": false
+  },
+  {
+   "text": "Waiting on you!",
+   "want": true
+  },
+  {
+   "text": "unblocked on me",
+   "want": false
+  },
+  {
+   "text": "he is waiting on you",
+   "want": true
+  },
+  {
+   "text": "waiting on yourself",
+   "want": false
+  },
+  {
+   "text": "waiting on me ",
+   "want": true
+  },
+  {
+   "text": "😀@me",
+   "want": true
+  },
+  {
+   "text": "😀blocked on me",
+   "want": true
+  },
+  {
+   "text": "blocked on 😀me",
+   "want": false
+  },
+  {
+   "text": "no mention here",
+   "want": false
+  }
+ ],
+ "candidates": [
+  {
+   "name": "todo-plain",
+   "status": "todo",
+   "title": "Plain",
+   "description": null,
+   "decision": null,
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "todo-title-mention",
+   "status": "todo",
+   "title": "Needs @me",
+   "description": null,
+   "decision": null,
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "todo-description-mention",
+   "status": "todo",
+   "title": "Plain",
+   "description": "blocked on you",
+   "decision": null,
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "todo-pending",
+   "status": "todo",
+   "title": "Plain",
+   "description": null,
+   "decision": {
+    "question": "Ship it?",
+    "options": [
+     {
+      "id": "choice-1",
+      "label": "Yes",
+      "recommended": true
+     },
+     {
+      "id": "choice-2",
+      "label": "No"
+     },
+     {
+      "id": "choice-3",
+      "label": "Later"
+     }
+    ]
+   },
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "todo-answered",
+   "status": "todo",
+   "title": "Plain",
+   "description": null,
+   "decision": {
+    "question": "Ship it?",
+    "options": [
+     {
+      "id": "choice-1",
+      "label": "Yes",
+      "recommended": true
+     },
+     {
+      "id": "choice-2",
+      "label": "No"
+     },
+     {
+      "id": "choice-3",
+      "label": "Later"
+     }
+    ],
+    "answer": "Yes",
+    "answeredAt": "2026-11-30T00:00:00.000Z"
+   },
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "todo-answered-mention",
+   "status": "todo",
+   "title": "Plain @user",
+   "description": "x",
+   "decision": {
+    "question": "Ship it?",
+    "options": [
+     {
+      "id": "choice-1",
+      "label": "Yes",
+      "recommended": true
+     },
+     {
+      "id": "choice-2",
+      "label": "No"
+     },
+     {
+      "id": "choice-3",
+      "label": "Later"
+     }
+    ],
+    "answer": "Yes",
+    "answeredAt": "2026-11-30T00:00:00.000Z"
+   },
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "todo-unreadable-decision",
+   "status": "todo",
+   "title": "Plain",
+   "description": null,
+   "decision": {
+    "question": 3
+   },
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "doing-plain",
+   "status": "doing",
+   "title": "Plain",
+   "description": null,
+   "decision": null,
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "doing-title-mention",
+   "status": "doing",
+   "title": "Needs @me",
+   "description": null,
+   "decision": null,
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "doing-description-mention",
+   "status": "doing",
+   "title": "Plain",
+   "description": "blocked on you",
+   "decision": null,
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "doing-pending",
+   "status": "doing",
+   "title": "Plain",
+   "description": null,
+   "decision": {
+    "question": "Ship it?",
+    "options": [
+     {
+      "id": "choice-1",
+      "label": "Yes",
+      "recommended": true
+     },
+     {
+      "id": "choice-2",
+      "label": "No"
+     },
+     {
+      "id": "choice-3",
+      "label": "Later"
+     }
+    ]
+   },
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "doing-answered",
+   "status": "doing",
+   "title": "Plain",
+   "description": null,
+   "decision": {
+    "question": "Ship it?",
+    "options": [
+     {
+      "id": "choice-1",
+      "label": "Yes",
+      "recommended": true
+     },
+     {
+      "id": "choice-2",
+      "label": "No"
+     },
+     {
+      "id": "choice-3",
+      "label": "Later"
+     }
+    ],
+    "answer": "Yes",
+    "answeredAt": "2026-11-30T00:00:00.000Z"
+   },
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "doing-answered-mention",
+   "status": "doing",
+   "title": "Plain @user",
+   "description": "x",
+   "decision": {
+    "question": "Ship it?",
+    "options": [
+     {
+      "id": "choice-1",
+      "label": "Yes",
+      "recommended": true
+     },
+     {
+      "id": "choice-2",
+      "label": "No"
+     },
+     {
+      "id": "choice-3",
+      "label": "Later"
+     }
+    ],
+    "answer": "Yes",
+    "answeredAt": "2026-11-30T00:00:00.000Z"
+   },
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "doing-unreadable-decision",
+   "status": "doing",
+   "title": "Plain",
+   "description": null,
+   "decision": {
+    "question": 3
+   },
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "blocked-plain",
+   "status": "blocked",
+   "title": "Plain",
+   "description": null,
+   "decision": null,
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "blocked-title-mention",
+   "status": "blocked",
+   "title": "Needs @me",
+   "description": null,
+   "decision": null,
+   "ops": [
+    {
+     "op": "enqueue",
+     "name": "ticket.needs-you-triage",
+     "payload": {
+      "spaceId": "space-1",
+      "ticketId": "ticket-1"
+     },
+     "availableAtOffsetMs": 30000,
+     "replaceKey": "needs-you-triage:ticket-1",
+     "maxAttempts": 3,
+     "queueName": null
+    }
+   ]
+  },
+  {
+   "name": "blocked-description-mention",
+   "status": "blocked",
+   "title": "Plain",
+   "description": "blocked on you",
+   "decision": null,
+   "ops": [
+    {
+     "op": "enqueue",
+     "name": "ticket.needs-you-triage",
+     "payload": {
+      "spaceId": "space-1",
+      "ticketId": "ticket-1"
+     },
+     "availableAtOffsetMs": 30000,
+     "replaceKey": "needs-you-triage:ticket-1",
+     "maxAttempts": 3,
+     "queueName": null
+    }
+   ]
+  },
+  {
+   "name": "blocked-pending",
+   "status": "blocked",
+   "title": "Plain",
+   "description": null,
+   "decision": {
+    "question": "Ship it?",
+    "options": [
+     {
+      "id": "choice-1",
+      "label": "Yes",
+      "recommended": true
+     },
+     {
+      "id": "choice-2",
+      "label": "No"
+     },
+     {
+      "id": "choice-3",
+      "label": "Later"
+     }
+    ]
+   },
+   "ops": [
+    {
+     "op": "enqueue",
+     "name": "ticket.needs-you-triage",
+     "payload": {
+      "spaceId": "space-1",
+      "ticketId": "ticket-1"
+     },
+     "availableAtOffsetMs": 30000,
+     "replaceKey": "needs-you-triage:ticket-1",
+     "maxAttempts": 3,
+     "queueName": null
+    }
+   ]
+  },
+  {
+   "name": "blocked-answered",
+   "status": "blocked",
+   "title": "Plain",
+   "description": null,
+   "decision": {
+    "question": "Ship it?",
+    "options": [
+     {
+      "id": "choice-1",
+      "label": "Yes",
+      "recommended": true
+     },
+     {
+      "id": "choice-2",
+      "label": "No"
+     },
+     {
+      "id": "choice-3",
+      "label": "Later"
+     }
+    ],
+    "answer": "Yes",
+    "answeredAt": "2026-11-30T00:00:00.000Z"
+   },
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "blocked-answered-mention",
+   "status": "blocked",
+   "title": "Plain @user",
+   "description": "x",
+   "decision": {
+    "question": "Ship it?",
+    "options": [
+     {
+      "id": "choice-1",
+      "label": "Yes",
+      "recommended": true
+     },
+     {
+      "id": "choice-2",
+      "label": "No"
+     },
+     {
+      "id": "choice-3",
+      "label": "Later"
+     }
+    ],
+    "answer": "Yes",
+    "answeredAt": "2026-11-30T00:00:00.000Z"
+   },
+   "ops": [
+    {
+     "op": "enqueue",
+     "name": "ticket.needs-you-triage",
+     "payload": {
+      "spaceId": "space-1",
+      "ticketId": "ticket-1"
+     },
+     "availableAtOffsetMs": 30000,
+     "replaceKey": "needs-you-triage:ticket-1",
+     "maxAttempts": 3,
+     "queueName": null
+    }
+   ]
+  },
+  {
+   "name": "blocked-unreadable-decision",
+   "status": "blocked",
+   "title": "Plain",
+   "description": null,
+   "decision": {
+    "question": 3
+   },
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "review-plain",
+   "status": "review",
+   "title": "Plain",
+   "description": null,
+   "decision": null,
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "review-title-mention",
+   "status": "review",
+   "title": "Needs @me",
+   "description": null,
+   "decision": null,
+   "ops": [
+    {
+     "op": "enqueue",
+     "name": "ticket.needs-you-triage",
+     "payload": {
+      "spaceId": "space-1",
+      "ticketId": "ticket-1"
+     },
+     "availableAtOffsetMs": 30000,
+     "replaceKey": "needs-you-triage:ticket-1",
+     "maxAttempts": 3,
+     "queueName": null
+    }
+   ]
+  },
+  {
+   "name": "review-description-mention",
+   "status": "review",
+   "title": "Plain",
+   "description": "blocked on you",
+   "decision": null,
+   "ops": [
+    {
+     "op": "enqueue",
+     "name": "ticket.needs-you-triage",
+     "payload": {
+      "spaceId": "space-1",
+      "ticketId": "ticket-1"
+     },
+     "availableAtOffsetMs": 30000,
+     "replaceKey": "needs-you-triage:ticket-1",
+     "maxAttempts": 3,
+     "queueName": null
+    }
+   ]
+  },
+  {
+   "name": "review-pending",
+   "status": "review",
+   "title": "Plain",
+   "description": null,
+   "decision": {
+    "question": "Ship it?",
+    "options": [
+     {
+      "id": "choice-1",
+      "label": "Yes",
+      "recommended": true
+     },
+     {
+      "id": "choice-2",
+      "label": "No"
+     },
+     {
+      "id": "choice-3",
+      "label": "Later"
+     }
+    ]
+   },
+   "ops": [
+    {
+     "op": "enqueue",
+     "name": "ticket.needs-you-triage",
+     "payload": {
+      "spaceId": "space-1",
+      "ticketId": "ticket-1"
+     },
+     "availableAtOffsetMs": 30000,
+     "replaceKey": "needs-you-triage:ticket-1",
+     "maxAttempts": 3,
+     "queueName": null
+    }
+   ]
+  },
+  {
+   "name": "review-answered",
+   "status": "review",
+   "title": "Plain",
+   "description": null,
+   "decision": {
+    "question": "Ship it?",
+    "options": [
+     {
+      "id": "choice-1",
+      "label": "Yes",
+      "recommended": true
+     },
+     {
+      "id": "choice-2",
+      "label": "No"
+     },
+     {
+      "id": "choice-3",
+      "label": "Later"
+     }
+    ],
+    "answer": "Yes",
+    "answeredAt": "2026-11-30T00:00:00.000Z"
+   },
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "review-answered-mention",
+   "status": "review",
+   "title": "Plain @user",
+   "description": "x",
+   "decision": {
+    "question": "Ship it?",
+    "options": [
+     {
+      "id": "choice-1",
+      "label": "Yes",
+      "recommended": true
+     },
+     {
+      "id": "choice-2",
+      "label": "No"
+     },
+     {
+      "id": "choice-3",
+      "label": "Later"
+     }
+    ],
+    "answer": "Yes",
+    "answeredAt": "2026-11-30T00:00:00.000Z"
+   },
+   "ops": [
+    {
+     "op": "enqueue",
+     "name": "ticket.needs-you-triage",
+     "payload": {
+      "spaceId": "space-1",
+      "ticketId": "ticket-1"
+     },
+     "availableAtOffsetMs": 30000,
+     "replaceKey": "needs-you-triage:ticket-1",
+     "maxAttempts": 3,
+     "queueName": null
+    }
+   ]
+  },
+  {
+   "name": "review-unreadable-decision",
+   "status": "review",
+   "title": "Plain",
+   "description": null,
+   "decision": {
+    "question": 3
+   },
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "done-plain",
+   "status": "done",
+   "title": "Plain",
+   "description": null,
+   "decision": null,
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "done-title-mention",
+   "status": "done",
+   "title": "Needs @me",
+   "description": null,
+   "decision": null,
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "done-description-mention",
+   "status": "done",
+   "title": "Plain",
+   "description": "blocked on you",
+   "decision": null,
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "done-pending",
+   "status": "done",
+   "title": "Plain",
+   "description": null,
+   "decision": {
+    "question": "Ship it?",
+    "options": [
+     {
+      "id": "choice-1",
+      "label": "Yes",
+      "recommended": true
+     },
+     {
+      "id": "choice-2",
+      "label": "No"
+     },
+     {
+      "id": "choice-3",
+      "label": "Later"
+     }
+    ]
+   },
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "done-answered",
+   "status": "done",
+   "title": "Plain",
+   "description": null,
+   "decision": {
+    "question": "Ship it?",
+    "options": [
+     {
+      "id": "choice-1",
+      "label": "Yes",
+      "recommended": true
+     },
+     {
+      "id": "choice-2",
+      "label": "No"
+     },
+     {
+      "id": "choice-3",
+      "label": "Later"
+     }
+    ],
+    "answer": "Yes",
+    "answeredAt": "2026-11-30T00:00:00.000Z"
+   },
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "done-answered-mention",
+   "status": "done",
+   "title": "Plain @user",
+   "description": "x",
+   "decision": {
+    "question": "Ship it?",
+    "options": [
+     {
+      "id": "choice-1",
+      "label": "Yes",
+      "recommended": true
+     },
+     {
+      "id": "choice-2",
+      "label": "No"
+     },
+     {
+      "id": "choice-3",
+      "label": "Later"
+     }
+    ],
+    "answer": "Yes",
+    "answeredAt": "2026-11-30T00:00:00.000Z"
+   },
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "done-unreadable-decision",
+   "status": "done",
+   "title": "Plain",
+   "description": null,
+   "decision": {
+    "question": 3
+   },
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "closed-plain",
+   "status": "closed",
+   "title": "Plain",
+   "description": null,
+   "decision": null,
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "closed-title-mention",
+   "status": "closed",
+   "title": "Needs @me",
+   "description": null,
+   "decision": null,
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "closed-description-mention",
+   "status": "closed",
+   "title": "Plain",
+   "description": "blocked on you",
+   "decision": null,
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "closed-pending",
+   "status": "closed",
+   "title": "Plain",
+   "description": null,
+   "decision": {
+    "question": "Ship it?",
+    "options": [
+     {
+      "id": "choice-1",
+      "label": "Yes",
+      "recommended": true
+     },
+     {
+      "id": "choice-2",
+      "label": "No"
+     },
+     {
+      "id": "choice-3",
+      "label": "Later"
+     }
+    ]
+   },
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "closed-answered",
+   "status": "closed",
+   "title": "Plain",
+   "description": null,
+   "decision": {
+    "question": "Ship it?",
+    "options": [
+     {
+      "id": "choice-1",
+      "label": "Yes",
+      "recommended": true
+     },
+     {
+      "id": "choice-2",
+      "label": "No"
+     },
+     {
+      "id": "choice-3",
+      "label": "Later"
+     }
+    ],
+    "answer": "Yes",
+    "answeredAt": "2026-11-30T00:00:00.000Z"
+   },
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "closed-answered-mention",
+   "status": "closed",
+   "title": "Plain @user",
+   "description": "x",
+   "decision": {
+    "question": "Ship it?",
+    "options": [
+     {
+      "id": "choice-1",
+      "label": "Yes",
+      "recommended": true
+     },
+     {
+      "id": "choice-2",
+      "label": "No"
+     },
+     {
+      "id": "choice-3",
+      "label": "Later"
+     }
+    ],
+    "answer": "Yes",
+    "answeredAt": "2026-11-30T00:00:00.000Z"
+   },
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "closed-unreadable-decision",
+   "status": "closed",
+   "title": "Plain",
+   "description": null,
+   "decision": {
+    "question": 3
+   },
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "bogus-plain",
+   "status": "bogus",
+   "title": "Plain",
+   "description": null,
+   "decision": null,
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "bogus-title-mention",
+   "status": "bogus",
+   "title": "Needs @me",
+   "description": null,
+   "decision": null,
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "bogus-description-mention",
+   "status": "bogus",
+   "title": "Plain",
+   "description": "blocked on you",
+   "decision": null,
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "bogus-pending",
+   "status": "bogus",
+   "title": "Plain",
+   "description": null,
+   "decision": {
+    "question": "Ship it?",
+    "options": [
+     {
+      "id": "choice-1",
+      "label": "Yes",
+      "recommended": true
+     },
+     {
+      "id": "choice-2",
+      "label": "No"
+     },
+     {
+      "id": "choice-3",
+      "label": "Later"
+     }
+    ]
+   },
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "bogus-answered",
+   "status": "bogus",
+   "title": "Plain",
+   "description": null,
+   "decision": {
+    "question": "Ship it?",
+    "options": [
+     {
+      "id": "choice-1",
+      "label": "Yes",
+      "recommended": true
+     },
+     {
+      "id": "choice-2",
+      "label": "No"
+     },
+     {
+      "id": "choice-3",
+      "label": "Later"
+     }
+    ],
+    "answer": "Yes",
+    "answeredAt": "2026-11-30T00:00:00.000Z"
+   },
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "bogus-answered-mention",
+   "status": "bogus",
+   "title": "Plain @user",
+   "description": "x",
+   "decision": {
+    "question": "Ship it?",
+    "options": [
+     {
+      "id": "choice-1",
+      "label": "Yes",
+      "recommended": true
+     },
+     {
+      "id": "choice-2",
+      "label": "No"
+     },
+     {
+      "id": "choice-3",
+      "label": "Later"
+     }
+    ],
+    "answer": "Yes",
+    "answeredAt": "2026-11-30T00:00:00.000Z"
+   },
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  },
+  {
+   "name": "bogus-unreadable-decision",
+   "status": "bogus",
+   "title": "Plain",
+   "description": null,
+   "decision": {
+    "question": 3
+   },
+   "ops": [
+    {
+     "op": "cancel",
+     "key": "needs-you-triage:ticket-1"
+    }
+   ]
+  }
+ ]
+}
