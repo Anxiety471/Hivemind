@@ -510,7 +510,7 @@ func Integer(path Path, raw any, rules NumberRules) (int64, []Issue) {
 		}
 		// z.number() refuses a non-finite number, naming it in the message.
 		return 0, []Issue{{
-			"expected": "number", "code": "invalid_type", "path": path.json(),
+			"expected": "number", "code": "invalid_type", "path": path.json(), "received": name,
 			"message": "Invalid input: expected number, received " + name,
 		}}
 	}

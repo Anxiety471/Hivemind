@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/publicsuffix"
 )
 
 // NavLink is NavLinkSchema (packages/contracts/src/clients/nav-links.ts:22): one
@@ -103,10 +105,11 @@ func splitCommaList(value string) []string {
 	return kept
 }
 
+// lowerAll is toLowerCase over each entry: JavaScript lowers U+0130 to "i" + U+0307, Go to "i".
 func lowerAll(values []string) []string {
 	lowered := make([]string, len(values))
 	for index, value := range values {
-		lowered[index] = strings.ToLower(value)
+		lowered[index] = publicsuffix.LowerJS(value)
 	}
 	return lowered
 }
