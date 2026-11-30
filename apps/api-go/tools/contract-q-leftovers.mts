@@ -132,6 +132,11 @@ export function laneQLeftoversCases(
     ["credential-number", { provider: "a", apiKey: 5, region: false }],
     ["credential-long", { provider: "a", apiKey: "x".repeat(16385) }],
     ["credential-trimmed-edge", { provider: "a", apiKey: ` ${"x".repeat(16384)} ` }],
+    // zod's catchall ignores an own __proto__ key, so the answer is the same FORBIDDEN.
+    ["proto-key", new RawJSON('{"provider":"a","__proto__":1}')],
+    ["proto-key-string", new RawJSON('{"provider":"a","__proto__":"x"}')],
+    ["proto-key-object", new RawJSON('{"__proto__":{"x":1},"provider":"a"}')],
+    ["proto-key-only", new RawJSON('{"__proto__":1}')],
     ["infinity-credential", new RawJSON('{"provider":"a","apiKey":1e400}')],
     ["negative-infinity-provider", new RawJSON('{"provider":-1e400}')],
     ["infinity-body", new RawJSON("1e400")],

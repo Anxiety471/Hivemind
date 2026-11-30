@@ -122,7 +122,8 @@ func IntegrationProviderConfig(input orpc.Input) []validate.Issue {
 	}
 	_, found := validate.String(validate.Path{"provider"}, object.Field("provider"), validate.StringRules{Min: 1, Max: 64})
 	for _, key := range object.Keys {
-		if key == "provider" {
+		// zod's catchall never visits an own `__proto__` key (JSON.parse makes one), whatever it holds.
+		if key == "provider" || key == "__proto__" {
 			continue
 		}
 		_, problems := validate.String(validate.Path{key}, object.Values[key], validate.StringRules{Trim: true, Max: 16384})

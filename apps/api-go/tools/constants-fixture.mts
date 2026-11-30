@@ -69,6 +69,20 @@ cases.push({
       extra: [
         '{"provider":"a","2":1,"1":2,"b":3}',
         '{"provider":"a","__proto__":"x"}',
+        '{"provider":"a","__proto__":1}',
+        '{"provider":"a","__proto__":{"x":1}}',
+        '{"provider":"a","__proto__":null}',
+        '{"provider":"a","__proto__":" x "}',
+        '{"provider":"a","__proto__":1,"b":2}',
+        '{"provider":"a","b":{"__proto__":1}}',
+        '{"__proto__":1}',
+        '{"provider":"a","constructor":1}',
+        // An overflowing literal reads as a non-finite number, which zod names in its message.
+        '{"provider":1e400}',
+        '{"provider":-1e400}',
+        '{"provider":"a","k":1e400}',
+        '1e400',
+        '-1e400',
         '{"provider":"a","provider":"b"}',
         '{"provider":"a","k":"\\ud800"}',
         // The 16,384-unit bound on a trimmed value, at its edges (kept out of the pools: 16 KB each).
