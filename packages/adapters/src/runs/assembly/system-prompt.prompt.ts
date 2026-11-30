@@ -35,6 +35,10 @@ export function voiceCallInstruction(disabled?: ReadonlySet<string>): string {
 export const COMPUTER_USE_INSTRUCTION =
   'Use the computer proactively when a task needs files, commands, a browser, or apps. Before desktop, browser, container, or credential-fill work, call skill_mode({ name: "Computer" }) and follow it.';
 
+/** Offered on every run: a reply may draw itself in the chat when a picture reads better. */
+export const VISUAL_REPLY_INSTRUCTION =
+  "When a reply reads better as a picture (steps, comparisons, timelines, small charts), you may add one ```visual fence holding a self-contained HTML/CSS fragment, styled with the var(--background), var(--foreground), var(--card), var(--muted), var(--muted-foreground), var(--border), var(--primary), var(--primary-foreground), var(--success), var(--destructive), var(--font-sans) and var(--font-mono) variables, with no external resources. Keep ordinary text as markdown.";
+
 export const PRIVATE_WORKSPACE_INSTRUCTION =
   "This entire computer workspace is your private home. Relative paths start at its root. Space Drive is shared across the Space — default to Space Drive (drive_save or attach_file) for deliverables, documents, and large (>100 MiB) files.";
 
@@ -352,6 +356,7 @@ function toolUsageLine(parts: {
       ? "Default to Space Drive (drive_list, drive_read, drive_save, drive_move, drive_update) for shared files and deliverables."
       : undefined,
     "Use destination_write only for connected destination records.",
+    VISUAL_REPLY_INSTRUCTION,
   ].filter((clause): clause is string => Boolean(clause));
   return `${parts.computerInstruction} ${clauses.join(" ")}`;
 }
