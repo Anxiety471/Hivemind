@@ -1484,11 +1484,7 @@ func parseNullableDecision(object *validate.Object, found *[]validate.Issue) (bo
 	path := validate.Path{"decision"}
 	obj, ok := v.(*validate.Object)
 	if !ok {
-		*found = append(*found, validate.Issue{
-			"code":    "invalid_type",
-			"path":    []any{"decision"},
-			"message": "Invalid input: expected object, received " + fmt.Sprintf("%T", v),
-		})
+		*found = append(*found, validate.TypeIssue("object", validate.JSType(v), path))
 		return true, nil
 	}
 	var local []validate.Issue
