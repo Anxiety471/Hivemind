@@ -104,7 +104,7 @@ import { TOOL_CHOICE_CASES } from "../evals/suites/tool-choice-cases.js";
 import type { ObservedToolCall, ObservedToolList } from "../evals/tool-calls.js";
 import type { DiagnosticWireObservation } from "../evals/wire-observer.js";
 import { diagnosticWireFetch } from "../evals/wire-observer.js";
-import { runApprovalSuite } from "./approval-eval.js";
+import { DECISION_SUITE_NAMES, decisionSuite } from "./decision-suites.js";
 import type { DisposablePostgres } from "./postgres.js";
 import { disposableDatabaseEnv, startPostgres } from "./postgres.js";
 
@@ -160,10 +160,9 @@ async function main() {
     throw new Error("--cases-file adds tool-choice or recall cases; use one of those suites");
   const replyMode = ReplyModeSchema.safeParse(values["reply-mode"] ?? "chat");
   if (!replyMode.success) throw new Error("Unknown reply mode; use chat or messages");
-  if (values["reply-mode"] && values.suite === "approval")
-    throw new Error("--reply-mode sets the trial's bots; the approval suite has none");
-  if (values.suite === "approval")
-    return runApprovalSuite(values, {
+  const runDecisionSuite = decisionSuite(values.suite, values["reply-mode"]);
+  if (runDecisionSuite)
+    return runDecisionSuite(values, {
       codeRevision: codeRevision(),
       workingDiffHash: workingDiffHash(),
       readConnection,
@@ -239,7 +238,9 @@ async function main() {
     },
   };
   if (!Object.hasOwn(suites, values.suite!))
-    throw new Error(`Unknown suite; use ${[...Object.keys(suites), "approval"].join(", ")}`);
+    throw new Error(
+      `Unknown suite; use ${[...Object.keys(suites), ...DECISION_SUITE_NAMES].join(", ")}`,
+    );
   const suite = suites[values.suite!]!;
   const suiteJudge = suite.judge;
   const extraCases = values["cases-file"]
