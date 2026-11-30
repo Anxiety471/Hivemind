@@ -10,6 +10,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/wtf8"
 )
 
@@ -317,9 +319,11 @@ func SniffSafeUpload(claimedMIME string, prefix []byte) error {
 	return nil
 }
 
-// ValidateDriveName validates and normalizes a Space Drive file or folder name.
+// ValidateDriveName is validateDriveName (packages/core/src/messages/attachments.ts:636):
+// String.prototype.trim, then length in UTF-16 code units, then the control and
+// separator characters.
 func ValidateDriveName(name string) (string, error) {
-	trimmed := strings.TrimSpace(name)
+	trimmed := validate.JSTrim(name)
 	if trimmed == "" || wtf8.Length(trimmed) > 255 || trimmed == "." || trimmed == ".." {
 		return "", &ValidationError{Message: "Invalid file or folder name"}
 	}
@@ -334,46 +338,52 @@ func ValidateDriveName(name string) (string, error) {
 
 const maxSlugLength = 120
 
-func normalizeSlugRun(raw string) string {
+// slugRun is `raw.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+// .slice(0, 120).replace(/-+$/g, "")`, the chain normalizeFileSlug and slugifyFileName
+// share (attachments.ts:654-676). The lowercase mapping is the full Unicode one: U+212A
+// (Kelvin) lowers to "k", U+0130 to "i" and a combining dot.
+func slugRun(raw string) string {
+	lower := jstext.Lower(raw)
 	var b strings.Builder
-	prevDash := false
-	for i := 0; i < len(raw); i++ {
-		c := raw[i]
-		if c >= 'A' && c <= 'Z' {
-			c += 'a' - 'A'
+	pendingDash := false
+	for _, r := range lower {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			if pendingDash && b.Len() > 0 {
+				b.WriteByte('-')
+			}
+			pendingDash = false
+			b.WriteRune(r)
+			continue
 		}
-		if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') {
-			b.WriteByte(c)
-			prevDash = false
-		} else if b.Len() > 0 && !prevDash {
-			b.WriteByte('-')
-			prevDash = true
-		}
-		if b.Len() >= maxSlugLength {
-			break
-		}
+		pendingDash = true
 	}
-	return strings.Trim(b.String(), "-")
+	slug := b.String()
+	if len(slug) > maxSlugLength {
+		slug = slug[:maxSlugLength]
+	}
+	return strings.TrimRight(slug, "-")
 }
 
-// NormalizeSlug validates and normalizes a lowercase kebab-case search slug.
+// NormalizeSlug is normalizeFileSlug: the trimmed input run through slugRun, and an
+// error when nothing is left.
 func NormalizeSlug(raw string) (string, error) {
-	slug := normalizeSlugRun(strings.TrimSpace(raw))
+	slug := slugRun(validate.JSTrim(raw))
 	if slug == "" {
 		return "", &ValidationError{Message: "File slug must contain letters or digits"}
 	}
 	return slug, nil
 }
 
-// SlugifyFilename derives a lowercase kebab-case search slug from a filename.
+// SlugifyFilename is slugifyFileName: the name without its last extension, "file"
+// when that leaves no letter or digit.
 func SlugifyFilename(name string) string {
-	trimmed := strings.TrimSpace(name)
+	trimmed := validate.JSTrim(name)
 	dot := strings.LastIndexByte(trimmed, '.')
 	candidate := trimmed
 	if dot > 0 && dot < len(trimmed)-1 {
 		candidate = trimmed[:dot]
 	}
-	if slug := normalizeSlugRun(candidate); slug != "" {
+	if slug := slugRun(candidate); slug != "" {
 		return slug
 	}
 	return "file"
