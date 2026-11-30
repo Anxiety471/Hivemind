@@ -19,6 +19,7 @@ import {
   resolveLoginFill,
   shellCommandEnvironment,
   storeBotSecret,
+  usableWakeReplyToken,
 } from "./bot-secrets.js";
 import { accountVault, fakeAuditLog, fakeDatabase } from "./bot-secrets.test-support.js";
 import { EncryptedSecretStore } from "./secrets.js";
@@ -256,6 +257,73 @@ describe("shell command environment", () => {
     vi.stubEnv("WAKE_SENDER_REQUIRED", "1");
     const { env } = await commandRunner(db)();
     expect(env).toEqual({ WAKE_SENDER_REQUIRED: "1" });
+  });
+
+  it("exports the wake reply token and registers it for redaction when the run has one", async () => {
+    const db = fakeDatabase();
+    const registered: string[] = [];
+    const { env } = await shellCommandEnvironment({
+      prisma: db.prisma,
+      secretStore,
+      scope,
+      registerRedactions: (values) => registered.push(...values),
+      wakeReplyToken: "fake-reply-token-1",
+    });
+    expect(env).toEqual({ WAKE_REPLY_TOKEN: "fake-reply-token-1" });
+    expect(registered).toContain("fake-reply-token-1");
+    const printed = `WAKE_REPLY_TOKEN=${env.WAKE_REPLY_TOKEN}`;
+    expect(
+      redactAgentCommandResult({ stdout: printed, stderr: "", code: 0 }, registered).stdout,
+    ).not.toContain("fake-reply-token-1");
+  });
+
+  it("never exports or registers a stored reply token that fails the shape rule", async () => {
+    const db = fakeDatabase();
+    const registered: string[] = [];
+    const { env } = await shellCommandEnvironment({
+      prisma: db.prisma,
+      secretStore,
+      scope,
+      registerRedactions: (values) => registered.push(...values),
+      wakeReplyToken: "abc",
+    });
+    expect(env).not.toHaveProperty("WAKE_REPLY_TOKEN");
+    expect(registered).not.toContain("abc");
+  });
+
+  it("applies the usable-token rule: length, inner whitespace, controls and padding", () => {
+    const usable = "fake-reply-token-0123456789abcdef";
+    const cases: Array<[unknown, string | undefined]> = [
+      [usable, usable],
+      ["x".repeat(16), "x".repeat(16)],
+      ["x".repeat(15), undefined],
+      [undefined, undefined],
+      [42, undefined],
+      [`${usable} `, undefined],
+      [` ${usable}`, undefined],
+      [`${usable.slice(0, 10)} ${usable.slice(10)}`, undefined],
+      [`${usable}\n`, undefined],
+      [`${usable.slice(0, 10)}\u0007${usable.slice(10)}`, undefined],
+    ];
+    for (const [value, expected] of cases) {
+      expect(usableWakeReplyToken(value), JSON.stringify(value)).toBe(expected);
+    }
+  });
+
+  it("leaves WAKE_REPLY_TOKEN out of a command whose run has no token", async () => {
+    const db = fakeDatabase();
+    const registered: string[] = [];
+    for (const wakeReplyToken of [undefined, ""]) {
+      const { env } = await shellCommandEnvironment({
+        prisma: db.prisma,
+        secretStore,
+        scope,
+        registerRedactions: (values) => registered.push(...values),
+        wakeReplyToken,
+      });
+      expect(env).not.toHaveProperty("WAKE_REPLY_TOKEN");
+    }
+    expect(registered).toEqual([]);
   });
 
   it("exports the vault's variables and redacts them from output", async () => {
@@ -567,7 +635,11 @@ describe("a shell command's use of its variables", () => {
   type Sent = { env?: Record<string, string> };
 
   /** The shell tool as a bot's run calls it, on a computer that runs the command and exits. */
-  function shell(db: ReturnType<typeof fakeDatabase>, botId = "bot-1") {
+  function shell(
+    db: ReturnType<typeof fakeDatabase>,
+    botId = "bot-1",
+    runFields: { sourceMessageId?: string | null; threadId?: string } = {},
+  ) {
     const execute = vi.fn(async function* (_: unknown, _sent: Sent): AsyncGenerator<ProcessEvent> {
       yield { type: "stdout", data: "ok\n" };
       yield { type: "exit", code: 0 };
@@ -579,7 +651,7 @@ describe("a shell command's use of its variables", () => {
         sandbox: { execute },
         events: { append: async () => undefined },
       },
-      run: { ...scope, botId, id: "run-1" },
+      run: { ...scope, botId, id: "run-1", threadId: "thread-1", ...runFields },
       runId: "run-1",
       bot: { id: botId, name: "Deployer" },
       thread: { id: "thread-1" },
@@ -615,6 +687,44 @@ describe("a shell command's use of its variables", () => {
       );
     return { ctx, execute, run, finished: () => finished };
   }
+
+  it("exports the reply token of the message the run answers, and redacts it", async () => {
+    const db = fakeDatabase();
+    const findFirst = vi.fn(async () => ({ wakeReplyToken: "fake-reply-token-1" }));
+    (db.prisma as unknown as Record<string, unknown>).message = { findFirst };
+    const { ctx, execute, run } = shell(db, "bot-1", { sourceMessageId: "msg-1" });
+    expect(await run()).toMatchObject({ code: 0 });
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { id: "msg-1", threadId: "thread-1" },
+      select: { wakeReplyToken: true },
+    });
+    expect(execute.mock.calls[0]![1].env).toEqual({ WAKE_REPLY_TOKEN: "fake-reply-token-1" });
+    expect(ctx.secrets).toContain("fake-reply-token-1");
+  });
+
+  it("exports a 50-character reply token from the run's source message", async () => {
+    const db = fakeDatabase();
+    const token = `fake-reply-token-${"0123456789abcdefghijklmnopqrstuvwxyz".slice(0, 33)}`;
+    (db.prisma as unknown as Record<string, unknown>).message = {
+      findFirst: vi.fn(async () => ({ wakeReplyToken: token })),
+    };
+    const { execute, run } = shell(db, "bot-1", { sourceMessageId: "msg-3" });
+    await run();
+    expect(execute.mock.calls[0]![1].env).toEqual({ WAKE_REPLY_TOKEN: token });
+  });
+
+  it("gives no WAKE_REPLY_TOKEN when the message has none or the run has no source message", async () => {
+    const db = fakeDatabase();
+    const findFirst = vi.fn(async () => ({ wakeReplyToken: null }));
+    (db.prisma as unknown as Record<string, unknown>).message = { findFirst };
+    const withoutToken = shell(db, "bot-1", { sourceMessageId: "msg-2" });
+    await withoutToken.run();
+    expect(withoutToken.execute.mock.calls[0]![1].env ?? {}).not.toHaveProperty("WAKE_REPLY_TOKEN");
+    const noSource = shell(db, "bot-1", { sourceMessageId: null });
+    await noSource.run();
+    expect(noSource.execute.mock.calls[0]![1].env ?? {}).not.toHaveProperty("WAKE_REPLY_TOKEN");
+    expect(findFirst).toHaveBeenCalledTimes(1);
+  });
 
   it("records each variable a command was sent with, once per attempt, with no site", async () => {
     const db = fakeDatabase();

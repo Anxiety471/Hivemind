@@ -1,4 +1,5 @@
 import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
+import { usableWakeReplyToken } from "@rakazo/adapters";
 import { hasValidBearerToken } from "@rakazo/core/node/secrets-guard";
 import { bestEffort } from "@rakazo/logging";
 import type { Hono } from "hono";
@@ -123,6 +124,9 @@ export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
     }
 
     const sender = wakeSender(payload, verifiedSenderId);
+    // The doorbell's reply token lets the woken run answer its thread. A value that fails the shape
+    // rule is treated as absent: it is never stored, exported or redacted.
+    const replyToken = usableWakeReplyToken(payload.replyToken);
     const eventPrompt = formatWebhookPrompt(payload, sender);
 
     // A payload id often names the resource, not the delivery, so only byte-identical retries collapse.
@@ -141,6 +145,7 @@ export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
         routines: webhookRoutines,
         source: "webhook",
         idempotencyKey,
+        ...(replyToken ? { wakeReplyToken: replyToken } : {}),
       }).then(async (delivery) => {
         if (sender) {
           await bestEffort(

@@ -34,6 +34,7 @@ export type WebhookEvents = {
       modelId: string;
       thinkingLevel: string | null;
     };
+    wakeReplyToken?: string;
   }): Promise<{ messageId: string; runId: string | null; seq: number }>;
   notify(threadId: string, seq: number): Promise<void>;
 };
@@ -271,6 +272,11 @@ export async function deliverWebhookEvent(
     allowParallelRun?: boolean;
     /** Claims what the wake answers in the transaction that starts its run. */
     claim?: SendUserMessageInput["claim"];
+    /**
+     * The wake payload's reply token, already checked by usableWakeReplyToken; stored with the
+     * message so the run that it starts can read it from its first command.
+     */
+    wakeReplyToken?: string;
   },
 ) {
   const promptText =
@@ -309,6 +315,7 @@ export async function deliverWebhookEvent(
     clientNonce,
     ...(input.allowParallelRun ? { allowParallelRun: true } : {}),
     ...(input.claim ? { claim: input.claim } : {}),
+    ...(input.wakeReplyToken ? { wakeReplyToken: input.wakeReplyToken } : {}),
     ...(pin.modelProvider && pin.modelId
       ? {
           modelPin: {

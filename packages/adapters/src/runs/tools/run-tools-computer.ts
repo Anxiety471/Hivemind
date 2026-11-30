@@ -8,6 +8,7 @@ import {
   boundedSandboxCommandTimeoutMs,
   MAX_SANDBOX_COMMAND_TIMEOUT_MS,
 } from "@rakazo/core/node/sandbox-command";
+import type { PrismaClient, Run } from "@rakazo/db";
 import { RunHistoryWriteError, releasePayment } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import { recordPagePayment } from "../../billing/spending-gate.js";
@@ -212,6 +213,19 @@ async function countPayment(ctx: RunContext, call: ToolCall): Promise<string | u
     });
     return "The user's spending limit couldn't be checked, so nothing was paid. Try again.";
   }
+}
+
+/**
+ * The reply token the wake that started this run carried, read from the message it answers. Only
+ * a message in the run's own thread counts, so a run never reads another thread's token.
+ */
+async function wakeReplyTokenOf(prisma: PrismaClient, run: Run): Promise<string | undefined> {
+  if (!run.sourceMessageId) return undefined;
+  const message = await prisma.message.findFirst({
+    where: { id: run.sourceMessageId, threadId: run.threadId },
+    select: { wakeReplyToken: true },
+  });
+  return message?.wakeReplyToken ?? undefined;
 }
 
 /** Stop counting the call's payment: its press clearly never happened. */
@@ -543,6 +557,7 @@ export const computerTools: ToolHandlers = {
       registerRedactions: (values) => addRunSecrets(ctx, values),
       // The run hid the values it loaded at its start, which refused to start without them.
       keyOutage: "unset",
+      wakeReplyToken: await wakeReplyTokenOf(deps.prisma, run),
     });
     ctx.computer.checkpoint.markDirty();
     const commandEvent = {
