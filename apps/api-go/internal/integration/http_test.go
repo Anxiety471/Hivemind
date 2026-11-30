@@ -322,3 +322,32 @@ func TestHTTPClientBuildGateAndSet(t *testing.T) {
 		t.Fatalf("set availability = %+v", envelope.JSON)
 	}
 }
+
+// rpcBodyLimit (apps/api/src/http/request-body-limit.ts:73-90) caps the body of a signed-in
+// caller only: a signed-out caller's body is discarded unread, so the public health procedure
+// still answers 200 to one over the limit, and so does a caller whose session names no
+// membership (requestSession then has no actor).
+func TestHTTPHealthOversizeBodyIsLimitedOnlyWhenSignedIn(t *testing.T) {
+	database := openTestDB(t)
+	seed := seed(t, database)
+	server := testServer(t, database, local.Config{})
+	cookie := "better-auth.session_token=" + signedCookie(testSecret, seed.SessionToken)
+	big := `{"json":{"pad":"` + strings.Repeat("a", 17*1024*1024) + `"}}`
+	healthy := `{"json":{"ok":true,"version":"0.1.0"}}`
+
+	response, body := do(t, http.MethodPost, server.URL+"/rpc/health", "", big, nil)
+	if response.StatusCode != 200 || string(body) != healthy {
+		t.Fatalf("anonymous oversize health = %d %.200s", response.StatusCode, body)
+	}
+	response, body = do(t, http.MethodPost, server.URL+"/rpc/health", cookie, big,
+		map[string]string{"x-rakazo-space-id": "stale-space"})
+	if response.StatusCode != 200 || string(body) != healthy {
+		t.Fatalf("stale-space oversize health = %d %.200s", response.StatusCode, body)
+	}
+	response, body = do(t, http.MethodPost, server.URL+"/rpc/health", cookie, big,
+		map[string]string{"x-rakazo-space-id": seed.Space1})
+	want := `{"error":"Request body is too large. Upload limit: 10 MiB per file."}`
+	if response.StatusCode != 413 || string(body) != want {
+		t.Fatalf("signed-in oversize health = %d %.200s", response.StatusCode, body)
+	}
+}

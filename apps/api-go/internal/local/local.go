@@ -324,6 +324,8 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, procedure string)
 
 	handler, known := s.procs[procedure]
 	var actor db.Actor
+	// publicSession is the session a public procedure's caller presented, if it was valid.
+	var publicSession *auth.Session
 	if !known || !handler.Public {
 		session, renewal, failure := s.auth.Authenticate(r.Context(), r)
 		if failure != nil {
@@ -346,8 +348,11 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, procedure string)
 		// body ignores the actor, so an absent or failed session stays anonymous; a renewal is
 		// still appended. Membership is not resolved again: it cannot change the answer.
 		session, renewal, failure := s.auth.Authenticate(r.Context(), r)
-		if failure == nil && session.ViaCookie && renewal != nil {
-			status.Header().Add("Set-Cookie", renewal.String())
+		if failure == nil {
+			publicSession = session
+			if session.ViaCookie && renewal != nil {
+				status.Header().Add("Set-Cookie", renewal.String())
+			}
 		}
 	}
 
@@ -357,6 +362,12 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, procedure string)
 		return
 	}
 	input, failure := orpc.DecodeInput(r, s.maxBody)
+	if failure != nil && handler.Public && !s.signedIn(r, publicSession) {
+		// rpcBodyLimit (request-body-limit.ts:73-90): a signed-out caller's body is discarded
+		// unread and oRPC answers as it would anyway, so an oversized or malformed one changes
+		// nothing for the bodiless public procedure.
+		input, failure = orpc.Input{}, nil
+	}
 	if failure != nil {
 		if failure.Status == 413 {
 			// rpcBodyLimit (http/request-body-limit.ts:78) answers before oRPC: a bare
@@ -684,4 +695,14 @@ func (w *statusWriter) Status() int {
 		return http.StatusOK
 	}
 	return w.status
+}
+
+// signedIn is whether app.ts's requestSession resolves an actor for this request: a valid session
+// whose user is a member of the Space asked for (or of one it can open).
+func (s *Server) signedIn(r *http.Request, session *auth.Session) bool {
+	if session == nil {
+		return false
+	}
+	_, failure := s.auth.Actor(r.Context(), session, r.Header.Get("x-rakazo-space-id"))
+	return failure == nil
 }
