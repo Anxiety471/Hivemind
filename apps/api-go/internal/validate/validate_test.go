@@ -2,6 +2,7 @@ package validate
 
 import (
 	"encoding/json"
+	"math"
 	"reflect"
 	"testing"
 )
@@ -147,5 +148,44 @@ func TestStringLengthOfReadsJSToNumber(t *testing.T) {
 				t.Fatalf("%s: codes %v, want %v", input, codes, want)
 			}
 		}
+	}
+}
+
+// zod's parsedType names a non-finite number by its value, so a string field given 1e400 reports
+// "received Infinity", not "received number".
+func TestTypeIssueNamesNonFiniteNumbers(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		value any
+		want  string
+	}{
+		{"finite", json.Number("1"), "number"},
+		{"fraction", json.Number("-1.5e3"), "number"},
+		{"overflow", json.Number("1e400"), "Infinity"},
+		{"negative overflow", json.Number("-1e400"), "-Infinity"},
+		{"underflow is a finite zero", json.Number("1e-400"), "number"},
+		{"float infinity", math.Inf(1), "Infinity"},
+		{"float negative infinity", math.Inf(-1), "-Infinity"},
+		{"float NaN", math.NaN(), "NaN"},
+		{"float", 2.5, "number"},
+		{"string", "x", "string"},
+		{"bool", true, "boolean"},
+		{"null", nil, "null"},
+		{"array", []any{}, "array"},
+	} {
+		if got := JSType(tc.value); got != tc.want {
+			t.Errorf("%s: JSType = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	issue := TypeIssue("string", JSType(json.Number("-1e400")), Path{"url"})
+	if issue["message"] != "Invalid input: expected string, received -Infinity" {
+		t.Errorf("message = %v", issue["message"])
+	}
+	// Every constructor of a type issue reads the same name: string, boolean, array and object.
+	if _, issues := String(Path{"s"}, json.Number("1e400"), StringRules{}); messages(issues)[0] != "Invalid input: expected string, received Infinity" {
+		t.Errorf("String: %v", issues)
+	}
+	if _, issues := Decode(json.RawMessage("-1e400"), nil); messages(issues)[0] != "Invalid input: expected object, received -Infinity" {
+		t.Errorf("Decode: %v", issues)
 	}
 }

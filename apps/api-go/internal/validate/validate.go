@@ -224,7 +224,7 @@ func isArrayIndex(key string) bool {
 
 // JSType names a decoded JSON value the way zod's parsedType does.
 func JSType(value any) string {
-	switch value.(type) {
+	switch typed := value.(type) {
 	case undefinedValue:
 		return "undefined"
 	case nil:
@@ -237,9 +237,32 @@ func JSType(value any) string {
 		return "string"
 	case bool:
 		return "boolean"
+	case json.Number:
+		// A literal JavaScript reads as a non-finite number (1e400) is named "Infinity", like
+		// zod's parsedType over the value JSON.parse produced.
+		parsed, err := strconv.ParseFloat(string(typed), 64)
+		if err != nil {
+			return nonFinite(parsed, "number")
+		}
+		return "number"
+	case float64:
+		return nonFinite(typed, "number")
 	default:
 		return "number"
 	}
+}
+
+// nonFinite names a number zod's parsedType reports specially: NaN, Infinity and -Infinity.
+func nonFinite(value float64, fallback string) string {
+	switch {
+	case math.IsNaN(value):
+		return "NaN"
+	case math.IsInf(value, 1):
+		return "Infinity"
+	case math.IsInf(value, -1):
+		return "-Infinity"
+	}
+	return fallback
 }
 
 // TypeIssue is zod's invalid_type.

@@ -39,6 +39,7 @@ import { laneMSecretCases, laneMState } from "./contract-m-secrets.mts";
 import { lanePSettingsCases } from "./contract-p-settings.mts";
 import {
   laneQLeftoversCases,
+  RawJSON,
   laneQReset,
   laneQState,
   Q_LEFTOVERS_ROUTES,
@@ -6581,7 +6582,7 @@ function called(seeded: Seeded, testCase: Case): Seeded {
 }
 
 function withIds(input: unknown, seeded: ReturnType<typeof ids>) {
-  if (input === undefined) return undefined;
+  if (input === undefined || input instanceof RawJSON) return input;
   return JSON.parse(
     JSON.stringify(input)
       .replaceAll("__skill__", seeded.skillId)
@@ -7996,13 +7997,19 @@ function selectedHeaders(headers: Headers) {
   return Object.fromEntries(SELECTED_HEADERS.map((name) => [name, headers.get(name)]));
 }
 
+/** The oRPC envelope of an input: a RawJSON is spliced in as written. */
+function requestBody(input: unknown) {
+  if (input === undefined) return undefined;
+  return input instanceof RawJSON ? `{"json":${input.text}}` : JSON.stringify({ json: input });
+}
+
 async function tsCall(procedure: string, input: unknown, seeded: Seeded) {
   const response = await handles.app.request(
     `/rpc/${procedure.replaceAll(".", "/")}`,
     {
       method: "POST",
       headers: callHeaders(seeded),
-      body: input === undefined ? undefined : JSON.stringify({ json: input }),
+      body: requestBody(input),
     },
     // Hono reads the socket peer from the Node bindings; this is the loopback hop the Go side sees.
     { incoming: { socket: { remoteAddress: "127.0.0.1" } } },
@@ -8033,7 +8040,7 @@ async function gatewayCall(
   const response = await fetch(`${base}/rpc/${procedure.replaceAll(".", "/")}`, {
     method: "POST",
     headers: callHeaders(seeded),
-    body: input === undefined ? undefined : JSON.stringify({ json: input }),
+    body: requestBody(input),
   });
   const text = await response.text();
   return {

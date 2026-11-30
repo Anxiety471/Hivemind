@@ -13,6 +13,14 @@ import type { Case } from "./contract.mts";
 
 type System = any;
 
+/**
+ * A request body written as JSON text, sent verbatim to both sides. A JavaScript value cannot say
+ * `1e400` (it stringifies to null) or carry an own `__proto__` key, and both reach the parsers.
+ */
+export class RawJSON {
+  constructor(readonly text: string) {}
+}
+
 /** Route entries for every Lane Q procedure; contract.mts spreads them into the route table. */
 export const Q_LEFTOVERS_ROUTES: Record<string, { mode: "go"; readOnly?: true }> = {
   "capabilities.sourcePresets": { mode: "go", readOnly: true },
@@ -124,6 +132,16 @@ export function laneQLeftoversCases(
     ["credential-number", { provider: "a", apiKey: 5, region: false }],
     ["credential-long", { provider: "a", apiKey: "x".repeat(16385) }],
     ["credential-trimmed-edge", { provider: "a", apiKey: ` ${"x".repeat(16384)} ` }],
+    ["infinity-credential", new RawJSON('{"provider":"a","apiKey":1e400}')],
+    ["negative-infinity-provider", new RawJSON('{"provider":-1e400}')],
+    ["infinity-body", new RawJSON("1e400")],
+  ]);
+  bodies("trustedLinkSites.trust", "trust-infinity", [
+    // Overflowing literals read as ±Infinity in JavaScript: zod names the received value.
+    ["url", new RawJSON('{"url":1e400}')],
+    ["url-negative", new RawJSON('{"url":-1e400}')],
+    ["body", new RawJSON("-1e400")],
+    ["array-of", new RawJSON("[1e400]")],
   ]);
   bodies("security.events", "security-events", [
     ["empty", {}],
