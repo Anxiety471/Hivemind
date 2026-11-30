@@ -52,6 +52,7 @@ import { membershipCases, membershipReset, membershipState } from "./contract-me
 import { modelsCases } from "./contract-models.mts";
 import { laneNDriveCases } from "./contract-n-drive.mts";
 import { tkNeedsYouCases } from "./contract-tk-needsyou.mts";
+import { laneN2DriveCases, laneN2DriveState } from "./contract-n2-drive.mts";
 import {
   clearVerified,
   digestMismatchHint,
@@ -510,6 +511,21 @@ await writeFile(
       "files.changes": { mode: "go", readOnly: true },
       "artifacts.get": { mode: "go", readOnly: true },
       "artifacts.getById": { mode: "go", readOnly: true },
+      "files.createFolder": { mode: "go" },
+      "files.renameFolder": { mode: "go" },
+      "files.moveFolder": { mode: "go" },
+      "files.trashFolder": { mode: "go" },
+      "files.restoreFolder": { mode: "go" },
+      "files.deleteFolder": { mode: "go" },
+      "files.rename": { mode: "go" },
+      "files.update": { mode: "go" },
+      "files.move": { mode: "go" },
+      "files.trash": { mode: "go" },
+      "files.restore": { mode: "go" },
+      "files.deletePermanent": { mode: "go" },
+      "files.emptyTrash": { mode: "go" },
+      "artifacts.create": { mode: "go" },
+      "artifacts.remove": { mode: "go" },
     },
   }),
 );
@@ -890,6 +906,7 @@ const cases: Case[] = [
   ...laneLReviewCases(system),
   ...laneNDriveCases(system, dataDir, sealArtifactBlob),
   ...tkNeedsYouCases(system, handles),
+  ...laneN2DriveCases(system, dataDir),
   ...oStreamErrorCases(),
 ];
 
@@ -8131,6 +8148,21 @@ const WRITE_PROCEDURES = new Set([
   "notifications.registerPush",
   "notifications.registerCallPush",
   "notifications.unregisterPush",
+  "files.createFolder",
+  "files.renameFolder",
+  "files.moveFolder",
+  "files.trashFolder",
+  "files.restoreFolder",
+  "files.deleteFolder",
+  "files.rename",
+  "files.update",
+  "files.move",
+  "files.trash",
+  "files.restore",
+  "files.deletePermanent",
+  "files.emptyTrash",
+  "artifacts.create",
+  "artifacts.remove",
 ]);
 
 const CUID = /^c[0-9a-z]{24}$/;
@@ -8335,6 +8367,8 @@ function normalizeSignal(payload: string) {
     return payload;
   }
 }
+
+const laneN2State = laneN2DriveState(system, dataDir);
 
 async function databaseState(seeded: ReturnType<typeof ids>, procedure?: string) {
   const stateUsers = { in: [seeded.userId, `${seeded.userId}-other`] };
@@ -9006,6 +9040,11 @@ async function databaseState(seeded: ReturnType<typeof ids>, procedure?: string)
     ...(await laneLPushState(system, seeded)),
     ...(await laneMState(system, seeded)),
     ...(await laneQState(system, seeded, procedure)),
+    ...(procedure &&
+    WRITE_PROCEDURES.has(procedure) &&
+    (procedure.startsWith("files.") || procedure.startsWith("artifacts."))
+      ? await laneN2State(seeded)
+      : {}),
     // computer.updates is a read; the API's in-process reconciler can drain the seeded
     // ComputerUpdate rows between the two sides' captures, so those volatile rows are not
     // compared for it (the response body and the other tables still are).
