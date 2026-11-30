@@ -14,6 +14,7 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/contentcrypto"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/effects"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/needsyou"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/messageblocks"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/tickets"
@@ -575,6 +576,13 @@ func insertDetectedTicket(
 	if err != nil {
 		return AppliedTicket{}, OpenTicket{}, false, err
 	}
+	var storedDecision []byte
+	if decisionJSON != nil {
+		storedDecision = []byte(*decisionJSON)
+	}
+	if err := syncNeedsYou(ctx, tx, spaceID, id, status, title, desc, storedDecision, at); err != nil {
+		return AppliedTicket{}, OpenTicket{}, false, err
+	}
 
 	ref := fmt.Sprintf("%s-%d", board.Prefix, nextNumber)
 	applied := AppliedTicket{
@@ -743,6 +751,16 @@ func applyUpdateToTicket(
 	if err != nil {
 		return AppliedTicket{}, false, err
 	}
+	var storedDecision []byte
+	switch decision := nextDecision.(type) {
+	case []byte:
+		storedDecision = decision
+	case string:
+		storedDecision = []byte(decision)
+	}
+	if err := syncNeedsYou(ctx, tx, spaceID, target.ID, nextStatus, nextTitle, nextDescription, storedDecision, at); err != nil {
+		return AppliedTicket{}, false, err
+	}
 
 	return AppliedTicket{
 		ID:       target.ID,
@@ -752,6 +770,22 @@ func applyUpdateToTicket(
 		Priority: nextPriority,
 		Op:       "update",
 	}, true, nil
+}
+
+// syncNeedsYou records the Needs-you triage for a ticket the apply just wrote, in the write's
+// transaction. The TypeScript run tool falls back to createTicket/updateTicket when this service
+// is unreachable (task-detect.ts:140-257), and both call syncNeedsYouBackup in their transaction
+// (ticket-tools.ts:577, 763) and the change notifier's triageTicket after it (ticket-changes.ts:75).
+// A ticket created and then updated in one batch is synced after each write, as there.
+func syncNeedsYou(ctx context.Context, tx pgx.Tx, spaceID, ticketID, status, title string, description *string, decision []byte, at time.Time) error {
+	ticket := needsyou.Ticket{ID: ticketID, SpaceID: spaceID, Status: status, Title: title, Description: description}
+	if stored := tickets.ReadStoredDecision(decision); stored != nil && stored.Answer == "" {
+		ticket.PendingDecision = true
+	}
+	if err := needsyou.SyncBackup(ctx, tx, ticket, at); err != nil {
+		return err
+	}
+	return needsyou.QueueDirect(ctx, tx, ticket)
 }
 
 func loadOpenAssignedTickets(
