@@ -9,7 +9,7 @@ import type {
 } from "@rakazo/adapter-kit";
 import { DecisionProviderError } from "@rakazo/adapter-kit";
 import {
-  autoReviewMinConfidence,
+  autoReviewMinPassProbability,
   autoReviewTimeoutMs,
   reviewArgsTooLong,
   sanitizeAutoReviewReason,
@@ -30,7 +30,7 @@ export class DecisionAutoReviewProvider implements AutoReviewProvider {
       provider: DecisionProvider;
       providerId: string;
       model: string;
-      minConfidence?: number;
+      minPassProbability?: number;
       timeoutMs?: number;
     },
   ) {}
@@ -84,9 +84,10 @@ export class DecisionAutoReviewProvider implements AutoReviewProvider {
       if (answer?.choice === "ask") return { decision: "ask", model };
       if (answer?.choice !== "pass")
         return { decision: "error", model, reason: "Checker returned no decision." };
+      const passProbability = answer.probabilities?.pass;
       if (
-        typeof answer.confidence !== "number" ||
-        answer.confidence < (this.options.minConfidence ?? autoReviewMinConfidence())
+        typeof passProbability !== "number" ||
+        passProbability < (this.options.minPassProbability ?? autoReviewMinPassProbability())
       )
         // An unsure checker asks like any other ask: a reason saying so tells the person nothing.
         return { decision: "ask", model };

@@ -1,14 +1,22 @@
+import type * as Db from "@rakazo/db";
 import type { PrismaClient } from "@rakazo/db";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { findModelCredential } from "@rakazo/db";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { effectiveModelRole } from "../models/model-roles.js";
 import { createNeedsYouTriage } from "./needs-you-triage.js";
 import { wakeTicketAssignee } from "./ticket-wake.js";
 
+vi.mock("@rakazo/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof Db>()),
+  findModelCredential: vi.fn(async () => null),
+  recordUsage: vi.fn(async () => {}),
+}));
 vi.mock("../models/model-roles.js", () => ({
   effectiveModelRole: vi.fn(async () => ({ primary: null })),
 }));
 vi.mock("../models/judge-model.js", () => ({
   resolveJudgeModel: vi.fn(async () => ({
-    model: { provider: "fixture-provider", id: "fixture-model" },
+    model: { provider: "fixture-provider", id: "fixture-model", apiKey: "fixture-key" },
   })),
 }));
 vi.mock("./ticket-wake.js", () => ({ wakeTicketAssignee: vi.fn(async () => {}) }));
@@ -62,11 +70,29 @@ function fixture(overrides: Partial<Record<string, unknown>> = {}) {
   return { state, prisma, ticketUpdate, commentCreate };
 }
 
-function setup(reply: string | undefined, overrides?: Partial<Record<string, unknown>>) {
+/**
+ * The triage with a chat model replying `reply`, or, given `decision`, with a decision model
+ * connected for the approval role that answers `decision` for the ticket's question.
+ */
+function setup(
+  reply: string | undefined,
+  overrides?: Partial<Record<string, unknown>>,
+  decision?: Record<string, unknown>,
+) {
   const { state, prisma, ticketUpdate, commentCreate } = fixture(overrides);
   const run = vi.fn(async function* () {
     if (reply !== undefined) yield { type: "done", text: reply };
   });
+  const endpoint = vi.fn<typeof fetch>(async () =>
+    Response.json({ model: "jev-1.14.0", answers: { next_step: decision } }),
+  );
+  if (decision) {
+    vi.mocked(effectiveModelRole).mockResolvedValue({
+      primary: { provider: "typesafe", modelId: "jev-1.14.0" },
+    } as never);
+    vi.mocked(findModelCredential).mockResolvedValue({} as never);
+    vi.stubGlobal("fetch", endpoint);
+  }
   const jobs = { cancel: vi.fn(async () => {}) };
   const boardEvents = { notify: vi.fn(async () => {}) };
   const triage = createNeedsYouTriage({
@@ -77,16 +103,29 @@ function setup(reply: string | undefined, overrides?: Partial<Record<string, unk
     boardEvents: boardEvents as never,
     judge: { deploymentProvider: "fixture-provider", deploymentModel: "fixture-model" },
   });
-  return { state, triage, run, ticketUpdate, commentCreate, jobs, boardEvents };
+  /** How many times a model judged the ticket, by either path. */
+  const judged = () => run.mock.calls.length + endpoint.mock.calls.length;
+  return { state, triage, judged, ticketUpdate, commentCreate, jobs, boardEvents };
 }
+
+const BOT_CAN_DO = {
+  type: "choice",
+  choice: "bot_can_do",
+  probabilities: { bot_can_do: 0.92, credential: 0.02, preference: 0.06 },
+};
 
 describe("needs-you triage", () => {
   beforeEach(() => {
     vi.mocked(wakeTicketAssignee).mockClear();
   });
+  afterEach(() => {
+    vi.mocked(effectiveModelRole).mockResolvedValue({ primary: null } as never);
+    vi.mocked(findModelCredential).mockResolvedValue(null);
+    vi.unstubAllGlobals();
+  });
 
   it("hands a bot-doable ticket back to its bot once, and does not repeat it for the same version", async () => {
-    const s = setup('{"choice":"bot_can_do"}');
+    const s = setup(undefined, undefined, BOT_CAN_DO);
 
     const first = await s.triage.triageTicket("space-1", "ticket-1");
     expect(first).toEqual({ status: "triaged", verdict: "bot_can_proceed", steered: true });
@@ -107,9 +146,17 @@ describe("needs-you triage", () => {
     // The steer moved the ticket to a new version; the same version is never judged or woken twice.
     const again = await s.triage.triageTicket("space-1", "ticket-1");
     expect(again.status).toBe("cached");
-    expect(s.run).toHaveBeenCalledTimes(1);
+    expect(s.judged()).toBe(1);
     expect(wakeTicketAssignee).toHaveBeenCalledTimes(1);
     expect(s.commentCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it("never steers on a chat model's pick, which carries no calibrated probability", async () => {
+    const s = setup('{"choice":"bot_can_do"}');
+    const result = await s.triage.triageTicket("space-1", "ticket-1");
+    expect(result).toEqual({ status: "triaged", verdict: "needs_person", steered: false });
+    expect(wakeTicketAssignee).not.toHaveBeenCalled();
+    expect(s.commentCreate).not.toHaveBeenCalled();
   });
 
   it("leaves a ticket with the person, stores the category, and keeps its version", async () => {
@@ -129,7 +176,7 @@ describe("needs-you triage", () => {
       verdict: "needs_person",
       steered: false,
     });
-    expect(s.run).toHaveBeenCalledTimes(1);
+    expect(s.judged()).toBe(1);
   });
 
   it("keeps the ticket with the person when the model output is not a choice", async () => {
@@ -144,21 +191,21 @@ describe("needs-you triage", () => {
     expect(wakeTicketAssignee).not.toHaveBeenCalled();
     // A failed judgment is tried again on the next check of the same version.
     await s.triage.triageTicket("space-1", "ticket-1");
-    expect(s.run).toHaveBeenCalledTimes(2);
+    expect(s.judged()).toBe(2);
   });
 
   it("never steers the same ticket twice: a bot that hands it back stays with the person", async () => {
-    const s = setup('{"choice":"bot_can_do"}');
+    const s = setup(undefined, undefined, BOT_CAN_DO);
     await s.triage.triageTicket("space-1", "ticket-1");
     expect(wakeTicketAssignee).toHaveBeenCalledTimes(1);
-    expect(s.run).toHaveBeenCalledTimes(1);
+    expect(s.judged()).toBe(1);
     const steeredAt = s.state.row.updatedAt as Date;
 
     // The bot could not finish and wrote the ticket back, still waiting on the owner.
     s.state.row.updatedAt = new Date(steeredAt.getTime() + 60_000);
     const back = await s.triage.triageTicket("space-1", "ticket-1");
     expect(back).toEqual({ status: "triaged", verdict: "needs_person", steered: false });
-    expect(s.run).toHaveBeenCalledTimes(1);
+    expect(s.judged()).toBe(1);
     expect(wakeTicketAssignee).toHaveBeenCalledTimes(1);
     expect(s.commentCreate).toHaveBeenCalledTimes(1);
     expect(s.state.row.attentionTriage).toMatchObject({
@@ -171,7 +218,7 @@ describe("needs-you triage", () => {
     // A later version keeps the count, so the ticket is not steered again either.
     s.state.row.updatedAt = new Date(steeredAt.getTime() + 120_000);
     await s.triage.triageTicket("space-1", "ticket-1");
-    expect(s.run).toHaveBeenCalledTimes(1);
+    expect(s.judged()).toBe(1);
     expect(wakeTicketAssignee).toHaveBeenCalledTimes(1);
     expect(s.state.row.attentionTriage).toMatchObject({ category: "returned", steerCount: 1 });
   });
@@ -179,7 +226,7 @@ describe("needs-you triage", () => {
   it("skips a ticket that is not waiting on the person", async () => {
     const s = setup('{"choice":"bot_can_do"}', { status: "doing", attentionTriage: null });
     expect(await s.triage.triageTicket("space-1", "ticket-1")).toEqual({ status: "skipped" });
-    expect(s.run).not.toHaveBeenCalled();
+    expect(s.judged()).toBe(0);
     expect(s.ticketUpdate).not.toHaveBeenCalled();
   });
 });

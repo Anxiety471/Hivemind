@@ -18,8 +18,10 @@ const choiceSchema = z.object({ choice: z.string() });
 
 /**
  * Answers decision questions with a chat model when no decision connection is set up. The model
- * sees the state and each question's criteria, returns one criteria key as JSON, and that key is
- * reported with probability 1 and no confidence. Runs with no tools and no history.
+ * sees the state and each question's criteria and returns one criteria key as JSON. A chat model's
+ * pick is not a calibrated probability, so answers carry no probabilities or confidence, and
+ * callers that act only on a likely answer keep their safe outcome. Runs with no tools and no
+ * history.
  */
 export class LlmDecisionProvider implements DecisionProvider {
   constructor(
@@ -33,13 +35,9 @@ export class LlmDecisionProvider implements DecisionProvider {
   async decide(request: DecisionRequest, context: AdapterContext): Promise<DecisionResult> {
     const answers: DecisionResult["answers"] = {};
     for (const [name, question] of Object.entries(request.questions)) {
-      const choice = await this.choose(request.state, question, context);
       answers[name] = {
         type: "choice",
-        choice,
-        probabilities: Object.fromEntries(
-          Object.keys(question.criteria).map((key) => [key, key === choice ? 1 : 0]),
-        ),
+        choice: await this.choose(request.state, question, context),
       };
     }
     return { model: this.options.model.id, answers };

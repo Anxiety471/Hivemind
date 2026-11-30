@@ -2,7 +2,7 @@ import type { AutoReviewProvider, AutoReviewRequest, AutoReviewResult } from "@r
 import { JevAutoReviewProvider } from "../providers/decision/typesafe/jev-auto-review.js";
 import type { LlmAutoReviewOptions } from "./auto-review.js";
 import {
-  autoReviewMinConfidence,
+  autoReviewMinPassProbability,
   autoReviewTimeoutMs,
   DEFAULT_JEV_MODEL,
   LlmAutoReviewProvider,
@@ -17,7 +17,7 @@ export type CreateAutoReviewProviderOptions = {
   apiKey?: string;
   model?: string;
   timeoutMs?: number;
-  minConfidence?: number;
+  minPassProbability?: number;
   llm?: LlmAutoReviewOptions;
   scripted?: AutoReviewResult | ((request: AutoReviewRequest) => AutoReviewResult);
 };
@@ -40,7 +40,7 @@ export function createAutoReviewProvider(
         fetch: options.fetch,
         timeoutMs: options.timeoutMs ?? autoReviewTimeoutMs(env),
         model: options.model ?? env.RAKAZO_AUTO_REVIEW_MODEL?.trim() ?? DEFAULT_JEV_MODEL,
-        minConfidence: options.minConfidence ?? autoReviewMinConfidence(env),
+        minPassProbability: options.minPassProbability ?? autoReviewMinPassProbability(env),
       });
     }
     case "scripted":

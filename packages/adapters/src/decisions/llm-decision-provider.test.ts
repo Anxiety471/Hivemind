@@ -33,7 +33,7 @@ function runtimeReplying(text: string | undefined) {
 }
 
 describe("LlmDecisionProvider", () => {
-  it("reports the chosen criteria key with probability one and no confidence", async () => {
+  it("reports the chosen criteria key with no probabilities, since a chat pick is not calibrated", async () => {
     const runtime = runtimeReplying('{"choice":"credential"}');
     const result = await new LlmDecisionProvider({ runtime: runtime as never, model }).decide(
       request,
@@ -42,11 +42,7 @@ describe("LlmDecisionProvider", () => {
     expect(result).toEqual({
       model: "fixture-model",
       answers: {
-        next_step: {
-          type: "choice",
-          choice: "credential",
-          probabilities: { bot_can_do: 0, credential: 1 },
-        },
+        next_step: { type: "choice", choice: "credential" },
       },
     });
     const sent = runtime.run.mock.calls[0]?.[0];

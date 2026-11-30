@@ -33,7 +33,9 @@ describe("JevAutoReviewProvider", () => {
       seen.push({ url: String(url), init });
       return jsonResponse({
         model: "jev-latest",
-        answers: { decision: { type: "choice", choice: "pass", confidence: 0.9 } },
+        answers: {
+          decision: { type: "choice", choice: "pass", probabilities: { pass: 0.9, ask: 0.1 } },
+        },
       });
     };
     const provider = new JevAutoReviewProvider({ apiKey: "ts-key", fetch: fetchMock });
@@ -53,7 +55,7 @@ describe("JevAutoReviewProvider", () => {
       state: { toolName: string; args: Record<string, unknown> };
       questions: { decision: { type: string; criteria: { pass: string; ask: string } } };
     };
-    expect(body.model).toBe("jev-latest");
+    expect(body.model).toBe("jev-1.14.0");
     expect(body.state.toolName).toBe("gmail_send_email");
     expect(body.state.args).toEqual({ to: "a@b.test", apiKey: "[redacted]" });
     expect(body.questions.decision.type).toBe("choice");
@@ -67,7 +69,9 @@ describe("JevAutoReviewProvider", () => {
       fetch: async () => {
         calls += 1;
         return jsonResponse({
-          answers: { decision: { type: "choice", choice: "pass", confidence: 0.9 } },
+          answers: {
+            decision: { type: "choice", choice: "pass", probabilities: { pass: 0.9, ask: 0.1 } },
+          },
         });
       },
     });
@@ -95,7 +99,9 @@ describe("JevAutoReviewProvider", () => {
       fetch: async (_url, init) => {
         sent = String(init?.body);
         return jsonResponse({
-          answers: { decision: { type: "choice", choice: "ask", confidence: 0.9 } },
+          answers: {
+            decision: { type: "choice", choice: "ask", probabilities: { pass: 0.1, ask: 0.9 } },
+          },
         });
       },
     });
@@ -119,7 +125,9 @@ describe("JevAutoReviewProvider", () => {
       fetch: async () =>
         jsonResponse({
           model: "jev-latest",
-          answers: { decision: { type: "choice", choice: "ask", confidence: 0.88 } },
+          answers: {
+            decision: { type: "choice", choice: "ask", probabilities: { pass: 0.12, ask: 0.88 } },
+          },
         }),
     });
     await expect(provider.review(request, context)).resolves.toMatchObject({
@@ -128,14 +136,16 @@ describe("JevAutoReviewProvider", () => {
     });
   });
 
-  it("asks when pass confidence is below the floor", async () => {
+  it("asks when the pass probability is below the floor, though pass was chosen", async () => {
     const provider = new JevAutoReviewProvider({
       apiKey: "ts-key",
-      minConfidence: 0.7,
+      minPassProbability: 0.8,
       fetch: async () =>
         jsonResponse({
           model: "jev-latest",
-          answers: { decision: { type: "choice", choice: "pass", confidence: 0.4 } },
+          answers: {
+            decision: { type: "choice", choice: "pass", probabilities: { pass: 0.7, ask: 0.3 } },
+          },
         }),
     });
     await expect(provider.review(request, context)).resolves.toEqual({
@@ -144,10 +154,9 @@ describe("JevAutoReviewProvider", () => {
     });
   });
 
-  it("asks when pass is missing confidence", async () => {
+  it("asks when pass is missing probabilities", async () => {
     const provider = new JevAutoReviewProvider({
       apiKey: "ts-key",
-      minConfidence: 0.7,
       fetch: async () =>
         jsonResponse({
           model: "jev-latest",
@@ -210,7 +219,9 @@ describe("JevAutoReviewProvider", () => {
       if (init) seen.push(init);
       return jsonResponse({
         model: "jev-latest",
-        answers: { decision: { type: "choice", choice: "pass", confidence: 0.95 } },
+        answers: {
+          decision: { type: "choice", choice: "pass", probabilities: { pass: 0.95, ask: 0.05 } },
+        },
       });
     };
     const provider = new JevAutoReviewProvider({ apiKey: "ts-key", fetch: fetchMock });
