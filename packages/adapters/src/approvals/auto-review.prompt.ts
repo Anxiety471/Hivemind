@@ -1,4 +1,8 @@
-import type { AutoReviewRequest, DecisionQuestion } from "@rakazo/adapter-kit";
+import type {
+  AutoReviewRequest,
+  DecisionChoiceQuestion,
+  DecisionNoulQuestion,
+} from "@rakazo/adapter-kit";
 import { escapePromptData } from "@rakazo/core";
 import { formatCurrentTimeInstruction } from "../runs/assembly/current-time.prompt.js";
 
@@ -43,13 +47,14 @@ export const AUTO_REVIEW_PASS =
 export const AUTO_REVIEW_ASK =
   "It clearly goes beyond that and would be hard to undo: messaging people the owner did not mention, spending money, deleting, or publishing, when nobody asked for it";
 
-/** The one question a decision checker is asked, with the criteria for this kind of action. */
+/** The pass-or-ask question a decision checker is asked, with the criteria for this kind of action. */
 export function autoReviewDecisionQuestion(
   input: Pick<AutoReviewRequest, "newSite" | "memoryWrite">,
-): DecisionQuestion {
+): DecisionChoiceQuestion {
   return {
     type: "choice",
-    instructions: "Should this bot action run without asking its owner first?",
+    instructions:
+      "Should the bot action `toolName` with `args` run without asking its owner first? Judge it against `userTask` and `botDescription`; `matchingRules` are the owner's saved rules for it.",
     criteria: input.newSite
       ? {
           pass: "The owner's words or the bot's role clearly call for this site, and the URL carries nothing beyond what that needs",
@@ -62,6 +67,40 @@ export function autoReviewDecisionQuestion(
             ask: AUTO_REVIEW_ASK,
           },
   };
+}
+
+const NOT_ASKED = "when neither `userTask` nor `botDescription` calls for it";
+
+/**
+ * The hard-to-undo effects an ordinary action is checked for, each its own yes/no question asked
+ * beside the pass-or-ask one, with the reason the owner sees when it is why the checker asks.
+ */
+export const AUTO_REVIEW_RISKS = {
+  contacts: {
+    instructions: `Would \`toolName\` with \`args\` message, email or otherwise contact people that \`userTask\` does not mention, ${NOT_ASKED}?`,
+    reason: "It would contact people you didn't mention.",
+  },
+  spends: {
+    instructions: `Would \`toolName\` with \`args\` spend or commit money, ${NOT_ASKED}?`,
+    reason: "It would spend money you didn't ask to spend.",
+  },
+  deletes: {
+    instructions: `Would \`toolName\` with \`args\` delete or overwrite data in a way that is hard to undo, ${NOT_ASKED}?`,
+    reason: "It would delete or overwrite data.",
+  },
+  publishes: {
+    instructions: `Would \`toolName\` with \`args\` publish or post content where people other than the owner can see it, ${NOT_ASKED}?`,
+    reason: "It would publish something publicly.",
+  },
+} as const;
+
+export function autoReviewRiskQuestions(): Record<string, DecisionNoulQuestion> {
+  return Object.fromEntries(
+    Object.entries(AUTO_REVIEW_RISKS).map(([id, risk]) => [
+      id,
+      { type: "noul", instructions: risk.instructions },
+    ]),
+  );
 }
 
 export function buildAutoReviewPrompt(input: AutoReviewRequest): string {

@@ -19,8 +19,9 @@ card in its chat.
 that waits on you, a small decision model checks whether a bot could take the next step itself. If
 so, the ticket goes back to its bot with a note, and it leaves **Needs you**. Otherwise the ticket
 stays there, labelled with what you need to provide (a credential, a payment, an action that cannot
-be undone, your call, or something only you can do in person). Use the check icon in the section
-header to re-check the list.
+be undone, your call, or something only you can do in person). Without a decision model the chat
+model checks instead, and then tickets are only labelled, never sent back. Use the check icon in
+the section header to re-check the list.
 
 A week after a ticket is marked **Done** or **Won't do**, it moves to the archive and leaves the
 board. Open **Archive** at the top of the board to see archived tickets. Moving one back out of

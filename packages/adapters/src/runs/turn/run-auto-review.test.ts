@@ -7,6 +7,14 @@ import type { ExecutorDeps } from "../executor/executor-deps.js";
 import { autoReviewCheckerProvider } from "./run-auto-review.js";
 import type * as RunModel from "./run-model.js";
 
+/** The checker's answers to the risk questions asked beside pass-or-ask: none likely. */
+const NO_RISKS = {
+  contacts: { type: "noul", noul: 0.01 },
+  spends: { type: "noul", noul: 0.01 },
+  deletes: { type: "noul", noul: 0.01 },
+  publishes: { type: "noul", noul: 0.01 },
+};
+
 vi.mock("../../models/model-selection.js", async (importOriginal) => ({
   ...(await importOriginal<typeof ModelSelection>()),
   findConnectedModelCredential: vi.fn(async () => ({ id: "fixture-credential" })),
@@ -80,6 +88,7 @@ it("checks an action with the saved TypeSafe key through the decisions API", asy
       model: "jev-1.14.0",
       answers: {
         decision: { type: "choice", choice: "pass", probabilities: { pass: 0.95, ask: 0.05 } },
+        ...NO_RISKS,
       },
     }),
   );

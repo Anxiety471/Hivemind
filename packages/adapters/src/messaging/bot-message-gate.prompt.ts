@@ -1,29 +1,39 @@
-import type { DecisionQuestion } from "@rakazo/adapter-kit";
+import type { DecisionChoiceQuestion, DecisionNoulQuestion } from "@rakazo/adapter-kit";
 
 /** Bumped whenever the questions or criteria change, so logged verdicts stay attributable. */
-export const BOT_MESSAGE_GATE_RUBRIC_VERSION = "bot-message-v1";
+export const BOT_MESSAGE_GATE_RUBRIC_VERSION = "bot-message-v2";
 
-/** Whether the recipient's own role covers the message's subject. */
-export function botMessageRoleQuestion(): DecisionQuestion {
+const IMAGES = "Images listed in `message.images`, when present, belong to the message.";
+
+/** Whether the recipient's own role covers the message's subject; yes is on role. */
+export function botMessageRoleQuestion(): DecisionNoulQuestion {
   return {
-    type: "choice",
-    instructions:
-      "Does the recipient's role (its description in state) cover the subject of the sender's message? Judge only against the roles in state. Attached images, when present, belong to the message.",
+    type: "noul",
+    instructions: `Does \`recipient.description\` cover the subject of \`message.text\`? Judge only against the roles in the state. ${IMAGES}`,
     criteria: {
-      on_role:
-        "The recipient's description covers the subject: the message asks it for work, a decision, a review or an answer inside its role, or tells it about something its role owns.",
-      off_role:
-        "The subject sits outside the recipient's description: it belongs to another teammate's role, or the recipient has no part in it. An update, FYI or request sent to a teammate with no part in the subject is off role.",
+      true: "The message asks the recipient for work, a decision, a review or an answer inside its role, or tells it about something its role owns.",
+      false:
+        "The subject belongs to another teammate's role, or the recipient has no part in it. An update, FYI or request sent to a teammate with no part in the subject is a no.",
     },
   };
 }
 
-/** Which teammate's role covers the subject, when the recipient's does not. Keys are roster ids. */
-export function botMessageOwnerQuestion(teammates: Record<string, string>): DecisionQuestion {
+/**
+ * Whether any other teammate's role clearly covers the subject. Asked beside the owner question,
+ * which always picks someone, so a pick counts only when this says one exists.
+ */
+export function botMessageOwnerExistsQuestion(): DecisionNoulQuestion {
+  return {
+    type: "noul",
+    instructions: `Does the description of any teammate in \`teammates\` clearly cover the subject of \`message.text\`? ${IMAGES}`,
+  };
+}
+
+/** Which teammate's role best covers the subject, when the recipient's does not. Keys are `teammates[].id`. */
+export function botMessageOwnerQuestion(teammates: Record<string, string>): DecisionChoiceQuestion {
   return {
     type: "choice",
-    instructions:
-      "Which teammate's role (its description in state) covers the subject of the sender's message? Pick one only when its description clearly covers the subject; otherwise pick none.",
-    criteria: { ...teammates, none: "No listed teammate clearly covers this subject." },
+    instructions: `Which teammate in \`teammates\` has the description that best covers the subject of \`message.text\`? ${IMAGES}`,
+    criteria: teammates,
   };
 }

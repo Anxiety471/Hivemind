@@ -1,12 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type {
   AgentRuntime,
-  DecisionAnswer,
   DecisionProvider,
   JobPublisher,
   SecretStore,
 } from "@rakazo/adapter-kit";
-import { needsYouTriageJobKey } from "@rakazo/adapter-kit";
+import { needsYouTriageJobKey, noulAnswer } from "@rakazo/adapter-kit";
 import type { LabFeature, TicketAttentionTriage, TriageNeedsYouOutput } from "@rakazo/contracts";
 import {
   hasPendingTicketDecision,
@@ -30,10 +29,9 @@ import { effectiveModelRole } from "../models/model-roles.js";
 import { isNeedsYouCandidate, NEEDS_YOU_MAX_STEERS, needsYouVerdict } from "./needs-you-rule.js";
 import type { NeedsYouTicketState } from "./needs-you-triage.prompt.js";
 import {
-  NEEDS_YOU_QUESTION_NAME,
   NEEDS_YOU_TRIAGE_RUBRIC_VERSION,
   needsYouSteerComment,
-  needsYouTriageQuestion,
+  needsYouTriageQuestions,
   renderNeedsYouState,
 } from "./needs-you-triage.prompt.js";
 import { dispatchTicketWakeViaGo } from "./ticket-queue.js";
@@ -73,7 +71,8 @@ export type NeedsYouTriage = {
 
 type Judged = {
   model: string;
-  answer: DecisionAnswer | null;
+  /** The probability of yes per triage question, and whether those are calibrated. */
+  answer: { nouls: Record<string, number>; calibrated: boolean } | null;
   /** The ticket came back after its steer cap; no model judged it. */
   handedBack?: boolean;
 };
@@ -103,11 +102,11 @@ function storedVerdict(judged: Judged) {
       model: judged.model,
     };
   }
-  const { verdict, category } = needsYouVerdict(judged.answer);
+  const { verdict, category } = needsYouVerdict(judged.answer.nouls, judged.answer.calibrated);
   return {
     verdict,
     category,
-    probabilities: judged.answer.probabilities ?? null,
+    probabilities: judged.answer.nouls,
     model: judged.model,
   };
 }
@@ -164,8 +163,9 @@ export function createNeedsYouTriage(deps: NeedsYouTriageDeps): NeedsYouTriage {
       provider = new LlmDecisionProvider({ runtime: deps.runtime, model: chat.model, onUsage });
       model = chat.model.id;
     }
+    const questions = needsYouTriageQuestions();
     const result = await provider.decide(
-      { model, state, questions: { [NEEDS_YOU_QUESTION_NAME]: needsYouTriageQuestion() } },
+      { model, state, questions },
       {
         operationId,
         traceId: operationId,
@@ -175,7 +175,12 @@ export function createNeedsYouTriage(deps: NeedsYouTriageDeps): NeedsYouTriage {
         signal: AbortSignal.timeout(timeoutMs),
       },
     );
-    return { model: `${result.model}`, answer: result.answers[NEEDS_YOU_QUESTION_NAME] ?? null };
+    const nouls: Record<string, number> = {};
+    for (const id of Object.keys(questions)) {
+      const noul = noulAnswer(result, id);
+      if (noul !== undefined) nouls[id] = noul;
+    }
+    return { model: result.model, answer: { nouls, calibrated: result.calibrated } };
   }
 
   async function triageTicket(spaceId: string, ticketId: string): Promise<NeedsYouTriageResult> {

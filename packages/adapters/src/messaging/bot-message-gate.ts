@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type {
   AdapterContext,
-  DecisionAnswer,
   DecisionImageAsset,
   DecisionProviderOptions,
   DecisionQuestion,
   DecisionRequest,
+  DecisionResult,
 } from "@rakazo/adapter-kit";
-import { DecisionProviderError } from "@rakazo/adapter-kit";
+import { choiceAnswer, DecisionProviderError, noulAnswer } from "@rakazo/adapter-kit";
 import { deadlineSignal } from "@rakazo/core";
 import { getLogger } from "@rakazo/logging";
 import {
@@ -22,13 +22,17 @@ import { HttpDecisionProvider } from "../decisions/http-decision-provider.js";
 import { effectiveModelRole } from "../models/model-roles.js";
 import {
   BOT_MESSAGE_GATE_RUBRIC_VERSION,
+  botMessageOwnerExistsQuestion,
   botMessageOwnerQuestion,
   botMessageRoleQuestion,
 } from "./bot-message-gate.prompt.js";
 
-/** A message is refused only when the checker puts at least this probability on off_role. */
-export const BOT_MESSAGE_GATE_MIN_OFF_ROLE_PROBABILITY = 0.85;
-/** A refusal names a teammate only when the checker puts at least this probability on it. */
+/** A message is refused only when the checker puts no more than this on the recipient's role covering it. */
+export const BOT_MESSAGE_GATE_MAX_ON_ROLE = 0.15;
+/**
+ * A refusal names a teammate only when the checker puts at least this both on some teammate
+ * covering the subject and on its pick.
+ */
 export const BOT_MESSAGE_GATE_MIN_OWNER_PROBABILITY = 0.7;
 const MAX_ROSTER = 40;
 const MAX_DESCRIPTION_CHARS = 240;
@@ -132,6 +136,7 @@ export class DecisionBotMessageGate implements BotMessageGate {
     const { assets, references } = botMessageImageAssets(input.images);
     const questions: Record<string, DecisionQuestion> = { role_fit: botMessageRoleQuestion() };
     if (teammates.length > 0) {
+      questions.owner_exists = botMessageOwnerExistsQuestion();
       questions.owner = botMessageOwnerQuestion(
         Object.fromEntries(teammates.map(({ key, bot }) => [key, bot.name])),
       );
@@ -155,20 +160,17 @@ export class DecisionBotMessageGate implements BotMessageGate {
       ...(references.length > 0 ? { assets } : {}),
     };
 
-    let answers: Record<string, DecisionAnswer>;
-    let model: string;
+    let result: DecisionResult;
     try {
       const provider = new HttpDecisionProvider(input.checker.provider, {
         apiKey: input.checker.apiKey,
         fetch: this.options.fetch,
         onUsage: input.usage,
       });
-      const result = await provider.decide(request, {
+      result = await provider.decide(request, {
         ...context,
         signal: deadlineSignal(this.options.timeoutMs ?? autoReviewTimeoutMs(), context.signal),
       });
-      answers = result.answers;
-      model = result.model;
     } catch (error) {
       // Fail open: the message goes through as it would without the gate. Only the kind is logged.
       const kind = error instanceof DecisionProviderError ? error.kind : "unknown";
@@ -180,50 +182,39 @@ export class DecisionBotMessageGate implements BotMessageGate {
       return { refused: false, gate: { verdict: "unchecked" } };
     }
 
-    const role = answers.role_fit;
-    const owner = answers.owner;
-    const offRole = role?.probabilities?.off_role;
-    const onRole = role?.probabilities?.on_role;
+    const onRole = noulAnswer(result, "role_fit");
+    const ownerExists = noulAnswer(result, "owner_exists");
+    const owner = choiceAnswer(result, "owner");
+    const ownerProbability = owner?.probabilities?.[owner.choice];
     getLogger().info("bot message gate checked", {
-      model,
-      role: role?.choice,
-      offRole,
+      model: result.model,
+      onRole,
+      ownerExists,
+      ownerProbability,
       recipientId: input.recipient.id,
       senderId: input.sender.id,
       rubric: BOT_MESSAGE_GATE_RUBRIC_VERSION,
     });
-    if (role?.choice === "on_role")
-      return {
-        refused: false,
-        gate: { verdict: "on_role", ...(onRole === undefined ? {} : { confidence: onRole }) },
-      };
-    if (
-      role?.choice !== "off_role" ||
-      offRole === undefined ||
-      offRole < BOT_MESSAGE_GATE_MIN_OFF_ROLE_PROBABILITY
-    )
-      // An unsure checker delivers: a refusal needs a likely off-role answer.
-      return {
-        refused: false,
-        gate: { verdict: "unsure", ...(onRole === undefined ? {} : { confidence: onRole }) },
-      };
+    if (onRole === undefined) return { refused: false, gate: { verdict: "unsure" } };
+    if (onRole >= 0.5) return { refused: false, gate: { verdict: "on_role", confidence: onRole } };
+    // An unsure checker delivers: a refusal needs a likely off-role answer.
+    if (onRole > BOT_MESSAGE_GATE_MAX_ON_ROLE)
+      return { refused: false, gate: { verdict: "unsure", confidence: onRole } };
 
-    const ownerProbability = owner ? owner.probabilities?.[owner.choice] : undefined;
     const pick =
       owner &&
-      owner.choice !== "none" &&
-      ownerProbability !== undefined &&
-      ownerProbability >= BOT_MESSAGE_GATE_MIN_OWNER_PROBABILITY
+      (ownerExists ?? 0) >= BOT_MESSAGE_GATE_MIN_OWNER_PROBABILITY &&
+      (ownerProbability ?? 0) >= BOT_MESSAGE_GATE_MIN_OWNER_PROBABILITY
         ? teammates.find(({ key }) => key === owner.choice)?.bot.name
         : undefined;
     getLogger().info("bot message gate refused", {
       recipientId: input.recipient.id,
       senderId: input.sender.id,
-      offRole,
+      onRole,
       teammateFound: pick !== undefined,
       rubric: BOT_MESSAGE_GATE_RUBRIC_VERSION,
     });
-    return { refused: true, confidence: offRole, teammate: pick };
+    return { refused: true, confidence: 1 - onRole, teammate: pick };
   }
 }
 

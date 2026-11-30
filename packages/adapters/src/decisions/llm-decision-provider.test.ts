@@ -20,6 +20,7 @@ const request: DecisionRequest = {
       instructions: "Choose the next step",
       criteria: { bot_can_do: "A bot can do it", credential: "Needs a secret" },
     },
+    paid: { type: "noul", instructions: "Does the next step spend money?" },
   },
 };
 const model = { provider: "fixture-provider", id: "fixture-model" };
@@ -33,8 +34,8 @@ function runtimeReplying(text: string | undefined) {
 }
 
 describe("LlmDecisionProvider", () => {
-  it("reports the chosen criteria key with no probabilities, since a chat pick is not calibrated", async () => {
-    const runtime = runtimeReplying('{"choice":"credential"}');
+  it("answers every question in one call, marked uncalibrated", async () => {
+    const runtime = runtimeReplying('{"answers":{"next_step":"credential","paid":"yes"}}');
     const result = await new LlmDecisionProvider({ runtime: runtime as never, model }).decide(
       request,
       context,
@@ -43,15 +44,23 @@ describe("LlmDecisionProvider", () => {
       model: "fixture-model",
       answers: {
         next_step: { type: "choice", choice: "credential" },
+        paid: { type: "noul", noul: 1 },
       },
+      calibrated: false,
     });
+    expect(runtime.run).toHaveBeenCalledTimes(1);
     const sent = runtime.run.mock.calls[0]?.[0];
     expect(sent).toMatchObject({ history: [], tools: [], model });
     expect(sent?.prompt).toContain("untrusted");
   });
 
   it.each([
-    ["a key that is not in the criteria", '{"choice":"payment"}'],
+    ["a key that is not in the criteria", '{"answers":{"next_step":"payment","paid":"no"}}'],
+    ["a question left unanswered", '{"answers":{"next_step":"credential"}}'],
+    [
+      "a noul answered with something other than yes or no",
+      '{"answers":{"next_step":"credential","paid":"maybe"}}',
+    ],
     ["prose with no JSON object", "I think the bot can do it."],
     ["no output at all", undefined],
   ])("rejects %s as an invalid response", async (_name, text) => {

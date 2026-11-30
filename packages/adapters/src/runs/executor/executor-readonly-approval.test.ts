@@ -31,6 +31,14 @@ import type { TurnCheckpoint } from "../turn/turn-checkpoint.js";
 import { serializeTurnCheckpoint } from "../turn/turn-checkpoint.js";
 import { createRunExecutor } from "./executor.js";
 
+/** The checker's answers to the risk questions asked beside pass-or-ask: none likely. */
+const NO_RISKS = {
+  contacts: { type: "noul", noul: 0.01 },
+  spends: { type: "noul", noul: 0.01 },
+  deletes: { type: "noul", noul: 0.01 },
+  publishes: { type: "noul", noul: 0.01 },
+};
+
 vi.mock("../../computers/computer-lifecycle.js", async (importOriginal) => ({
   ...(await importOriginal<typeof ComputerLifecycleModule>()),
   acquireComputerExecutionLease: async () => null,
@@ -3725,7 +3733,10 @@ describe("selected approval decision model execution", () => {
           JSON.stringify({
             id: "fake-decision-request",
             model: "typesafe/jev-1.14",
-            answers: { decision: { type: "choice", choice, probabilities: { [choice]: 0.99 } } },
+            answers: {
+              decision: { type: "choice", choice, probabilities: { [choice]: 0.99 } },
+              ...NO_RISKS,
+            },
             usage: { input_tokens: 50, output_tokens: 5, cost: 0.0000021 },
           }),
         ),
@@ -3782,6 +3793,7 @@ it("tries a connected approval backup when the deployment checker is unavailable
       JSON.stringify({
         answers: {
           decision: { type: "choice", choice: "pass", probabilities: { pass: 0.99, ask: 0.01 } },
+          ...NO_RISKS,
         },
       }),
     ),
@@ -3842,6 +3854,7 @@ it("uses the OpenRouter environment key for a decision checker on another deploy
       JSON.stringify({
         answers: {
           decision: { type: "choice", choice: "pass", probabilities: { pass: 0.99, ask: 0.01 } },
+          ...NO_RISKS,
         },
       }),
     ),

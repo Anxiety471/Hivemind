@@ -2,6 +2,14 @@ import type { AdapterContext, AutoReviewRequest } from "@rakazo/adapter-kit";
 import { describe, expect, it } from "vitest";
 import { JevAutoReviewProvider } from "./jev-auto-review.js";
 
+/** The checker's answers to the risk questions asked beside pass-or-ask: none likely. */
+const NO_RISKS = {
+  contacts: { type: "noul", noul: 0.01 },
+  spends: { type: "noul", noul: 0.01 },
+  deletes: { type: "noul", noul: 0.01 },
+  publishes: { type: "noul", noul: 0.01 },
+};
+
 const context: AdapterContext = {
   operationId: "auto-review",
   traceId: "auto-review",
@@ -35,12 +43,14 @@ describe("JevAutoReviewProvider", () => {
         model: "jev-latest",
         answers: {
           decision: { type: "choice", choice: "pass", probabilities: { pass: 0.9, ask: 0.1 } },
+          ...NO_RISKS,
         },
       });
     };
     const provider = new JevAutoReviewProvider({ apiKey: "ts-key", fetch: fetchMock });
     await expect(provider.review(request, context)).resolves.toEqual({
       decision: "pass",
+      scores: { pass: 0.9, contacts: 0.01, spends: 0.01, deletes: 0.01, publishes: 0.01 },
       model: "jev/jev-latest",
     });
     expect(seen).toHaveLength(1);
@@ -71,6 +81,7 @@ describe("JevAutoReviewProvider", () => {
         return jsonResponse({
           answers: {
             decision: { type: "choice", choice: "pass", probabilities: { pass: 0.9, ask: 0.1 } },
+            ...NO_RISKS,
           },
         });
       },
@@ -101,6 +112,7 @@ describe("JevAutoReviewProvider", () => {
         return jsonResponse({
           answers: {
             decision: { type: "choice", choice: "ask", probabilities: { pass: 0.1, ask: 0.9 } },
+            ...NO_RISKS,
           },
         });
       },
@@ -127,6 +139,7 @@ describe("JevAutoReviewProvider", () => {
           model: "jev-latest",
           answers: {
             decision: { type: "choice", choice: "ask", probabilities: { pass: 0.12, ask: 0.88 } },
+            ...NO_RISKS,
           },
         }),
     });
@@ -145,11 +158,13 @@ describe("JevAutoReviewProvider", () => {
           model: "jev-latest",
           answers: {
             decision: { type: "choice", choice: "pass", probabilities: { pass: 0.7, ask: 0.3 } },
+            ...NO_RISKS,
           },
         }),
     });
     await expect(provider.review(request, context)).resolves.toEqual({
       decision: "ask",
+      scores: { pass: 0.7, contacts: 0.01, spends: 0.01, deletes: 0.01, publishes: 0.01 },
       model: "jev/jev-latest",
     });
   });
@@ -160,11 +175,12 @@ describe("JevAutoReviewProvider", () => {
       fetch: async () =>
         jsonResponse({
           model: "jev-latest",
-          answers: { decision: { type: "choice", choice: "pass" } },
+          answers: { decision: { type: "choice", choice: "pass" }, ...NO_RISKS },
         }),
     });
     await expect(provider.review(request, context)).resolves.toEqual({
       decision: "ask",
+      scores: { contacts: 0.01, spends: 0.01, deletes: 0.01, publishes: 0.01 },
       model: "jev/jev-latest",
     });
   });
@@ -175,7 +191,7 @@ describe("JevAutoReviewProvider", () => {
       fetch: async () =>
         jsonResponse({
           model: "jev-latest",
-          answers: { decision: { type: "choice", choice: "maybe" } },
+          answers: { decision: { type: "choice", choice: "maybe" }, ...NO_RISKS },
         }),
     });
     await expect(provider.review(request, context)).resolves.toMatchObject({
@@ -221,6 +237,7 @@ describe("JevAutoReviewProvider", () => {
         model: "jev-latest",
         answers: {
           decision: { type: "choice", choice: "pass", probabilities: { pass: 0.95, ask: 0.05 } },
+          ...NO_RISKS,
         },
       });
     };
