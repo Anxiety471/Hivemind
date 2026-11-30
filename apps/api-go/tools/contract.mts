@@ -37,7 +37,13 @@ import { laneLPushCases, laneLPushState } from "./contract-l-push.mts";
 import { laneMReviewCases } from "./contract-m-review.mts";
 import { laneMSecretCases, laneMState } from "./contract-m-secrets.mts";
 import { lanePSettingsCases } from "./contract-p-settings.mts";
-import { laneQLeftoversCases, Q_LEFTOVERS_ROUTES, Q_LEFTOVERS_WRITES } from "./contract-q-leftovers.mts";
+import {
+  laneQLeftoversCases,
+  laneQReset,
+  laneQState,
+  Q_LEFTOVERS_ROUTES,
+  Q_LEFTOVERS_WRITES,
+} from "./contract-q-leftovers.mts";
 import { oStreamErrorCases } from "./contract-o-wired.mts";
 import { laneLReviewCases } from "./contract-l-review.mts";
 import { membershipCases, membershipReset, membershipState } from "./contract-membership.mts";
@@ -876,7 +882,7 @@ const cases: Case[] = [
   ...laneLPushCases(system),
   ...laneMSecretCases(system),
   ...lanePSettingsCases(system),
-  ...laneQLeftoversCases(system, { seedSettings }),
+  ...laneQLeftoversCases(system, { seedSettings, adminEmail: CONTRACT_ADMIN_EMAIL }),
   ...laneMReviewCases(system),
   ...laneLReviewCases(system),
   ...laneNDriveCases(system, dataDir, sealArtifactBlob),
@@ -6353,6 +6359,7 @@ async function reset(seeded: ReturnType<typeof ids>) {
     where: { document: { spaceId: { in: seeded.spaces } } },
   });
   await system.memoryDocument.deleteMany({ where: { spaceId: { in: seeded.spaces } } });
+  await laneQReset(system);
   const { userId, orgId } = seeded;
   await system.messagingOutbound.deleteMany({ where: { id: { startsWith: userId } } });
   await system.agentConnection.deleteMany({ where: { id: { startsWith: userId } } });
@@ -8989,6 +8996,7 @@ async function databaseState(seeded: ReturnType<typeof ids>, procedure?: string)
     ...(await laneKState(system, seeded, procedure)),
     ...(await laneLPushState(system, seeded)),
     ...(await laneMState(system, seeded)),
+    ...(await laneQState(system, seeded, procedure)),
     // computer.updates is a read; the API's in-process reconciler can drain the seeded
     // ComputerUpdate rows between the two sides' captures, so those volatile rows are not
     // compared for it (the response body and the other tables still are).

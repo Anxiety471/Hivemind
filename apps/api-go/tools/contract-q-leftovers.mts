@@ -28,6 +28,10 @@ export const Q_LEFTOVERS_ROUTES: Record<string, { mode: "go"; readOnly?: true }>
   "trustedLinkSites.trust": { mode: "go" },
   "memory.disconnectProvider": { mode: "go" },
   "spaceSettings.setOverride": { mode: "go" },
+  "accessGrants.list": { mode: "go", readOnly: true },
+  "accessGrants.create": { mode: "go" },
+  "accessGrants.revoke": { mode: "go" },
+  "messaging.installations.list": { mode: "go", readOnly: true },
 };
 
 /** The Lane Q procedures that write: the harness waits for their realtime signals. */
@@ -35,6 +39,8 @@ export const Q_LEFTOVERS_WRITES: string[] = [
   "trustedLinkSites.trust",
   "memory.disconnectProvider",
   "spaceSettings.setOverride",
+  "accessGrants.create",
+  "accessGrants.revoke",
 ];
 
 /** contract.mts's account-and-Space settings seed (model roles, voice, rules, vault rows, overrides). */
@@ -44,7 +50,10 @@ type SeedSettings = (config?: {
   strayCopy?: boolean;
 }) => (seeded: any) => Promise<void>;
 
-export function laneQLeftoversCases(system: System, helpers: { seedSettings: SeedSettings }): Case[] {
+export function laneQLeftoversCases(
+  system: System,
+  helpers: { seedSettings: SeedSettings; adminEmail: string },
+): Case[] {
   const constant = (
     procedure: string,
     name: string,
@@ -146,6 +155,8 @@ export function laneQLeftoversCases(system: System, helpers: { seedSettings: See
     ...trustCases(system),
     ...disconnectCases(system),
     ...setOverrideCases(helpers.seedSettings),
+    ...accessGrantCases(system, helpers.adminEmail),
+    ...installationCases(system),
   );
   return cases;
 }
@@ -345,4 +356,291 @@ function setOverrideCases(seedSettings: SeedSettings): Case[] {
     set("anonymous", { setting: "models", enabled: true }, { anonymous: true }),
   );
   return cases;
+}
+
+const GRANT_DOMAIN = "@q-grants.example";
+
+/** Every access grant the lane's cases create or seed; reset() clears them, the state reads them. */
+export async function laneQReset(system: System) {
+  await system.accessGrant.deleteMany({ where: { email: { endsWith: GRANT_DOMAIN } } });
+}
+
+/** The grant rows (ids and instants masked: both are random per side, the booleans are the evidence). */
+export async function laneQState(system: System, seeded: { userId: string }, procedure?: string) {
+  if (!procedure?.startsWith("accessGrants.")) return {};
+  const rows = await system.accessGrant.findMany({ where: { email: { endsWith: GRANT_DOMAIN } } });
+  const accessGrants = rows
+    .map((row: any) => ({
+      id: row.id.startsWith(seeded.userId) ? row.id : "<new>",
+      email: row.email,
+      creditCents: row.creditCents,
+      freeMonths: row.freeMonths,
+      createdById: row.createdById,
+      organizationId: row.organizationId,
+      applied: row.appliedAt !== null,
+      revoked: row.revokedAt !== null,
+    }))
+    .sort((left: any, right: any) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
+  return { accessGrants };
+}
+
+/** accessGrants.list|create|revoke: operator grants of model credits, behind the admin and credits gates. */
+function accessGrantCases(system: System, adminEmail: string): Case[] {
+  const at = (seconds: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, seconds));
+  const grant = (seeded: { userId: string }, tag: string, data: Record<string, unknown> = {}) =>
+    system.accessGrant.create({
+      data: {
+        id: `${seeded.userId}-g-${tag}`,
+        email: `${tag}${GRANT_DOMAIN}`,
+        creditCents: 500,
+        freeMonths: 0,
+        createdAt: at(10),
+        ...data,
+      },
+    });
+  const seedGrants = async (seeded: { userId: string; orgId: string }) => {
+    await laneQReset(system);
+    const other = `${seeded.userId}-other`;
+    await system.user.create({
+      data: { id: other, name: "Other", email: `${other}@example.test`, emailVerified: true },
+    });
+    await grant(seeded, "pending", { createdById: seeded.userId, createdAt: at(50) });
+    await grant(seeded, "bymember", { createdById: other, creditCents: 0, freeMonths: 3, createdAt: at(40) });
+    await grant(seeded, "nocreator", { createdAt: at(30) });
+    await grant(seeded, "revoked", { createdById: seeded.userId, revokedAt: at(100), createdAt: at(20) });
+    await grant(seeded, "applied", {
+      createdById: seeded.userId,
+      organizationId: seeded.orgId,
+      appliedAt: at(200),
+      freeMonths: 2,
+      createdAt: at(15),
+    });
+    await grant(seeded, "claimed", {
+      createdById: seeded.userId,
+      organizationId: seeded.orgId,
+      createdAt: at(12),
+    });
+  };
+  const asAdmin = (extra: Partial<Case> = {}): Partial<Case> => ({ admin: true, billing: true, ...extra });
+  const list = (name: string, extra: Partial<Case>): Case => ({
+    name: `q-grants-list-${name}`,
+    procedure: "accessGrants.list",
+    input: undefined,
+    seed: seedGrants,
+    ...extra,
+  });
+  const create = (name: string, input: unknown, extra: Partial<Case> = {}): Case => ({
+    name: `q-grants-create-${name}`,
+    procedure: "accessGrants.create",
+    input,
+    seed: async () => laneQReset(system),
+    ...extra,
+  });
+  const revoke = (name: string, input: unknown, extra: Partial<Case> = {}): Case => ({
+    name: `q-grants-revoke-${name}`,
+    procedure: "accessGrants.revoke",
+    input,
+    seed: seedGrants,
+    ...extra,
+  });
+  const ok = { email: `new${GRANT_DOMAIN}`, creditCents: 500 };
+  // An admin address in another case or Unicode form: JavaScript lower-cases U+0130 to "i" + U+0307.
+  const asAddress = (address: string, verified = true) => async (seeded: { userId: string }) => {
+    await seedGrants(seeded as any);
+    await system.user.update({ where: { id: seeded.userId }, data: { email: address, emailVerified: verified } });
+  };
+  const cases: Case[] = [
+    list("admin", asAdmin()),
+    list("admin-empty", asAdmin({ seed: async () => laneQReset(system) })),
+    list("admin-many", asAdmin({
+      seed: async (seeded: any) => {
+        await seedGrants(seeded);
+        await system.accessGrant.createMany({
+          data: Array.from({ length: 210 }, (_, index) => ({
+            id: `${seeded.userId}-many-${String(index).padStart(3, "0")}`,
+            email: `many${index}${GRANT_DOMAIN}`,
+            creditCents: index + 1,
+            createdAt: at(1000 + index),
+          })),
+        });
+      },
+    })),
+    list("not-admin", { billing: true }),
+    list("not-admin-credits-off", {}),
+    list("admin-credits-off", { admin: true }),
+    list("admin-unverified", { billing: true, seed: asAddress(adminEmail, false) }),
+    list("admin-uppercase-address", asAdmin({ admin: false, seed: asAddress(adminEmail.toUpperCase()) })),
+    list("admin-dotted-capital-i-lookalike", {
+      billing: true,
+      seed: asAddress(adminEmail.replace("admin", "adm\u0130n")),
+    }),
+    list("anonymous", { billing: true, anonymous: true }),
+    create("valid", ok, asAdmin()),
+    create("normalized-address", { email: `  New.Person${GRANT_DOMAIN.toUpperCase()}  `, freeMonths: 3 }, asAdmin()),
+    create("both", { email: `both${GRANT_DOMAIN}`, creditCents: 100000, freeMonths: 12 }, asAdmin()),
+    create("months-only", { email: `months${GRANT_DOMAIN}`, freeMonths: 1 }, asAdmin()),
+    create("zero-and-zero", { email: `zero${GRANT_DOMAIN}`, creditCents: 0, freeMonths: 0 }, asAdmin()),
+    create("neither", { email: `none${GRANT_DOMAIN}` }, asAdmin()),
+    create("credit-over", { email: `over${GRANT_DOMAIN}`, creditCents: 100001 }, asAdmin()),
+    create("months-over", { email: `over${GRANT_DOMAIN}`, freeMonths: 13 }, asAdmin()),
+    create("fraction", { email: `frac${GRANT_DOMAIN}`, creditCents: 1.5 }, asAdmin()),
+    create("credit-null", { email: `null${GRANT_DOMAIN}`, creditCents: null, freeMonths: 1 }, asAdmin()),
+    create("months-null", { email: `null${GRANT_DOMAIN}`, creditCents: 1, freeMonths: null }, asAdmin()),
+    create("email-null", { email: null, creditCents: 1 }, asAdmin()),
+    create("email-bad", { email: "nope", creditCents: 1 }, asAdmin()),
+    create("email-long", { email: `${"a".repeat(250)}@x.co`, creditCents: 1 }, asAdmin()),
+    create("email-unicode", { email: `ü${GRANT_DOMAIN}`, creditCents: 1 }, asAdmin()),
+    create("email-kelvin-sign", { email: `\u212A${GRANT_DOMAIN}`, creditCents: 1 }, asAdmin()),
+    create("empty", {}, asAdmin()),
+    create("no-input", undefined, asAdmin()),
+    create("extra-keys", { ...ok, more: 1 }, asAdmin()),
+    create("not-admin", ok, { billing: true }),
+    create("not-admin-invalid-input-first", { email: "nope" }, { billing: true }),
+    create("not-admin-credits-off", ok, {}),
+    create("admin-credits-off", ok, { admin: true }),
+    create("admin-credits-off-invalid-input-first", { email: "nope" }, { admin: true }),
+    create("anonymous", ok, { billing: true, anonymous: true }),
+    revoke("pending", { id: "__user__-g-pending" }, asAdmin()),
+    revoke("by-member", { id: "__user__-g-bymember" }, asAdmin()),
+    revoke("already-revoked", { id: "__user__-g-revoked" }, asAdmin()),
+    revoke("applied-conflict", { id: "__user__-g-applied" }, asAdmin()),
+    revoke("claimed-conflict", { id: "__user__-g-claimed" }, asAdmin()),
+    revoke("not-found", { id: "__user__-g-missing" }, asAdmin()),
+    revoke("id-empty", { id: "" }, asAdmin()),
+    revoke("id-null", { id: null }, asAdmin()),
+    revoke("no-input", undefined, asAdmin()),
+    revoke("extra-keys", { id: "__user__-g-pending", more: 1 }, asAdmin()),
+    revoke("not-admin", { id: "__user__-g-pending" }, { billing: true }),
+    revoke("not-admin-credits-off", { id: "__user__-g-pending" }, {}),
+    revoke("admin-credits-off", { id: "__user__-g-pending" }, { admin: true }),
+    revoke("not-found-not-admin", { id: "__user__-g-missing" }, { billing: true }),
+    revoke("anonymous", { id: "__user__-g-pending" }, { billing: true, anonymous: true }),
+  ];
+  return cases;
+}
+
+/** messaging.installations.list: unavailable without Slack workspace installs, else the caller's workspaces. */
+function installationCases(system: System): Case[] {
+  type Seed = { userId: string; orgId: string; spaces: string[] };
+  const at = (seconds: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, seconds));
+  const other = (seeded: Seed) => `${seeded.userId}-other`;
+  const addPeer = async (seeded: Seed & { orgId: string }, spaceIndexes: number[]) => {
+    await system.user.create({
+      data: { id: other(seeded), name: "Peer", email: `${other(seeded)}@example.test`, emailVerified: true },
+    });
+    await system.member.create({
+      data: {
+        id: `${seeded.orgId}-mq`,
+        organizationId: seeded.orgId,
+        userId: other(seeded),
+        role: "member",
+        createdAt: new Date(),
+      },
+    });
+    // Joining the organization adds the member to its default Space (the first); the rest are explicit.
+    for (const index of spaceIndexes) {
+      const joined = await system.spaceMember.findFirst({
+        where: { spaceId: seeded.spaces[index], userId: other(seeded) },
+      });
+      if (!joined)
+        await system.spaceMember.create({
+          data: {
+            id: `${seeded.userId}-pm${index}`,
+            spaceId: seeded.spaces[index],
+            organizationId: seeded.orgId,
+            userId: other(seeded),
+            role: "member",
+            createdAt: at(1),
+          },
+        });
+    }
+  };
+  const bot = (seeded: Seed, tag: string, spaceIndex: number, owner: string, extra: Record<string, unknown> = {}) =>
+    system.bot.create({
+      data: {
+        id: `${seeded.userId}-${tag}`,
+        spaceId: seeded.spaces[spaceIndex],
+        userId: owner,
+        name: `Bot ${tag}`,
+        color: "blue",
+        ...extra,
+      },
+    });
+  const install = (
+    seeded: Seed,
+    tag: string,
+    spaceIndex: number,
+    owner: string,
+    botTag: string,
+    extra: Record<string, unknown> = {},
+  ) =>
+    system.messagingInstallation.create({
+      data: {
+        id: `${seeded.userId}-i-${tag}`,
+        provider: "slack",
+        workspaceId: `${seeded.userId}-ws-${tag}`,
+        workspaceName: `Workspace ${tag}`,
+        spaceId: seeded.spaces[spaceIndex],
+        userId: owner,
+        botId: `${seeded.userId}-${botTag}`,
+        ciphertext: "sealed",
+        createdAt: at(10),
+        ...extra,
+      },
+    });
+  const ownSeed = async (seeded: Seed) => {
+    await bot(seeded, "b0", 0, seeded.userId);
+    await bot(seeded, "b1", 1, seeded.userId);
+    await bot(seeded, "b2", 2, seeded.userId);
+    await install(seeded, "late", 0, seeded.userId, "b0", { createdAt: at(30) });
+    await install(seeded, "early", 1, seeded.userId, "b1", { createdAt: at(10) });
+    await install(seeded, "mid", 0, seeded.userId, "b0", { createdAt: at(20) });
+    await install(seeded, "teams", 0, seeded.userId, "b0", { provider: "teams" });
+    await install(seeded, "gone-space", 2, seeded.userId, "b2");
+    // The caller left the third Space: its workspace is no longer listed.
+    await system.spaceMember.deleteMany({ where: { spaceId: seeded.spaces[2], userId: seeded.userId } });
+  };
+  const peerSeed =
+    (config: { spaceIndex?: number; botArchived?: boolean; installerLeft?: boolean; provider?: string; botElsewhere?: boolean } = {}) =>
+    async (seeded: Seed) => {
+      const spaceIndex = config.spaceIndex ?? 0;
+      await addPeer(seeded, [0, 1]);
+      await bot(seeded, "pb", config.botElsewhere ? 1 - spaceIndex : spaceIndex, other(seeded), {
+        archivedAt: config.botArchived ? at(5) : null,
+      });
+      await install(seeded, "peer", spaceIndex, other(seeded), "pb", { provider: config.provider ?? "slack" });
+      if (config.installerLeft)
+        await system.spaceMember.deleteMany({ where: { spaceId: seeded.spaces[spaceIndex], userId: other(seeded) } });
+    };
+  const list = (name: string, extra: Partial<Case> = {}): Case => ({
+    name: `q-installs-${name}`,
+    procedure: "messaging.installations.list",
+    input: undefined,
+    slack: true,
+    ...extra,
+  });
+  return [
+    // Without the Slack install variables the surface is unavailable and the database is not read.
+    list("unavailable", { slack: false }),
+    list("unavailable-with-rows", { slack: false, seed: ownSeed }),
+    list("unavailable-anonymous", { slack: false, anonymous: true }),
+    list("empty"),
+    list("own-ordered-by-creation", { seed: ownSeed }),
+    list("own-second-space", { seed: ownSeed, space: 1 }),
+    list("input-ignored", { input: { anything: [1] }, seed: ownSeed }),
+    list("peer-active-link-available", { seed: peerSeed() }),
+    list("peer-other-space-no-link", { seed: peerSeed({ spaceIndex: 1 }) }),
+    list("peer-other-space-link-when-active-there", { seed: peerSeed({ spaceIndex: 1 }), space: 1 }),
+    list("peer-bot-archived-no-link", { seed: peerSeed({ botArchived: true }) }),
+    list("peer-installer-left-no-link", { seed: peerSeed({ installerLeft: true }) }),
+    list("peer-bot-elsewhere-no-link", { seed: peerSeed({ botElsewhere: true }) }),
+    list("peer-other-provider-no-link", { seed: peerSeed({ provider: "teams" }) }),
+    list("own-and-peer", {
+      seed: async (seeded: Seed) => {
+        await ownSeed(seeded);
+        await peerSeed()(seeded);
+      },
+    }),
+    list("anonymous", { anonymous: true }),
+  ];
 }
