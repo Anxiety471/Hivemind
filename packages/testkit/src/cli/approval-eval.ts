@@ -103,7 +103,7 @@ export async function runApprovalSuite(
 
   // Direct source imports keep the adapters barrel, and its database client, out of this suite.
   const autoReview = await import("../../../adapters/src/approvals/auto-review.ts");
-  const { decisionModel } = await import("../../../adapters/src/approvals/decision-models.ts");
+  const { decisionModel } = await import("../../../adapters/src/decisions/decision-models.ts");
   const { APPROVAL_DECISION_RUBRIC_VERSION } = await import(
     "../../../adapters/src/approvals/decision-auto-review.ts"
   );
@@ -213,7 +213,7 @@ export async function runApprovalSuite(
       });
     } else if (catalog) {
       const { HttpDecisionProvider } = await import(
-        "../../../adapters/src/approvals/http-decisions.ts"
+        "../../../adapters/src/decisions/http-decision-provider.ts"
       );
       const { DecisionAutoReviewProvider } = await import(
         "../../../adapters/src/approvals/decision-auto-review.ts"

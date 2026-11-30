@@ -1,7 +1,24 @@
 import type { ModelCatalogEntry } from "@rakazo/contracts";
+import { OPENROUTER_DECISIONS } from "../providers/decision/openrouter/openrouter-decisions.js";
+import { TYPESAFE_DECISIONS } from "../providers/decision/typesafe/typesafe-decisions.js";
 
 /** The decisions API a model is sent to. The provider it is listed under is the key that runs it. */
 export type DecisionTransport = "openrouter" | "typesafe";
+
+/** Where one decisions API takes requests, and the headers a request needs there. */
+export type DecisionEndpoint = {
+  url: string;
+  headers?: (request: { images: number }) => Record<string, string>;
+};
+
+const endpoints: Record<DecisionTransport, DecisionEndpoint> = {
+  openrouter: OPENROUTER_DECISIONS,
+  typesafe: TYPESAFE_DECISIONS,
+};
+
+export function decisionEndpoint(transport: DecisionTransport): DecisionEndpoint {
+  return endpoints[transport];
+}
 
 /** Protocol/pricing belongs to the adapter catalog, never approval policy. */
 const models: Array<{

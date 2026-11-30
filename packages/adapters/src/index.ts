@@ -11,8 +11,6 @@ export {
 } from "./approvals/auto-review.prompt.js";
 export * from "./approvals/auto-review-factory.js";
 export * from "./approvals/decision-key.js";
-export * from "./approvals/decision-models.js";
-export * from "./approvals/http-decisions.js";
 export * from "./approvals/scripted-auto-review.js";
 export * from "./billing/billing-emulator.js";
 export * from "./billing/plan-limits.js";
@@ -73,6 +71,8 @@ export * from "./computers/screens/computer-screens.js";
 export * from "./computers/screens/computer-support.js";
 export { teamWorkspaceInstruction } from "./computers/screens/computer-support.prompt.js";
 export * from "./computers/screens/computer-tools.js";
+export * from "./decisions/decision-models.js";
+export * from "./decisions/http-decision-provider.js";
 export * from "./email/email-emulator.js";
 export * from "./email/email-provider.js";
 export * from "./email/inbound-email.js";

@@ -21,8 +21,8 @@ import {
   recordUsage,
 } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
-import { decisionModel } from "../approvals/decision-models.js";
-import { HttpDecisionProvider } from "../approvals/http-decisions.js";
+import { decisionModel } from "../decisions/decision-models.js";
+import { HttpDecisionProvider } from "../decisions/http-decision-provider.js";
 import { LlmDecisionProvider } from "../decisions/llm-decision-provider.js";
 import type { JudgeModelBot, JudgeModelDeps } from "../models/judge-model.js";
 import { resolveJudgeModel } from "../models/judge-model.js";

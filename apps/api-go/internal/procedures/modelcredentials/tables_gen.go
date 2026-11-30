@@ -34,7 +34,7 @@ var compatibleEndpointPresets = []compatibleEndpointPreset{
 	{Name: "Alibaba Cloud (Qwen, Singapore)", BaseURL: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"},
 }
 
-// decisionModels is the decision catalog (approvals/decision-models.ts): the models the
+// decisionModels is the decision catalog (decisions/decision-models.ts): the models the
 // approval role may use, each under the provider whose key runs it. Never a chat model.
 var decisionModels = []decisionModel{
 	{"openrouter", "typesafe/jev-1.14"},
