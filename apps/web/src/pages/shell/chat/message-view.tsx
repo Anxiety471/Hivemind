@@ -47,6 +47,7 @@ import { McpAppCard } from "../../../components/messages/McpAppCard";
 import { SubagentCard } from "../../../components/messages/SubagentCard";
 import { PageBlockCard } from "../../../components/pages/PageBlockCard";
 import { SkillDraftCard } from "../../../components/teach/SkillDraftCard";
+import type { AttachmentBlock } from "../../../lib/chat/attachment-fold";
 import type { HelperThreadTarget } from "../../../lib/chat/helper-thread";
 import { helperThreadTarget, isSavedHelperCard } from "../../../lib/chat/helper-thread";
 import {
@@ -96,6 +97,7 @@ export const MessageView = memo(function MessageView({
   mentions,
   pages,
   isPageSuperseded,
+  attachments,
   onAnswer,
   onOpenBot,
   onOpenPeerMessages,
@@ -144,6 +146,8 @@ export const MessageView = memo(function MessageView({
   pages?: readonly PageBlock[];
   /** Whether a later card in the chat shows the same page. */
   isPageSuperseded?: (messageId: string, block: PageBlock) => boolean;
+  /** Files the bot attached just before this reply, drawn under its text. */
+  attachments?: readonly AttachmentBlock[];
   onAnswer: (
     message: ThreadMessage,
     text: string,
@@ -258,6 +262,9 @@ export const MessageView = memo(function MessageView({
         />
       ))}
     </div>
+  ) : null;
+  const attachmentCards = attachments?.length ? (
+    <MessageAttachments attachments={attachments} />
   ) : null;
   const visibleNarrationBlocks = renderableMessageBlocks(blocks, showToolActivity);
   const renderMention = useCallback(
@@ -470,6 +477,7 @@ export const MessageView = memo(function MessageView({
             </div>
           ) : null}
         </div>
+        {attachmentCards}
         {pageCards}
       </>
     );
@@ -897,10 +905,41 @@ export const MessageView = memo(function MessageView({
         })}
         {hoverAnchorIndex === -1 ? hoverActions : null}
       </div>
+      {attachmentCards}
       {pageCards}
     </>
   );
 });
+
+/** A reply's attachments: images side by side, then files, wrapping to the column. */
+function MessageAttachments({ attachments }: { attachments: readonly AttachmentBlock[] }) {
+  const images = attachments.filter((block) => block.kind === "image");
+  const files = attachments.filter((block) => block.kind === "file");
+  return (
+    <div data-testid="message-attachments" className="mt-3 flex flex-col gap-2">
+      {images.length > 0 ? (
+        <div className="flex flex-wrap items-start gap-2">
+          {images.map((block) => (
+            <ArtifactImage key={block.artifactId} artifactId={block.artifactId} name={block.name} />
+          ))}
+        </div>
+      ) : null}
+      {files.length > 0 ? (
+        <div className="flex flex-wrap items-start gap-2">
+          {files.map((block) => (
+            <ArtifactFileCard
+              key={block.artifactId}
+              artifactId={block.artifactId}
+              name={block.name}
+              mimeType={block.mimeType}
+              size={block.size}
+            />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 /** Checks whether an unanswered approval ask fits cleanly inside the Monitor card footer. */
 function isSimpleMonitorApproval(

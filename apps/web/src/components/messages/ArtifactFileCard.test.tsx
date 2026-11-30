@@ -99,24 +99,35 @@ it("downloads a file type it cannot preview", async () => {
   expect(mocks.download).toHaveBeenCalledWith("archive-1", "bundle.tar");
 });
 
-it("streams video and PDF previews instead of loading their bytes", async () => {
+it("plays a video in place, streaming it instead of loading its bytes", async () => {
   await act(async () =>
     root?.render(
       <ArtifactFileCard artifactId="video-1" name="clip.mp4" mimeType="video/mp4" size={3} />,
     ),
   );
-  await act(async () =>
-    container.querySelector<HTMLButtonElement>('button[aria-label="Preview clip.mp4"]')?.click(),
-  );
-  const video = document.body.querySelector("video");
+  const video = container.querySelector("video");
   expect(video?.getAttribute("src")).toBe("/api/v1/files/video-1/content");
   expect(video?.getAttribute("preload")).toBe("metadata");
   expect(mocks.fetch).not.toHaveBeenCalled();
-  const download = document.body.querySelector<HTMLButtonElement>(
-    '[data-slot="dialog-content"] button[aria-label="Download clip.mp4"]',
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('button[aria-label="Download clip.mp4"]')?.click(),
   );
-  await act(async () => download?.click());
   expect(mocks.download).toHaveBeenCalledExactlyOnceWith("video-1", "clip.mp4");
+});
+
+it("streams a PDF preview instead of loading its bytes", async () => {
+  await act(async () =>
+    root?.render(
+      <ArtifactFileCard artifactId="doc-1" name="doc.pdf" mimeType="application/pdf" size={3} />,
+    ),
+  );
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('button[aria-label="Preview doc.pdf"]')?.click(),
+  );
+  expect(document.body.querySelector("iframe")?.getAttribute("src")).toBe(
+    "/api/v1/files/doc-1/content",
+  );
+  expect(mocks.fetch).not.toHaveBeenCalled();
 });
 
 it("reads a bounded text preview from the content URL", async () => {
