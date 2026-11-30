@@ -48,7 +48,12 @@ func TestParseRemove(t *testing.T) {
 		"missing": {`{}`, `{"issues":[{"code":"invalid_type","expected":"string","message":"Invalid input: expected string, received undefined","path":["site"]}]}`},
 		"number":  {`{"site":3}`, `{"issues":[{"code":"invalid_type","expected":"string","message":"Invalid input: expected string, received number","path":["site"]}]}`},
 		"empty":   {`{"site":""}`, `{"issues":[{"code":"too_small","inclusive":true,"message":"Too small: expected string to have >=1 characters","minimum":1,"origin":"string","path":["site"]}]}`},
-		"long":    {`{"site":"` + strings.Repeat("a", 254) + `"}`, `{"issues":[{"code":"too_big","inclusive":true,"maximum":253,"message":"Too big: expected string to have <=253 characters","origin":"string","path":["site"]}]}`},
+		// 1e400 is Infinity once JSON.parse has read it: a type issue, never a malformed request.
+		"infinity":      {`{"site":1e400}`, `{"issues":[{"code":"invalid_type","expected":"string","message":"Invalid input: expected string, received Infinity","path":["site"]}]}`},
+		"neg-infinity":  {`{"site":-1e400}`, `{"issues":[{"code":"invalid_type","expected":"string","message":"Invalid input: expected string, received -Infinity","path":["site"]}]}`},
+		"root-infinity": {`1e400`, `{"issues":[{"code":"invalid_type","expected":"object","message":"Invalid input: expected object, received Infinity","path":[]}]}`},
+		"finite-huge":   {`{"site":1e300}`, `{"issues":[{"code":"invalid_type","expected":"string","message":"Invalid input: expected string, received number","path":["site"]}]}`},
+		"long":          {`{"site":"` + strings.Repeat("a", 254) + `"}`, `{"issues":[{"code":"too_big","inclusive":true,"maximum":253,"message":"Too big: expected string to have <=253 characters","origin":"string","path":["site"]}]}`},
 	}
 	for name, tc := range cases {
 		_, failure := parseRemove(orpc.Input{Raw: json.RawMessage(tc.raw)})

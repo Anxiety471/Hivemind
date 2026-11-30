@@ -5,7 +5,6 @@ package trustedlinksites
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/jackc/pgx/v5"
 
@@ -15,7 +14,6 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/publicsuffix"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
-	"github.com/Anxiety471/Hivemind/apps/api-go/internal/wtf8"
 )
 
 const maxSiteLength = 253
@@ -89,66 +87,17 @@ func Remove(ctx context.Context, database *db.DB, actor db.Actor, input orpc.Inp
 	return map[string]any{"ok": true}, nil
 }
 
-// parseRemove mirrors z.object({ site: z.string().min(1).max(253) }).
+// parseRemove mirrors z.object({ site: z.string().min(1).max(253) }), reading the body with the
+// shared decoder so a type issue names the value the way zod does (1e400 is "Infinity").
 func parseRemove(input orpc.Input) (string, *orpc.Error) {
-	if len(input.Raw) == 0 {
-		return "", typeIssue("object", "undefined")
+	object, issues := validate.Decode(input.Raw, nil)
+	if issues != nil {
+		return "", validate.Fail(issues)
 	}
-	var value any
-	if err := json.Unmarshal(input.Raw, &value); err != nil {
-		return "", orpc.BadRequest("Malformed request.")
-	}
-	object, ok := value.(map[string]any)
-	if !ok {
-		return "", typeIssue("object", jsType(value))
-	}
-	raw, present := object["site"]
-	if !present {
-		return "", typeIssue("string", "undefined", "site")
-	}
-	site, ok := raw.(string)
-	if !ok {
-		return "", typeIssue("string", jsType(raw), "site")
-	}
-	if !wtf8.ZodMinPass(site, 1) {
-		return "", orpc.InvalidInput(map[string]any{
-			"origin": "string", "code": "too_small", "minimum": 1, "inclusive": true,
-			"path": []string{"site"}, "message": "Too small: expected string to have >=1 characters",
-		})
-	}
-	if !wtf8.ZodMaxPass(site, maxSiteLength) {
-		return "", orpc.InvalidInput(map[string]any{
-			"origin": "string", "code": "too_big", "maximum": maxSiteLength, "inclusive": true,
-			"path": []string{"site"}, "message": "Too big: expected string to have <=253 characters",
-		})
+	site, issues := validate.String(validate.Path{"site"}, object.Field("site"),
+		validate.StringRules{Min: 1, Max: maxSiteLength})
+	if issues != nil {
+		return "", validate.Fail(issues)
 	}
 	return site, nil
-}
-
-func typeIssue(expected, received string, path ...string) *orpc.Error {
-	if path == nil {
-		path = []string{}
-	}
-	return orpc.InvalidInput(map[string]any{
-		"expected": expected, "code": "invalid_type",
-		"path": path, "message": "Invalid input: expected " + expected + ", received " + received,
-	})
-}
-
-// jsType names a decoded JSON value the way zod's parsedType does.
-func jsType(value any) string {
-	switch value.(type) {
-	case nil:
-		return "null"
-	case []any:
-		return "array"
-	case map[string]any:
-		return "object"
-	case string:
-		return "string"
-	case bool:
-		return "boolean"
-	default:
-		return "number"
-	}
 }
