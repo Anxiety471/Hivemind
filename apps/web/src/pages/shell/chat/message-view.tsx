@@ -47,6 +47,7 @@ import { McpAppCard } from "../../../components/messages/McpAppCard";
 import { SubagentCard } from "../../../components/messages/SubagentCard";
 import { PageBlockCard } from "../../../components/pages/PageBlockCard";
 import { SkillDraftCard } from "../../../components/teach/SkillDraftCard";
+import type { AttachmentBlock } from "../../../lib/chat/attachment-fold";
 import type { HelperThreadTarget } from "../../../lib/chat/helper-thread";
 import { helperThreadTarget, isSavedHelperCard } from "../../../lib/chat/helper-thread";
 import {
@@ -64,6 +65,7 @@ import { ImportSetupCard } from "../bots/import-setup-card";
 import { ReplyLine } from "./chat-context";
 import { useChatReferences, useOpenTicket } from "./chat-references";
 import { FALLBACK_BOT_COLOR, previewMessageText } from "./chat-shared";
+import { MessageAttachments } from "./message-attachments";
 import {
   AppConnectCard,
   ArtifactImage,
@@ -96,6 +98,7 @@ export const MessageView = memo(function MessageView({
   mentions,
   pages,
   isPageSuperseded,
+  attachments,
   onAnswer,
   onOpenBot,
   onOpenPeerMessages,
@@ -144,6 +147,8 @@ export const MessageView = memo(function MessageView({
   pages?: readonly PageBlock[];
   /** Whether a later card in the chat shows the same page. */
   isPageSuperseded?: (messageId: string, block: PageBlock) => boolean;
+  /** Files the bot attached just before this reply, drawn under its text. */
+  attachments?: readonly AttachmentBlock[];
   onAnswer: (
     message: ThreadMessage,
     text: string,
@@ -258,6 +263,9 @@ export const MessageView = memo(function MessageView({
         />
       ))}
     </div>
+  ) : null;
+  const attachmentCards = attachments?.length ? (
+    <MessageAttachments attachments={attachments} />
   ) : null;
   const visibleNarrationBlocks = renderableMessageBlocks(blocks, showToolActivity);
   const renderMention = useCallback(
@@ -470,6 +478,7 @@ export const MessageView = memo(function MessageView({
             </div>
           ) : null}
         </div>
+        {attachmentCards}
         {pageCards}
       </>
     );
@@ -897,6 +906,7 @@ export const MessageView = memo(function MessageView({
         })}
         {hoverAnchorIndex === -1 ? hoverActions : null}
       </div>
+      {attachmentCards}
       {pageCards}
     </>
   );

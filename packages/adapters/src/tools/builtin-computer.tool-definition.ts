@@ -208,7 +208,7 @@ export const computerTools: ConnectorTool[] = [
   {
     name: "attach_file",
     description:
-      "Attach a workspace file to the chat thread and automatically save it into Space Drive (auto-organized into your bot's folder with a searchable slug and description). The user sees it; you do not. The file stays in place; users and every bot can open and search it in Space Drive (Files). For a self-contained HTML page, document, report, or anything meant to be viewed or reused — give it name, description, and optional lowercase kebab-case slug. To UPDATE something you already made, call this again with the exact same name — it becomes a new version of that same artifact instead of a separate one; a different name always starts a new artifact.",
+      "Attach a workspace file to the chat thread and automatically save it into Space Drive (auto-organized into your bot's folder with a searchable slug and description). The user sees it; you do not. The file stays in place; users and every bot can open and search it in Space Drive (Files). For a self-contained HTML page, document, report, or anything meant to be viewed or reused — give it name, description, and optional lowercase kebab-case slug. To update something you made, reuse its exact name: it becomes a new version, while a different name starts a new artifact. Attach each file once; it shows under your reply, so never list it again in your text.",
     inputSchema: {
       type: "object",
       properties: {

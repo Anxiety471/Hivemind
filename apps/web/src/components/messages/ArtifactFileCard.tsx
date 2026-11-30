@@ -42,11 +42,7 @@ function isTextPreview(mimeType: string) {
 }
 
 function isPreviewable(mimeType: string) {
-  return (
-    isTextPreview(mimeType) ||
-    artifactPreviewKind(mimeType) === "pdf" ||
-    artifactPreviewKind(mimeType) === "video"
-  );
+  return isTextPreview(mimeType) || artifactPreviewKind(mimeType) === "pdf";
 }
 
 export function ArtifactFileCard(props: ArtifactFileCardProps) {
@@ -58,6 +54,10 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
 
   if (isAttachmentAudioMimeType(props.mimeType)) {
     return <AudioArtifactPreview key={props.artifactId} {...props} />;
+  }
+
+  if (artifactPreviewKind(props.mimeType) === "video") {
+    return <VideoArtifactPreview key={props.artifactId} {...props} />;
   }
 
   if (!previewable) {
@@ -233,16 +233,6 @@ function FilePreview({
           </div>
         ) : kind === "html" && state.text !== undefined ? (
           <SandboxedHtmlViewer html={state.text} title={name} />
-        ) : kind === "video" ? (
-          // biome-ignore lint/a11y/useMediaCaption: Attachment playback has no caption track supplied by the author.
-          <video
-            src={src}
-            controls
-            playsInline
-            preload="metadata"
-            aria-label={name}
-            className="h-full w-full object-contain"
-          />
         ) : kind === "pdf" ? (
           <iframe title={name} src={src} className="h-full w-full border-0" />
         ) : state.text !== undefined && kind === "text" ? (
@@ -308,6 +298,38 @@ function AudioArtifactPreview({ artifactId, name }: ArtifactFileCardProps) {
           className="mt-3 w-full"
         />
       ) : null}
+    </BuiCard>
+  );
+}
+
+/** A video plays in place: its first frame shows until played, with the name and download below. */
+function VideoArtifactPreview({ artifactId, name }: ArtifactFileCardProps) {
+  const { t } = useLingui();
+  return (
+    <BuiCard className="w-[360px] max-w-full overflow-hidden text-foreground">
+      {/* biome-ignore lint/a11y/useMediaCaption: Attachment playback has no caption track supplied by the author. */}
+      <video
+        src={fileContentUrl(artifactId)}
+        controls
+        playsInline
+        preload="metadata"
+        aria-label={name}
+        className="block max-h-80 w-full bg-muted object-contain"
+      />
+      <div className="flex items-center gap-2 py-1 ps-4 pe-1">
+        <span className="min-w-0 flex-1 truncate text-body font-medium">{name}</span>
+        <IconTooltip label={t`Download ${name}`}>
+          <Button
+            variant="ghost"
+            size="icon-lg"
+            aria-label={t`Download ${name}`}
+            onClick={() => downloadArtifact(artifactId, name)}
+            className="text-muted-foreground"
+          >
+            <Download strokeWidth={1.8} className="size-[19px]" />
+          </Button>
+        </IconTooltip>
+      </div>
     </BuiCard>
   );
 }

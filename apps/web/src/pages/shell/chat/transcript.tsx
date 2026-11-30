@@ -48,6 +48,8 @@ import { VoiceChatCard } from "../../../components/call/VoiceChatCard";
 import type { ActivityRunMeta } from "../../../components/messages/ActivityPanel";
 import { LiveRunMonitorCard } from "../../../components/messages/ActivityPanel";
 import { PaneLoading } from "../../../components/PaneLoading";
+import type { AttachmentBlock } from "../../../lib/chat/attachment-fold";
+import { projectAttachments } from "../../../lib/chat/attachment-fold";
 import type { HelperThreadTarget } from "../../../lib/chat/helper-thread";
 import { messageHasVisibleBlocks } from "../../../lib/chat/tool-activity-view";
 import { TRANSCRIPT_CONTENT_PADDING } from "../../../lib/chat/transcript-layout";
@@ -328,23 +330,42 @@ export const Transcript = memo(function Transcript({
     if (committed.cardsKey === view.cardsKey) view.isSuperseded = committed.isSuperseded;
     return view;
   }, [mentionView]);
+  const committedAttachments = useRef(new Map<string, AttachmentBlock[]>());
+  const attachmentView = useMemo(() => {
+    const view = projectAttachments(pageView.visibleMessages);
+    for (const [id, blocks] of view.attachments) {
+      const previous = committedAttachments.current.get(id);
+      if (
+        previous?.length === blocks.length &&
+        blocks.every((block, index) => block === previous[index])
+      ) {
+        view.attachments.set(id, previous);
+      }
+    }
+    return view;
+  }, [pageView]);
   // A progress tick rebuilds these views. The jump still reads the latest folds, without a new
   // callback that would rerender every memoized message.
-  const foldViews = useRef({ mentionView, pageView });
+  const foldViews = useRef({ mentionView, pageView, attachmentView });
   useLayoutEffect(() => {
-    foldViews.current = { mentionView, pageView };
+    foldViews.current = { mentionView, pageView, attachmentView };
     committedMentions.current = mentionView.mentions;
     committedPages.current = pageView;
-  }, [mentionView, pageView]);
+    committedAttachments.current = attachmentView.attachments;
+  }, [mentionView, pageView, attachmentView]);
   const jumpToMessage = useCallback(
     (messageId: string) => {
       const views = foldViews.current;
-      const target = views.mentionView.foldedInto.get(messageId) ?? messageId;
-      onJumpToMessage(views.pageView.foldedInto.get(target) ?? target);
+      const mentioned = views.mentionView.foldedInto.get(messageId) ?? messageId;
+      const paged = views.pageView.foldedInto.get(mentioned) ?? mentioned;
+      onJumpToMessage(views.attachmentView.foldedInto.get(paged) ?? paged);
     },
     [onJumpToMessage],
   );
-  const reactionView = useMemo(() => projectMessageReactions(pageView.visibleMessages), [pageView]);
+  const reactionView = useMemo(
+    () => projectMessageReactions(attachmentView.visibleMessages),
+    [attachmentView],
+  );
   const separateAnswers = useMemo(
     () => separateAskAnswers(reactionView.visibleMessages),
     [reactionView.visibleMessages],
@@ -762,7 +783,8 @@ export const Transcript = memo(function Transcript({
                               (showToolActivity &&
                                 message.runId &&
                                 liveStepsCache.has(message.runId)) ||
-                              pageView.pages.has(message.id)
+                              pageView.pages.has(message.id) ||
+                              attachmentView.attachments.has(message.id)
                                 ? "w-full"
                                 : "w-fit"
                             } min-w-0 ${
@@ -781,6 +803,7 @@ export const Transcript = memo(function Transcript({
                       mentions={mentionView.mentions.get(message.id)}
                       pages={pageView.pages.get(message.id)}
                       isPageSuperseded={pageView.isSuperseded}
+                      attachments={attachmentView.attachments.get(message.id)}
                       canAnswer={answerableAskIds.has(message.id)}
                       canDismiss={dismissableAskIds.has(message.id)}
                       onOpenBot={onOpenBot}
