@@ -1135,6 +1135,7 @@ export function laneHCases(system: System): Case[] {
       "mention-looking-title",
       { id: "__s-tkt__", title: "blocked on @user", status: "review" },
       seedTicketDto(),
+      { triageSignal: true },
     ),
     ticketDto(
       "tickets.move",
@@ -1142,6 +1143,7 @@ export function laneHCases(system: System): Case[] {
       "mention-looking-title",
       { id: "__s-tkt__", status: "review" },
       seedTicketDto({ status: "blocked", title: "Blocked on @user" }),
+      { triageSignal: true },
     ),
     ticketDto(
       "tickets.comment",
@@ -1149,6 +1151,7 @@ export function laneHCases(system: System): Case[] {
       "mention-looking-title",
       { ticketId: "__s-tkt__", body: "still blocked on @user" },
       seedTicketDto({ status: "review", title: "Blocked on @user" }),
+      { triageSignal: true },
     ),
     ...laneHTicketCases(system),
   ];

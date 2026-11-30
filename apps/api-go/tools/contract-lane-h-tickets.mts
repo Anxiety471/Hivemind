@@ -171,6 +171,7 @@ export function laneHTicketCases(system: System): Case[] {
         },
       },
       seedTicket(),
+      { triageSignal: true },
     ),
     // The input replaces the list: a link left in keeps its recorded state (the uppercase link
     // normalizes to the stored one), a new link starts open unless stated, and an omitted link is

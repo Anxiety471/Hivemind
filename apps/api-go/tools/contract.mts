@@ -42,6 +42,7 @@ import { laneLReviewCases } from "./contract-l-review.mts";
 import { membershipCases, membershipReset, membershipState } from "./contract-membership.mts";
 import { modelsCases } from "./contract-models.mts";
 import { laneNDriveCases } from "./contract-n-drive.mts";
+import { tkNeedsYouCases } from "./contract-tk-needsyou.mts";
 import {
   clearVerified,
   digestMismatchHint,
@@ -200,6 +201,14 @@ export type Case = {
    * the two sides, while the response body is comparable through normalize().
    */
   ignoreSignals?: boolean;
+  /**
+   * The ticket write leaves a Needs-you candidate. TypeScript triages it in this process and its
+   * triage publishes one more board change after the verdict; Go only queues the worker's
+   * ticket.needs-you-triage job and nothing here runs it, so that one trailing board signal has no
+   * Go counterpart. Every other signal must still match, and the verdict itself is compared by the
+   * lane's job-row cases (contract-tk-needsyou.mts).
+   */
+  triageSignal?: boolean;
   /**
    * For a procedure that may decline: true when Go must hand the request to TypeScript (the upstream
    * bridge sees it), false when Go must answer it itself. Unset skips the check.
@@ -847,6 +856,7 @@ const cases: Case[] = [
   ...laneMReviewCases(system),
   ...laneLReviewCases(system),
   ...laneNDriveCases(system, dataDir, sealArtifactBlob),
+  ...tkNeedsYouCases(system, handles),
   ...oStreamErrorCases(),
 ];
 
@@ -9101,12 +9111,17 @@ for (let position = 0; position < cases.length; position += 1) {
       tsBody,
       `${testCase.name}: body${digestMismatchHint(tsBody, goBody, "body")}`,
     );
-    if (!testCase.ignoreSignals)
-      assert.deepEqual(
-        goResult.notifications,
-        tsResult.notifications,
-        `${testCase.name}: realtime signals`,
-      );
+    if (!testCase.ignoreSignals) {
+      let tsSignals = tsResult.notifications;
+      if (testCase.triageSignal) {
+        tsSignals = [...(tsSignals ?? [])];
+        const triaged = tsSignals.map((raw) => JSON.parse(String(raw)).topic as string);
+        const last = triaged.map((topic) => topic.startsWith("board:")).lastIndexOf(true);
+        assert.ok(last >= 0, `${testCase.name}: TypeScript published no triage board signal`);
+        tsSignals.splice(last, 1);
+      }
+      assert.deepEqual(goResult.notifications, tsSignals, `${testCase.name}: realtime signals`);
+    }
     if (testCase.secretAnnouncements)
       assert.deepEqual(
         goResult.secretStore,
