@@ -4,8 +4,8 @@ import type { AutoReviewChecker } from "../../approvals/auto-review.js";
 import { autoReviewTimeoutMs, resolveAutoReviewProviderKind } from "../../approvals/auto-review.js";
 import { createAutoReviewProvider } from "../../approvals/auto-review-factory.js";
 import { DecisionAutoReviewProvider } from "../../approvals/decision-auto-review.js";
-import { decisionModel } from "../../approvals/decision-models.js";
-import { HttpDecisionProvider } from "../../approvals/http-decisions.js";
+import { decisionModel } from "../../decisions/decision-models.js";
+import { HttpDecisionProvider } from "../../decisions/http-decision-provider.js";
 import {
   findConnectedModelCredential,
   hasHostedModelCredits,

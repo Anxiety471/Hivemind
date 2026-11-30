@@ -46,6 +46,8 @@ export interface DecisionProviderOptions {
 export class DecisionProviderError extends Error {
   constructor(
     readonly kind: "authentication" | "invalid" | "invalid_response" | "busy" | "unavailable",
+    /** The wait a busy provider asked for, which the shared retry policy honors. */
+    readonly retryAfterMs?: number,
   ) {
     super("Decision provider could not complete the request");
   }

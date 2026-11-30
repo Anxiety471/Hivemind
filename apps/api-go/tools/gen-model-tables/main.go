@@ -22,7 +22,7 @@ func main() {
 		"pi-ai anthropic provider data")
 	presetPath := flag.String("presets", "../../packages/adapters/src/models/endpoints/openai-compatible-url.ts",
 		"TypeScript endpoint presets source")
-	decisionPath := flag.String("decisions", "../../packages/adapters/src/approvals/decision-models.ts",
+	decisionPath := flag.String("decisions", "../../packages/adapters/src/decisions/decision-models.ts",
 		"TypeScript decision model catalog")
 	output := flag.String("o", "internal/procedures/modelcredentials/tables_gen.go",
 		"generated Go file")

@@ -24,7 +24,7 @@ func TestGeneratedModelTablesMatchSources(t *testing.T) {
 	presets := filepath.Join(root,
 		"packages/adapters/src/models/endpoints/openai-compatible-url.ts")
 	decisions := filepath.Join(root,
-		"packages/adapters/src/approvals/decision-models.ts")
+		"packages/adapters/src/decisions/decision-models.ts")
 	committedPath := filepath.Join(root,
 		"apps/api-go/internal/procedures/modelcredentials/tables_gen.go")
 	for _, path := range []string{pi, presets, decisions} {

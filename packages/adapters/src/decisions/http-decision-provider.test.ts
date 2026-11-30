@@ -1,7 +1,7 @@
 import type { AdapterContext, DecisionRequest } from "@rakazo/adapter-kit";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { estimateTextTokens } from "../runtime/context/context-selection.js";
-import { HttpDecisionProvider } from "./http-decisions.js";
+import { HttpDecisionProvider } from "./http-decision-provider.js";
 
 const context: AdapterContext = {
   operationId: "review",
@@ -254,7 +254,6 @@ describe("decision provider failures", () => {
 
   it.each([
     [422, "invalid", { costUsd: 0, usageSource: "provider-rejected" }],
-    [429, "busy", { costUsd: 0, usageSource: "provider-rejected" }],
     [
       503,
       "unavailable",
@@ -274,6 +273,56 @@ describe("decision provider failures", () => {
       expect(afterCall).toHaveBeenCalledWith("reservation", expect.objectContaining(usage));
     },
   );
+
+  describe("a busy provider", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it("is asked again after a short wait, and its answer is used", async () => {
+      const fetchMock = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(new Response("", { status: 529 }))
+        .mockResolvedValueOnce(response());
+      const pending = new HttpDecisionProvider("typesafe", {
+        apiKey: "fake-key",
+        fetch: fetchMock,
+      }).decide(request, context);
+      await vi.runAllTimersAsync();
+      await expect(pending).resolves.toMatchObject({ answers: { decision: { choice: "pass" } } });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("fails as busy, unbilled, once the tries run out", async () => {
+      const fetchMock = vi.fn<typeof fetch>(async () => new Response("", { status: 429 }));
+      const afterCall = vi.fn();
+      const pending = new HttpDecisionProvider("typesafe", {
+        apiKey: "fake-key",
+        fetch: fetchMock,
+        callObserver: { beforeCall: () => "reservation", afterCall },
+      }).decide(request, context);
+      const settled = expect(pending).rejects.toMatchObject({ kind: "busy" });
+      await vi.runAllTimersAsync();
+      await settled;
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(afterCall).toHaveBeenCalledWith(
+        "reservation",
+        expect.objectContaining({ costUsd: 0, usageSource: "provider-rejected" }),
+      );
+    });
+
+    it("fails at once when it asks for a wait longer than a check can spend", async () => {
+      const fetchMock = vi.fn<typeof fetch>(
+        async () => new Response("", { status: 429, headers: { "retry-after": "30" } }),
+      );
+      await expect(
+        new HttpDecisionProvider("typesafe", { apiKey: "fake-key", fetch: fetchMock }).decide(
+          request,
+          context,
+        ),
+      ).rejects.toMatchObject({ kind: "busy" });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+  });
 });
 
 describe("decision image assets", () => {
@@ -318,16 +367,15 @@ describe("decision image assets", () => {
     expect(init?.headers).not.toHaveProperty("TypeSafe-Danger-Zone-Images");
   });
 
-  it("drops images for OpenRouter, which documents no image shape here", async () => {
+  it("sends the same assets to OpenRouter, without TypeSafe's opt-in header", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(response());
     await new HttpDecisionProvider("openrouter", { apiKey: "fake-key", fetch: fetchMock }).decide(
       withImage,
       context,
     );
-    const [, init] = fetchMock.mock.calls[0]!;
-    const sent = JSON.parse(String(init?.body));
-    expect(sent).not.toHaveProperty("assets");
-    expect(sent.state).toEqual(withImage.state);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("https://openrouter.ai/api/alpha/decisions");
+    expect(JSON.parse(String(init?.body))).toEqual(withImage);
     expect(init?.headers).not.toHaveProperty("TypeSafe-Danger-Zone-Images");
   });
 

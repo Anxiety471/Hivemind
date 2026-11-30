@@ -37,7 +37,7 @@ type catalogModelGen struct {
 }
 
 // Generate returns the Go source for the generated tables file. decisionPath is the TypeScript
-// decision catalog (approvals/decision-models.ts): the models the approval role may use.
+// decision catalog (decisions/decision-models.ts): the models the approval role may use.
 func Generate(piPath, presetPath, decisionPath string) ([]byte, error) {
 	anthropic, err := anthropicLevels(piPath)
 	if err != nil {
@@ -78,7 +78,7 @@ func Generate(piPath, presetPath, decisionPath string) ([]byte, error) {
 		buffer.WriteString(fmt.Sprintf("\t{Name: %s, BaseURL: %s},\n", quote(preset[0]), quote(preset[1])))
 	}
 	buffer.WriteString("}\n\n")
-	buffer.WriteString("// decisionModels is the decision catalog (approvals/decision-models.ts): the models the\n")
+	buffer.WriteString("// decisionModels is the decision catalog (decisions/decision-models.ts): the models the\n")
 	buffer.WriteString("// approval role may use, each under the provider whose key runs it. Never a chat model.\n")
 	buffer.WriteString("var decisionModels = []decisionModel{\n")
 	for _, model := range decisions {

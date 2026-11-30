@@ -1,7 +1,7 @@
 import type { DecisionProviderOptions } from "@rakazo/adapter-kit";
 import { DEFAULT_JEV_MODEL } from "../../../approvals/auto-review.js";
 import { DecisionAutoReviewProvider } from "../../../approvals/decision-auto-review.js";
-import { HttpDecisionProvider } from "../../../approvals/http-decisions.js";
+import { HttpDecisionProvider } from "../../../decisions/http-decision-provider.js";
 
 export interface JevAutoReviewOptions extends DecisionProviderOptions {
   timeoutMs?: number;

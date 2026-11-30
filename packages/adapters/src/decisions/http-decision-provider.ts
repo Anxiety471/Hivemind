@@ -8,11 +8,14 @@ import type {
   DecisionResult,
 } from "@rakazo/adapter-kit";
 import { DecisionProviderError } from "@rakazo/adapter-kit";
+import { parseRetryAfter, retry } from "@rakazo/core";
+import { bestEffort } from "@rakazo/logging";
 import { z } from "zod";
 import { estimateTextTokens, lowTextTokens } from "../runtime/context/context-selection.js";
 import { modelPriceFor, priceCall } from "../runtime/pi/models/model-pricing.js";
 import { readBodyCapped } from "../web/web-ssrf.js";
-import { decisionModel } from "./decision-models.js";
+import type { DecisionTransport } from "./decision-models.js";
+import { decisionEndpoint, decisionModel } from "./decision-models.js";
 
 const answerSchema = z.object({
   type: z.literal("choice"),
@@ -35,16 +38,20 @@ const responseSchema = z.object({
 
 /** Lower bound per image in a request whose usage never arrives; the provider's usage replaces it. */
 const IMAGE_TOKENS_FLOOR = 1_000;
+/** Tries for a busy provider; the caller's deadline still bounds the whole call. */
+const BUSY_ATTEMPTS = 3;
+/** A busy answer asking for a longer wait than this fails at once rather than outliving the check. */
+const MAX_BUSY_WAIT_MS = 2_000;
 
 function withoutAssets(request: DecisionRequest): DecisionRequest {
   const { assets: _assets, ...text } = request;
   return text;
 }
 
-/** Two implementations of the same decision protocol; endpoint and auth never come from model output. */
+/** Any decisions API in the catalog; endpoint and auth never come from model output. */
 export class HttpDecisionProvider implements DecisionProvider {
   constructor(
-    private readonly provider: "openrouter" | "typesafe",
+    private readonly provider: DecisionTransport,
     private readonly options: DecisionProviderOptions,
   ) {
     if (!options.apiKey.trim()) throw new DecisionProviderError("authentication");
@@ -52,12 +59,9 @@ export class HttpDecisionProvider implements DecisionProvider {
 
   async decide(request: DecisionRequest, context: AdapterContext): Promise<DecisionResult> {
     context.signal.throwIfAborted();
-    // The decisions API documented here takes images only on TypeSafe. OpenRouter gets the text
-    // alone: a reference left in state reads as its own text, so the question still runs.
-    const outgoing: DecisionRequest =
-      this.provider === "openrouter" ? withoutAssets(request) : request;
-    const images = Object.keys(outgoing.assets ?? {}).length;
-    const body = JSON.stringify(outgoing);
+    const endpoint = decisionEndpoint(this.provider);
+    const images = Object.keys(request.assets ?? {}).length;
+    const body = JSON.stringify(request);
     const callId = randomUUID();
     const pricing = decisionModel(this.provider, request.model);
     // Byte count plus a generous protocol allowance bounds tokenizer expansion; base64 images count by bytes.
@@ -79,34 +83,51 @@ export class HttpDecisionProvider implements DecisionProvider {
     // Deliberately low, for a sent request whose usage never arrives.
     const countedTokens = {
       inputTokens:
-        lowTextTokens(JSON.stringify(withoutAssets(outgoing))) + images * IMAGE_TOKENS_FLOOR,
+        lowTextTokens(JSON.stringify(withoutAssets(request))) + images * IMAGE_TOKENS_FLOOR,
       outputTokens: 0,
     };
     let sent = false;
     try {
       sent = true;
-      const response = await (this.options.fetch ?? fetch)(
-        this.provider === "openrouter"
-          ? "https://openrouter.ai/api/alpha/decisions"
-          : "https://api.typesafe.ai/v1/systemone",
+      const response = await retry(
+        async () => {
+          const answered = await (this.options.fetch ?? fetch)(endpoint.url, {
+            method: "POST",
+            redirect: "error",
+            signal: context.signal,
+            headers: {
+              Authorization: `Bearer ${this.options.apiKey}`,
+              Accept: "application/json",
+              "Content-Type": "application/json",
+              ...endpoint.headers?.({ images }),
+            },
+            body,
+          }).catch((error: unknown) => {
+            // A connection failure the caller did not cause never reached the provider.
+            if (!context.signal.aborted) sent = false;
+            throw error;
+          });
+          if (answered.status === 429 || answered.status === 529) {
+            void bestEffort("cancel a busy decision response", answered.body?.cancel());
+            throw new DecisionProviderError(
+              "busy",
+              parseRetryAfter(answered.headers.get("retry-after")),
+            );
+          }
+          return answered;
+        },
         {
-          method: "POST",
-          redirect: "error",
+          attempts: BUSY_ATTEMPTS,
           signal: context.signal,
-          headers: {
-            Authorization: `Bearer ${this.options.apiKey}`,
-            Accept: "application/json",
-            "Content-Type": "application/json",
-            // TypeSafe refuses image requests unless the caller opts in per request.
-            ...(images > 0 && this.provider === "typesafe"
-              ? { "TypeSafe-Danger-Zone-Images": "true" }
-              : {}),
-          },
-          body,
+          retryable: (error) =>
+            error instanceof DecisionProviderError &&
+            error.kind === "busy" &&
+            (error.retryAfterMs ?? 0) <= MAX_BUSY_WAIT_MS,
         },
       ).catch((error: unknown) => {
-        // A connection failure the caller did not cause never reached the provider.
-        if (!context.signal.aborted) sent = false;
+        // A refused request was never run, so it costs nothing.
+        if (error instanceof DecisionProviderError && error.kind === "busy")
+          usage = { inputTokens: 0, outputTokens: 0, costUsd: 0, usageSource: "provider-rejected" };
         throw error;
       });
       if (!response.ok) {
@@ -118,9 +139,7 @@ export class HttpDecisionProvider implements DecisionProvider {
             ? "authentication"
             : response.status === 422
               ? "invalid"
-              : response.status === 429 || response.status === 529
-                ? "busy"
-                : "unavailable",
+              : "unavailable",
         );
       }
       const parsed = responseSchema.parse(

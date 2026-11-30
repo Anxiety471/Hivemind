@@ -16,9 +16,9 @@ import {
   typesafeApiKey,
 } from "../approvals/auto-review.js";
 import { savedDecisionApiKey } from "../approvals/decision-key.js";
-import type { DecisionTransport } from "../approvals/decision-models.js";
-import { decisionModel } from "../approvals/decision-models.js";
-import { HttpDecisionProvider } from "../approvals/http-decisions.js";
+import type { DecisionTransport } from "../decisions/decision-models.js";
+import { decisionModel } from "../decisions/decision-models.js";
+import { HttpDecisionProvider } from "../decisions/http-decision-provider.js";
 import { effectiveModelRole } from "../models/model-roles.js";
 import {
   BOT_MESSAGE_GATE_RUBRIC_VERSION,
