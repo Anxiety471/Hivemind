@@ -22,11 +22,9 @@ import {
   normalizeWorkspacePath,
   resolveBotWorkspacePath,
 } from "../../computers/screens/computer-support.js";
+import { decisionChecker } from "../../decisions/decision-checker.js";
 import type { BotMessageGateRecord } from "../../messaging/bot-message-gate.js";
-import {
-  BOT_MESSAGE_GATE_MAX_IMAGES,
-  botMessageGateChecker,
-} from "../../messaging/bot-message-gate.js";
+import { BOT_MESSAGE_GATE_MAX_IMAGES } from "../../messaging/bot-message-gate.js";
 import { declineBotMessage, messageBot } from "../../messaging/bot-messages.js";
 import { startBackgroundHelper } from "../../tasks/background-helpers.js";
 import type { RunContext } from "../assembly/run-context.js";
@@ -190,7 +188,7 @@ async function gateBotSend(
   // The member's decision model and saved key come first; with no checker there is nothing to check.
   const checker = await bestEffort(
     "bot message gate checker",
-    botMessageGateChecker(deps, { userId: run.userId, spaceId: run.spaceId }),
+    decisionChecker(deps, { userId: run.userId, spaceId: run.spaceId }),
   );
   if (!checker) return {};
   const found = await findRecipient(ctx, recipient);

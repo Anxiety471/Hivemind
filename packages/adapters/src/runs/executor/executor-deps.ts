@@ -31,6 +31,7 @@ import type { BotMessageGate } from "../../messaging/bot-message-gate.js";
 import type { MessagingDelivery } from "../../messaging/messaging-delivery.js";
 import type { CodexLiveCatalog } from "../../runtime/pi/models/pi-codex-catalog.js";
 import type { TicketChangeNotifier } from "../../tasks/ticket-changes.js";
+import type { JobTriager } from "../assembly/job-triage.js";
 
 export interface ExecutorDeps {
   /** The present moment the agent is told; evals move it to a follow-up's due time. */
@@ -93,6 +94,8 @@ export interface ExecutorDeps {
   paymentWallet?: PaymentWalletProvider | null;
   /** Relevance check on bot-to-bot messages; absent delivers every message unchecked. */
   botMessageGate?: BotMessageGate;
+  /** Classifies a person's request before the turn starts; absent runs every turn untriaged. */
+  jobTriager?: JobTriager;
   /** Optional Auto Review verifier. When omitted, the factory selects from env (llm | jev | scripted). */
   autoReview?: AutoReviewProvider;
   /**

@@ -394,6 +394,21 @@ export function ModelSettingsOverlay({
               )
             }
           />
+          <ModelRoleSettings
+            userId={me.userId}
+            spaceId={me.spaceId}
+            scope={scope}
+            credentials={credentials}
+            modelRole="light"
+            title={t`Quick replies`}
+            defaultLabel={t`Same as main model`}
+            providers={providers}
+            providerLabel={providerLabel}
+            onConnect={(next, intent) => openConnection(next, intent, null, "light")}
+            onManage={(_id, credentialId) => openProvider(credentialId)}
+            onManageModel={(choice) => openModel(choice.credentialId, choice.modelId, null)}
+            panel={connectionAt === "light" ? panelFor(true) : null}
+          />
           {approvalMode === "auto" ? (
             <ModelRoleSettings
               userId={me.userId}

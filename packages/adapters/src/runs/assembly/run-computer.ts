@@ -8,6 +8,7 @@ import {
   COMPUTER_UNRESPONSIVE_ERROR,
   isComputerAllowanceUsed,
 } from "@rakazo/contracts";
+import { bestEffort } from "@rakazo/logging";
 import { ComputerRecoveryRequiredError } from "../../computers/computer-lifecycle.js";
 import { isSandboxDamagedError } from "../../computers/sandbox/sandbox-errors.js";
 
@@ -68,6 +69,26 @@ export function lazyRunComputer(start: () => Promise<ComputerRef>, onFailure?: (
         },
       );
       return started;
+    },
+    /**
+     * Starts the computer ahead of a likely first use, without waiting. A failed early start is
+     * forgotten rather than kept: a tool that needs the computer later starts it again, and only
+     * that failure fails the run.
+     */
+    warm(): void {
+      if (started) return;
+      const attempt = start().then((computer) => {
+        ready = computer;
+        return computer;
+      });
+      started = attempt;
+      void bestEffort(
+        "computer warm start",
+        attempt.catch((error: unknown) => {
+          if (started === attempt) started = undefined;
+          throw error;
+        }),
+      );
     },
     /** The computer if a tool already started it. */
     get ready(): ComputerRef | undefined {

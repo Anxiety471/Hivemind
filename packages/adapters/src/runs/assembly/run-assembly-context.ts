@@ -3,6 +3,7 @@ import {
   blocksToAgentHistoryText,
   expandSkillReferencesInPrompt,
   extractExpandedSkillNames,
+  formatForcedSkillPrompt,
   formatRelevantSkillsHint,
   formatSkillModeCatalogInstruction,
   formatSkillRunPrompt,
@@ -20,6 +21,7 @@ import { lateRoutineRunInstruction } from "../../routines/routine-lateness.promp
 import { routineRunInstruction } from "../../routines/routine-run.prompt.js";
 import { formatCompactedSummary } from "../../runtime/context/history-compaction.prompt.js";
 import { inferScript } from "../../runtime/scripted-runtime.js";
+import { DOCUMENTS_SKILL_NAME } from "../../tools/builtin-skills.prompt.js";
 import { partitionTools } from "../../tools/builtin-tool-bridge.js";
 import type { FleetRun } from "../../tools/fleet-tools.js";
 import { SKILL_MODE } from "../../tools/skill-mode.tool-definition.js";
@@ -44,6 +46,8 @@ import { historyMyChatsAllowed } from "../tools/run-tools-memory.js";
 import { withLatestStepScreenshot, withRecentTurnImages } from "../turn/run-turn-images.js";
 import { missingTurnImagesInstruction } from "../turn/run-turn-images.prompt.js";
 import { formatCurrentTimeInstruction } from "./current-time.prompt.js";
+import type { JobTriageActions, JobTriagePlan } from "./job-triage.js";
+import { jobTriageHintsPrompt } from "./job-triage.prompt.js";
 import { operatorInstruction } from "./operator-instructions.js";
 import { loadReplyContext } from "./reply-context.js";
 import type {
@@ -299,6 +303,7 @@ export async function buildTurnPrompt(
     capabilities: RunCapabilities;
     tools: SelectedRunTools;
     ctx: RunContext;
+    triage: { plan: JobTriagePlan; actions: JobTriageActions };
   },
 ) {
   const { deps, run, current, executionStartedAt, firstLateSince, secrets: runSecrets } = hold;
@@ -354,18 +359,36 @@ export async function buildTurnPrompt(
     .filter(Boolean)
     .join("\n\n");
   const invokedPromptSkills = extractExpandedSkillNames(rawTaskPrompt, runAgentSkills);
-  const taskPrompt = expandSkillReferencesInPrompt(rawTaskPrompt, runAgentSkills);
-  const invokedSkill = runSavedSkills.find(
-    (skill) =>
-      // Taught skills are the space's. Only a person's own message may pull in one someone
-      // else taught; any other run follows only those its own person taught.
-      (ownerStartedRun || skill.userId === run.userId) &&
-      promptInvokesSkill(taskPrompt, skill.name || skill.goal),
-  );
-  const invokedRunSkills = mergeSkillNames(
-    invokedPromptSkills,
-    invokedSkill ? [invokedSkill.name || invokedSkill.goal.slice(0, 80)] : undefined,
-  );
+  const expandedPrompt = expandSkillReferencesInPrompt(rawTaskPrompt, runAgentSkills);
+  const { plan, actions } = parts.triage;
+  // An office file is likely: the Documents skill comes with the request instead of costing the
+  // model a skill_mode call. It is offered only when the run has the computer it needs.
+  const documentsSkill =
+    plan.documentsSkill && invokedPromptSkills.length === 0
+      ? runAgentSkills.find((skill) => skill.name === DOCUMENTS_SKILL_NAME)
+      : undefined;
+  if (documentsSkill) actions.documentsSkill = true;
+  const taskPrompt = documentsSkill
+    ? formatForcedSkillPrompt(documentsSkill.name, documentsSkill.content, expandedPrompt)
+    : expandedPrompt;
+  // Taught skills are the space's. Only a person's own message may pull in one someone
+  // else taught; any other run follows only those its own person taught.
+  const mayInvoke = (skill: (typeof runSavedSkills)[number]) =>
+    ownerStartedRun || skill.userId === run.userId;
+  // Triage catches a request for a skill in other words; naming the skill still runs it.
+  const triagedSkill = plan.skillId
+    ? runSavedSkills.find((skill) => skill.id === plan.skillId && mayInvoke(skill))
+    : undefined;
+  if (triagedSkill) actions.skill = true;
+  const invokedSkill =
+    triagedSkill ??
+    runSavedSkills.find(
+      (skill) => mayInvoke(skill) && promptInvokesSkill(expandedPrompt, skill.name || skill.goal),
+    );
+  const invokedRunSkills = mergeSkillNames(invokedPromptSkills, [
+    ...(documentsSkill ? [documentsSkill.name] : []),
+    ...(invokedSkill ? [invokedSkill.name || invokedSkill.goal.slice(0, 80)] : []),
+  ]);
   if (invokedRunSkills.length > 0) {
     ctx.state.reply.invokedSkills = mergeSkillNames(
       ctx.state.reply.invokedSkills,
@@ -455,6 +478,9 @@ export async function buildTurnPrompt(
         ),
       )
     : undefined;
+  // Per-turn like the time, so the cacheable prefix stays the same for every request.
+  const jobHints = jobTriageHintsPrompt(plan.hints, offeredToolNames);
+  if (jobHints) actions.hints = true;
   const prompt = [
     replyContext,
     routineNote,
@@ -473,6 +499,7 @@ export async function buildTurnPrompt(
     relevantSkillsHint,
     lateRoutineNote,
     sharedSpaceNote,
+    jobHints,
   ]
     .filter(Boolean)
     .join("\n\n");

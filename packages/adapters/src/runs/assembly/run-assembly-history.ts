@@ -5,6 +5,7 @@ import { loadAgentMemoryContext } from "../../memory/memory-context.js";
 import { PARTIAL_REPLY_NOTE } from "../../messaging/automated-messages.prompt.js";
 import {
   historyWindowSize,
+  LEGACY_HISTORY_WINDOW_SIZE,
   selectCompactedHistory,
 } from "../../runtime/context/history-compaction.js";
 import {
@@ -21,6 +22,7 @@ import { loadAgentScratchpadContext } from "../../runtime/context/scratchpad-con
 import { loadAgentTicketContext } from "../../tasks/ticket-context.js";
 import type { RunHold } from "../lifecycle/run-attempt.js";
 import { loadCurrentTurnImages } from "../turn/run-turn-images.js";
+import type { JobTriagePlan } from "./job-triage.js";
 import { messageToAgentHistorySegments, messageToAgentHistoryText } from "./reply-context.js";
 import type { ConnectedRun, RunRecords, SavedTurn } from "./run-assembly-records.js";
 import { threadContextForRun } from "./run-instructions.prompt.js";
@@ -120,7 +122,13 @@ export type ThreadHistory = Awaited<ReturnType<typeof readThreadHistory>>;
 
 export async function loadTurnContext(
   hold: RunHold,
-  parts: { records: RunRecords; connected: ConnectedRun; thread: ThreadHistory },
+  parts: {
+    records: RunRecords;
+    connected: ConnectedRun;
+    thread: ThreadHistory;
+    /** Resolves once triage answers; it overlaps the loads below. */
+    triagePlan: Promise<JobTriagePlan>;
+  },
 ) {
   const { deps, run, runId } = hold;
   const {
@@ -266,18 +274,23 @@ export async function loadTurnContext(
       getLogger().error("semantic memory recall failed", recalled.error);
     }
   }
+  // A request about earlier conversations keeps the longer window even when recall answered.
+  const windowSize = historyWindowSize({
+    semanticMemoryEnabled: semanticMemoryEnabled && !thread.historyCompactionSummary,
+    compacted,
+    recallSucceeded,
+  });
+  const widenedHistory =
+    !compactedHistory.usedLocalSummary &&
+    windowSize < LEGACY_HISTORY_WINDOW_SIZE &&
+    (await parts.triagePlan).longerHistory;
   if (!compactedHistory.usedLocalSummary) {
-    history = history.slice(
-      -historyWindowSize({
-        semanticMemoryEnabled: semanticMemoryEnabled && !thread.historyCompactionSummary,
-        compacted,
-        recallSucceeded,
-      }),
-    );
+    history = history.slice(-(widenedHistory ? LEGACY_HISTORY_WINDOW_SIZE : windowSize));
   }
   return {
     history,
     historyMessages,
+    widenedHistory,
     currentTurnMessage,
     turnBlocks,
     currentRunRequiresImageInput,

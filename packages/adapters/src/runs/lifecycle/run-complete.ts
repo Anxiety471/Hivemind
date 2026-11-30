@@ -77,7 +77,7 @@ import {
  * Silence needs the send to still call the reply optional (a person who names the member while
  * it works makes it required) and nothing of this run already in the chat, such as an ask card.
  */
-async function groupSilenceStillAllowed(ctx: RunContext) {
+export async function groupSilenceStillAllowed(ctx: RunContext) {
   const { prisma } = ctx.deps;
   const current = await prisma.run.findUnique({
     where: { id: ctx.runId },

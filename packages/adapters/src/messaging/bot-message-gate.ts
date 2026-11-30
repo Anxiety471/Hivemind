@@ -10,16 +10,9 @@ import type {
 import { choiceAnswer, DecisionProviderError, noulAnswer } from "@rakazo/adapter-kit";
 import { deadlineSignal } from "@rakazo/core";
 import { getLogger } from "@rakazo/logging";
-import {
-  autoReviewTimeoutMs,
-  DEFAULT_JEV_MODEL,
-  typesafeApiKey,
-} from "../approvals/auto-review.js";
-import { savedDecisionApiKey } from "../approvals/decision-key.js";
-import type { DecisionTransport } from "../decisions/decision-models.js";
-import { decisionModel } from "../decisions/decision-models.js";
+import { autoReviewTimeoutMs } from "../approvals/auto-review.js";
+import type { DecisionChecker } from "../decisions/decision-checker.js";
 import { HttpDecisionProvider } from "../decisions/http-decision-provider.js";
-import { effectiveModelRole } from "../models/model-roles.js";
 import {
   BOT_MESSAGE_GATE_RUBRIC_VERSION,
   botMessageOwnerExistsQuestion,
@@ -45,18 +38,8 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 export type BotMessageCard = { id: string; name: string; description: string };
 
-/** The deployment's decisions provider when the member has not picked a decision model. */
-const DEFAULT_GATE_PROVIDER: DecisionTransport = "typesafe";
-
-/** The decision model and key a check runs with. */
-export type BotMessageGateChecker = {
-  provider: DecisionTransport;
-  model: string;
-  apiKey: string;
-};
-
 export type BotMessageGateInput = {
-  checker: BotMessageGateChecker;
+  checker: DecisionChecker;
   sender: BotMessageCard;
   recipient: BotMessageCard;
   /** Every active bot in the Space, the sender and recipient included. */
@@ -219,29 +202,8 @@ export class DecisionBotMessageGate implements BotMessageGate {
 }
 
 /**
- * The decision model and key a check runs with: the member's approval decision model when its
- * provider has a saved key, else Jev with the member's saved TypeSafe key or the deployment's
- * TYPESAFE_API_KEY. Undefined means there is no checker, and the message is not checked.
- */
-export async function botMessageGateChecker(
-  deps: Parameters<typeof savedDecisionApiKey>[0],
-  scope: { userId: string; spaceId: string },
-  env: NodeJS.ProcessEnv = process.env,
-): Promise<BotMessageGateChecker | undefined> {
-  const approval = (await effectiveModelRole(deps.prisma, scope, "approval", {})).primary;
-  const chosen = approval ? decisionModel(approval.provider, approval.modelId) : undefined;
-  if (chosen) {
-    const apiKey = await savedDecisionApiKey(deps, scope, chosen.provider);
-    if (apiKey) return { provider: chosen.provider, model: chosen.id, apiKey };
-  }
-  const apiKey =
-    (await savedDecisionApiKey(deps, scope, DEFAULT_GATE_PROVIDER)) ?? typesafeApiKey(env);
-  return apiKey ? { provider: DEFAULT_GATE_PROVIDER, model: DEFAULT_JEV_MODEL, apiKey } : undefined;
-}
-
-/**
  * The gate for this deployment. It runs only when a checker is available (see
- * botMessageGateChecker); `RAKAZO_BOT_MESSAGE_GATE=off` turns it off altogether.
+ * decisionChecker); `RAKAZO_BOT_MESSAGE_GATE=off` turns it off altogether.
  */
 export function createBotMessageGate(
   env: NodeJS.ProcessEnv = process.env,

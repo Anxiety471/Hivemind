@@ -65,6 +65,7 @@ import type { ExecutorDeps } from "../executor/executor-deps.js";
 import { deploymentLabsFromEnv } from "../labs-env.js";
 import { createBackgroundJobHandlers } from "../wakeups/background-job-handlers.js";
 import { createJobReconciler } from "../wakeups/job-reconciler.js";
+import { createJobTriager } from "./job-triage.js";
 
 /**
  * Settings the run runtime reads. The API passes its parsed env, so its test overrides apply;
@@ -303,6 +304,7 @@ export function createRunRuntime(
     messaging: messaging ? createMessagingContextLoader(deps.prisma) : undefined,
     messagingDelivery,
     botMessageGate: createBotMessageGate(),
+    jobTriager: createJobTriager(),
     web: createWebProvider(),
   });
   const jobHandlers = createBackgroundJobHandlers({

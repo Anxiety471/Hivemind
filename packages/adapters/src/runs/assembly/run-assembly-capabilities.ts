@@ -78,6 +78,8 @@ import { runModelBackups, startRunModel } from "../turn/run-model-start.js";
 import { RECENT_TURN_IMAGE_TURNS } from "../turn/run-turn-images.js";
 import { refreshTakeoverContinuePlan } from "../turn/takeover-resume.js";
 import { historyReplaysOutsideContent } from "../turn/tool-step-calls.js";
+import type { JobTriageActions, JobTriagePlan } from "./job-triage.js";
+import { triagedTurnModel } from "./job-triage-model.js";
 import type { ThreadHistory, TurnContext } from "./run-assembly-history.js";
 import type { ConnectedRun, RunRecords, SavedTurn } from "./run-assembly-records.js";
 import { lazyRunComputer } from "./run-computer.js";
@@ -114,7 +116,11 @@ async function verbatimMcpServersForRun(
 /** Undefined when the run cannot start its model: it was failed instead of starting a turn. */
 export async function startTurnModel(
   hold: RunHold,
-  parts: { saved: SavedTurn; records: RunRecords },
+  parts: {
+    saved: SavedTurn;
+    records: RunRecords;
+    triage: { plan: JobTriagePlan; actions: JobTriageActions };
+  },
 ) {
   const { deps, run, runId, workerId, fence, attempt, secrets: runSecrets } = hold;
   const { pinnedComputerFailure, pinnedComputerModels } = parts.saved;
@@ -130,7 +136,7 @@ export async function startTurnModel(
     )
       ? pinnedModelCredentialError(modelChoice, overrideCredential)
       : undefined;
-  const selected = pinnedComputerModels
+  const configured = pinnedComputerModels
     ? {
         provider: pinnedComputerModels.main.provider,
         id: pinnedComputerModels.main.id,
@@ -146,6 +152,14 @@ export async function startTurnModel(
           : undefined,
         defaults: { settings, deployment: runDeployment },
       });
+  // A pinned run, a computer turn's saved models and a bot's own model are what the run asked for.
+  const selected =
+    pinnedComputerModels || run.modelPinned
+      ? configured
+      : await triagedTurnModel(hold, configured, {
+          ...parts.triage,
+          namedModel: Boolean(modelChoice.modelProvider && modelChoice.modelId),
+        });
   const selectedProvider = selected.provider ?? runtimeFallback?.provider;
   const selectedModelId = selected.id ?? runtimeFallback?.id;
   // A missing or refused connection of the user's own fails every scheduled run alike.

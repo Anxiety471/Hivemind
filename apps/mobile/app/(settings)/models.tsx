@@ -309,6 +309,12 @@ export default function Models() {
             )}
             <ModelRoleSettings
               {...shared}
+              modelRole="light"
+              title={t`Quick replies`}
+              defaultLabel={t`Same as main model`}
+            />
+            <ModelRoleSettings
+              {...shared}
               modelRole="approval"
               title={t`Approval model`}
               defaultLabel={t`Choose a model`}

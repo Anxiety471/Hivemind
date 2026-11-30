@@ -19,7 +19,7 @@ import (
 )
 
 // Roles is ModelRoleSchema.options.
-var Roles = []string{"main", "approval", "computer"}
+var Roles = []string{"main", "light", "approval", "computer"}
 
 // thinkingLevels is ThinkingLevelSchema.options.
 var thinkingLevels = []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}
@@ -577,7 +577,7 @@ func deploymentPrimary(
 	role string,
 	deployment *shared.Deployment,
 ) (*RoleChoice, error) {
-	if role == "computer" {
+	if role == "computer" || role == "light" {
 		return nil, nil
 	}
 	if role == "approval" {

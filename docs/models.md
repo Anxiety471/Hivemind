@@ -35,6 +35,18 @@ and **Move down** set the order.
 Each model has a **Thinking** level, from **Minimal** to **Max**. Higher thinking is slower and
 costs more, and helps on hard, multi-step work.
 
+## Quick replies
+
+**Quick replies** is an optional, cheaper model for short answers such as a greeting or a quick
+fact. When a decision model key is set (see [Approval model](#approval-model)), each request is
+classified before the bot starts. A request that is very likely a quick reply, with no tools, files,
+messages to others or multi-step work in it, runs on this model with its own **Thinking** level.
+Leave it empty to always use the main model. A bot or routine with its own model keeps that model.
+
+The same check raises **Thinking** for hard requests when no level is set, starts the bot's computer
+early when the request needs it, and lets a group member stay quiet when a message needs no answer
+from it.
+
 ## Approval model
 
 **Approval model** is the model that checks bot actions when approvals are set to **Auto**. A fast,
