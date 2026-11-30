@@ -15,8 +15,12 @@ export const MEMORY_API_KEY_LIMIT = 20;
 /** A key's last use is recorded at most this often, so each request does not write a row. */
 const LAST_USED_WRITE_INTERVAL_MS = 5 * 60_000;
 
-export function hashApiKey(secret: string): string {
-  return createHash("sha256").update(secret).digest("hex");
+/**
+ * A digest of a bearer token made of 256 random bits. Nothing can guess such a token from its
+ * digest, so a slow password-hashing function would add cost without adding protection.
+ */
+export function hashApiKey(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
 }
 
 function apiKeyDto(row: {
@@ -61,19 +65,19 @@ export async function createApiKey(
       `Revoke a key before creating another. ${MEMORY_API_KEY_LIMIT} keys at most.`,
     );
   }
-  const secret = `${API_KEY_PREFIX}${randomBytes(SECRET_BYTES).toString("base64url")}`;
+  const token = `${API_KEY_PREFIX}${randomBytes(SECRET_BYTES).toString("base64url")}`;
   const row = await prisma.apiKey.create({
     data: {
       id: randomUUID(),
       spaceId: actor.spaceId,
       userId: actor.userId,
       name: input.name,
-      prefix: secret.slice(0, VISIBLE_PREFIX_LENGTH),
-      secretHash: hashApiKey(secret),
+      prefix: token.slice(0, VISIBLE_PREFIX_LENGTH),
+      secretHash: hashApiKey(token),
       scope: input.scope,
     },
   });
-  return { ...apiKeyDto(row), secret };
+  return { ...apiKeyDto(row), secret: token };
 }
 
 /** Takes effect on the next request: the key stops authenticating at once. */
