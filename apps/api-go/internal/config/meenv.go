@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/publicsuffix"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
 )
 
 // NavLink is NavLinkSchema (packages/contracts/src/clients/nav-links.ts:22): one
@@ -88,10 +89,11 @@ func lookupIs(lookup func(string) (string, bool), name, want string) bool {
 	return lookupValue(lookup, name) == want
 }
 
+// splitEnvList is env.ts's list(): split on /[\s,]+/ and drop the empty pieces. JavaScript's \s
+// includes U+00A0, U+FEFF, the line and paragraph separators and the Unicode space separators, so
+// an operator list pasted with one of them still reads the same on both sides.
 func splitEnvList(value string) []string {
-	return strings.FieldsFunc(value, func(r rune) bool {
-		return r == ',' || r == ' ' || r == '\t' || r == '\n' || r == '\r' || r == '\v' || r == '\f'
-	})
+	return strings.FieldsFunc(value, func(r rune) bool { return r == ',' || validate.IsJSSpace(r) })
 }
 
 func splitCommaList(value string) []string {
