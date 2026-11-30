@@ -17,6 +17,7 @@ import { LoadingState } from "./components/ai/primitives";
 import { SubscriptionGate } from "./components/billing/SubscriptionGate";
 import { CallLayout } from "./components/call/CallLayout";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { ChatVisualProvider } from "./components/messages/chat-visual-provider";
 import { commitChecksSource } from "./components/messages/commit-checks-source";
 import { MarkdownLinkPrompt } from "./components/messages/markdown-link-prompt";
 import { PageLoading } from "./components/PageLoading";
@@ -109,15 +110,17 @@ export function App() {
     <RemoteImagesContext.Provider value={loadRemoteImages}>
       <LinkFaviconsContext.Provider value={linkFavicons}>
         <CommitChecksContext.Provider value={commitChecksSource}>
-          <ErrorBoundary fallback={<AppFailed />}>
-            {window.location.pathname === SSO_CALLBACK_PATH ? (
-              <SsoCallbackPage />
-            ) : window.location.pathname === "/integrations/callback" ? (
-              <IntegrationCallbackPage />
-            ) : (
-              <SessionApp />
-            )}
-          </ErrorBoundary>
+          <ChatVisualProvider>
+            <ErrorBoundary fallback={<AppFailed />}>
+              {window.location.pathname === SSO_CALLBACK_PATH ? (
+                <SsoCallbackPage />
+              ) : window.location.pathname === "/integrations/callback" ? (
+                <IntegrationCallbackPage />
+              ) : (
+                <SessionApp />
+              )}
+            </ErrorBoundary>
+          </ChatVisualProvider>
         </CommitChecksContext.Provider>
       </LinkFaviconsContext.Provider>
     </RemoteImagesContext.Provider>

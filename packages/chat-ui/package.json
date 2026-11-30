@@ -12,6 +12,7 @@
     "./tool-category": "./src/tool-category.ts",
     "./tool-error": "./src/tool-error.ts",
     "./toml-view": "./src/toml-view.ts",
+    "./visual": "./src/visual.ts",
     "./web": "./src/markdown.web.tsx"
   },
   "scripts": {

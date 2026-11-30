@@ -11,6 +11,7 @@ import {
   MarkdownLinkPromptProvider,
   MermaidDiagramContext,
   RemoteImagesContext,
+  VisualFrameContext,
 } from "@rakazo/chat-ui/native";
 import { analyticsScreen } from "@rakazo/core";
 import {
@@ -38,6 +39,7 @@ import { CodeCopyButton } from "../components/messages/code-copy-button";
 import { MermaidDiagram } from "../components/messages/mermaid-diagram";
 import { MessageMenuHost } from "../components/messages/message-action-menu";
 import { MessageActionSheetHost } from "../components/messages/message-action-sheet-host";
+import { VisualFrame } from "../components/messages/visual-frame";
 import { floatingHeaderOptions, glassHeaderOptions } from "../components/native/glass-title";
 import { NativeSymbol } from "../components/native/native-symbol";
 import { chatRouteHeader } from "../components/thread/header/chat-route-header";
@@ -280,18 +282,20 @@ function ChatContentProviders({
     >
       <RemoteImagesContext.Provider value={loadRemoteImages}>
         <LinkFaviconsContext.Provider value={linkFavicons}>
-          <MermaidDiagramContext.Provider value={MermaidDiagram}>
-            <CodeCopyButtonContext.Provider value={CodeCopyButton}>
-              <OpenPageContext.Provider value={openPage}>
-                <CommitChecksContext.Provider value={commitChecksSource}>
-                  <MarkdownCopyProvider copy={checksCopy}>
-                    <CommitChecksLive enabled={session !== null} />
-                    <ChatReferencesProvider>{children}</ChatReferencesProvider>
-                  </MarkdownCopyProvider>
-                </CommitChecksContext.Provider>
-              </OpenPageContext.Provider>
-            </CodeCopyButtonContext.Provider>
-          </MermaidDiagramContext.Provider>
+          <VisualFrameContext.Provider value={VisualFrame}>
+            <MermaidDiagramContext.Provider value={MermaidDiagram}>
+              <CodeCopyButtonContext.Provider value={CodeCopyButton}>
+                <OpenPageContext.Provider value={openPage}>
+                  <CommitChecksContext.Provider value={commitChecksSource}>
+                    <MarkdownCopyProvider copy={checksCopy}>
+                      <CommitChecksLive enabled={session !== null} />
+                      <ChatReferencesProvider>{children}</ChatReferencesProvider>
+                    </MarkdownCopyProvider>
+                  </CommitChecksContext.Provider>
+                </OpenPageContext.Provider>
+              </CodeCopyButtonContext.Provider>
+            </MermaidDiagramContext.Provider>
+          </VisualFrameContext.Provider>
         </LinkFaviconsContext.Provider>
       </RemoteImagesContext.Provider>
     </MarkdownLinkPromptProvider>

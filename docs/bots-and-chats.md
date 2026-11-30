@@ -40,7 +40,9 @@ the current run.
   part.
 - Hold the microphone to talk instead of typing. See [Voice and calls](./voice-and-calls.md).
 
-Bots reply with formatted text, tables, charts, files and [pages](./pages.md). Files they send open
+Bots reply with formatted text, tables, charts, files and [pages](./pages.md). A reply that reads
+better as a picture, such as numbered steps or a comparison, can include a drawing inline in the
+message. It runs in a sandbox with no network access, so it cannot load anything from outside. Files they send open
 in a preview and can be downloaded. Every file a bot has sent is also listed under **Artifacts** in
 the account menu. Bots can find files you sent them long ago, so "the lease I sent you" works
 without sending it again.

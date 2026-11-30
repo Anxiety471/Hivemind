@@ -20,6 +20,7 @@ import {
   sanitizeMarkdownUrl,
 } from "../markdown";
 import { isMermaidFence } from "../mermaid";
+import { isVisualFence } from "../visual";
 import { astText, cellPlainText, enclosingLink, soleRemoteImage } from "./ast";
 import { MarkdownMention, MarkdownPageChip, MarkdownTicketChip } from "./chips";
 import { CodeFence, CodeScrollView, MermaidFence, ProseFence } from "./code";
@@ -38,6 +39,7 @@ import {
 import { listItemRule } from "./lists";
 import { layout } from "./styles";
 import { TableCell, TableRow, TableScrollView } from "./table";
+import { VisualFence } from "./visual";
 
 // Keep links as Text so they stay inside textgroup; Pressable (a View) is laid out
 // outside the text flow and collapses the bubble height, overlapping later messages.
@@ -52,6 +54,8 @@ export const renderRules: RenderRules = {
     ) : (
       <CodeFence key={node.key} code={source} language={language} styleMap={styleMap} />
     );
+    if (isVisualFence(info))
+      return <VisualFence key={node.key} source={source} fallback={codeBlock} />;
     if (!isMermaidFence(info)) return codeBlock;
     return <MermaidFence key={node.key} source={source} fallback={codeBlock} />;
   },

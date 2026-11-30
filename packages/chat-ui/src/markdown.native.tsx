@@ -147,6 +147,8 @@ export { RemoteMarkdownImage } from "./native/images";
 export { LinkifiedText } from "./native/linkified-text";
 export { useNativeLinkConfirm } from "./native/links";
 export { MarkdownLongPressContext } from "./native/sideways-scroll";
+export type { VisualFrameProps } from "./native/visual";
+export { VisualFrameContext } from "./native/visual";
 export type {
   ChatJobReference,
   ChatReferenceContext,

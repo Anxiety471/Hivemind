@@ -315,8 +315,9 @@ describe("appends, prefix cache order, and duplicates", () => {
     // The skills catalog is injected on every turn, so its growth is bounded here on purpose.
     // Raised for the attachment and teammate-ownership guardrails, which every turn needs, for
     // the Documents trigger, which runs with a computer or file tools need before office files,
-    // and for the code-mode receipt note, which keeps a script's output out of the final reply.
-    expect(preview.length).toBeLessThan(7_400);
+    // and for the code-mode receipt note, which keeps a script's output out of the final reply, and
+    // for the visual reply instruction, which names the theme variables a drawn reply is styled with.
+    expect(preview.length).toBeLessThan(7_900);
     const catalogAt = preview.indexOf("Available skills (9):");
     expect(catalogAt).toBeGreaterThan(-1);
     expect(preview).toContain("- Computer: ");

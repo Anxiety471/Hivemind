@@ -222,7 +222,7 @@ import { createRoot } from "react-dom/client";
 import type { TextProps } from "react-native";
 import { Platform, Pressable, StyleSheet } from "react-native";
 import { CODE_BLOCK_SAMPLE } from "./code-blocks/code-blocks.test-support";
-import type { LinkFavicons, MermaidDiagramProps } from "./markdown.native";
+import type { LinkFavicons, MermaidDiagramProps, VisualFrameProps } from "./markdown.native";
 import {
   ChatMarkdown,
   CodeCopyButtonContext,
@@ -234,6 +234,7 @@ import {
   markdownCodeBlocks,
   RemoteImagesContext,
   RemoteMarkdownImage,
+  VisualFrameContext,
 } from "./markdown.native";
 import { textBlocks } from "./native/linkified-text";
 
@@ -2256,6 +2257,57 @@ describe("native markdown diagrams", () => {
   it("leaves other fences and an empty mermaid fence as code", () => {
     expect(renderWithDiagrams("```ts\nconst a = 1;\n```")).not.toContain("<diagram-probe");
     expect(renderWithDiagrams("```mermaid\n\n```")).not.toContain("<diagram-probe");
+  });
+});
+
+describe("native markdown visuals", () => {
+  const CARD = "```visual\n<ol><li>One</li></ol>\n```";
+
+  // Stands in for the app's WebView, recording what the renderer hands it.
+  function ProbeVisual({ source, palette, colorScheme, fallback }: VisualFrameProps) {
+    return createElement(
+      "visual-probe",
+      { "data-source": source, "data-scheme": colorScheme, "data-foreground": palette.foreground },
+      fallback,
+    );
+  }
+
+  function renderWithVisuals(markdown: string, props: { streaming?: boolean } = {}) {
+    return renderToStaticMarkup(
+      <VisualFrameContext.Provider value={ProbeVisual}>
+        <ChatMarkdown palette={lightTokens} colorScheme="light" {...props}>
+          {markdown}
+        </ChatMarkdown>
+      </VisualFrameContext.Provider>,
+    );
+  }
+
+  it("hands a closed visual fence to the app's frame with its code block as the fallback", () => {
+    const html = renderWithVisuals(CARD);
+    const document = new DOMParser().parseFromString(html, "text/html");
+    const probe = document.querySelector("visual-probe");
+    expect(probe?.getAttribute("data-source")).toBe("<ol><li>One</li></ol>");
+    expect(probe?.getAttribute("data-scheme")).toBe("light");
+    expect(probe?.getAttribute("data-foreground")).toBe(lightTokens.foreground);
+    expect(probe?.textContent).toContain("<ol><li>One</li></ol>");
+  });
+
+  it("keeps the code block when the app supplies no frame", () => {
+    const html = renderToStaticMarkup(<ChatMarkdown>{CARD}</ChatMarkdown>);
+    expect(html).not.toContain("<visual-probe");
+    expect(html).toContain("&lt;ol&gt;&lt;li&gt;One");
+  });
+
+  it("keeps the code block while the reply streams", () => {
+    const html = renderWithVisuals(CARD, { streaming: true });
+    expect(html).not.toContain("<visual-probe");
+    expect(html).toContain("&lt;ol&gt;&lt;li&gt;One");
+  });
+
+  it("leaves html and other fences as code", () => {
+    expect(renderWithVisuals("```html\n<p>x</p>\n```")).not.toContain("<visual-probe");
+    expect(renderWithVisuals("```ts\nconst a = 1;\n```")).not.toContain("<visual-probe");
+    expect(renderWithVisuals("```visual\n\n```")).not.toContain("<visual-probe");
   });
 });
 

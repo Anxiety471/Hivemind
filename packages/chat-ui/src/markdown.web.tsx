@@ -1,9 +1,17 @@
-import type { CSSProperties, MouseEvent, ReactElement, ReactNode, RefObject } from "react";
+import type {
+  ComponentType,
+  CSSProperties,
+  MouseEvent,
+  ReactElement,
+  ReactNode,
+  RefObject,
+} from "react";
 import {
   Component,
   createContext,
   Fragment,
   memo,
+  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -73,6 +81,7 @@ import { MarkdownTable, MarkdownTableSourceContext } from "./markdown-table";
 import { isMermaidFence, mermaidSvgImage } from "./mermaid";
 import { useMermaidSvg } from "./mermaid.web";
 import type { ChatReferenceContext } from "./references";
+import { isVisualFence } from "./visual";
 
 function preserveSkippedTableText() {
   return (tree: HastNode) => {
@@ -105,6 +114,44 @@ function mermaidFenceSource(node: MarkdownHast | undefined): string | undefined 
   return source.trim() ? source.trimEnd() : undefined;
 }
 
+/** The source of a ```visual fence, or undefined for any other block. */
+function visualFenceSource(node: MarkdownHast | undefined): string | undefined {
+  if (!isVisualFence(fenceLanguage(node))) return undefined;
+  const source = codeText(codeElement(node)).trimEnd();
+  return source.trim() ? source : undefined;
+}
+
+export type VisualFrameProps = { source: string; fallback: ReactNode };
+
+/**
+ * Draws a ```visual fence. The app supplies the frame, which loads only when a visual first
+ * appears; without one, a fence stays a code block.
+ */
+export const VisualFrameContext = createContext<ComponentType<VisualFrameProps> | null>(null);
+
+/**
+ * Whether a fence has its closing line. Outside a stream every fence is closed; a streamed reply
+ * is checked against its original source, since a display-only closing fence is appended to it.
+ */
+function fenceIsClosed(node: MarkdownHast | undefined, streamingSource: string | undefined) {
+  if (streamingSource === undefined) return true;
+  const start = node?.position?.start?.offset;
+  const end = node?.position?.end?.offset;
+  const fence = start === undefined ? "" : streamingSource.slice(start, end);
+  const opening = fence.match(/^(`{3,}|~{3,})/);
+  const lastLine = fence.slice(fence.lastIndexOf("\n") + 1);
+  const closing = lastLine.match(/^(?:[ \t]*>)*[ \t]*(`{3,}|~{3,})[ \t]*$/);
+  const openTicks = opening?.[1];
+  const closeTicks = closing?.[1];
+  return (
+    fence.includes("\n") &&
+    openTicks !== undefined &&
+    closeTicks !== undefined &&
+    openTicks[0] === closeTicks[0] &&
+    closeTicks.length >= openTicks.length
+  );
+}
+
 function MermaidDiagram({ source, fallback }: { source: string; fallback: ReactNode }) {
   const copy = useMarkdownCopy();
   const svg = useMermaidSvg(source);
@@ -134,7 +181,9 @@ function MarkdownPre({
   ...props
 }: React.ComponentPropsWithoutRef<"pre"> & { node?: MarkdownHast }) {
   const streamingSource = useContext(StreamingSourceContext);
+  const visualFrame = useContext(VisualFrameContext);
   const diagram = mermaidFenceSource(node);
+  const visual = visualFenceSource(node);
   const language = fenceLanguage(node);
   // Prose an author wrote in a fence reads as prose; code keeps the monospaced font.
   const prose = diagram === undefined && isProseFence(language);
@@ -149,26 +198,16 @@ function MarkdownPre({
       prose={prose}
     />
   );
-  if (diagram === undefined) return codeBlock;
-  // Parser offsets identify the fence inside quotes and lists too. Inspect the original source,
-  // since a display-only closing fence must never trigger a diagram render.
-  if (streamingSource !== undefined) {
-    const start = node?.position?.start?.offset;
-    const end = node?.position?.end?.offset;
-    const fence = start === undefined ? "" : streamingSource.slice(start, end);
-    const opening = fence.match(/^(`{3,}|~{3,})/);
-    const lastLine = fence.slice(fence.lastIndexOf("\n") + 1);
-    const closing = lastLine.match(/^(?:[ \t]*>)*[ \t]*(`{3,}|~{3,})[ \t]*$/);
-    if (
-      !fence.includes("\n") ||
-      !opening?.[1] ||
-      !closing?.[1] ||
-      opening[1][0] !== closing[1][0] ||
-      closing[1].length < opening[1].length
-    ) {
-      return codeBlock;
-    }
+  // A visual or diagram is drawn only once its fence closes, so a stream never redraws it.
+  if (visual !== undefined && visualFrame && fenceIsClosed(node, streamingSource)) {
+    const VisualFrame = visualFrame;
+    return (
+      <Suspense fallback={codeBlock}>
+        <VisualFrame source={visual} fallback={codeBlock} />
+      </Suspense>
+    );
   }
+  if (diagram === undefined || !fenceIsClosed(node, streamingSource)) return codeBlock;
   return <MermaidDiagram source={diagram} fallback={codeBlock} />;
 }
 
