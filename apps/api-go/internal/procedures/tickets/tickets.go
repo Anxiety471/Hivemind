@@ -745,6 +745,9 @@ func Move(ctx context.Context, database *db.DB, deployment shared.Deployment, ac
 		if err != nil {
 			return err
 		}
+		if err := syncNeedsYou(ctx, tx, value, true); err != nil {
+			return err
+		}
 		if deployment.Signals != nil {
 			deployment.Signals.PublishBoard(actor.SpaceID, board.ID, value.ID)
 		}
@@ -861,6 +864,10 @@ func Comment(ctx context.Context, database *db.DB, deployment shared.Deployment,
 		}
 		if _, err := tx.Exec(ctx, `UPDATE tickets SET "updatedAt" = $2 WHERE id = $1`,
 			append([]any{ticket.ID}, db.Data(at)...)...); err != nil {
+			return err
+		}
+		// The notifier's triage runs after a comment too, though a comment records no backup job.
+		if err := syncNeedsYou(ctx, tx, ticket, false); err != nil {
 			return err
 		}
 		// The comment's DTO joins the author's name; a person's account is never deleted mid-write.
@@ -1022,6 +1029,9 @@ func Decide(ctx context.Context, database *db.DB, deployment shared.Deployment, 
 				append([]any{current.ID}, db.Data(decisionValue(nextDecisionBytes), at)...)...))
 		}
 		if err != nil {
+			return err
+		}
+		if err := syncNeedsYou(ctx, tx, value, true); err != nil {
 			return err
 		}
 
@@ -1875,6 +1885,9 @@ func Create(ctx context.Context, database *db.DB, deployment shared.Deployment, 
 		if err != nil {
 			return err
 		}
+		if err := syncNeedsYou(ctx, tx, value, true); err != nil {
+			return err
+		}
 		if deployment.Signals != nil {
 			deployment.Signals.PublishBoard(actor.SpaceID, board.ID, value.ID)
 		}
@@ -2250,6 +2263,9 @@ func Update(ctx context.Context, database *db.DB, deployment shared.Deployment, 
 				issuesValue, input.HasRepository, nullableText(input.Repository))...)...,
 		))
 		if err != nil {
+			return err
+		}
+		if err := syncNeedsYou(ctx, tx, value, true); err != nil {
 			return err
 		}
 		if deployment.Signals != nil {

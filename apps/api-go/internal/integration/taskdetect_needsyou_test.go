@@ -22,6 +22,17 @@ import (
 // notifier's triage (ticket-changes.ts:75). These tests drive the apply over the TypeScript oracle
 // (tools/needsyou-fixture.mts) and read the graphile job rows it leaves.
 
+type oracleOp struct {
+	Op                  string         `json:"op"`
+	Name                string         `json:"name"`
+	Payload             map[string]any `json:"payload"`
+	AvailableAtOffsetMs *int64         `json:"availableAtOffsetMs"`
+	ReplaceKey          *string        `json:"replaceKey"`
+	MaxAttempts         *int           `json:"maxAttempts"`
+	QueueName           *string        `json:"queueName"`
+	Key                 string         `json:"key"`
+}
+
 type oracleFile struct {
 	Now        int64 `json:"now"`
 	Candidates []struct {
@@ -30,16 +41,7 @@ type oracleFile struct {
 		Title       string          `json:"title"`
 		Description *string         `json:"description"`
 		Decision    json.RawMessage `json:"decision"`
-		Ops         []struct {
-			Op                  string         `json:"op"`
-			Name                string         `json:"name"`
-			Payload             map[string]any `json:"payload"`
-			AvailableAtOffsetMs *int64         `json:"availableAtOffsetMs"`
-			ReplaceKey          *string        `json:"replaceKey"`
-			MaxAttempts         *int           `json:"maxAttempts"`
-			QueueName           *string        `json:"queueName"`
-			Key                 string         `json:"key"`
-		} `json:"ops"`
+		Ops         []oracleOp      `json:"ops"`
 	} `json:"candidates"`
 }
 
@@ -97,17 +99,7 @@ func removeJobs(t *testing.T, database *db.DB, keys ...string) {
 
 // requireBackupMatches asserts the backup job row (or its absence) against what TypeScript's
 // syncNeedsYouBackup asked the publisher for, and the direct triage job against the rule.
-func requireBackupMatches(t *testing.T, database *db.DB, name, spaceID, ticketID string, now time.Time,
-	ops []struct {
-		Op                  string         `json:"op"`
-		Name                string         `json:"name"`
-		Payload             map[string]any `json:"payload"`
-		AvailableAtOffsetMs *int64         `json:"availableAtOffsetMs"`
-		ReplaceKey          *string        `json:"replaceKey"`
-		MaxAttempts         *int           `json:"maxAttempts"`
-		QueueName           *string        `json:"queueName"`
-		Key                 string         `json:"key"`
-	}) {
+func requireBackupMatches(t *testing.T, database *db.DB, name, spaceID, ticketID string, now time.Time, slack time.Duration, ops []oracleOp) {
 	t.Helper()
 	if len(ops) != 1 {
 		t.Fatalf("%s: oracle has %d ops", name, len(ops))
@@ -148,7 +140,7 @@ func requireBackupMatches(t *testing.T, database *db.DB, name, spaceID, ticketID
 	if op.MaxAttempts == nil || backup.MaxAttempts != *op.MaxAttempts {
 		t.Errorf("%s: max_attempts %d, TypeScript %v", name, backup.MaxAttempts, op.MaxAttempts)
 	}
-	if op.AvailableAtOffsetMs == nil || !backup.RunAt.Equal(now.Add(time.Duration(*op.AvailableAtOffsetMs)*time.Millisecond)) {
+	if op.AvailableAtOffsetMs == nil || backup.RunAt.Sub(now.Add(time.Duration(*op.AvailableAtOffsetMs)*time.Millisecond)).Abs() > slack {
 		t.Errorf("%s: run_at %s, TypeScript offset %v from %s", name, backup.RunAt, op.AvailableAtOffsetMs, now)
 	}
 	if backup.Queue != nil || op.QueueName != nil {
@@ -223,7 +215,7 @@ func TestTaskDetectApplyCreateRecordsTheNeedsYouJobs(t *testing.T) {
 		}
 		id := applied.Created[0].ID
 		cleanup = append(cleanup, needsyou.BackupKey(id), needsyou.DirectKey(id))
-		requireBackupMatches(t, database, "create/"+entry.Name, s.Space1, id, now, entry.Ops)
+		requireBackupMatches(t, database, "create/"+entry.Name, s.Space1, id, now, 0, entry.Ops)
 		ran++
 	}
 	removeJobs(t, database, cleanup...)
@@ -271,7 +263,7 @@ func TestTaskDetectApplyUpdateSyncsTheBackup(t *testing.T) {
 		if err != nil || len(applied.Updated) != 1 {
 			t.Fatalf("%s: apply = %+v %v", entry.Name, applied, err)
 		}
-		requireBackupMatches(t, database, "update/"+entry.Name, s.Space1, id, now, entry.Ops)
+		requireBackupMatches(t, database, "update/"+entry.Name, s.Space1, id, now, 0, entry.Ops)
 		ran++
 	}
 	removeJobs(t, database, cleanup...)
