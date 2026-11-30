@@ -38,10 +38,12 @@ const UTILITIES = [
   "tr",
   "uname",
 ];
-const vscodeFile =
+// VS Code reads the Copilot configuration in the home folder, shared with Copilot CLI.
+const copilotFile = ".copilot/mcp-config.json";
+const claudeDesktopFile =
   process.platform === "darwin"
-    ? "Library/Application Support/Code/User/mcp.json"
-    : ".config/Code/User/mcp.json";
+    ? "Library/Application Support/Claude/claude_desktop_config.json"
+    : ".config/Claude/claude_desktop_config.json";
 
 let root: string;
 let home: string;
@@ -139,7 +141,10 @@ describe("install-mcp.sh", () => {
       JSON.stringify({ mcp: { servers: { mine: { type: "local", command: ["x"] } } } }),
     );
     mkdirSync(path.join(home, ".codeium/windsurf"), { recursive: true });
-    write(vscodeFile, '// kept by the user\n{"servers":{}}\n');
+    write(
+      copilotFile,
+      JSON.stringify({ mcpServers: { other: { type: "http", url: "https://o.test/mcp" } } }),
+    );
 
     const result = run([
       "--client",
@@ -152,6 +157,8 @@ describe("install-mcp.sh", () => {
       "opencode",
       "--client",
       "windsurf",
+      "--client",
+      "vscode",
     ]);
     expect(result.status).toBe(0);
 
@@ -184,6 +191,38 @@ describe("install-mcp.sh", () => {
       serverUrl: MCP_URL,
       headers: { Authorization: `Bearer ${KEY}` },
     });
+    const copilot = JSON.parse(read(copilotFile));
+    expect(copilot.mcpServers.other).toEqual({ type: "http", url: "https://o.test/mcp" });
+    expect(copilot.mcpServers["rakazo-memory"]).toEqual({
+      type: "http",
+      url: MCP_URL,
+      headers: { Authorization: `Bearer ${KEY}` },
+    });
+    expect(copilot.servers).toBeUndefined();
+  });
+
+  it("updates Windsurf's stable and Next configuration only where each is installed", () => {
+    mkdirSync(path.join(home, ".codeium/windsurf-next"), { recursive: true });
+    expect(run(["--client", "windsurf"]).status).toBe(0);
+    expect(
+      JSON.parse(read(".codeium/windsurf-next/mcp_config.json")).mcpServers["rakazo-memory"],
+    ).toEqual({
+      serverUrl: MCP_URL,
+      headers: { Authorization: `Bearer ${KEY}` },
+    });
+    expect(existsSync(path.join(home, ".codeium/windsurf/mcp_config.json"))).toBe(false);
+  });
+
+  it("writes Claude Desktop's mcp-remote entry with the token in the environment, not in the arguments", () => {
+    mkdirSync(path.dirname(path.join(home, claudeDesktopFile)), { recursive: true });
+    expect(run(["--client", "claude-desktop"]).status).toBe(0);
+    const config = JSON.parse(read(claudeDesktopFile));
+    expect(config.mcpServers["rakazo-memory"]).toEqual({
+      command: "npx",
+      args: ["-y", "mcp-remote", MCP_URL, "--header", "Authorization:$" + "{RAKAZO_MEMORY_AUTH}"],
+      env: { RAKAZO_MEMORY_AUTH: `Bearer ${KEY}` },
+    });
+    expect(JSON.stringify(config.mcpServers["rakazo-memory"].args)).not.toContain(KEY);
   });
 
   it("backs up a file before changing it, keeps the key file private, and changes nothing on a rerun", () => {
@@ -233,11 +272,11 @@ describe("install-mcp.sh", () => {
   });
 
   it("leaves a file it cannot parse, such as JSON with comments, unchanged", () => {
-    const text = '// notes\n{"servers":{}}\n';
-    write(vscodeFile, text);
+    const text = '// notes\n{"mcpServers":{}}\n';
+    write(copilotFile, text);
     const result = run(["--client", "vscode"]);
     expect(result.stderr).toContain("not plain JSON");
-    expect(read(vscodeFile)).toBe(text);
+    expect(read(copilotFile)).toBe(text);
   });
 
   it("edits JSON with python3 when node is not installed", () => {

@@ -11,6 +11,7 @@ const INSTALL_MCP_TEMPLATE = String.raw`#!/bin/sh
 # Options:
 #   --client NAME   only this tool (repeatable): claude codex opencode cursor gemini vscode
 #                   windsurf claude-desktop. Default: every tool found on this machine.
+#                   vscode writes the Copilot configuration VS Code reads (mcp-config.json).
 #   --print         print a generic mcp.json entry and exit
 #   --uninstall     remove the entry this script added
 #   --name NAME     server name (default rakazo-memory)
@@ -67,12 +68,13 @@ MCP_URL="$RAKAZO_ORIGIN/api/mcp"
 if [ -n "$CODEX_HOME" ]; then CODEX_DIR=$CODEX_HOME; else CODEX_DIR=$HOME/.codex; fi
 if [ -n "$XDG_CONFIG_HOME" ]; then OPENCODE_FILE=$XDG_CONFIG_HOME/opencode/opencode.json; else OPENCODE_FILE=$HOME/.config/opencode/opencode.json; fi
 OS=$(uname -s 2>/dev/null || echo unknown)
+# VS Code reads the Copilot configuration: $COPILOT_HOME/mcp-config.json, with a top-level
+# mcpServers object. The editor-managed profile mcp.json is for the deprecated Local harness.
+if [ -n "$COPILOT_HOME" ]; then COPILOT_FILE=$COPILOT_HOME/mcp-config.json; else COPILOT_FILE=$HOME/.copilot/mcp-config.json; fi
 if [ "$OS" = Darwin ]; then
-  VSCODE_FILE=$HOME/Library/Application\ Support/Code/User/mcp.json
   CLAUDE_DESKTOP_DIR=$HOME/Library/Application\ Support/Claude
 else
-  VSCODE_FILE=$HOME/.config/Code/User/mcp.json
-  CLAUDE_DESKTOP_DIR=
+  CLAUDE_DESKTOP_DIR=$HOME/.config/Claude
 fi
 
 # Key input: an environment variable, or a hidden prompt on the terminal.
@@ -265,7 +267,9 @@ entry_for() {
     vscode) printf '{"type":"http","url":"%s","headers":{%s}}' "$MCP_URL" "$bearer" ;;
     opencode) printf '{"type":"remote","url":"%s","headers":{%s}}' "$MCP_URL" "$bearer" ;;
     claude-desktop)
-      printf '{"command":"npx","args":["-y","mcp-remote","%s","--header","Authorization: %sRAKAZO_MEMORY_AUTH}"],"env":{"RAKAZO_MEMORY_AUTH":"Bearer %s"}}' "$MCP_URL" "$D{" "$KEY" ;;
+      # mcp-remote takes the header from the environment; no space after the colon, because
+      # Claude Desktop on Windows splits arguments that contain one.
+      printf '{"command":"npx","args":["-y","mcp-remote","%s","--header","Authorization:%sRAKAZO_MEMORY_AUTH}"],"env":{"RAKAZO_MEMORY_AUTH":"Bearer %s"}}' "$MCP_URL" "$D{" "$KEY" ;;
   esac
 }
 
@@ -278,8 +282,7 @@ client_path() {
   case "$1" in
     cursor) printf '%s' "$HOME/.cursor/mcp.json" ;;
     gemini) printf '%s' "$HOME/.gemini/settings.json" ;;
-    windsurf) printf '%s' "$HOME/.codeium/windsurf/mcp_config.json" ;;
-    vscode) printf '%s' "$VSCODE_FILE" ;;
+    vscode) printf '%s' "$COPILOT_FILE" ;;
     opencode) printf '%s' "$OPENCODE_FILE" ;;
     claude-desktop) printf '%s' "$CLAUDE_DESKTOP_DIR/claude_desktop_config.json" ;;
   esac
@@ -292,8 +295,8 @@ client_present() {
     opencode) have opencode || [ -d "$(dirname "$OPENCODE_FILE")" ] ;;
     cursor) [ -d "$HOME/.cursor" ] ;;
     gemini) have gemini || [ -d "$HOME/.gemini" ] ;;
-    vscode) have code || [ -d "$(dirname "$VSCODE_FILE")" ] ;;
-    windsurf) [ -d "$HOME/.codeium/windsurf" ] ;;
+    vscode) have code || [ -d "$HOME/.copilot" ] || [ -d "$HOME/.config/Code" ] || [ -d "$HOME/Library/Application Support/Code" ] ;;
+    windsurf) [ -d "$HOME/.codeium/windsurf" ] || [ -d "$HOME/.codeium/windsurf-next" ] ;;
     claude-desktop) [ -n "$CLAUDE_DESKTOP_DIR" ] && [ -d "$CLAUDE_DESKTOP_DIR" ] ;;
   esac
 }
@@ -313,19 +316,24 @@ run_client() {
         json_edit remove "$OPENCODE_FILE" "$path" "$NAME" "$MCP_URL" "" || true
       fi ;;
     claude-desktop)
-      if [ -z "$CLAUDE_DESKTOP_DIR" ]; then
-        warn "Claude Desktop setup is for macOS; use --print on this system"
-        return 0
-      fi
       if [ "$action" = install ]; then
         json_edit set "$(client_path "$client")" mcpServers "$NAME" "$MCP_URL" "$(entry_for "$client")" || true
       else
         json_edit remove "$(client_path "$client")" mcpServers "$NAME" "$MCP_URL" "" || true
       fi ;;
-    cursor|gemini|windsurf|vscode)
+    windsurf)
+      # The editor reads one file per channel; each is updated only where that channel is installed.
+      for dir in "$HOME/.codeium/windsurf" "$HOME/.codeium/windsurf-next"; do
+        [ -d "$dir" ] || continue
+        if [ "$action" = install ]; then
+          json_edit set "$dir/mcp_config.json" mcpServers "$NAME" "$MCP_URL" "$(entry_for windsurf)" || true
+        else
+          json_edit remove "$dir/mcp_config.json" mcpServers "$NAME" "$MCP_URL" "" || true
+        fi
+      done ;;
+    cursor|gemini|vscode)
       file=$(client_path "$client")
       path=mcpServers
-      [ "$client" = vscode ] && path=servers
       if [ "$action" = install ]; then
         json_edit set "$file" "$path" "$NAME" "$MCP_URL" "$(entry_for "$client")" || true
       else
