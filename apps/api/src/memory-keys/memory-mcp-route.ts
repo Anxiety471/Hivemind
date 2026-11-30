@@ -37,7 +37,7 @@ export function mountMemoryMcp(app: Hono, deps: MemoryMcpDeps & { webOrigin: str
     if (!auth) {
       return c.json({ error: "A valid memory API key is required." }, 401, {
         "cache-control": "no-store",
-        "www-authenticate": 'Bearer realm="rakazo-memory"',
+        "www-authenticate": 'Bearer realm="hivemind-memory"',
       });
     }
     const declared = Number(c.req.header("content-length") ?? 0);
@@ -48,7 +48,7 @@ export function mountMemoryMcp(app: Hono, deps: MemoryMcpDeps & { webOrigin: str
       { spaceId: auth.actor.spaceId, userId: auth.actor.userId },
       () =>
         serveStatelessMcpRequest(c.req.raw, {
-          name: "rakazo-memory",
+          name: "hivemind-memory",
           version: "1.0.0",
           tools: memoryToolsFor(auth.scope),
           callTool: (name, args): Promise<McpToolOutcome> => callMemoryTool(deps, auth, name, args),

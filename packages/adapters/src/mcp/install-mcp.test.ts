@@ -73,7 +73,7 @@ function run(args: string[], options: { runtime?: "node" | "python3"; key?: stri
     HOME: home,
     PATH: commandDir(options.runtime ?? "node"),
   };
-  if (options.key !== null) env.RAKAZO_MEMORY_KEY = options.key ?? KEY;
+  if (options.key !== null) env.HIVEMIND_MEMORY_KEY = options.key ?? KEY;
   return spawnSync("/bin/sh", [script, ...args], { env, encoding: "utf8" });
 }
 
@@ -118,7 +118,7 @@ describe("install-mcp.sh", () => {
     expect(result.status).toBe(0);
     expect(JSON.parse(result.stdout)).toEqual({
       mcpServers: {
-        "rakazo-memory": {
+        "hivemind-memory": {
           url: MCP_URL,
           headers: { Authorization: "Bearer PASTE_KEY_HERE" },
         },
@@ -164,36 +164,36 @@ describe("install-mcp.sh", () => {
 
     const cursor = JSON.parse(read(".cursor/mcp.json"));
     expect(cursor.mcpServers.other).toEqual({ url: "https://x.test/mcp" });
-    expect(cursor.mcpServers["rakazo-memory"]).toEqual({
+    expect(cursor.mcpServers["hivemind-memory"]).toEqual({
       url: MCP_URL,
       headers: { Authorization: `Bearer ${KEY}` },
     });
     const gemini = JSON.parse(read(".gemini/settings.json"));
     expect(gemini.theme).toBe("dark");
-    expect(gemini.mcpServers["rakazo-memory"]).toEqual({
+    expect(gemini.mcpServers["hivemind-memory"]).toEqual({
       httpUrl: MCP_URL,
       headers: { Authorization: `Bearer ${KEY}` },
     });
     const codex = read(".codex/config.toml");
     expect(codex).toContain('model = "gpt-test"');
     expect(codex).toContain("[mcp_servers.other]");
-    expect(codex).toContain("[mcp_servers.rakazo-memory]");
+    expect(codex).toContain("[mcp_servers.hivemind-memory]");
     expect(codex).toContain(`http_headers = { Authorization = "Bearer ${KEY}" }`);
     const opencode = JSON.parse(read(".config/opencode/opencode.json"));
     expect(opencode.mcp.servers.mine).toEqual({ type: "local", command: ["x"] });
-    expect(opencode.mcp.servers["rakazo-memory"]).toEqual({
+    expect(opencode.mcp.servers["hivemind-memory"]).toEqual({
       type: "remote",
       url: MCP_URL,
       headers: { Authorization: `Bearer ${KEY}` },
     });
     const windsurf = JSON.parse(read(".codeium/windsurf/mcp_config.json"));
-    expect(windsurf.mcpServers["rakazo-memory"]).toEqual({
+    expect(windsurf.mcpServers["hivemind-memory"]).toEqual({
       serverUrl: MCP_URL,
       headers: { Authorization: `Bearer ${KEY}` },
     });
     const copilot = JSON.parse(read(copilotFile));
     expect(copilot.mcpServers.other).toEqual({ type: "http", url: "https://o.test/mcp" });
-    expect(copilot.mcpServers["rakazo-memory"]).toEqual({
+    expect(copilot.mcpServers["hivemind-memory"]).toEqual({
       type: "http",
       url: MCP_URL,
       headers: { Authorization: `Bearer ${KEY}` },
@@ -205,7 +205,7 @@ describe("install-mcp.sh", () => {
     mkdirSync(path.join(home, ".codeium/windsurf-next"), { recursive: true });
     expect(run(["--client", "windsurf"]).status).toBe(0);
     expect(
-      JSON.parse(read(".codeium/windsurf-next/mcp_config.json")).mcpServers["rakazo-memory"],
+      JSON.parse(read(".codeium/windsurf-next/mcp_config.json")).mcpServers["hivemind-memory"],
     ).toEqual({
       serverUrl: MCP_URL,
       headers: { Authorization: `Bearer ${KEY}` },
@@ -217,12 +217,12 @@ describe("install-mcp.sh", () => {
     mkdirSync(path.dirname(path.join(home, claudeDesktopFile)), { recursive: true });
     expect(run(["--client", "claude-desktop"]).status).toBe(0);
     const config = JSON.parse(read(claudeDesktopFile));
-    expect(config.mcpServers["rakazo-memory"]).toEqual({
+    expect(config.mcpServers["hivemind-memory"]).toEqual({
       command: "npx",
-      args: ["-y", "mcp-remote", MCP_URL, "--header", "Authorization:$" + "{RAKAZO_MEMORY_AUTH}"],
-      env: { RAKAZO_MEMORY_AUTH: `Bearer ${KEY}` },
+      args: ["-y", "mcp-remote", MCP_URL, "--header", "Authorization:$" + "{HIVEMIND_MEMORY_AUTH}"],
+      env: { HIVEMIND_MEMORY_AUTH: `Bearer ${KEY}` },
     });
-    expect(JSON.stringify(config.mcpServers["rakazo-memory"].args)).not.toContain(KEY);
+    expect(JSON.stringify(config.mcpServers["hivemind-memory"].args)).not.toContain(KEY);
   });
 
   it("backs up a file before changing it, keeps the key file private, and changes nothing on a rerun", () => {
@@ -258,17 +258,17 @@ describe("install-mcp.sh", () => {
     expect(JSON.parse(read(".cursor/mcp.json"))).toEqual({
       mcpServers: { other: { url: "https://x.test/mcp" } },
     });
-    expect(read(".codex/config.toml")).not.toContain("rakazo-memory");
+    expect(read(".codex/config.toml")).not.toContain("hivemind-memory");
     expect(read(".codex/config.toml")).toContain('model = "gpt-test"');
   });
 
   it("never overwrites a same-named entry it did not add", () => {
     const theirs = { url: "https://someone-else.test/mcp" };
-    write(".cursor/mcp.json", JSON.stringify({ mcpServers: { "rakazo-memory": theirs } }));
+    write(".cursor/mcp.json", JSON.stringify({ mcpServers: { "hivemind-memory": theirs } }));
     const result = run(["--client", "cursor"]);
     expect(result.status).toBe(0);
     expect(result.stderr).toContain("did not add");
-    expect(JSON.parse(read(".cursor/mcp.json")).mcpServers["rakazo-memory"]).toEqual(theirs);
+    expect(JSON.parse(read(".cursor/mcp.json")).mcpServers["hivemind-memory"]).toEqual(theirs);
   });
 
   it("leaves a file it cannot parse, such as JSON with comments, unchanged", () => {
@@ -285,7 +285,7 @@ describe("install-mcp.sh", () => {
     expect(result.status).toBe(0);
     const gemini = JSON.parse(read(".gemini/settings.json"));
     expect(gemini.theme).toBe("dark");
-    expect(gemini.mcpServers["rakazo-memory"].httpUrl).toBe(MCP_URL);
+    expect(gemini.mcpServers["hivemind-memory"].httpUrl).toBe(MCP_URL);
   });
 
   it("refuses a value that is not a memory key and writes nothing", () => {
@@ -307,5 +307,110 @@ describe("install-mcp.sh", () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("--print");
     expect(existsSync(path.join(home, ".cursor"))).toBe(false);
+  });
+});
+
+// Machines that ran the first installer hold a `rakazo-memory` entry. Re-running or uninstalling
+// must remove that entry, but only the one this server wrote, so each client ends with one entry.
+describe("legacy rakazo-memory entries", () => {
+  const LEGACY_URL = MCP_URL;
+  const LEGACY_TOML = [
+    "# >>> rakazo-memory (install-mcp.sh) >>>",
+    "[mcp_servers.rakazo-memory]",
+    `url = "${LEGACY_URL}"`,
+    `http_headers = { Authorization = "Bearer ${KEY}" }`,
+    "# <<< rakazo-memory (install-mcp.sh) <<<",
+    "",
+  ].join("\n");
+
+  function fakeClaude() {
+    const bin = commandDir("node");
+    writeFileSync(
+      path.join(bin, "claude"),
+      '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$HOME/claude.log"\n',
+      { mode: 0o755 },
+    );
+    return () =>
+      existsSync(path.join(home, "claude.log"))
+        ? readFileSync(path.join(home, "claude.log"), "utf8")
+        : "";
+  }
+
+  it("JSON: replaces the legacy entry with one hivemind-memory entry and keeps a foreign same-named one", () => {
+    const foreign = { url: "https://someone-else.test/mcp" };
+    write(
+      ".cursor/mcp.json",
+      JSON.stringify({
+        mcpServers: {
+          "rakazo-memory": { url: LEGACY_URL, headers: { Authorization: `Bearer ${KEY}` } },
+          other: { url: "https://x.test/mcp" },
+        },
+      }),
+    );
+    expect(run(["--client", "cursor"]).status).toBe(0);
+    const servers = JSON.parse(read(".cursor/mcp.json")).mcpServers;
+    expect(Object.keys(servers).sort()).toEqual(["hivemind-memory", "other"]);
+    expect(servers["hivemind-memory"]).toEqual({
+      url: MCP_URL,
+      headers: { Authorization: `Bearer ${KEY}` },
+    });
+
+    write(".cursor/mcp.json", JSON.stringify({ mcpServers: { "rakazo-memory": foreign } }));
+    expect(run(["--client", "cursor"]).status).toBe(0);
+    expect(JSON.parse(read(".cursor/mcp.json")).mcpServers["rakazo-memory"]).toEqual(foreign);
+  });
+
+  it("JSON: a legacy entry that is removed still leaves exactly one backup of the original", () => {
+    const original = JSON.stringify({
+      mcpServers: {
+        "rakazo-memory": { url: LEGACY_URL, headers: { Authorization: `Bearer ${KEY}` } },
+      },
+    });
+    write(".cursor/mcp.json", original);
+    expect(run(["--client", "cursor"]).status).toBe(0);
+    const backups = backupsOf(".cursor/mcp.json");
+    expect(backups).toHaveLength(1);
+    expect(readFileSync(path.join(home, ".cursor", backups[0]!), "utf8")).toBe(original);
+  });
+
+  it("JSON: uninstall removes the legacy entry too", () => {
+    write(
+      ".gemini/settings.json",
+      JSON.stringify({
+        mcpServers: {
+          "rakazo-memory": { httpUrl: LEGACY_URL, headers: { Authorization: `Bearer ${KEY}` } },
+        },
+      }),
+    );
+    expect(run(["--uninstall", "--client", "gemini"]).status).toBe(0);
+    expect(JSON.parse(read(".gemini/settings.json")).mcpServers).toEqual({});
+  });
+
+  it("TOML: replaces a legacy marker block with one hivemind-memory block", () => {
+    write(".codex/config.toml", `model = "gpt-test"\n\n${LEGACY_TOML}`);
+    expect(run(["--client", "codex"]).status).toBe(0);
+    const codex = read(".codex/config.toml");
+    expect(codex).not.toContain("rakazo-memory");
+    expect(codex.match(/\[mcp_servers\.hivemind-memory\]/g)).toHaveLength(1);
+    expect(codex).toContain('model = "gpt-test"');
+
+    expect(run(["--uninstall", "--client", "codex"]).status).toBe(0);
+    expect(read(".codex/config.toml")).not.toContain("hivemind-memory");
+  });
+
+  it("CLI: removes the legacy name with the claude command before adding hivemind-memory", () => {
+    const log = fakeClaude();
+    expect(run(["--client", "claude"]).status).toBe(0);
+    const calls = log().trim().split("\n");
+    expect(calls).toContain("mcp remove --scope user rakazo-memory");
+    expect(calls).toContain("mcp remove --scope user hivemind-memory");
+    expect(
+      calls.some((call) =>
+        call.startsWith("mcp add --transport http --scope user hivemind-memory "),
+      ),
+    ).toBe(true);
+    expect(calls.indexOf("mcp remove --scope user rakazo-memory")).toBeLessThan(
+      calls.findIndex((call) => call.startsWith("mcp add ")),
+    );
   });
 });
