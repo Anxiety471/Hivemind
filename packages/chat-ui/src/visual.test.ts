@@ -46,6 +46,13 @@ describe("visual fences", () => {
     expect(html.endsWith('<p class="x">Step</p>')).toBe(true);
   });
 
+  it("reports only a person's link taps, and stops the frame navigating itself", () => {
+    const html = visualDocument("", theme);
+    expect(html).toContain("event.isTrusted");
+    expect(html).toContain("event.preventDefault()");
+    expect(html).toContain("window.ReactNativeWebView.postMessage");
+  });
+
   it("keeps markup and rule breaks out of a theme value", () => {
     const html = visualDocument("", { ...theme, background: "red}</style><script>alert(1)" });
     expect(html).not.toContain("</style><script>alert");

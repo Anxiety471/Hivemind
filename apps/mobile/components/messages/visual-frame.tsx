@@ -1,7 +1,7 @@
 import type { VisualFrameProps } from "@rakazo/chat-ui/native";
 import { useNativeLinkConfirm } from "@rakazo/chat-ui/native";
 import { visualDocument, visualHeight, visualThemeFromPalette } from "@rakazo/chat-ui/visual";
-import { withSandboxedArtifactCsp } from "@rakazo/core";
+import { pageLinkRequest, withSandboxedArtifactCsp } from "@rakazo/core";
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { WebView } from "react-native-webview";
@@ -10,21 +10,26 @@ function isVisualDocument(url: string): boolean {
   return url === "about:blank" || url === "about:blank/";
 }
 
-/** The height a visual's own script reported, or undefined for any other message. */
-function reportedHeight(data: string): unknown {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+/** A message the visual's script posted, or an empty one for anything that is not JSON. */
+function readMessage(data: string): Record<string, unknown> {
   try {
-    const message = JSON.parse(data) as { type?: unknown; height?: unknown };
-    return message.type === "rakazo-page:height" ? message.height : undefined;
+    const parsed: unknown = JSON.parse(data);
+    return isRecord(parsed) ? parsed : {};
   } catch {
-    return undefined;
+    return {};
   }
 }
 
 /**
  * Draws a ```visual fence in a WebView with the same sandbox as the web frame: a fresh document
  * with no storage, no file access and no new windows, under the content policy that blocks
- * network requests. Only the document itself may load; a tapped link opens through the app's
- * link prompt. The code block stays until the visual reports its height.
+ * network requests. The document never navigates. Its script posts its height and each link a
+ * person taps; a link opens through the app's link prompt. The code block stays until the visual
+ * reports its height.
  */
 export function VisualFrame({ source, palette, colorScheme, fallback }: VisualFrameProps) {
   const openLink = useNativeLinkConfirm();
@@ -43,14 +48,14 @@ export function VisualFrame({ source, palette, colorScheme, fallback }: VisualFr
         source={{ html, baseUrl: "about:blank" }}
         style={[styles.webview, { height }]}
         onMessage={(event) => {
-          const reported = reportedHeight(event.nativeEvent.data);
-          if (reported !== undefined) setHeight(visualHeight(reported));
+          const message = readMessage(event.nativeEvent.data);
+          if (message.type === "rakazo-page:height") setHeight(visualHeight(message.height));
+          // Only an http, https or mailto link the visual asked to open passes.
+          const url = pageLinkRequest(message);
+          if (url) openLink(url);
         }}
-        onShouldStartLoadWithRequest={({ url, navigationType }) => {
-          if (isVisualDocument(url)) return true;
-          if (navigationType === "click") openLink(url);
-          return false;
-        }}
+        // Every navigation is refused: links reach the app above, and the document stays put.
+        onShouldStartLoadWithRequest={({ url }) => isVisualDocument(url)}
         javaScriptEnabled
         allowsLinkPreview={false}
         dataDetectorTypes="none"

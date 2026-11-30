@@ -105,6 +105,17 @@ describe("chat visual frame", () => {
     expect(opened).toHaveBeenCalledWith("https://example.com/a");
   });
 
+  it("opens a mailto link from a click in the frame", async () => {
+    const iframe = await draw();
+    iframe.focus();
+    await fromFrame(iframe, {
+      type: "rakazo-page:open-link",
+      url: "mailto:team@example.com",
+      gesture: "key:3",
+    });
+    expect(opened).toHaveBeenCalledWith("mailto:team@example.com");
+  });
+
   it("never opens an address that is not http or https", async () => {
     const iframe = await draw();
     iframe.focus();

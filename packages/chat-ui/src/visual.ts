@@ -76,8 +76,13 @@ function themeValue(value: string): string {
   return value.replace(/[<>{};]/g, "").trim();
 }
 
-/** Lets the frame's own script tell the host its height, on the web and in a mobile WebView. */
-const HEIGHT_SCRIPT = `(() => {
+/**
+ * The frame's own script reports to its host: its height, and each link a person clicks. The host
+ * is the viewer shell on the web and the app's WebView on mobile. Scripted clicks (`isTrusted`
+ * false) are ignored, and the frame never navigates itself: the app opens a link through its own
+ * prompt. In-page anchors do nothing, since a visual is one short block.
+ */
+const HOST_SCRIPT = `(() => {
   const send = (message) => window.ReactNativeWebView
     ? window.ReactNativeWebView.postMessage(JSON.stringify(message))
     : parent.postMessage(message, "*");
@@ -85,26 +90,20 @@ const HEIGHT_SCRIPT = `(() => {
   if (typeof ResizeObserver === "function") new ResizeObserver(measure).observe(document.documentElement);
   else addEventListener("load", measure);
   measure();
+  document.addEventListener("click", (event) => {
+    if (!event.isTrusted) return;
+    const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+    if (!link) return;
+    event.preventDefault();
+    if (!(link.getAttribute("href") ?? "").startsWith("#")) send({ type: "rakazo-page:open-link", url: link.href });
+  }, true);
 })();`;
-
-/**
- * On the web a link click is handed to the app (the viewer shell's guard already stops the
- * navigation), which opens it through the external-link prompt. A mobile WebView opens links
- * itself, so there the script does nothing.
- */
-const LINK_SCRIPT = `document.addEventListener("click", (event) => {
-  if (window.ReactNativeWebView) return;
-  const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
-  const url = link ? link.getAttribute("href") ?? "" : "";
-  if (!link || url.startsWith("#")) return;
-  parent.postMessage({ type: "rakazo-page:open-link", url }, "*");
-}, true);`;
 
 /**
  * The document a visual frame shows: the bot's fragment on a transparent page in the app's theme.
  * It carries no policy of its own; the frame's host (the viewer shell on the web, the WebView's
- * own content policy on mobile) sets the Content-Security-Policy. The scripts come before the
- * fragment, so a fragment with an unclosed tag cannot swallow them.
+ * own content policy on mobile) sets the Content-Security-Policy. The script comes before the
+ * fragment, so a fragment with an unclosed tag cannot swallow it.
  */
 export function visualDocument(source: string, theme: VisualTheme): string {
   const variables = VISUAL_THEME_VARIABLES.map(
@@ -115,5 +114,5 @@ export function visualDocument(source: string, theme: VisualTheme): string {
 :root { color-scheme: ${scheme}; ${variables} }
 html, body { margin: 0; background: transparent; overflow: hidden; }
 body { display: flow-root; color: var(--foreground); font-family: var(--font-sans); }
-</style><script>${LINK_SCRIPT}</script><script>${HEIGHT_SCRIPT}</script>${source}`;
+</style><script>${HOST_SCRIPT}</script>${source}`;
 }
