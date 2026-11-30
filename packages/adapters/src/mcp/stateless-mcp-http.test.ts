@@ -32,7 +32,7 @@ const initialize = {
 describe("serveStatelessMcpRequest", () => {
   it("answers the handshake with the server name and tools capability, and issues no session", async () => {
     const response = await serveStatelessMcpRequest(rpc(initialize), {
-      name: "rakazo-memory",
+      name: "hivemind-memory",
       version: "1.0.0",
       tools,
       callTool: async () => ({ text: "unused" }),
@@ -42,14 +42,14 @@ describe("serveStatelessMcpRequest", () => {
     const body = (await response.json()) as {
       result: { serverInfo: { name: string }; capabilities: { tools?: object } };
     };
-    expect(body.result.serverInfo.name).toBe("rakazo-memory");
+    expect(body.result.serverInfo.name).toBe("hivemind-memory");
     expect(body.result.capabilities.tools).toBeDefined();
   });
 
   it("lists exactly the tools it was given, without a prior session", async () => {
     const response = await serveStatelessMcpRequest(
       rpc({ jsonrpc: "2.0", id: 2, method: "tools/list" }),
-      { name: "rakazo-memory", version: "1.0.0", tools, callTool: async () => ({ text: "" }) },
+      { name: "hivemind-memory", version: "1.0.0", tools, callTool: async () => ({ text: "" }) },
     );
     const body = (await response.json()) as { result: { tools: McpToolDefinition[] } };
     expect(body.result.tools.map((tool) => tool.name)).toEqual(["echo"]);
@@ -65,7 +65,7 @@ describe("serveStatelessMcpRequest", () => {
         params: { name: "echo", arguments: { text: "hi" } },
       }),
       {
-        name: "rakazo-memory",
+        name: "hivemind-memory",
         version: "1.0.0",
         tools,
         callTool: async (name, args) => {
@@ -86,7 +86,7 @@ describe("serveStatelessMcpRequest", () => {
     const response = await serveStatelessMcpRequest(
       rpc({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "echo", arguments: {} } }),
       {
-        name: "rakazo-memory",
+        name: "hivemind-memory",
         version: "1.0.0",
         tools,
         callTool: async () => ({ text: "This key is read-only.", isError: true }),

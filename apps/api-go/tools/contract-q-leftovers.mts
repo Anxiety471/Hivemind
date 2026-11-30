@@ -288,7 +288,7 @@ function disconnectCases(system: System): Case[] {
         id: `${seeded.userId}-mcfg-${tag}`,
         spaceId,
         userId: seeded.userId,
-        provider: "supermemory",
+        provider: "acme-connect",
         settings: { baseUrl: "https://memory.example.test", note: 5 },
         secretId,
         defaultMemoryScope: "shared",

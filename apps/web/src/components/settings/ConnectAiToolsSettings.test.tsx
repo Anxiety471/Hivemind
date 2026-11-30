@@ -7,7 +7,7 @@ describe("aiToolsInstall", () => {
     expect(install.command).toBe("curl -fsSL https://bots.example.test/install-mcp.sh | sh");
     expect(JSON.parse(install.mcpJson)).toEqual({
       mcpServers: {
-        "rakazo-memory": {
+        "hivemind-memory": {
           url: "https://bots.example.test/api/mcp",
           headers: { Authorization: "Bearer rkm_example-key" },
         },

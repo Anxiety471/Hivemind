@@ -1,12 +1,12 @@
 /**
  * The installer served at `<origin>/install-mcp.sh`. It is POSIX sh and idempotent: it merges one
- * `rakazo-memory` entry into each AI tool's own config, backs up any file it changes, and leaves
+ * `hivemind-memory` entry into each AI tool's own config, backs up any file it changes, and leaves
  * every other entry alone. The origin is filled in by the server that serves it.
  *
  * Written as a raw template: keep `$NAME` style expansions only, with no `${` or backticks.
  */
 const INSTALL_MCP_TEMPLATE = String.raw`#!/bin/sh
-# Connects AI tools to the memory of your Rakazo Space.
+# Connects AI tools to the memory of your Hivemind Space.
 #   curl -fsSL @@RAKAZO_ORIGIN@@/install-mcp.sh | sh
 # Options:
 #   --client NAME   only this tool (repeatable): claude codex opencode cursor gemini vscode
@@ -14,12 +14,15 @@ const INSTALL_MCP_TEMPLATE = String.raw`#!/bin/sh
 #                   vscode writes the Copilot configuration VS Code reads (mcp-config.json).
 #   --print         print a generic mcp.json entry and exit
 #   --uninstall     remove the entry this script added
-#   --name NAME     server name (default rakazo-memory)
-# The key is read from RAKAZO_MEMORY_KEY or a hidden prompt, never from an argument.
+#   --name NAME     server name (default hivemind-memory)
+# The key is read from HIVEMIND_MEMORY_KEY or a hidden prompt, never from an argument.
 set -e
 
 RAKAZO_ORIGIN="@@RAKAZO_ORIGIN@@"
-NAME="rakazo-memory"
+NAME="hivemind-memory"
+# compat-shim(after v0.12.0): the first installer named the server rakazo-memory. Each run removes
+# that entry, but only where it carries this server's URL, so a re-run leaves one hivemind-memory.
+LEGACY_NAME="rakazo-memory"
 ACTION=install
 PRINT=0
 CLIENTS=""
@@ -64,6 +67,9 @@ case "$RAKAZO_ORIGIN" in
   *[!A-Za-z0-9._:/%-]*) die "this script was not served with a valid origin" ;;
 esac
 MCP_URL="$RAKAZO_ORIGIN/api/mcp"
+# The legacy entry is removed by name, unless the chosen name already is that name.
+LEGACY=$LEGACY_NAME
+if [ "$NAME" = "$LEGACY_NAME" ]; then LEGACY=""; fi
 
 if [ -n "$CODEX_HOME" ]; then CODEX_DIR=$CODEX_HOME; else CODEX_DIR=$HOME/.codex; fi
 if [ -n "$XDG_CONFIG_HOME" ]; then OPENCODE_FILE=$XDG_CONFIG_HOME/opencode/opencode.json; else OPENCODE_FILE=$HOME/.config/opencode/opencode.json; fi
@@ -79,7 +85,7 @@ fi
 
 # Key input: an environment variable, or a hidden prompt on the terminal.
 read_key() {
-  KEY=$RAKAZO_MEMORY_KEY
+  KEY=$HIVEMIND_MEMORY_KEY
   if [ -z "$KEY" ] && { : </dev/tty; } 2>/dev/null; then
     printf 'Paste the memory key from Rakazo Settings (input hidden): ' >/dev/tty
     trap 'stty echo </dev/tty 2>/dev/null; exit 130' INT
@@ -90,7 +96,7 @@ read_key() {
     printf '\n' >/dev/tty
   fi
   KEY=$(printf '%s' "$KEY" | tr -d ' \t\r\n')
-  [ -n "$KEY" ] || die "no key given: set RAKAZO_MEMORY_KEY, or run this in a terminal"
+  [ -n "$KEY" ] || die "no key given: set HIVEMIND_MEMORY_KEY, or run this in a terminal"
   case "$KEY" in rkm_*) ;; *) die "that is not a memory key; keys start with rkm_" ;; esac
   case "$KEY" in *[!A-Za-z0-9_-]*) die "that is not a memory key" ;; esac
 }
@@ -100,25 +106,27 @@ read_key() {
 commit_file() {
   if [ -f "$1" ] && cmp -s "$1" "$2"; then rm -f "$2"; return 1; fi
   mkdir -p "$(dirname "$1")"
-  if [ -f "$1" ]; then cp -p "$1" "$1.rakazo-backup-$STAMP"; fi
+  if [ -f "$1" ] && [ ! -f "$1.rakazo-backup-$STAMP" ]; then cp -p "$1" "$1.rakazo-backup-$STAMP"; fi
   chmod 600 "$2"
   mv "$2" "$1"
   return 0
 }
 
-# JSON entry edits, with node or python3. Exit codes: 0 edited, 3 not plain JSON,
-# 4 nothing of ours to remove, 5 a same-named entry that is not ours.
+# JSON entry edits, with node or python3. Arguments: action, file, object path, entry name, the
+# URL an entry must carry to be ours, its value, and the legacy name to drop too (empty for none).
+# Exit codes: 0 written, 3 not plain JSON, 4 nothing of ours to remove, 5 a same-named entry that
+# is not ours. Anything under a name this script did not write is left alone.
 json_edit() {
-  action=$1 file=$2 jpath=$3 jname=$4 jurl=$5 jvalue=$6
+  action=$1 file=$2 jpath=$3 jname=$4 jurl=$5 jvalue=$6 jlegacy=$7
   out="$file.rakazo-new-$$"
   if have node; then
     set +e
-    RM_ACTION=$action RM_FILE=$file RM_OUT=$out RM_PATH=$jpath RM_NAME=$jname RM_URL=$jurl RM_VALUE=$jvalue node - <<'RAKAZO_JS'
+    RM_ACTION=$action RM_FILE=$file RM_OUT=$out RM_PATH=$jpath RM_NAME=$jname RM_URL=$jurl RM_VALUE=$jvalue RM_LEGACY=$jlegacy node - <<'RAKAZO_JS'
 var fs = require("fs");
 var settings = process.env;
 var file = settings.RM_FILE, out = settings.RM_OUT, action = settings.RM_ACTION;
 var path = settings.RM_PATH ? settings.RM_PATH.split(".") : [];
-var name = settings.RM_NAME, url = settings.RM_URL;
+var name = settings.RM_NAME, url = settings.RM_URL, legacy = settings.RM_LEGACY;
 var value = settings.RM_VALUE ? JSON.parse(settings.RM_VALUE) : null;
 function fail(code) { process.exit(code); }
 var data = {};
@@ -139,26 +147,29 @@ for (var i = 0; i < path.length; i++) {
   node = node[key];
   if (typeof node !== "object" || Array.isArray(node)) fail(3);
 }
-var ours = found && node[name] !== undefined && JSON.stringify(node[name]).indexOf(url) !== -1;
+function ours(key) {
+  return found && node[key] !== undefined && JSON.stringify(node[key]).indexOf(url) !== -1;
+}
 if (action === "set") {
-  if (node[name] !== undefined && !ours) fail(5);
+  if (node[name] !== undefined && !ours(name)) fail(5);
   node[name] = value;
 } else {
-  if (!ours) fail(4);
-  delete node[name];
+  if (!ours(name) && !(legacy && ours(legacy))) fail(4);
+  if (ours(name)) delete node[name];
 }
+if (legacy && legacy !== name && ours(legacy)) delete node[legacy];
 fs.writeFileSync(out, JSON.stringify(data, null, 2) + "\n", { mode: 0o600 });
 RAKAZO_JS
     status=$?
     set -e
   elif have python3; then
     set +e
-    RM_ACTION=$action RM_FILE=$file RM_OUT=$out RM_PATH=$jpath RM_NAME=$jname RM_URL=$jurl RM_VALUE=$jvalue python3 - <<'RAKAZO_PY'
+    RM_ACTION=$action RM_FILE=$file RM_OUT=$out RM_PATH=$jpath RM_NAME=$jname RM_URL=$jurl RM_VALUE=$jvalue RM_LEGACY=$jlegacy python3 - <<'RAKAZO_PY'
 import json, os, sys
 settings = os.environ
 file, out, action = settings["RM_FILE"], settings["RM_OUT"], settings["RM_ACTION"]
 path = [part for part in settings["RM_PATH"].split(".") if part]
-name, url = settings["RM_NAME"], settings["RM_URL"]
+name, url, legacy = settings["RM_NAME"], settings["RM_URL"], settings["RM_LEGACY"]
 value = json.loads(settings["RM_VALUE"]) if settings["RM_VALUE"] else None
 data = {}
 if os.path.exists(file):
@@ -180,15 +191,19 @@ for key in path:
     node = node[key]
     if not isinstance(node, dict):
         sys.exit(3)
-ours = found and name in node and url in json.dumps(node[name])
+def ours(key):
+    return found and key in node and url in json.dumps(node[key])
 if action == "set":
-    if name in node and not ours:
+    if name in node and not ours(name):
         sys.exit(5)
     node[name] = value
 else:
-    if not ours:
+    if not ours(name) and not (legacy and ours(legacy)):
         sys.exit(4)
-    del node[name]
+    if ours(name):
+        del node[name]
+if legacy and legacy != name and ours(legacy):
+    del node[legacy]
 with open(out, "w", encoding="utf8") as handle:
     handle.write(json.dumps(data, indent=2) + "\n")
 os.chmod(out, 0o600)
@@ -219,15 +234,19 @@ RAKAZO_PY
   esac
 }
 
+
 toml_block_begin="# >>> $NAME (install-mcp.sh) >>>"
 toml_block_end="# <<< $NAME (install-mcp.sh) <<<"
+legacy_block_begin="# >>> $LEGACY_NAME (install-mcp.sh) >>>"
+legacy_block_end="# <<< $LEGACY_NAME (install-mcp.sh) <<<"
 
 codex_edit() {
   file=$CODEX_DIR/config.toml
   if [ -f "$file" ]; then src=$file; else src=/dev/null; fi
   mkdir -p "$CODEX_DIR"
   out="$file.rakazo-new-$$"
-  awk -v b="$toml_block_begin" -v e="$toml_block_end" '$0==b{skip=1;next} $0==e{skip=0;next} !skip' "$src" > "$out"
+  awk -v b="$toml_block_begin" -v e="$toml_block_end" -v lb="$legacy_block_begin" -v le="$legacy_block_end" \
+    '$0==b || $0==lb {skip=1; next} $0==e || $0==le {skip=0; next} !skip' "$src" > "$out"
   if [ "$1" = install ]; then
     if grep -q "^\[mcp_servers\.$NAME\]" "$out"; then
       rm -f "$out"
@@ -247,6 +266,7 @@ codex_edit() {
 
 claude_edit() {
   if ! have claude; then warn "the claude command is not on PATH; skipped Claude Code"; return 1; fi
+  if [ -n "$LEGACY" ]; then claude mcp remove --scope user "$LEGACY" >/dev/null 2>&1 || true; fi
   if [ "$1" = install ]; then
     claude mcp remove --scope user "$NAME" >/dev/null 2>&1 || true
     claude mcp add --transport http --scope user "$NAME" "$MCP_URL" --header "Authorization: Bearer $KEY" >/dev/null
@@ -269,7 +289,7 @@ entry_for() {
     claude-desktop)
       # mcp-remote takes the header from the environment; no space after the colon, because
       # Claude Desktop on Windows splits arguments that contain one.
-      printf '{"command":"npx","args":["-y","mcp-remote","%s","--header","Authorization:%sRAKAZO_MEMORY_AUTH}"],"env":{"RAKAZO_MEMORY_AUTH":"Bearer %s"}}' "$MCP_URL" "$D{" "$KEY" ;;
+      printf '{"command":"npx","args":["-y","mcp-remote","%s","--header","Authorization:%sHIVEMIND_MEMORY_AUTH}"],"env":{"HIVEMIND_MEMORY_AUTH":"Bearer %s"}}' "$MCP_URL" "$D{" "$KEY" ;;
   esac
 }
 
@@ -311,40 +331,40 @@ run_client() {
     opencode)
       path=$(opencode_path)
       if [ "$action" = install ]; then
-        json_edit set "$OPENCODE_FILE" "$path" "$NAME" "$MCP_URL" "$(entry_for opencode)" || true
+        json_edit set "$OPENCODE_FILE" "$path" "$NAME" "$MCP_URL" "$(entry_for opencode)" "$LEGACY" || true
       else
-        json_edit remove "$OPENCODE_FILE" "$path" "$NAME" "$MCP_URL" "" || true
+        json_edit remove "$OPENCODE_FILE" "$path" "$NAME" "$MCP_URL" "" "$LEGACY" || true
       fi ;;
     claude-desktop)
       if [ "$action" = install ]; then
-        json_edit set "$(client_path "$client")" mcpServers "$NAME" "$MCP_URL" "$(entry_for "$client")" || true
+        json_edit set "$(client_path "$client")" mcpServers "$NAME" "$MCP_URL" "$(entry_for "$client")" "$LEGACY" || true
       else
-        json_edit remove "$(client_path "$client")" mcpServers "$NAME" "$MCP_URL" "" || true
+        json_edit remove "$(client_path "$client")" mcpServers "$NAME" "$MCP_URL" "" "$LEGACY" || true
       fi ;;
     windsurf)
       # The editor reads one file per channel; each is updated only where that channel is installed.
       for dir in "$HOME/.codeium/windsurf" "$HOME/.codeium/windsurf-next"; do
         [ -d "$dir" ] || continue
         if [ "$action" = install ]; then
-          json_edit set "$dir/mcp_config.json" mcpServers "$NAME" "$MCP_URL" "$(entry_for windsurf)" || true
+          json_edit set "$dir/mcp_config.json" mcpServers "$NAME" "$MCP_URL" "$(entry_for windsurf)" "$LEGACY" || true
         else
-          json_edit remove "$dir/mcp_config.json" mcpServers "$NAME" "$MCP_URL" "" || true
+          json_edit remove "$dir/mcp_config.json" mcpServers "$NAME" "$MCP_URL" "" "$LEGACY" || true
         fi
       done ;;
     cursor|gemini|vscode)
       file=$(client_path "$client")
       path=mcpServers
       if [ "$action" = install ]; then
-        json_edit set "$file" "$path" "$NAME" "$MCP_URL" "$(entry_for "$client")" || true
+        json_edit set "$file" "$path" "$NAME" "$MCP_URL" "$(entry_for "$client")" "$LEGACY" || true
       else
-        json_edit remove "$file" "$path" "$NAME" "$MCP_URL" "" || true
+        json_edit remove "$file" "$path" "$NAME" "$MCP_URL" "" "$LEGACY" || true
       fi ;;
     *) die "unknown client: $client (use one of: $ALL_CLIENTS)" ;;
   esac
 }
 
 print_block() {
-  key=$RAKAZO_MEMORY_KEY
+  key=$HIVEMIND_MEMORY_KEY
   [ -n "$key" ] || key=PASTE_KEY_HERE
   cat <<JSON_BLOCK
 {
