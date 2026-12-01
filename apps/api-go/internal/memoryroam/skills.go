@@ -17,6 +17,7 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/contentcrypto"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/effects"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/agentskills"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/memory"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/wtf8"
@@ -202,7 +203,7 @@ func skillsPrompt(spaceName string, skills []skillRecord, evidence []evidenceDoc
 }
 
 func normalizeSkillName(name string) string {
-	return strings.ToLower(strings.TrimSpace(name))
+	return jstext.Lower(jstext.Trim(name))
 }
 
 // splitSkill separates a SKILL.md's frontmatter from its body without parsing the

@@ -71,7 +71,7 @@ func decodeLoginPreview(plaintext string) (username string, hasUsername, otp boo
 		if !isString || utf16Len(label) < 1 || utf16Len(label) > loginFieldLabelMax {
 			return "", false, false, false
 		}
-		key := strings.ToLower(label)
+		key := jstext.Lower(label)
 		if labels[key] {
 			return "", false, false, false
 		}
@@ -123,19 +123,19 @@ func ValidAuthenticatorKey(text string) bool { return validAuthenticatorKey(text
 func validAuthenticatorKey(text string) bool {
 	trimmed := jstext.Trim(text)
 	secret := trimmed
-	if strings.HasPrefix(strings.ToLower(trimmed), "otpauth:") {
+	if strings.HasPrefix(jstext.Lower(trimmed), "otpauth:") {
 		parsed, err := url.Parse(trimmed)
-		if err != nil || strings.ToLower(parsed.Host) != "totp" {
+		if err != nil || jstext.Lower(parsed.Host) != "totp" {
 			return false
 		}
 		params := map[string]string{}
 		for key, values := range parsed.Query() {
 			if len(values) > 0 {
-				params[strings.ToLower(key)] = values[0]
+				params[jstext.Lower(key)] = values[0]
 			}
 		}
 		secret = params["secret"]
-		algorithm := strings.ToLower(params["algorithm"])
+		algorithm := jstext.Lower(params["algorithm"])
 		if algorithm == "" {
 			algorithm = "sha1"
 		}

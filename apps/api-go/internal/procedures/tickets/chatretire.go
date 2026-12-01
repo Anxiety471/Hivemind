@@ -16,13 +16,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/contentcrypto"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/events"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/messageblocks"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/runs"
@@ -62,8 +62,8 @@ type waitingRun struct {
 // question about another ticket, or a row this release cannot read whole) is left alone, because
 // cancelling it would answer those too. Returns after every run was looked at.
 func RetireWaitingQuestions(ctx context.Context, database *db.DB, deployment shared.Deployment, actor db.Actor, ticketRef, answer string) error {
-	ref := strings.ToLower(strings.TrimSpace(ticketRef))
-	answer = strings.TrimSpace(answer)
+	ref := jstext.Lower(jstext.Trim(ticketRef))
+	answer = jstext.Trim(answer)
 	if ref == "" || answer == "" {
 		return nil
 	}
@@ -299,5 +299,5 @@ func isSingleTicketQuestion(block map[string]any, ref string) bool {
 		return false
 	}
 	ticket, _ := block["ticketRef"].(string)
-	return strings.ToLower(strings.TrimSpace(ticket)) == ref
+	return jstext.Lower(jstext.Trim(ticket)) == ref
 }
