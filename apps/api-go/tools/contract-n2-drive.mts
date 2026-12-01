@@ -12,7 +12,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Case, Seeded } from "./contract.mts";
+import type { Case, Seeded, UploadInput } from "./contract.mts";
 
 type System = any;
 
@@ -270,6 +270,15 @@ export function laneN2DriveCases(system: System, dataDir: string): Case[] {
   const emptyTrash = make("files.emptyTrash", "et");
   const artCreate = make("artifacts.create", "ac");
   const artRemove = make("artifacts.remove", "ar");
+  /** `POST /api/v1/files`, the live Go upload handler: the same request to the TypeScript route. */
+  const upload = (name: string, input: UploadInput, extra: Partial<Case> = {}): Case => ({
+    ...make("files.upload", "uf")(name, input, extra),
+    http: true,
+    declines: false,
+  });
+  const form = (filename: string | undefined, content = "hello", more: Partial<NonNullable<UploadInput["multipart"]>> = {}): UploadInput => ({
+    multipart: { filename, contentType: "text/plain", content, ...more },
+  });
 
   /** What the two folder-name schemas and the file-name schema do with the same awkward values. */
   const nameVariants: Array<[string, unknown]> = [
@@ -881,6 +890,65 @@ export function laneN2DriveCases(system: System, dataDir: string): Case[] {
       }) as never,
     }),
     ...shapeCases(artRemove, { artifactId: "__s-am1__" }, ["artifactId"]),
+    // ---- POST /api/v1/files (live Go handler): the file name -----------------------------------
+    // normalizeUploadFilename (common.ts:303-307) trims nothing, so a blank name reaches
+    // validateDriveName and is refused, not stored as "upload".
+    upload("name-ok", form("ok.txt")),
+    upload("name-blank", form("   ")),
+    upload("name-single-space", form(" ")),
+    upload("name-nbsp", form("\u00a0")),
+    upload("name-ideographic-space", form("\u3000")),
+    upload("name-line-separator", form("\u2028")),
+    upload("name-dir-blank", form("dir/   ")),
+    upload("name-dir-nbsp", form("a/\u00a0")),
+    upload("name-nel", form("\u0085")),
+    upload("name-dir-nel", form("a/\u0085")),
+    upload("name-empty", form("")),
+    upload("name-absent", form(undefined)),
+    upload("name-trailing-slash", form("x/")),
+    upload("name-double-slash", form("//")),
+    upload("name-dot", form(".")),
+    upload("name-dotdot", form("..")),
+    upload("name-padded", form("  padded.txt  ")),
+    upload("name-field-blank", { multipart: { fields: [["name", "   "]], filename: "fromfile.txt", contentType: "text/plain", content: "x" } }),
+    upload("name-field-wins", { multipart: { fields: [["name", "field.txt"]], filename: "fromfile.txt", contentType: "text/plain", content: "x" } }),
+    upload("name-header-blank", { ...form("viafile.txt"), headers: { "x-file-name": "   " } }),
+    upload("name-header-blank-no-file-name", { ...form(undefined), headers: { "x-file-name": "   " } }),
+    upload("raw-no-name", { raw: { contentType: "text/plain", content: "raw" } }),
+    upload("raw-blank-name", { raw: { contentType: "text/plain", content: "raw" }, headers: { "x-file-name": "   " } }),
+    upload("raw-query-blank-name", { raw: { contentType: "text/plain", content: "raw" }, query: { name: "%C2%A0" } }),
+    upload("raw-named", { raw: { contentType: "text/plain", content: "raw" }, query: { name: "named.txt" } }),
+    upload("anonymous", form("ok.txt"), { anonymous: true }),
+    upload("space-two", form("ok.txt"), { space: 1 }),
+    // ---- POST /api/v1/files: the version family (withResolvedArtifactVersion) -------------------
+    // A chat upload with a run id is not handed to the Go-only upload organizer, which would file
+    // a bot's upload into the bot's folder a moment later; TypeScript has no organizer.
+    upload("family-bot-chains", { ...form("Notes.txt"), query: { botId: "__s-fb1__", source: "chat", runId: "run-n2" } }),
+    upload("family-bot-case-insensitive", { ...form("NOTES.TXT"), query: { botId: "__s-fb1__", source: "chat", runId: "run-n2" } }),
+    upload("family-bot-ilike-wildcard", { ...form("a_c.txt"), query: { botId: "__s-fb1__", source: "chat", runId: "run-n2" } }),
+    upload("family-bot-percent-wildcard", { ...form("50%.txt"), query: { botId: "__s-fb1__", source: "chat", runId: "run-n2" } }),
+    upload("family-bot-hidden-not-joined", { ...form("Hidden.txt"), query: { botId: "__s-fb1__", source: "chat", runId: "run-n2" } }),
+    upload("family-bot-trashed-not-joined", { ...form("Trashed.txt"), query: { botId: "__s-fb1__", source: "chat", runId: "run-n2" } }),
+    upload("family-bot-standalone-not-joined", { ...form("Standalone.txt"), query: { botId: "__s-fb1__", source: "chat", runId: "run-n2" } }),
+    upload("family-other-bot", { ...form("Notes.txt"), query: { botId: "__s-fb2__", source: "chat", runId: "run-n2" } }),
+    upload("family-bot-in-folder-new", { ...form("Notes.txt"), query: { botId: "__s-fb1__", source: "chat", runId: "run-n2", folderId: "__s-fa__" } }),
+    upload("family-group", { ...form("Group.txt"), query: { botId: "__s-fb2__", groupId: "__s-fg1__", source: "chat", runId: "run-n2" } }),
+    upload("family-drive-root", form("file.txt")),
+    upload("family-drive-folder", { ...form("file.txt"), query: { folderId: "__s-fa__" } }),
+    upload("family-drive-folder-case", { ...form("FILE.TXT"), query: { folderId: "__s-fa__" } }),
+    upload("family-drive-trashed-folder", { ...form("file.txt"), query: { folderId: "__s-ftr__" } }),
+    upload("family-drive-missing-folder", { ...form("file.txt"), query: { folderId: "nope" } }),
+    upload("family-nonce-replay", { ...form("Nonce.txt"), query: { botId: "__s-fb1__", source: "chat", runId: "run-n2", clientNonce: "nonce-1" } }),
+    upload("family-nonce-new", { ...form("Fresh.txt"), query: { clientNonce: "fresh-nonce" } }),
+    upload("family-bot-missing", { ...form("x.txt"), query: { botId: "nope" } }),
+    upload("family-group-missing", { ...form("x.txt"), query: { groupId: "nope" } }),
+    upload("source-bot-folder", { ...form("fromBot.txt"), query: { botId: "__s-fb1__", source: "bot" } }),
+    upload("source-invalid", { ...form("x.txt"), query: { source: "elsewhere" } }),
+    upload("description-trim", { ...form("d.txt"), query: { description: "  padded  " } }),
+    upload("description-blank", { ...form("d.txt"), query: { description: "\u00a0" } }),
+    upload("description-280-emoji", { ...form("d.txt"), query: { description: "😀".repeat(280) } }),
+    upload("description-281-emoji", { ...form("d.txt"), query: { description: "😀".repeat(281) } }),
+    upload("description-nbsp-padded-280", { ...form("d.txt"), query: { description: `\u00a0${"x".repeat(280)}\u00a0` } }),
     // rpcBodyLimit caps a signed-in caller's body only (request-body-limit.ts:73-90): the public
     // health procedure answers a signed-out caller's oversized body, and 413s a signed-in one.
     {

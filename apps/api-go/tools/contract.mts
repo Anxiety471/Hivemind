@@ -170,6 +170,12 @@ export type Case = {
   /** Send the request without a session cookie. */
   anonymous?: boolean;
   /**
+   * A plain HTTP route rather than an /rpc procedure (`procedure` is `files.upload`, `input` an
+   * UploadInput): the Go side answers it without any route entry and never logs a served_by line,
+   * so the case proves it was not proxied with `declines: false` instead.
+   */
+  http?: boolean;
+  /**
    * Send `x-rakazo-space-id` naming a space the user is not a member of. The TypeScript /rpc
    * middleware resolves membership through actorFromMembership, which turns the IsolationError
    * into a null actor (apps/api/src/app.ts:1339-1347), so the request still dispatches; this
@@ -931,7 +937,7 @@ for (const testCase of cases) {
 if (process.env.CONTRACT_ROUTE_AUDIT === "1") {
   const silentlyProxied = cases.filter((testCase) => {
     const mode = routeMode(testCase.procedure);
-    return mode !== "go" && mode !== "shadow";
+    return !testCase.http && mode !== "go" && mode !== "shadow";
   });
   console.log(
     `route audit: ${cases.length} cases; ${silentlyProxied.length} not routed go/shadow`,
@@ -8022,7 +8028,88 @@ function requestBody(input: unknown) {
   return input instanceof RawJSON ? `{"json":${input.text}}` : JSON.stringify({ json: input });
 }
 
+/** What a `files.upload` case sends to `POST /api/v1/files` (files-routes.ts:407). */
+export type UploadInput = {
+  query?: Record<string, string>;
+  headers?: Record<string, string>;
+  /** A multipart form: `fields` in order, then the `file` part. */
+  multipart?: {
+    fields?: Array<[string, string]>;
+    filename?: string;
+    contentType?: string;
+    content: string;
+  };
+  /** A raw binary body, its media type the Content-Type. */
+  raw?: { contentType: string; content: string };
+};
+const UPLOAD_PROCEDURE = "files.upload";
+
+/**
+ * The upload route's own headers. Its CORS headers are not compared: the Go handler answers
+ * `Access-Control-Expose-Headers: Content-Range, Accept-Ranges, …` and `Vary: Origin, Cookie,
+ * Authorization` where the TypeScript app's cors middleware says `x-rakazo-build,x-voice-id` and
+ * `Origin`, a difference older than the Drive writes lane and reported by it, not pinned here.
+ */
+function uploadHeaders(headers: Headers) {
+  return { "content-type": headers.get("content-type"), "cache-control": headers.get("cache-control") };
+}
+
+/** The stored file, its content URL's id masked like the `id` beside it. */
+function uploadBody(text: string) {
+  const body = text ? JSON.parse(text) : null;
+  if (typeof body?.contentUrl === "string")
+    body.contentUrl = body.contentUrl.replace(/\/files\/c[0-9a-z]{24}\//, "/files/<cuid>/");
+  return body;
+}
+
+function uploadRequest(input: UploadInput, seeded: Seeded) {
+  const headers: Record<string, string> = {
+    origin: WEB_ORIGIN,
+    cookie: seeded.cookie,
+    "x-rakazo-space-id": seeded.spaces[seeded.activeSpace ?? 0]!,
+    "user-agent": "contract-harness/1",
+    "x-forwarded-for": "198.51.100.77",
+    ...input.headers,
+  };
+  let body: Buffer;
+  if (input.multipart) {
+    const boundary = "----n2contractboundary";
+    const parts: Buffer[] = [];
+    for (const [name, value] of input.multipart.fields ?? [])
+      parts.push(
+        Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`, "utf8"),
+      );
+    const filename = input.multipart.filename === undefined ? "" : `; filename="${input.multipart.filename}"`;
+    const type = input.multipart.contentType ? `Content-Type: ${input.multipart.contentType}\r\n` : "";
+    parts.push(
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"${filename}\r\n${type}\r\n${input.multipart.content}\r\n--${boundary}--\r\n`,
+        "utf8",
+      ),
+    );
+    body = Buffer.concat(parts);
+    headers["content-type"] = `multipart/form-data; boundary=${boundary}`;
+  } else {
+    body = Buffer.from(input.raw!.content, "utf8");
+    headers["content-type"] = input.raw!.contentType;
+  }
+  const query = new URLSearchParams(input.query ?? {}).toString();
+  return { path: `/api/v1/files${query ? `?${query}` : ""}`, init: { method: "POST", headers, body } };
+}
+
 async function tsCall(procedure: string, input: unknown, seeded: Seeded) {
+  if (procedure === UPLOAD_PROCEDURE) {
+    const { path, init } = uploadRequest(input as UploadInput, seeded);
+    const response = await handles.app.request(path, init, {
+      incoming: { socket: { remoteAddress: "127.0.0.1" } },
+    });
+    const text = await response.text();
+    return {
+      status: response.status,
+      headers: uploadHeaders(response.headers),
+      body: uploadBody(text),
+    };
+  }
   const response = await handles.app.request(
     `/rpc/${procedure.replaceAll(".", "/")}`,
     {
@@ -8056,6 +8143,16 @@ async function gatewayCall(
   input: unknown,
   seeded: Seeded,
 ) {
+  if (procedure === UPLOAD_PROCEDURE) {
+    const { path, init } = uploadRequest(input as UploadInput, seeded);
+    const response = await fetch(`${base}${path}`, init);
+    const text = await response.text();
+    return {
+      status: response.status,
+      headers: uploadHeaders(response.headers),
+      body: uploadBody(text),
+    };
+  }
   const response = await fetch(`${base}/rpc/${procedure.replaceAll(".", "/")}`, {
     method: "POST",
     headers: callHeaders(seeded),
@@ -9041,7 +9138,7 @@ async function databaseState(seeded: ReturnType<typeof ids>, procedure?: string)
     ...(await laneMState(system, seeded)),
     ...(await laneQState(system, seeded, procedure)),
     ...(procedure &&
-    WRITE_PROCEDURES.has(procedure) &&
+    (WRITE_PROCEDURES.has(procedure) || procedure === UPLOAD_PROCEDURE) &&
     (procedure.startsWith("files.") || procedure.startsWith("artifacts."))
       ? await laneN2State(seeded)
       : {}),
@@ -9078,7 +9175,7 @@ for (let position = 0; position < cases.length; position += 1) {
     Boolean(testCase.slack) !== SLACK_ON
   )
     continue;
-  const mode = routeMode(testCase.procedure);
+  const mode = testCase.http ? "go" : routeMode(testCase.procedure);
   if (mode !== "go" && mode !== "shadow") {
     failures += 1;
     console.error(
@@ -9178,7 +9275,7 @@ for (let position = 0; position < cases.length; position += 1) {
     // TypeScript response, inside the observed settle window. `after` reloads are TypeScript-only
     // and never appear in the gateway log, so they cannot inflate this count.
     if (mode === "go" || mode === "shadow") {
-      if (testCase.declines !== true) {
+      if (testCase.declines !== true && !testCase.http) {
         const expectedCalls = goResult.calls ?? 1;
         const served = servedByGoCount(gatewayLog, testCase.procedure);
         assert.equal(
