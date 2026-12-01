@@ -9,6 +9,7 @@ import { mountGithubWebhookRoute } from "./github-webhook.js";
 import { recordWakeReceipts, wakeSender } from "./wake-receipt.js";
 import type { WakeSenderSecretCache } from "./wake-sender-token.js";
 import { resolveWakeSender, WAKE_SENDER_HEADER } from "./wake-sender-token.js";
+import { mountWakeSenderVerifyRoute } from "./wake-sender-verify.js";
 import type { WebhookDeps, WebhookSecretCache } from "./webhook-inbound.js";
 import {
   deliverWebhookEvent,
@@ -38,6 +39,9 @@ export {
 export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
   const secretCache: WebhookSecretCache = new Map();
   const senderCache: WakeSenderSecretCache = new Map();
+
+  // The host wake gate asks who a sender token belongs to before it appends a silent record (#611).
+  mountWakeSenderVerifyRoute(app, deps, senderCache);
 
   app.post("/api/v1/bots/:botId/webhook", async (c) => {
     const unauthorized = () => c.json({ error: "Unauthorized" }, 401);

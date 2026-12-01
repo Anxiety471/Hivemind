@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A silent wake can be checked where it lands. `POST /internal/wake-sender` answers whether a
+  `<botId>:<token>` pair is that bot's sender secret, reusing the same reader the webhook edge
+  uses. It is loopback only, in the same sense as `/internal/health`: a request that carries a
+  forwarding header came through the public proxy and gets a 404. The host gate in front of the
+  wake thread store asks it before it appends a record that claims a bot, so a silent record's
+  sender is proven at the store rather than by the caller's own environment (wake #611).
 - A wake now carries proof of the bot that sent it. The webhook key is the recipient's, so the edge could only see who was allowed to ring a bot, never who rang it: a run in a shared home could name any bot. A sender that holds its own token sends `X-Wake-Sender: <botId>:<token>`; the edge resolves it to that bot's secret in the same Space, refuses a payload whose `fromBotId` disagrees with 400 `sender_mismatch`, and the prompt tells the run whether the sender was proven. A wake without a token is delivered as before and named as unverified.
 - Each bot's shell commands carry its own wake identity: **WAKE_SENDER_BOT_ID** and **WAKE_SENDER_TOKEN** are exported per command, decrypted once per 30 seconds, and redacted from command output. It replaces one shared wake `self` file that named the same bot for every run in a container.
 

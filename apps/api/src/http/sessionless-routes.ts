@@ -51,4 +51,6 @@ export const SESSIONLESS_ROUTES: Readonly<Record<string, string>> = {
   "GET /health": "public: liveness, a constant body",
   "GET /ready": "public: readiness, no deployment details",
   "GET /internal/health": "operators on the API port: 404 for a request the public proxy forwarded",
+  "POST /internal/wake-sender":
+    "operators on the API port: 404 for a request the public proxy forwarded; answers whether a bot id and a token are one sender secret",
 };
