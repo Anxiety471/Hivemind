@@ -695,13 +695,26 @@ func sizeIssues(path Path, raw any, rules ArrayRules) []Issue {
 			return nil
 		}
 	} else if rules.Exact > 0 {
-		if length == float64(rules.Exact) {
+		// .length(n) compares with ===, which coerces nothing: a "length" member that is not a number
+		// is never n, however it reads as one.
+		if length == float64(rules.Exact) && lengthMemberIsNumber(raw) {
 			return nil
 		}
 	} else {
 		return nil
 	}
 	return []Issue{sizeIssue(path, rules, origin, length)}
+}
+
+// lengthMemberIsNumber is whether a value's own length is a number: always for an array or a string, and
+// for an object whenever its "length" member is a JSON number.
+func lengthMemberIsNumber(raw any) bool {
+	object, isObject := raw.(*Object)
+	if !isObject {
+		return true
+	}
+	_, isNumber := object.Values["length"].(json.Number)
+	return isNumber
 }
 
 // sizeIssue is the too_big (or, for a .length(n) that is not reached, too_small) issue of a size check.

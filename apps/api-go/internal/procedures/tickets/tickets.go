@@ -1667,6 +1667,39 @@ func parseRepository(object *validate.Object, found *[]validate.Issue) (bool, *s
 	return true, &normalized
 }
 
+// appendOwnerConflict is the object refine of CreateTicketInput and UpdateTicketInput
+// (board.ts:500-503, 525-528): a ticket names at most one owner. zod runs it unless an issue aborted
+// the parse, and it reads the parsed values, so an owner whose own validation failed (ownersParsed
+// false) is absent to it.
+func appendOwnerConflict(found []validate.Issue, ownersParsed bool, userID, botID *string) []validate.Issue {
+	if !ownersParsed || validate.Aborted(found) || linkTransformFailed(found) || userID == nil || botID == nil {
+		return found
+	}
+	return append(found, validate.Issue{
+		"code":    "custom",
+		"path":    []any{"ownerBotId"},
+		"message": "Specify at most one of ownerUserId or ownerBotId",
+	})
+}
+
+// linkTransformFailed is whether a link or the repository was refused by its normalizer. That refusal
+// is a transform's issue (board.ts:201-211), which carries no continue flag and so aborts the object
+// refine, unlike the decision's superRefine issues.
+func linkTransformFailed(found []validate.Issue) bool {
+	for _, issue := range found {
+		if issue["code"] != "custom" {
+			continue
+		}
+		if path, ok := issue["path"].([]any); ok && len(path) > 0 {
+			switch path[0] {
+			case "pullRequests", "issues", "repository":
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // parseCreate is CreateTicketInput (packages/contracts/src/artifacts/board.ts:133-147).
 func parseCreate(raw orpc.Input) (createInput, *orpc.Error) {
 	object, issues := validate.Decode(raw.Raw, nil)
@@ -1708,15 +1741,7 @@ func parseCreate(raw orpc.Input) (createInput, *orpc.Error) {
 	out.HasPullRequests, out.PullRequests = parsePullRequests(object, &found)
 	out.HasIssues, out.Issues = parseIssues(object, &found)
 	out.HasRepository, out.Repository = parseRepository(object, &found)
-	// The object's own refine runs unless an issue aborted the parse, and it reads the parsed
-	// values, so an owner whose own validation failed is absent to it.
-	if ownerUserOK && ownerBotOK && !validate.Aborted(found) && out.OwnerUserID != nil && out.OwnerBotID != nil {
-		found = append(found, validate.Issue{
-			"code":    "custom",
-			"path":    []any{"ownerBotId"},
-			"message": "Specify at most one of ownerUserId or ownerBotId",
-		})
-	}
+	found = appendOwnerConflict(found, ownerUserOK && ownerBotOK, out.OwnerUserID, out.OwnerBotID)
 	if found != nil {
 		return createInput{}, validate.Fail(found)
 	}
@@ -1983,15 +2008,7 @@ func parseUpdate(raw orpc.Input) (updateInput, *orpc.Error) {
 	out.HasPullRequests, out.PullRequests = parsePullRequests(object, &found)
 	out.HasIssues, out.Issues = parseIssues(object, &found)
 	out.HasRepository, out.Repository = parseRepository(object, &found)
-	// The object's own refine runs unless an issue aborted the parse, and it reads the parsed
-	// values, so an owner whose own validation failed is absent to it.
-	if ownerUserOK && ownerBotOK && !validate.Aborted(found) && out.OwnerUserID != nil && out.OwnerBotID != nil {
-		found = append(found, validate.Issue{
-			"code":    "custom",
-			"path":    []any{"ownerBotId"},
-			"message": "Specify at most one of ownerUserId or ownerBotId",
-		})
-	}
+	found = appendOwnerConflict(found, ownerUserOK && ownerBotOK, out.OwnerUserID, out.OwnerBotID)
 	if found != nil {
 		return updateInput{}, validate.Fail(found)
 	}

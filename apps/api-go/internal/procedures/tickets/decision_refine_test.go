@@ -101,11 +101,44 @@ func TestOwnerRefineRunsUnlessAborted(t *testing.T) {
 		{"not beside a wrong type", `{"title":"t","workerBotIds":"x","ownerUserId":"p","ownerBotId":"p"}`, false},
 		{"not beside an array cap", `{"title":"t","pullRequests":[` + strings.Repeat(`{"url":"https://a.com/o/r/pull/1"},`, 10) + `{"url":"https://a.com/o/r/pull/1"}],"ownerUserId":"p","ownerBotId":"p"}`, false},
 		{"not when an owner failed", `{"title":"t","ownerUserId":"","ownerBotId":"p"}`, false},
+		// A link or repository the normalizer refuses is a transform issue, which aborts the refine;
+		// the decision's superRefine issue is a check and does not.
+		{"not beside a refused repository", `{"title":"t","ownerUserId":"p","ownerBotId":"p","repository":"bad"}`, false},
+		{"not beside a refused pull request", `{"title":"t","ownerUserId":"p","ownerBotId":"p","pullRequests":[{"url":"bad"}]}`, false},
+		{"not beside a refused issue", `{"title":"t","ownerUserId":"p","ownerBotId":"p","issues":[{"url":"bad"}]}`, false},
+		{"not beside a refused link and a decision", `{"title":"t","ownerUserId":"p","ownerBotId":"p","repository":"bad","decision":{"question":"q","options":["a","a","c"],"recommended":"x"}}`, false},
+		{"beside a bad decision", `{"title":"t","ownerUserId":"p","ownerBotId":"p","decision":{"question":"q","options":["a","a","c"],"recommended":"x"}}`, true},
 	} {
 		_, failure := parseCreate(input(test.body))
 		issues := pullRequestIssues(t, failure)
 		if got := strings.Contains(issues, `"Specify at most one of ownerUserId or ownerBotId"`); got != test.want {
 			t.Errorf("%s: ownerBotId refine = %v, want %v: %s", test.name, got, test.want, issues)
+		}
+	}
+}
+
+// .length(n) compares with ===, so an object whose length member is not a number is never n, however
+// it reads as one; .max(n) compares with <= and coerces.
+func TestExactLengthDoesNotCoerce(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		field string
+		small bool
+	}{
+		{"a number", `3`, false},
+		{"a string of it", `"3"`, true},
+		{"a padded string", `" 3 "`, true},
+		{"a hex string", `"0x3"`, true},
+		{"true", `true`, true},
+		{"null", `null`, true},
+		{"a float of it", `3.0`, false},
+	} {
+		body := `{"title":"t","decision":{"question":"q","options":{"length":` + test.field + `},"recommended":"a"}}`
+		_, failure := parseCreate(input(body))
+		issues := pullRequestIssues(t, failure)
+		if got := strings.Contains(issues, `"Too small: expected unknown to be exactly 3`) ||
+			strings.Contains(issues, `"Too small: expected unknown to be >=3`); got != test.small {
+			t.Errorf("%s: size issue = %v, want %v: %s", test.name, got, test.small, issues)
 		}
 	}
 }
