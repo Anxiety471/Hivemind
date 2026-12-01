@@ -911,7 +911,8 @@ export async function acquireDedicatedScreenLeaseFence(
       // expired row so explicit release never resets the next worker's screen fence.
       // The current worker ownership check also permits resuming this run's held takeover.
       // One conditional upsert: a live holder of another run makes it return no row, so
-      // Postgres never logs a failed INSERT for a busy computer.
+      // Postgres never logs a failed INSERT for a busy computer. A busy attempt still locks
+      // the holder's lease row until it rolls back; that transaction is short and holds no more.
       const now = new Date();
       const expiresAt = new Date(now.getTime() + EXECUTION_LEASE_MS);
       const [acquired] = await tx.$queryRaw<Array<{ fence: number }>>`
@@ -943,7 +944,7 @@ export async function acquireDedicatedScreenLeaseFence(
         computerId: input.computerId,
         botId: input.botId,
         runId: input.runId,
-        fence: Number(acquired.fence),
+        fence: acquired.fence,
       };
     }),
   );
@@ -1028,7 +1029,7 @@ export async function acquireComputerExecutionLease(
         computerId: input.computerId,
         botId: input.botId,
         runId: input.runId,
-        fence: Number(acquired.fence),
+        fence: acquired.fence,
       });
     }),
   );
