@@ -149,7 +149,10 @@ export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
         routines: webhookRoutines,
         source: "webhook",
         idempotencyKey,
-        ...(replyToken ? { wakeReplyToken: replyToken } : {}),
+        // A doorbell wake answers its own thread, so it needs a run of its own: held behind a
+        // live chat run, the delivery is parked with no run that will ever claim it. A wake
+        // without a reply token keeps the ordinary steering path.
+        ...(replyToken ? { wakeReplyToken: replyToken, allowParallelRun: true } : {}),
       }).then(async (delivery) => {
         if (sender) {
           await bestEffort(
