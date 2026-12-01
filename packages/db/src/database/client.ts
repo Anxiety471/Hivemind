@@ -171,18 +171,30 @@ export interface DatabasePoolContext {
 
 /** Kept beside the error rather than on it, so its message, class and prototype stay as pg made them. */
 const poolContexts = new WeakMap<object, DatabasePoolContext>();
-const MAX_CAUSE_DEPTH = 10;
 
-/** The pool context of a checkout timeout on `error` or in its cause chain, if one was recorded. */
-export function databasePoolContext(error: unknown): DatabasePoolContext | undefined {
-  const seen = new Set<unknown>();
-  let current: unknown = error;
-  for (let depth = 0; current && typeof current === "object" && depth < MAX_CAUSE_DEPTH; depth++) {
-    if (seen.has(current)) return undefined;
+/**
+ * The error and every object it wraps: its cause, Prisma's `meta.driverAdapterError` and
+ * aggregate `errors`, each once. Callers stop at the first match.
+ */
+function* relatedErrors(error: unknown): Generator<object> {
+  const seen = new Set<object>();
+  const pending: unknown[] = [error];
+  while (pending.length > 0) {
+    const current = pending.pop();
+    if (!current || typeof current !== "object" || seen.has(current)) continue;
     seen.add(current);
-    const context = poolContexts.get(current);
+    yield current;
+    const fields = current as Record<string, unknown>;
+    pending.push(fields.cause, fields.meta, fields.driverAdapterError);
+    if (Array.isArray(fields.errors)) pending.push(...fields.errors);
+  }
+}
+
+/** The pool context recorded on a checkout timeout that `error` wraps, if there is one. */
+export function databasePoolContext(error: unknown): DatabasePoolContext | undefined {
+  for (const related of relatedErrors(error)) {
+    const context = poolContexts.get(related);
     if (context) return context;
-    current = current instanceof Error ? current.cause : undefined;
   }
   return undefined;
 }
@@ -232,12 +244,7 @@ export function isDatabaseUnavailable(
   options: { fromDatabaseConnection?: boolean } = {},
 ): boolean {
   if (isTooManyDatabaseConnections(error)) return true;
-  const seen = new Set<unknown>();
-  const pending: unknown[] = [error];
-  while (pending.length > 0) {
-    const current = pending.pop();
-    if (!current || typeof current !== "object" || seen.has(current)) continue;
-    seen.add(current);
+  for (const current of relatedErrors(error)) {
     if (isPoolCheckoutTimeout(current)) return true;
     const fields = current as Record<string, unknown>;
     for (const key of ["code", "originalCode"]) {
@@ -248,8 +255,6 @@ export function isDatabaseUnavailable(
     }
     if (typeof fields.kind === "string" && UNAVAILABLE_KINDS.has(fields.kind)) return true;
     if (current instanceof Error && UNAVAILABLE_MESSAGE.test(current.message)) return true;
-    pending.push(fields.cause, fields.meta, fields.driverAdapterError);
-    if (Array.isArray(fields.errors)) pending.push(...fields.errors);
   }
   return false;
 }

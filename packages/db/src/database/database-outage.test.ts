@@ -241,6 +241,39 @@ describe("retryWhileDatabaseUnavailable", () => {
     });
   });
 
+  it("names the pool when the checkout timeout arrives wrapped by Prisma", async () => {
+    const timeout = new Error("timeout exceeded when trying to connect");
+    let waited = 0;
+    const pool = {
+      options: { max: 4 },
+      totalCount: 4,
+      idleCount: 0,
+      waitingCount: 3,
+      connect: () => {
+        waited += 10_000;
+        return Promise.reject(timeout);
+      },
+    } as unknown as Pool;
+    installSaturationReport(pool, "rakazo-worker", () => waited);
+    await pool.connect().catch(() => undefined);
+
+    const wrapped = Object.assign(
+      new Error("Timed out fetching a new connection from the connection pool."),
+      {
+        code: "P2024",
+        meta: { driverAdapterError: timeout },
+      },
+    );
+    expect(new DatabaseOutage().failed(wrapped, "worker")).toBe(true);
+    const event = events.find((e) => e.message === "database unavailable; backing off");
+    expect(event).toMatchObject({
+      "outage.source": "worker",
+      "db.pool.name": "rakazo-worker",
+      "db.pool.max": 4,
+      "db.pool.wait_ms": 10_000,
+    });
+  });
+
   it("adds no pool fields to an outage without a pool context", () => {
     const outage = new DatabaseOutage();
     expect(outage.failed(readOnlyPrismaError(), "api")).toBe(true);

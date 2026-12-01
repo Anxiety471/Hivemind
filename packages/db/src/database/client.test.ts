@@ -276,6 +276,31 @@ describe("installSaturationReport", () => {
     expect(sink.events.some((event) => event.message === "db.pool.checkout_timeout")).toBe(false);
   });
 
+  it.each([
+    ["P2024", "Timed out fetching a new connection from the connection pool."],
+    ["P2039", "Database error. Code: `P2039`."],
+  ])("finds the pool context through Prisma's %s wrapper", async (code, message) => {
+    const timeout = new Error("timeout exceeded when trying to connect");
+    const pool = {
+      options: { max: 4 },
+      totalCount: 4,
+      idleCount: 0,
+      waitingCount: 1,
+      connect: () => Promise.reject(timeout),
+    } as unknown as Pool;
+    installSaturationReport(pool, "rakazo-api", () => 0);
+    await pool.connect().catch(() => undefined);
+
+    const wrapped = Object.assign(new Error(message), {
+      code,
+      meta: { driverAdapterError: timeout },
+    });
+    expect(databasePoolContext(wrapped)).toMatchObject({ name: "rakazo-api", max: 4 });
+    const aggregate = new AggregateError([timeout], "connections failed");
+    expect(databasePoolContext(aggregate)).toMatchObject({ name: "rakazo-api", max: 4 });
+    expect(databasePoolContext({ errors: [timeout] })).toMatchObject({ name: "rakazo-api" });
+  });
+
   it("finds the pool context through a cause chain", async () => {
     const timeout = new Error("timeout exceeded when trying to connect");
     const pool = {
