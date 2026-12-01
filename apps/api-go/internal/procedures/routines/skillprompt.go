@@ -18,6 +18,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/agentskills"
 )
 
@@ -32,16 +33,7 @@ var routineSkillStop = map[string]bool{
 	"please": true, "the": true, "a": true, "an": true,
 }
 
-// jsSpace is JavaScript's \s, which trimStart uses.
-func jsSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0x00A0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200A
-}
-
-func trimStart(text string) string { return strings.TrimLeftFunc(text, jsSpace) }
+func trimStart(text string) string { return strings.TrimLeftFunc(text, jstext.IsSpace) }
 
 func isBlank(r byte) bool { return r == ' ' || r == '\t' }
 

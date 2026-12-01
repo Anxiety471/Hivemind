@@ -3,6 +3,8 @@ package modelcredentials
 import (
 	"os"
 	"strings"
+
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 )
 
 // catalogModel is one row of the generated listPiCatalog metadata.
@@ -108,7 +110,7 @@ func localReasoningModelIDs() []string {
 func splitIDs(value string) []string {
 	ids := []string{}
 	for _, id := range strings.Split(value, ",") {
-		if trimmed := trimJS(id); trimmed != "" {
+		if trimmed := jstext.Trim(id); trimmed != "" {
 			ids = append(ids, trimmed)
 		}
 	}

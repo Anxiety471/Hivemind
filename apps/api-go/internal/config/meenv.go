@@ -111,7 +111,7 @@ func splitCommaList(value string) []string {
 func lowerAll(values []string) []string {
 	lowered := make([]string, len(values))
 	for index, value := range values {
-		lowered[index] = jstext.Lower(value)
+		lowered[index] = jstext.Lower(jstext.Trim(value))
 	}
 	return lowered
 }
@@ -159,7 +159,7 @@ func billingConfigured(lookup func(string) (string, bool)) bool {
 // resolvePaymentWalletProvider is resolvePaymentWalletProvider (packages/adapters/src/
 // payments/payment-wallet-factory.ts:7).
 func resolvePaymentWalletProvider(raw string) string {
-	switch strings.ToLower(jstext.Trim(raw)) {
+	switch jstext.Lower(jstext.Trim(raw)) {
 	case "link":
 		return "link"
 	case "emulator":

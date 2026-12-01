@@ -1,8 +1,6 @@
 package config
 
 import (
-	"strings"
-
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 )
 
@@ -90,7 +88,7 @@ func resolveModelDefaults(getenv func(string) string) modelDefaults {
 
 // resolveAutoReviewChecker is resolveAutoReviewChecker (auto-review.ts:96-124).
 func resolveAutoReviewChecker(getenv func(string) string) (string, string) {
-	requested := strings.ToLower(jstext.Trim(getenv("RAKAZO_AUTO_REVIEW_PROVIDER")))
+	requested := jstext.Lower(jstext.Trim(getenv("RAKAZO_AUTO_REVIEW_PROVIDER")))
 	kind := "llm"
 	if requested == "jev" && jstext.Trim(getenv("TYPESAFE_API_KEY")) != "" {
 		kind = "jev"
@@ -132,7 +130,7 @@ func resolveAutoReviewChecker(getenv func(string) string) (string, string) {
 }
 
 func isVerifierKind(value string) bool {
-	normalized := strings.ToLower(jstext.Trim(value))
+	normalized := jstext.Lower(jstext.Trim(value))
 	return normalized == "jev" || normalized == "scripted"
 }
 

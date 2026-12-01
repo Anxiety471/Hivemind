@@ -17,6 +17,8 @@ import (
 	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 )
 
 // maxPreviewSource is MAX_PREVIEW_SOURCE (markdown-plain.ts:7): a preview
@@ -218,13 +220,7 @@ func replaceAll(text []uint16, from uint16, to []uint16) []uint16 {
 }
 
 // isJSSpace is \s: the ECMAScript WhiteSpace and LineTerminator set.
-func isJSSpace(unit uint16) bool {
-	switch unit {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
-		return true
-	}
-	return unit >= 0x2000 && unit <= 0x200A
-}
+func isJSSpace(unit uint16) bool { return jstext.IsSpace(rune(unit)) }
 
 // isLineTerminator is what a `.` in a JavaScript regex will not match.
 func isLineTerminator(unit uint16) bool {

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 )
 
 // Fixed failure strings the run error view knows by value. A run loop that
@@ -328,7 +330,7 @@ func modelUnavailable(message string) bool {
 			if current == '.' {
 				next, _ := utf8.DecodeRuneInString(message[pos+1:])
 				// The worker forbids consuming a period that ends a sentence.
-				if isJSSpace(next) {
+				if jstext.IsSpace(next) {
 					break
 				}
 			}
@@ -357,15 +359,6 @@ func isWordByte(value byte) bool {
 		(value >= '0' && value <= '9') ||
 		(value >= 'a' && value <= 'z') ||
 		(value >= 'A' && value <= 'Z')
-}
-
-// isJSSpace reports whether r is in ECMAScript's \s set.
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', '\u00a0', '\u1680', '\u2028', '\u2029', '\u202f', '\u205f', '\u3000', '\ufeff':
-		return true
-	}
-	return r >= '\u2000' && r <= '\u200a'
 }
 
 func jsInteger(value any) (int, bool) {

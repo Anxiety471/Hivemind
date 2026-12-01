@@ -11,7 +11,7 @@ import (
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
 
-	"github.com/Anxiety471/Hivemind/apps/api-go/internal/messageblocks"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/wtf8"
@@ -188,9 +188,9 @@ func projectLive(events []liveEvent, runs map[string]string) []liveMessage {
 			}
 			projection.blocks = reduceLive(projection.blocks, liveUpdate{
 				kind: "tool", name: name, detail: detail,
-				skills: payloadStringList(event.Payload["skills"]),
+				skills:    payloadStringList(event.Payload["skills"]),
 				runSkills: payloadStringList(event.Payload["runSkills"]),
-				timing: stepTimingFromPayload(event.Payload),
+				timing:    stepTimingFromPayload(event.Payload),
 			})
 			touchMeta(projection)
 		case "agent.tool.completed":
@@ -505,7 +505,7 @@ func humanizeToolName(name string) string {
 	if spaced == "" {
 		return name
 	}
-	lower := []rune(messageblocks.JSLower.String(spaced))
+	lower := []rune(jstext.Lower(spaced))
 	return jsUpper.String(string(lower[:1])) + string(lower[1:])
 }
 

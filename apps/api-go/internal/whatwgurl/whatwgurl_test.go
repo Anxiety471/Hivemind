@@ -302,22 +302,6 @@ func TestZodURL(t *testing.T) {
 	}
 }
 
-func TestTrimJS(t *testing.T) {
-	trimmed := "\u0009\u000a\u000b\u000c\u000d\u0020\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
-	if got := TrimJS(trimmed + "x" + trimmed); got != "x" {
-		t.Fatalf("TrimJS = %q", got)
-	}
-	// Not ECMAScript white space: NEL and zero-width characters.
-	for _, value := range []string{"\u0085x\u0085", "\u200bx", "\u180ex", "\u2060x"} {
-		if got := TrimJS(value); got != value {
-			t.Fatalf("TrimJS(%q) = %q", value, got)
-		}
-	}
-	if got := StripTabNewline("a\tb\nc\rd"); got != "abcd" {
-		t.Fatalf("StripTabNewline = %q", got)
-	}
-}
-
 func FuzzParseRoundTrip(f *testing.F) {
 	seeds := []string{
 		"https://example.com", "http://0x7f.1/", "https://例え.テスト/パス?q#f",

@@ -15,10 +15,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"golang.org/x/text/cases"
-	"golang.org/x/text/language"
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/tickets"
@@ -42,9 +41,6 @@ const (
 	linkURLMaxLength = 500
 	aliasLineMessage = "Alias cannot contain line breaks"
 )
-
-// linkLower is the JavaScript toLowerCase the alias dedupe compares with.
-var linkLower = cases.Lower(language.Und)
 
 // BoardRepository is BoardRepositorySchema (packages/contracts/src/artifacts/board.ts).
 type BoardRepository struct {
@@ -290,7 +286,7 @@ func normalizeRepositories(input []repositoryInput) []BoardRepository {
 		aliasKeys := make(map[string]bool, len(entry.aliases))
 		aliases := make([]string, 0, len(entry.aliases))
 		for _, alias := range entry.aliases {
-			key := linkLower.String(alias)
+			key := jstext.Lower(alias)
 			if aliasKeys[key] {
 				continue
 			}
