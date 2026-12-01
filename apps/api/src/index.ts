@@ -25,7 +25,8 @@ try {
   // spawns, so no child inherits the variables.
   const inherited = takeInheritedListener();
   const { app, stop, handleUpgrade } = await createApp({ ...env, logger });
-  const server = createAdaptorServer({ fetch: app.fetch }) as Server;
+  // hostname is not a bind address here: it is the default Host for a request that sends none.
+  const server = createAdaptorServer({ fetch: app.fetch, hostname: env.apiHost }) as Server;
   const listening = () => {
     const address = server.address();
     logger.info("api listening", {

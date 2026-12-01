@@ -1,7 +1,9 @@
 import { spawn } from "node:child_process";
 import { request } from "node:http";
 import type { AddressInfo } from "node:net";
-import { createServer } from "node:net";
+import { connect, createServer } from "node:net";
+import { createAdaptorServer } from "@hono/node-server";
+import { Hono } from "hono";
 import { afterEach, describe, expect, it } from "vitest";
 import { FIRST_INHERITED_FD, takeInheritedListener } from "./inherited-listener.js";
 
@@ -43,12 +45,12 @@ const server = http.createServer((_request, response) => response.end("inherited
 server.listen({ fd: 3 }, () => console.log("ready"));
 `;
 
-describe("socket activation", () => {
-  const owners: ReturnType<typeof createServer>[] = [];
-  afterEach(() => {
-    for (const owner of owners.splice(0)) owner.close();
-  });
+const owners: ReturnType<typeof createServer>[] = [];
+afterEach(() => {
+  for (const owner of owners.splice(0)) owner.close();
+});
 
+describe("socket activation", () => {
   it.skipIf(process.platform === "win32")(
     "keeps serving through a descriptor the binding process handed over",
     async () => {
@@ -94,5 +96,29 @@ function get(port: number) {
     });
     req.on("error", reject);
     req.end();
+  });
+}
+
+describe("createAdaptorServer", () => {
+  it("answers a request that names no host, the way serve() did", async () => {
+    const app = new Hono();
+    app.get("/", (context) => context.text("ok"));
+    // Without hostname the request URL has no base and Hono answers 400 "Missing host header".
+    const server = createAdaptorServer({ fetch: app.fetch, hostname: "127.0.0.1" });
+    owners.push(server as unknown as ReturnType<typeof createServer>);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    await expect(rawGet(port)).resolves.toContain("200 OK");
+  });
+});
+
+function rawGet(port: number) {
+  return new Promise<string>((resolve, reject) => {
+    const socket = connect(port, "127.0.0.1", () => socket.end("GET / HTTP/1.0\r\n\r\n"));
+    let data = "";
+    socket.setEncoding("utf8");
+    socket.on("data", (chunk) => (data += chunk));
+    socket.on("end", () => resolve(data));
+    socket.on("error", reject);
   });
 }
