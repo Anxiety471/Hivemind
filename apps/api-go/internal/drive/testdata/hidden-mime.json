@@ -1,0 +1,15 @@
+{
+  "hidden": [
+    "text/html;profile=mcp-app",
+    "image/jpeg;profile=step-screenshot",
+    "image/png;profile=step-screenshot",
+    "image/webp;profile=step-screenshot",
+    "image/gif;profile=step-screenshot"
+  ],
+  "stepScreenshots": [
+    "image/jpeg;profile=step-screenshot",
+    "image/png;profile=step-screenshot",
+    "image/webp;profile=step-screenshot",
+    "image/gif;profile=step-screenshot"
+  ]
+}

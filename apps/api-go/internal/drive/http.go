@@ -142,7 +142,6 @@ func extractContentFileID(rawPath string) (string, bool) {
 }
 
 func (h *HTTPHandler) handleUpload(ctx context.Context, w http.ResponseWriter, r *http.Request, actor db.Actor) {
-	w.Header().Set("Cache-Control", "no-store")
 	params := UploadParams{
 		FolderID:    optQueryOrHeader(r, "folderId", "X-File-Folder-Id"),
 		BotID:       optQueryOrHeader(r, "botId", "X-File-Bot-Id"),
@@ -235,7 +234,7 @@ func (h *HTTPHandler) handleUpload(ctx context.Context, w http.ResponseWriter, r
 			orpc.WriteError(w, orpc.BadRequest("Missing file form part"))
 			return
 		}
-		writePlainJSON(w, http.StatusCreated, result)
+		writeUploaded(w, result)
 		return
 	}
 
@@ -250,7 +249,14 @@ func (h *HTTPHandler) handleUpload(ctx context.Context, w http.ResponseWriter, r
 		orpc.WriteError(w, failure)
 		return
 	}
-	writePlainJSON(w, http.StatusCreated, uploaded)
+	writeUploaded(w, uploaded)
+}
+
+// writeUploaded answers a stored upload: 201 with `Cache-Control: no-store`, which the TypeScript
+// route (files-routes.ts:413-417) sets on the success only; its refusals carry no such header.
+func writeUploaded(w http.ResponseWriter, file DriveFile) {
+	w.Header().Set("Cache-Control", "no-store")
+	writePlainJSON(w, http.StatusCreated, file)
 }
 
 func writePlainJSON(w http.ResponseWriter, status int, value any) {

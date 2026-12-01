@@ -356,7 +356,7 @@ func mapPgErr(err error, conflictMsg string) *orpc.Error {
 func normalizeFilename(raw string) string {
 	cleaned := strings.ReplaceAll(raw, "\\", "/")
 	base := path.Base(cleaned)
-	if base == "." || base == "/" || strings.TrimSpace(base) == "" {
+	if base == "." || base == "/" || base == "" {
 		return "upload"
 	}
 	return base
@@ -366,10 +366,6 @@ func (s *Service) publishFilesChange(spaceID string) {
 	if s.signals != nil && spaceID != "" {
 		s.signals.PublishSpaceChange(spaceID, "files")
 	}
-}
-
-func isHiddenDriveMime(mimeType string) bool {
-	return mimeType == "text/html;profile=mcp-app" || strings.HasSuffix(mimeType, ";profile=step-screenshot")
 }
 
 func ensureBotFolderTx(ctx context.Context, tx pgx.Tx, spaceID, userID, botID string) (string, error) {
@@ -615,6 +611,8 @@ func (s *Service) UploadStream(ctx context.Context, actor db.Actor, params Uploa
 		return DriveFile{}, preErr
 	}
 	if existing != nil {
+		// The route publishes after any answer, a replayed nonce included (files-routes.ts:413).
+		s.publishFilesChange(actor.SpaceID)
 		return *existing, nil
 	}
 
@@ -634,7 +632,7 @@ func (s *Service) UploadStream(ctx context.Context, actor db.Actor, params Uploa
 	// withResolvedArtifactVersion is keyed by the folder the file lands in, so a bot's folder is
 	// settled first, in its own transaction, as ensureBotDriveFolder is.
 	effectiveFolderID := folderID
-	if effectiveFolderID == nil && source == "bot" && botID != nil && !isHiddenDriveMime(mimeType) {
+	if effectiveFolderID == nil && source == "bot" && botID != nil {
 		var botFolderID string
 		err = s.db.Tenant(ctx, actor, func(tx pgx.Tx) error {
 			var folderErr error
