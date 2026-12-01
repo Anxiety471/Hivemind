@@ -53,7 +53,6 @@ const NOT_PASSED: Record<string, string> = {
   PM2_HOME: "restart-supervisor detection for PM2 hosts; Compose restarts containers",
   INVOCATION_ID: "restart-supervisor detection for systemd hosts; Compose restarts containers",
   LISTEN_FDS: SYSTEMD_SOCKET,
-  LISTEN_FDNAMES: SYSTEMD_SOCKET,
   LISTEN_PID: SYSTEMD_SOCKET,
   RAKAZO_ALLOW_DEV_SECRETS: "development-only escape hatch for placeholder secrets",
   EMAIL_EMULATOR: "ignored when NODE_ENV=production",
