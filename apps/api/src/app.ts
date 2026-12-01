@@ -86,7 +86,6 @@ import {
 } from "@rakazo/adapters";
 import type { DirectoryAccountChange } from "@rakazo/auth";
 import {
-  buildTrustedOrigins,
   CLIENT_IP_HEADER,
   createAuth,
   createDirectory,
@@ -148,6 +147,11 @@ import { mountAuditExportRoute } from "./account/audit-export.js";
 import { mountMobileAppDownloadRoute } from "./account/mobile-app-download.js";
 import { createAuthResponseAudit } from "./auth/security-audit.js";
 import { shareSessionCookies, withHostOnlyCookiesExpired } from "./auth/session-cookie-domain.js";
+import {
+  isTrustedOrigin,
+  mobileAuthOrigins,
+  trustedRequestOrigins,
+} from "./auth/trusted-origins.js";
 import { endUserDeviceSession, mountUserDeviceRoutes } from "./auth/user-devices.js";
 import { createBillingService } from "./billing/billing.js";
 import { mountBillingRoutes } from "./billing/billing-webhook.js";
@@ -173,6 +177,7 @@ import {
   requestClientIp,
   withClientIp,
 } from "./http/client-ip.js";
+import { crossSiteCookieRequest } from "./http/cross-site-request.js";
 import { mountFileRoutes } from "./http/files-routes.js";
 import { healthRoutes } from "./http/health.js";
 import { startHourlySweep } from "./http/hourly-sweep.js";
@@ -199,19 +204,6 @@ import { cspReportRoutes } from "./telemetry/csp-report.js";
 import { createExperiments } from "./telemetry/experiments.js";
 import { monitoringRoutes } from "./telemetry/monitoring.js";
 import { mountWebhookHttpRoutes } from "./webhooks/webhook.js";
-
-/**
- * Native clients always send the app scheme, including in Expo Go, so no
- * exp:// origin is trusted: it would accept any Expo host as a redirect target.
- * The loopback entries are the Expo web dev server.
- */
-export const MOBILE_AUTH_ORIGINS = [
-  "rakazo://",
-  "http://localhost:8081",
-  "http://127.0.0.1:8081",
-  "http://localhost:19006",
-  "http://127.0.0.1:19006",
-];
 
 // A stop that hands runs back is allowed 30 seconds before the process is killed.
 const REQUEST_DRAIN_MS = 20_000;
@@ -591,7 +583,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
               headers,
             )
         : undefined,
-    extraOrigins: [...MOBILE_AUTH_ORIGINS, ...env.extraAuthOrigins],
+    extraOrigins: [...mobileAuthOrigins(env.nodeEnv), ...env.extraAuthOrigins],
     cookieDomain: env.cookieDomain,
     androidAppCertFingerprints: env.passkeyAndroidCertFingerprints,
     beforeDeleteUser: async (userId) => {
@@ -1140,6 +1132,9 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
   );
   const limitRpcBody = rpcBodyLimit(env.maxUploadSizeBytes);
   app.use("/rpc/*", async (c, next) => {
+    if (crossSiteCookieRequest(c.req.raw, env)) {
+      return c.json({ error: "Request origin is not allowed." }, 403);
+    }
     const session = await requestSession(c.req.raw);
     const actor = session?.actor ?? null;
     const tooLarge = await limitRpcBody(c, actor !== null);
@@ -1184,11 +1179,16 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     resolveActor: async (request, requestedSpaceId) =>
       (await requestSession(request, false, requestedSpaceId))?.actor ?? null,
   });
-  mountVoiceHttpRoutes(app, { prisma, secrets, env }, async (c) => {
-    const actor = await sessionActor(c.req.raw);
-    if (actor) enrichLogContext({ "user.id": actor.userId, "space.id": actor.spaceId });
-    return actor;
-  });
+  mountVoiceHttpRoutes(
+    app,
+    { prisma, secrets, env },
+    async (c) => {
+      const actor = await sessionActor(c.req.raw);
+      if (actor) enrichLogContext({ "user.id": actor.userId, "space.id": actor.spaceId });
+      return actor;
+    },
+    env,
+  );
   mountAccountImportRoute(
     app,
     {
@@ -1340,26 +1340,6 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       return stopped;
     },
   };
-}
-
-export function isTrustedOrigin(
-  origin: string,
-  env: Pick<AppEnv, "webOrigin" | "apiUrl" | "authUrl"> & { extraAuthOrigins?: string[] },
-) {
-  if (!origin) return true;
-  if (origin.startsWith("rakazo://")) return true;
-  return new Set(trustedRequestOrigins(env)).has(origin);
-}
-
-export function trustedRequestOrigins(
-  env: Pick<AppEnv, "webOrigin" | "apiUrl" | "authUrl"> & { extraAuthOrigins?: string[] },
-) {
-  return buildTrustedOrigins({
-    origins: [env.webOrigin, env.apiUrl, env.authUrl, ...MOBILE_AUTH_ORIGINS],
-    // Exactly as configured, like Better Auth's extraOrigins: no loopback twins.
-    extraOrigins: env.extraAuthOrigins,
-    requestOrigins: true,
-  });
 }
 
 /**

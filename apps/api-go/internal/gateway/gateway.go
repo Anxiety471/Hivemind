@@ -23,6 +23,7 @@ import (
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/auth"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/local"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/origins"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/routes"
 )
 
@@ -40,6 +41,8 @@ type Options struct {
 	TaskQueue TaskQueue
 	// Drive serves /api/v1/files and /api/v1/files/:id/content directly in Go.
 	Drive http.Handler
+	// TrustedOrigins are the pages a cookie-bearing RPC request may come from.
+	TrustedOrigins []string
 }
 
 // Gateway routes /rpc requests either to the configured procedures' Go handlers
@@ -57,6 +60,8 @@ type Gateway struct {
 	drive      http.Handler
 	// shadowSlots bounds the shadow comparisons in flight (shadowComparisons).
 	shadowSlots chan struct{}
+	// trustedOrigins are the pages a cookie-bearing RPC request may come from.
+	trustedOrigins []string
 }
 
 // New builds the gateway handler.
@@ -75,15 +80,16 @@ func New(options Options) *Gateway {
 		ForceAttemptHTTP2:  false,
 	}
 	gateway := &Gateway{
-		upstream:    options.Upstream,
-		routes:      options.Routes,
-		logger:      options.Logger,
-		transport:   transport,
-		local:       options.Local,
-		taskDetect:  options.TaskDetector,
-		taskQueue:   options.TaskQueue,
-		drive:       options.Drive,
-		shadowSlots: make(chan struct{}, shadowComparisons),
+		upstream:       options.Upstream,
+		routes:         options.Routes,
+		logger:         options.Logger,
+		transport:      transport,
+		local:          options.Local,
+		taskDetect:     options.TaskDetector,
+		taskQueue:      options.TaskQueue,
+		drive:          options.Drive,
+		shadowSlots:    make(chan struct{}, shadowComparisons),
+		trustedOrigins: options.TrustedOrigins,
 	}
 	gateway.proxy = &httputil.ReverseProxy{
 		Rewrite: gateway.rewrite,
@@ -140,6 +146,10 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == auth.DriveOpenPath && g.drive != nil:
 		g.drive.ServeHTTP(status, r)
 	case r.URL.Path == "/rpc" || strings.HasPrefix(r.URL.Path, "/rpc/"):
+		if crossSiteCookieRequest(r, g.trustedOrigins) {
+			writeEnvelope(status, http.StatusForbidden, "FORBIDDEN", "Request origin is not allowed.")
+			return
+		}
 		mode, readOnly, explicit := g.routes.LookupExplicit(r.URL.Path)
 		// Space Drive files.* run natively in Go by default when initialized unless
 		// routes.json explicitly sets a different mode (e.g. proxy rollback).
@@ -257,6 +267,20 @@ func (g *Gateway) healthz(w http.ResponseWriter, r *http.Request) {
 
 // writeEnvelope writes the oRPC error envelope, which is what the web client
 // already knows how to read.
+// crossSiteCookieRequest reports a cookie-bearing RPC request whose page is not
+// one this deployment trusts. SameSite=Lax still sends cookies on a request from
+// a sibling subdomain, so Origin decides, not the cookie alone.
+func crossSiteCookieRequest(r *http.Request, trusted []string) bool {
+	if r.Header.Get("Cookie") == "" {
+		return false
+	}
+	if strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
+		return false
+	}
+	origin := r.Header.Get("Origin")
+	return origin != "" && !origins.Trusted(origin, trusted)
+}
+
 func writeEnvelope(w http.ResponseWriter, status int, code, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")

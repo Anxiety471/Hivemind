@@ -196,17 +196,7 @@ func Load() (Config, error) {
 	}
 	config.Minimums = minimums
 
-	origins := []string{config.WebOrigin, config.APIURL, config.AuthURL}
-	origins = append(origins, config.ExtraOrigins...)
-	// The native clients' app scheme and Expo web dev servers, as the API trusts them.
-	origins = append(origins,
-		"rakazo://",
-		"http://localhost:8081",
-		"http://127.0.0.1:8081",
-		"http://localhost:19006",
-		"http://127.0.0.1:19006",
-	)
-	config.TrustedOrigins = origins
+	config.TrustedOrigins = TrustedOrigins(os.Getenv)
 
 	// Built before anything listens, so a bad TRUSTED_PROXIES entry stops startup.
 	trusted := effects.ParseTrustedProxies(os.Getenv("TRUSTED_PROXIES"))
@@ -289,6 +279,29 @@ func emailDelivery(getenv func(string) string) bool {
 		return true
 	}
 	return getenv("EMAIL_EMULATOR") == "true" && getenv("NODE_ENV") != "production"
+}
+
+// TrustedOrigins reads the pages a cookie-bearing request may come from without
+// the secrets Load needs, so a proxy-only gateway still knows them.
+func TrustedOrigins(getenv func(string) string) []string {
+	origins := []string{
+		jstext.Trim(getenv("WEB_ORIGIN")),
+		jstext.Trim(getenv("API_URL")),
+		jstext.Trim(getenv("BETTER_AUTH_URL")),
+	}
+	origins = append(origins, splitList(getenv("RAKAZO_EXTRA_AUTH_ORIGINS"))...)
+	// The native clients' app scheme is always trusted; the Expo web dev servers
+	// only outside production, as the TypeScript API's trusted origins are.
+	origins = append(origins, "rakazo://")
+	if getenv("NODE_ENV") != "production" {
+		origins = append(origins,
+			"http://localhost:8081",
+			"http://127.0.0.1:8081",
+			"http://localhost:19006",
+			"http://127.0.0.1:19006",
+		)
+	}
+	return origins
 }
 
 func splitList(raw string) []string {

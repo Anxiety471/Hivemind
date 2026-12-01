@@ -8,9 +8,25 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VoiceDeps } from "./voice.js";
 import { mountVoiceHttpRoutes, persistVoiceCredential, voiceCredentialPlaintext } from "./voice.js";
 
+const originEnv = {
+  webOrigin: "https://app.example.test",
+  apiUrl: "https://api.example.test",
+  authUrl: "https://app.example.test",
+};
+
 const actor = { userId: "user-1", spaceId: "space-1" } as Actor;
 
 afterEach(() => vi.restoreAllMocks());
+
+it("refuses a voice cookie request from an untrusted page", async () => {
+  const app = new Hono();
+  mountVoiceHttpRoutes(app, {} as VoiceDeps, async () => null, originEnv);
+  const response = await app.request("/api/voice/speak", {
+    method: "POST",
+    headers: { cookie: "session=1", origin: "https://www.example.test" },
+  });
+  expect(response.status).toBe(403);
+});
 
 describe("voice HTTP routes answering a typed client error", () => {
   it.each([
@@ -27,7 +43,7 @@ describe("voice HTTP routes answering a typed client error", () => {
       prisma: { spaceSettingOverride: { findUnique: vi.fn().mockRejectedValue(refusal) } },
     } as unknown as VoiceDeps;
     const app = new Hono();
-    mountVoiceHttpRoutes(app, deps, async () => actor);
+    mountVoiceHttpRoutes(app, deps, async () => actor, originEnv);
 
     const response = await app.request("/api/voice/speak", {
       method: "POST",
@@ -50,7 +66,7 @@ describe("voice HTTP routes reporting what they answer", () => {
       prisma: { spaceSettingOverride: { findUnique: vi.fn().mockRejectedValue(refusal) } },
     } as unknown as VoiceDeps;
     const app = new Hono();
-    mountVoiceHttpRoutes(app, deps, async () => actor);
+    mountVoiceHttpRoutes(app, deps, async () => actor, originEnv);
     await app.request("/api/voice/speak", {
       method: "POST",
       headers: { "content-type": "application/json" },
