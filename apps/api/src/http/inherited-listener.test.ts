@@ -33,16 +33,21 @@ describe("takeInheritedListener", () => {
   });
 });
 
-// The child stands in for the service: it must answer on fd 3 after the process that bound the
-// socket has closed its own copy, which is what keeps a restart from refusing connections.
+// The child stands in for the service and runs the real module: it must answer on the descriptor
+// after the process that bound the socket has closed its own copy, which is what keeps a restart
+// from refusing connections. Node 24 runs the TypeScript file as it is.
 const CHILD = `
-const http = require("node:http");
-if (process.env.LISTEN_PID !== String(process.pid)) {
-  console.error("LISTEN_PID does not name this process");
+const { takeInheritedListener } = await import(${JSON.stringify(
+  new URL("./inherited-listener.ts", import.meta.url).href,
+)});
+const http = await import("node:http");
+const listener = takeInheritedListener();
+if (listener === undefined) {
+  console.error("no inherited listener");
   process.exit(2);
 }
 const server = http.createServer((_request, response) => response.end("inherited"));
-server.listen({ fd: 3 }, () => console.log("ready"));
+server.listen({ fd: listener.fd }, () => console.log("ready"));
 `;
 
 const owners: ReturnType<typeof createServer>[] = [];
@@ -65,7 +70,14 @@ describe("socket activation", () => {
       // `$$` is this shell's pid, which exec keeps, so LISTEN_PID names the node that runs.
       const child = spawn(
         "/bin/sh",
-        ["-c", 'LISTEN_PID=$$ exec "$0" "$1" "$2"', process.execPath, "-e", CHILD],
+        [
+          "-c",
+          'LISTEN_PID=$$ exec "$0" "$1" "$2" "$3"',
+          process.execPath,
+          "--input-type=module",
+          "-e",
+          CHILD,
+        ],
         { stdio: ["ignore", "pipe", "inherit", fd], env: { ...process.env, LISTEN_FDS: "1" } },
       );
       const output = child.stdout;
