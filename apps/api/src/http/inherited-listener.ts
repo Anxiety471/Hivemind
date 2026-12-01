@@ -9,8 +9,8 @@ export type InheritedListener = { fd: number };
  * itself is gone, and listening on a stale number would bind the API to whatever fd that now is.
  *
  * A process systemd activated must get exactly one socket. Any other count is a broken unit, and
- * guessing which descriptor to serve would either bind the wrong socket or collide with the unit
- * over the port, so it throws instead.
+ * guessing is worse than stopping: serving only the first would leave the others accepting
+ * connections nobody answers, and binding the port would collide with the unit.
  */
 export function inheritedListener(
   env: NodeJS.ProcessEnv,
@@ -27,15 +27,15 @@ export function inheritedListener(
   return { fd: FIRST_INHERITED_FD };
 }
 
-/** Reads the inherited socket once and clears the variables, so a child cannot inherit them. */
+/**
+ * Reads the inherited socket once and clears the variables, whatever they said: a later child
+ * must not take them for its own. The descriptor itself is close-on-exec once Node listens on it.
+ */
 export function takeInheritedListener(
   env: NodeJS.ProcessEnv = process.env,
   pid: number = process.pid,
 ): InheritedListener | undefined {
   const listener = inheritedListener(env, pid);
-  if (listener === undefined) return undefined;
-  delete env.LISTEN_FDS;
-  delete env.LISTEN_PID;
-  delete env.LISTEN_FDNAMES;
+  for (const name of ["LISTEN_FDS", "LISTEN_PID", "LISTEN_FDNAMES"]) delete env[name];
   return listener;
 }

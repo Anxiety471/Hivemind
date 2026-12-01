@@ -14,9 +14,10 @@ describe("takeInheritedListener", () => {
     });
   });
 
-  it("ignores variables left over from another process", () => {
-    expect(takeInheritedListener({ LISTEN_FDS: "1", LISTEN_PID: "41" }, 42)).toBeUndefined();
-    expect(takeInheritedListener({ LISTEN_FDS: "2", LISTEN_PID: "41" }, 42)).toBeUndefined();
+  it("ignores variables left over from another process and clears them", () => {
+    const foreign: NodeJS.ProcessEnv = { LISTEN_FDS: "2", LISTEN_PID: "41" };
+    expect(takeInheritedListener(foreign, 42)).toBeUndefined();
+    expect(foreign).toEqual({});
     expect(takeInheritedListener({ LISTEN_FDS: "1" }, 42)).toBeUndefined();
   });
 
@@ -114,8 +115,8 @@ function get(port: number) {
   });
 }
 
-describe("createAdaptorServer", () => {
-  it("answers a request that names no host, the way serve() did", async () => {
+describe("@hono/node-server", () => {
+  it("answers a request that names no host when it is given a default hostname", async () => {
     const app = new Hono();
     app.get("/", (context) => context.text("ok"));
     // Without hostname the request URL has no base and Hono answers 400 "Missing host header".

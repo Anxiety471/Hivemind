@@ -21,19 +21,20 @@ const stopStallWatch = watchEventLoopStalls("api.event_loop_stalled");
 try {
   const env = loadEnv();
   // A socket unit can own the listening socket, so a restart never refuses a connection: the
-  // kernel queues it until the new process takes the socket over. Read it before anything
-  // spawns, so no child inherits the variables.
+  // kernel queues it until the new process takes the socket over. Read it before createApp; the
+  // variables are cleared so nothing started later sees them, and the descriptor is close-on-exec
+  // once Node listens on it.
   const inherited = takeInheritedListener();
   const { app, stop, handleUpgrade } = await createApp({ ...env, logger });
   // hostname is not a bind address here: it is the default Host for a request that sends none.
   const server = createAdaptorServer({ fetch: app.fetch, hostname: env.apiHost }) as Server;
   const listening = () => {
     const address = server.address();
-    logger.info("api listening", {
-      "http.host": env.apiHost,
-      "http.port": typeof address === "object" && address !== null ? address.port : env.port,
-      "http.socket_activation": inherited !== undefined,
-    });
+    const where =
+      typeof address === "string"
+        ? { "http.socket": address }
+        : { "http.host": address?.address ?? env.apiHost, "http.port": address?.port ?? env.port };
+    logger.info("api listening", { ...where, "http.socket_activation": inherited !== undefined });
   };
   if (inherited) server.listen({ fd: inherited.fd }, listening);
   else server.listen(env.port, env.apiHost, listening);
