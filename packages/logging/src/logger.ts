@@ -1,4 +1,5 @@
 import { enrichLogContext, getLogContext, runWithLogContext } from "./context.js";
+import { getCurrentLogger, setCurrentLogger } from "./logger-ref.js";
 import { redactBindings, redactSensitiveText } from "./redaction.js";
 import { markReportedError } from "./reported-errors.js";
 import { serializeError } from "./serialize-error.js";
@@ -129,16 +130,17 @@ function isPlainBindings(value: unknown): value is LogBindings {
   return proto === Object.prototype || proto === null;
 }
 
-let installed: Logger = createLogger({
+const defaultLogger = createLogger({
   service: "rakazo",
   level: "off",
   sinks: [],
 });
+setCurrentLogger(defaultLogger);
 
 export function installLogger(logger: Logger): void {
-  installed = logger;
+  setCurrentLogger(logger);
 }
 
 export function getLogger(): Logger {
-  return installed;
+  return getCurrentLogger() ?? defaultLogger;
 }

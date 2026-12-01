@@ -3,7 +3,7 @@ import { useNow } from "@rakazo/chat-ui/hooks";
 import { resolveJobCommitUrl } from "@rakazo/chat-ui/native";
 import type { MessageBlock } from "@rakazo/contracts";
 import { httpsUrl } from "@rakazo/core";
-import { bestEffort } from "@rakazo/logging";
+import { bestEffort } from "@rakazo/logging/best-effort";
 import { typeScale } from "@rakazo/ui-tokens";
 import { Linking, Platform, Pressable, Text, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
