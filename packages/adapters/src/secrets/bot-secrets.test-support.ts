@@ -234,6 +234,8 @@ export function fakeDatabase() {
           ownVaults.has(where.spaceId_userId_setting.spaceId) ? { setting: "credentials" } : null,
       ),
     },
+    // Held messages a run took as steering, read for a wake reply token it can answer with.
+    steeringMessage: { findMany: vi.fn(async () => []) },
     // Run-scoped rows, such as codes a run typed; ids are unique as in Postgres.
     secret: {
       count: vi.fn(async () => 0),

@@ -726,6 +726,40 @@ describe("a shell command's use of its variables", () => {
     expect(findFirst).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the wake token when a later message becomes the source", async () => {
+    const db = fakeDatabase();
+    (db.prisma as unknown as Record<string, unknown>).message = {
+      findFirst: vi.fn(async () => ({ wakeReplyToken: null })),
+    };
+    const findMany = vi.fn(async () => [
+      { message: { seq: 1861, wakeReplyToken: null } },
+      { message: { seq: 1844, wakeReplyToken: "fake-reply-token-9" } },
+      { message: { seq: 1840, wakeReplyToken: "fake-reply-token-8" } },
+    ]);
+    (db.prisma as unknown as Record<string, unknown>).steeringMessage = { findMany };
+    const { execute, run } = shell(db, "bot-1", { sourceMessageId: "msg-superseded" });
+    await run();
+    expect(execute.mock.calls[0]![1].env).toEqual({ WAKE_REPLY_TOKEN: "fake-reply-token-9" });
+    // A run reads only the held messages it took, in its own thread.
+    expect(findMany).toHaveBeenCalledWith({
+      where: { runId: "run-1", message: { threadId: "thread-1" } },
+      select: { message: { select: { seq: true, wakeReplyToken: true } } },
+    });
+  });
+
+  it("exports the wake token the run took when its own source message has none", async () => {
+    const db = fakeDatabase();
+    (db.prisma as unknown as Record<string, unknown>).message = {
+      findFirst: vi.fn(async () => null),
+    };
+    (db.prisma as unknown as Record<string, unknown>).steeringMessage = {
+      findMany: vi.fn(async () => [{ message: { seq: 7, wakeReplyToken: "fake-reply-token-7" } }]),
+    };
+    const { execute, run } = shell(db, "bot-1", { sourceMessageId: "msg-plain" });
+    await run();
+    expect(execute.mock.calls[0]![1].env).toEqual({ WAKE_REPLY_TOKEN: "fake-reply-token-7" });
+  });
+
   it("records each variable a command was sent with, once per attempt, with no site", async () => {
     const db = fakeDatabase();
     await save(db, "deploy-token", value);
