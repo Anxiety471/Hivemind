@@ -326,6 +326,10 @@ describe("vault values under the envelope keys", () => {
 
   it("runs a shell command mid-run without a variable it can't load while the key manager is down", async () => {
     const db = encryptedDatabase();
+    // The shell's wake-token lookup reads messages; this fake predates that read.
+    Object.assign(db.prisma as unknown as Record<string, unknown>, {
+      message: { findFirst: vi.fn(async () => null) },
+    });
     await save(
       db,
       { name: "gh_token", origin: "", auth: { type: "command" } } as BotSecretDestination,
