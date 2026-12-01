@@ -22,11 +22,10 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"golang.org/x/text/cases"
-	"golang.org/x/text/language"
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/effects"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
@@ -227,20 +226,20 @@ func NormalizeTicketDecision(input TicketDecisionInput) (TicketDecision, bool) {
 		if opt == "" || len([]rune(opt)) > decisionOptionMaxLength {
 			return TicketDecision{}, false
 		}
-		lower := strings.ToLower(opt)
+		lower := jstext.Lower(opt)
 		if seen[lower] {
 			return TicketDecision{}, false
 		}
 		seen[lower] = true
 		cleaned = append(cleaned, opt)
 	}
-	recLower := strings.ToLower(validate.JSTrim(input.Recommended))
+	recLower := jstext.Lower(validate.JSTrim(input.Recommended))
 	if recLower == "" {
 		return TicketDecision{}, false
 	}
 	recIndex := -1
 	for i, opt := range cleaned {
-		if strings.ToLower(opt) == recLower {
+		if jstext.Lower(opt) == recLower {
 			recIndex = i
 			break
 		}
@@ -351,15 +350,11 @@ var ticketItemURLPattern = regexp.MustCompile(`^https://([a-z0-9.-]+)((?:/[a-z0-
 // optional trailing slash, query or fragment.
 var repositoryURLPattern = regexp.MustCompile(`^https://([a-z0-9.-]+)((?:/[a-z0-9_.~-]+){2,8})/?(?:[?#].*)?$`)
 
-// linkLower is String.prototype.toLowerCase: the Unicode default full lowercase mapping
-// (cases.Lower), including the SpecialCasing entries strings.ToLower's simple mapping misses.
-var linkLower = cases.Lower(language.Und)
-
 // normalizeTicketItemURL is normalizeItemUrl: the one form a link item is stored in (lowercase,
 // https, ending at the number), for an issue link when issue is set and a pull or merge request
 // link otherwise.
 func normalizeTicketItemURL(value string, issue bool) (string, bool) {
-	text := linkLower.String(validate.JSTrim(value))
+	text := jstext.Lower(validate.JSTrim(value))
 	if wtf8.Length(text) > linkURLMaxLength {
 		return "", false
 	}
@@ -392,7 +387,7 @@ const RepositoryURLMessage = repositoryURLMessage
 // (lowercase, https, the repository path without a trailing ".git" or slash), or false when the
 // text is not a repository home page link, including a pull request or issue link.
 func normalizeRepositoryURL(value string) (string, bool) {
-	text := linkLower.String(validate.JSTrim(value))
+	text := jstext.Lower(validate.JSTrim(value))
 	if wtf8.Length(text) > linkURLMaxLength || ticketItemURLPattern.MatchString(text) {
 		return "", false
 	}
@@ -1473,6 +1468,11 @@ type createInput struct {
 	Repository       *string
 }
 
+// parseNullableDecision is `TicketDecisionInputSchema.nullable().optional()`: an object whose
+// question, options and recommended are checked in that order, then zod's superRefine, which
+// runs unless an earlier issue aborts it (a wrong type, a missing key, an options array past its
+// size cap) and raises up to two issues of its own, at ["decision","options"] and
+// ["decision","recommended"].
 func parseNullableDecision(object *validate.Object, found *[]validate.Issue) (bool, *TicketDecision) {
 	v := object.Field("decision")
 	if v == validate.Undefined {
@@ -1487,65 +1487,63 @@ func parseNullableDecision(object *validate.Object, found *[]validate.Issue) (bo
 		*found = append(*found, validate.TypeIssue("object", validate.JSType(v), path))
 		return true, nil
 	}
-	var local []validate.Issue
-	question, p := validate.String(path.With("question"), obj.Field("question"),
+	question, local := validate.String(path.With("question"), obj.Field("question"),
 		validate.StringRules{Trim: true, Min: 1, Max: decisionQuestionMaxLength})
-	local = append(local, p...)
 
-	optsVal := obj.Field("options")
-	items, arrProblems := validate.AsArray(path.With("options"), optsVal)
+	// The refinement reads the options and the recommended text as trimmed strings even when a
+	// length check rejected them, so they are kept whether or not their own issues are raised.
 	var options []string
-	if arrProblems != nil {
-		local = append(local, arrProblems...)
-	} else {
-		if len(items) < decisionOptionCount {
-			local = append(local, validate.Issue{
-				"origin":    "array",
-				"code":      "too_small",
-				"minimum":   decisionOptionCount,
-				"inclusive": true,
-				"exact":     true,
-				"path":      []any{"decision", "options"},
-				"message":   fmt.Sprintf("Too small: expected array to have exactly %d items", decisionOptionCount),
-			})
-		} else if len(items) > decisionOptionCount {
-			local = append(local, validate.Issue{
-				"origin":    "array",
-				"code":      "too_big",
-				"maximum":   decisionOptionCount,
-				"inclusive": true,
-				"exact":     true,
-				"path":      []any{"decision", "options"},
-				"message":   fmt.Sprintf("Too big: expected array to have exactly %d items", decisionOptionCount),
-			})
-		}
-		for i, item := range items {
-			opt, optProblems := validate.String(path.With("options").With(i), item,
+	_, optionIssues, _ := validate.Array(path.With("options"), obj.Field("options"),
+		validate.ArrayRules{Exact: decisionOptionCount}, func(itemPath validate.Path, item any) []validate.Issue {
+			_, problems := validate.String(itemPath, item,
 				validate.StringRules{Trim: true, Min: 1, Max: decisionOptionMaxLength})
-			local = append(local, optProblems...)
-			options = append(options, opt)
-		}
-	}
+			if text, isString := item.(string); isString {
+				options = append(options, validate.JSTrim(text))
+			}
+			return problems
+		})
+	local = append(local, optionIssues...)
 
-	recommended, recProblems := validate.String(path.With("recommended"), obj.Field("recommended"),
+	rawRecommended := obj.Field("recommended")
+	recommended, recProblems := validate.String(path.With("recommended"), rawRecommended,
 		validate.StringRules{Trim: true, Min: 1, Max: decisionOptionMaxLength})
+	if text, isString := rawRecommended.(string); isString {
+		recommended = validate.JSTrim(text)
+	}
 	local = append(local, recProblems...)
 
-	if len(local) == 0 {
-		normalized, ok := NormalizeTicketDecision(TicketDecisionInput{
-			Question:    question,
-			Options:     options,
-			Recommended: recommended,
-		})
-		if !ok {
-			local = append(local, validate.Issue{
-				"code":    "custom",
-				"path":    []any{"decision"},
-				"message": "Decision must have 3 distinct options and recommended matching one of them.",
-			})
-		} else {
-			return true, &normalized
+	if !validate.Aborted(local) {
+		lowered := make(map[string]bool, len(options))
+		normalized := make([]string, len(options))
+		for index, option := range options {
+			normalized[index] = jstext.Lower(option)
+			lowered[normalized[index]] = true
 		}
+		if len(lowered) != len(normalized) {
+			local = append(local, validate.Issue{
+				"code": "custom", "path": path.With("options").Raw(),
+				"message": "Decision options must be 3 distinct non-empty choices.",
+			})
+		}
+		if !lowered[jstext.Lower(recommended)] {
+			local = append(local, validate.Issue{
+				"code": "custom", "path": path.With("recommended").Raw(),
+				"message": "Recommended option must match one of the 3 options.",
+			})
+		}
+	}
+	if len(local) == 0 {
+		decision, ok := NormalizeTicketDecision(TicketDecisionInput{
+			Question: question, Options: options, Recommended: recommended,
+		})
+		if ok {
+			return true, &decision
+		}
+		// Unreachable while the checks above and NormalizeTicketDecision agree; refuse rather than
+		// store a decision the schema would not have produced.
+		local = append(local, validate.Issue{
+			"code": "custom", "path": path.Raw(), "message": "Decision is not valid.",
+		})
 	}
 	*found = append(*found, local...)
 	return true, nil
@@ -1569,19 +1567,14 @@ func parseWorkerBotIDs(object *validate.Object, found *[]validate.Issue) (bool, 
 	if v == validate.Undefined {
 		return false, nil
 	}
-	path := validate.Path{"workerBotIds"}
-	items, problems := validate.AsArray(path, v)
-	if problems != nil {
-		*found = append(*found, problems...)
-		return true, nil
-	}
-	ids := make([]string, 0, len(items))
-	for index, item := range items {
-		id, itemProblems := validate.String(path.With(index), item, validate.StringRules{Min: 1})
-		*found = append(*found, itemProblems...)
-		ids = append(ids, id)
-	}
-	*found = append(*found, validate.ArrayBounds(path, len(items), 0, maxWorkers)...)
+	ids := []string{}
+	_, issues, _ := validate.Array(validate.Path{"workerBotIds"}, v, validate.ArrayRules{Max: maxWorkers},
+		func(path validate.Path, item any) []validate.Issue {
+			id, problems := validate.String(path, item, validate.StringRules{Min: 1})
+			ids = append(ids, id)
+			return problems
+		})
+	*found = append(*found, issues...)
 	return true, ids
 }
 
@@ -1604,46 +1597,37 @@ func parseLinks(object *validate.Object, found *[]validate.Issue, key string, ma
 	if v == validate.Undefined {
 		return false, nil
 	}
-	path := validate.Path{key}
-	items, problems := validate.AsArray(path, v)
-	if problems != nil {
-		*found = append(*found, problems...)
-		return true, nil
-	}
-	if len(items) > maxCount {
-		*found = append(*found, validate.ArrayBounds(path, len(items), 0, maxCount)...)
-		return true, nil
-	}
-	out := make([]ticketLinkInput, 0, len(items))
-	for index, item := range items {
-		itemPath := path.With(index)
-		fields, problems := validate.AsObject(item, itemPath)
-		if problems != nil {
-			*found = append(*found, problems...)
-			continue
-		}
-		var url string
-		rawURL, urlProblems := validate.String(itemPath.With("url"), fields.Field("url"),
-			validate.StringRules{Max: linkURLMaxLength})
-		*found = append(*found, urlProblems...)
-		if urlProblems == nil {
-			normalized, ok := normalize(rawURL)
-			if !ok {
-				*found = append(*found, validate.Issue{
-					"code": "custom", "path": itemPath.With("url").Raw(), "message": message,
-				})
-			} else {
-				url = normalized
+	out := []ticketLinkInput{}
+	_, issues, _ := validate.Array(validate.Path{key}, v, validate.ArrayRules{Max: maxCount},
+		func(itemPath validate.Path, item any) []validate.Issue {
+			fields, problems := validate.AsObject(item, itemPath)
+			if problems != nil {
+				return problems
 			}
-		}
-		var state *string
-		if rawState := fields.Field("state"); rawState != validate.Undefined {
-			parsed, stateProblems := validate.Enum(itemPath.With("state"), rawState, states...)
-			*found = append(*found, stateProblems...)
-			state = &parsed
-		}
-		out = append(out, ticketLinkInput{URL: url, State: state})
-	}
+			var url string
+			rawURL, urlProblems := validate.String(itemPath.With("url"), fields.Field("url"),
+				validate.StringRules{Max: linkURLMaxLength})
+			problems = append(problems, urlProblems...)
+			if urlProblems == nil {
+				normalized, ok := normalize(rawURL)
+				if !ok {
+					problems = append(problems, validate.Issue{
+						"code": "custom", "path": itemPath.With("url").Raw(), "message": message,
+					})
+				} else {
+					url = normalized
+				}
+			}
+			var state *string
+			if rawState := fields.Field("state"); rawState != validate.Undefined {
+				parsed, stateProblems := validate.Enum(itemPath.With("state"), rawState, states...)
+				problems = append(problems, stateProblems...)
+				state = &parsed
+			}
+			out = append(out, ticketLinkInput{URL: url, State: state})
+			return problems
+		})
+	*found = append(*found, issues...)
 	return true, out
 }
 
@@ -1713,15 +1697,20 @@ func parseCreate(raw orpc.Input) (createInput, *orpc.Error) {
 		found = append(found, problems...)
 		out.Priority = priority
 	}
+	before := len(found)
 	out.HasOwnerUserID, out.OwnerUserID = parseNullableOptID(object, "ownerUserId", &found)
+	ownerUserOK := len(found) == before
 	out.HasOwnerBotID, out.OwnerBotID = parseNullableOptID(object, "ownerBotId", &found)
+	ownerBotOK := len(found) == before
 	out.HasWorkerBotIDs, out.WorkerBotIDs = parseWorkerBotIDs(object, &found)
 	out.HasAssigneeBotID, out.AssigneeBotID = parseNullableOptID(object, "assigneeBotId", &found)
 	out.HasDecision, out.Decision = parseNullableDecision(object, &found)
 	out.HasPullRequests, out.PullRequests = parsePullRequests(object, &found)
 	out.HasIssues, out.Issues = parseIssues(object, &found)
 	out.HasRepository, out.Repository = parseRepository(object, &found)
-	if found == nil && out.OwnerUserID != nil && out.OwnerBotID != nil {
+	// The object's own refine runs unless an issue aborted the parse, and it reads the parsed
+	// values, so an owner whose own validation failed is absent to it.
+	if ownerUserOK && ownerBotOK && !validate.Aborted(found) && out.OwnerUserID != nil && out.OwnerBotID != nil {
 		found = append(found, validate.Issue{
 			"code":    "custom",
 			"path":    []any{"ownerBotId"},
@@ -1983,15 +1972,20 @@ func parseUpdate(raw orpc.Input) (updateInput, *orpc.Error) {
 		found = append(found, problems...)
 		out.Status = status
 	}
+	before := len(found)
 	out.HasOwnerUserID, out.OwnerUserID = parseNullableOptID(object, "ownerUserId", &found)
+	ownerUserOK := len(found) == before
 	out.HasOwnerBotID, out.OwnerBotID = parseNullableOptID(object, "ownerBotId", &found)
+	ownerBotOK := len(found) == before
 	out.HasWorkerBotIDs, out.WorkerBotIDs = parseWorkerBotIDs(object, &found)
 	out.HasAssigneeBotID, out.AssigneeBotID = parseNullableOptID(object, "assigneeBotId", &found)
 	out.HasDecision, out.Decision = parseNullableDecision(object, &found)
 	out.HasPullRequests, out.PullRequests = parsePullRequests(object, &found)
 	out.HasIssues, out.Issues = parseIssues(object, &found)
 	out.HasRepository, out.Repository = parseRepository(object, &found)
-	if found == nil && out.OwnerUserID != nil && out.OwnerBotID != nil {
+	// The object's own refine runs unless an issue aborted the parse, and it reads the parsed
+	// values, so an owner whose own validation failed is absent to it.
+	if ownerUserOK && ownerBotOK && !validate.Aborted(found) && out.OwnerUserID != nil && out.OwnerBotID != nil {
 		found = append(found, validate.Issue{
 			"code":    "custom",
 			"path":    []any{"ownerBotId"},

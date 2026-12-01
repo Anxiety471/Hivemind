@@ -615,6 +615,110 @@ func AsArray(path Path, raw any) ([]any, []Issue) {
 	return items, nil
 }
 
+// Aborted is whether an issue stops the refinements that come after it, as zod's checks do: a
+// wrong type or an invalid enum value does, and so does an array past its upper size cap (whose
+// items are never parsed, the only too_big an array raises); a plain length check or a custom issue
+// does not.
+func Aborted(issues []Issue) bool {
+	for _, issue := range issues {
+		switch issue["code"] {
+		case "invalid_type", "invalid_value":
+			return true
+		case "too_big":
+			if issue["origin"] == "array" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// ArrayRules are the size checks of z.array(...): Max is .max(n), Exact is .length(n); 0 means
+// none. zod's size cap reads the first of them, so only one is set per array.
+type ArrayRules struct{ Max, Exact int }
+
+// Array validates z.array(element) with its size check the way zod 4 does:
+//   - an array longer than the cap raises only the size issue, and its items are not parsed (the
+//     issue also aborts the checks of the object around it);
+//   - another array has each item parsed (each returns that item's issues), then the size check;
+//   - a value that is not an array raises the type issue, and the size check still runs on one that
+//     has a length: a string, or an object with a "length" key.
+//
+// aborted is true when the type issue or the size cap was raised, which stops later refinements.
+func Array(path Path, raw any, rules ArrayRules, each func(path Path, item any) []Issue) (items []any, issues []Issue, aborted bool) {
+	items, isArray := raw.([]any)
+	limit := rules.Max
+	if limit == 0 {
+		limit = rules.Exact
+	}
+	if isArray && limit > 0 && len(items) > limit {
+		return items, []Issue{sizeIssue(path, rules, "array", float64(len(items)))}, true
+	}
+	if isArray {
+		for index, item := range items {
+			issues = append(issues, each(path.With(index), item)...)
+		}
+	} else {
+		issues = []Issue{TypeIssue("array", JSType(raw), path)}
+		items, aborted = nil, true
+	}
+	return items, append(issues, sizeIssues(path, raw, rules)...), aborted
+}
+
+// sizeIssues is the size check of z.array(...) on a value that has a length.
+func sizeIssues(path Path, raw any, rules ArrayRules) []Issue {
+	var (
+		length float64
+		origin string
+	)
+	switch value := raw.(type) {
+	case []any:
+		length, origin = float64(len(value)), "array"
+	case string:
+		origin = "string"
+		units := wtf8.Length(value)
+		length = float64(units)
+		switch {
+		case rules.Max > 0 && units > rules.Max:
+			length = float64(wtf8.CodePoints(value))
+		case rules.Exact > 0 && units >= rules.Exact && units <= rules.Exact*2:
+			length = float64(wtf8.CodePoints(value))
+		}
+	default:
+		var has bool
+		if length, origin, has = lengthOf(raw); !has {
+			return nil
+		}
+	}
+	if rules.Max > 0 {
+		if length <= float64(rules.Max) {
+			return nil
+		}
+	} else if rules.Exact > 0 {
+		if length == float64(rules.Exact) {
+			return nil
+		}
+	} else {
+		return nil
+	}
+	return []Issue{sizeIssue(path, rules, origin, length)}
+}
+
+// sizeIssue is the too_big (or, for a .length(n) that is not reached, too_small) issue of a size check.
+func sizeIssue(path Path, rules ArrayRules, origin string, length float64) Issue {
+	if rules.Max > 0 {
+		return tooBig(origin, rules.Max, path)
+	}
+	code, label, limit := "too_small", "Too small", "minimum"
+	if length > float64(rules.Exact) {
+		code, label, limit = "too_big", "Too big", "maximum"
+	}
+	return Issue{
+		"origin": origin, "code": code, limit: rules.Exact, "inclusive": true, "exact": true, "path": path.json(),
+		"message": label + ": expected " + origin + " to " + sizing(origin, "exactly ", rules.Exact),
+	}
+}
+
 // ArrayBounds are .min(n) and .max(n) on an array of the given length; 0 skips a bound.
 func ArrayBounds(path Path, length, minimum, maximum int) []Issue {
 	var issues []Issue
