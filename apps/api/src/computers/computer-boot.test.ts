@@ -85,16 +85,16 @@ describe("computer boot", () => {
     const tx = {
       computer: { findUniqueOrThrow: vi.fn().mockResolvedValue(stoppedBot.computer) },
       computerExecutionLease: {
-        updateManyAndReturn: vi.fn().mockResolvedValue([]),
-        create: busy
-          ? vi.fn().mockRejectedValue(Object.assign(new Error("unique"), { code: "P2002" }))
-          : vi.fn().mockResolvedValue({ fence: 1 }),
         findUnique: vi.fn().mockResolvedValue({
           runId: "run-1",
           expiresAt: new Date(Date.now() + 60_000),
         }),
       },
       run: { findUnique: vi.fn().mockResolvedValue({ status: "running" }) },
+      // The lease upsert returns no row while another run holds a live lease.
+      $queryRaw: vi.fn(async (strings: TemplateStringsArray) =>
+        strings.join("").includes("ON CONFLICT") ? (busy ? [] : [{ fence: 1 }]) : [{ id: "bot-1" }],
+      ),
     };
     const prisma = {
       spaceMember: { count: vi.fn(async () => 1) },
@@ -105,15 +105,14 @@ describe("computer boot", () => {
 
     const response = await boot(prisma);
 
-    expect(tx.computerExecutionLease.updateManyAndReturn).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          computerId: "computer-1",
-          botId: "bot-1",
-          OR: [{ expiresAt: { lt: expect.any(Date) } }],
-        },
-      }),
-    );
+    // The claimless API path takes only a new or expired lease, in one upsert.
+    const [, ...upsertValues] =
+      tx.$queryRaw.mock.calls.find(([strings]) => strings.join("").includes("ON CONFLICT")) ?? [];
+    expect(upsertValues.slice(0, 3)).toEqual([
+      "computer-1",
+      "bot-1",
+      expect.stringMatching(/^boot:/),
+    ]);
     if (busy) {
       expect(response?.status).toBe(409);
       expect(lifecycle.provisionComputer).not.toHaveBeenCalled();
