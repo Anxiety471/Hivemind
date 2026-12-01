@@ -268,6 +268,20 @@ export async function openUserSettings(
   return settings;
 }
 
+/**
+ * Pick an appearance from account settings, so a spec starts from a known theme. The default Warm
+ * palette fixes the scheme, so system or light schemes need this choice first.
+ */
+export async function chooseAppearance(
+  page: Page,
+  appearance: "system" | "light" | "warm" | "dark" | "tokyo-night",
+) {
+  const settings = await openUserSettings(page);
+  await settings.getByTestId(`ui-appearance-${appearance}`).click();
+  await settings.getByRole("button", { name: "Close user settings" }).click();
+  await expect(settings).toBeHidden();
+}
+
 /** The connection page for a provider, titled "Connect X" until it is connected and "X" after. */
 export function modelConnectionDialog(page: Page, provider: string) {
   const name = provider.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

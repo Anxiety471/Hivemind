@@ -4,6 +4,7 @@ import type { Bot, Routine } from "@rakazo/contracts";
 import {
   activeBotId,
   captureScreenshot,
+  chooseAppearance,
   chooseOption,
   completeOnboarding,
   openBotPanel,
@@ -247,6 +248,8 @@ test("a successful routine create is not reported as failed when refresh fails",
   const stamp = Date.now();
   await signup(page, `routine-refresh-${stamp}@rakazo.test`, "password12", "Routine Refresh");
   await completeOnboarding(page);
+  // Warm is the default and ignores the OS scheme; choose System for the light screenshots below.
+  await chooseAppearance(page, "system");
   const botId = activeBotId(page);
 
   await openBotPanel(page);

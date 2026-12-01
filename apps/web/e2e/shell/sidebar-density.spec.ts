@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   activeBotId,
   captureScreenshot,
+  chooseAppearance,
   completeOnboarding,
   openUserSettings,
   rpc,
@@ -16,6 +17,8 @@ test("compact bot sidebar hides previews and preserves roster status accessibly"
   const stamp = Date.now();
   await signup(page, `sidebar-density-${stamp}@rakazo.test`, "password12", "Sidebar Density");
   await completeOnboarding(page);
+  // The color assertions below are the light theme's tokens.
+  await chooseAppearance(page, "light");
   await page.goto("/app");
   await page.waitForURL(/\/app\/[^/]+$/);
 

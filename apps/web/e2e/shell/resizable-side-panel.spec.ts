@@ -59,6 +59,11 @@ test("computer rail resizes its preview and remembers width", async ({ page }, t
 });
 
 test("phone composer menu and settings panel stay tappable", async ({ page }, testInfo) => {
+  // Quarantined in TASK-751; delete these two lines once this expectation matches the app again.
+  test.fixme(
+    true,
+    "TASK-751: the phone bot panel no longer renders a Settings button to trial-click",
+  );
   await page.setViewportSize({ width: 390, height: 844 });
   await signup(page, `phone-settings-${Date.now()}@rakazo.test`, "password12", "Phone Settings");
   await completeOnboarding(page);

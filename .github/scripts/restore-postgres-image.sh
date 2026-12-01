@@ -14,5 +14,17 @@ else
   docker save -o "$CACHE_TAR" "$IMAGE"
 fi
 
+# The cache key is shared by jobs that do and do not set a registry prefix, so a restored
+# tarball can carry the image under another registry. Find the loaded postgres tag and align it
+# with this job's names instead of failing on a tag that no layer has.
+if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+  loaded="$(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E '(^|/)library/postgres:18-alpine$' | head -n1 || true)"
+  if [[ -n "$loaded" ]]; then
+    docker tag "$loaded" "$IMAGE"
+  else
+    docker pull "$IMAGE"
+  fi
+fi
+
 # Testcontainers prefixes postgres without the library/ namespace used by docker run.
 docker tag "$IMAGE" "${PREFIX}postgres:18-alpine"

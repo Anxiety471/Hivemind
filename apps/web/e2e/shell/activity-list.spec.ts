@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import {
   captureScreenshot,
+  chooseAppearance,
   chooseOption,
   completeOnboarding,
   createNamedBot,
@@ -90,6 +91,8 @@ test("sidebar Working and Recent surface active and terminal runs", async ({ pag
   await aside.getByRole("button", { name: /^Working/ }).click();
   await expect(activityRow(page, "Chief")).toBeVisible();
   await expect(activityRow(page, "Chief")).toContainText(/keep working|Running|Queued|Starting/i);
+  // Warm is the default and ignores the OS scheme; choose System to test that switch.
+  await chooseAppearance(page, "system");
   await page.emulateMedia({ colorScheme: "light" });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   // Activity opens without the search field; Search reveals it with the Filters toggle.

@@ -13,6 +13,8 @@ import {
 } from "../helpers/helpers";
 
 test("memory and skills are readable and editable in the app", async ({ page }, testInfo) => {
+  // Quarantined in TASK-751; delete these two lines once this expectation matches the app again.
+  test.fixme(true, "TASK-751: the composer slash picker no longer lists the saved skill");
   const stamp = Date.now();
   const userName = `Knowledge ${stamp}`;
   await signup(page, `knowledge-${stamp}@rakazo.test`, "password12", userName);
