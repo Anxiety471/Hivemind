@@ -241,7 +241,7 @@ describe("retryWhileDatabaseUnavailable", () => {
     });
   });
 
-  it("names the pool when the checkout timeout arrives wrapped by Prisma", async () => {
+  it("names the pool when the checkout timeout sits at meta.driverAdapterError", async () => {
     const timeout = new Error("timeout exceeded when trying to connect");
     let waited = 0;
     const pool = {

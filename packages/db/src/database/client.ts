@@ -173,8 +173,8 @@ export interface DatabasePoolContext {
 const poolContexts = new WeakMap<object, DatabasePoolContext>();
 
 /**
- * The error and every object it wraps: its cause, Prisma's `meta.driverAdapterError` and
- * aggregate `errors`, each once. Callers stop at the first match.
+ * The error and every object it wraps: its cause, `meta.driverAdapterError` and aggregate
+ * `errors`, each once. Callers stop at the first match.
  */
 function* relatedErrors(error: unknown): Generator<object> {
   const seen = new Set<object>();
@@ -327,10 +327,15 @@ export function installSaturationReport(
     (callback: ConnectCallback): void;
   };
   let reportedAt = -Infinity;
-  /** Each timed-out checkout is attributed and logged once; not subject to the saturation throttle. */
+  let timeoutReportedAt = -Infinity;
+  /**
+   * Every timed-out checkout gets its context, so each 503 line can name the pool. The warning
+   * is logged at most once per interval per pool, and is throttled apart from the saturation warning.
+   */
   const attributeTimeout = (error: unknown, startedAt: number) => {
     if (!isPoolCheckoutTimeout(error) || !(error instanceof Error)) return;
-    const waitMs = now() - startedAt;
+    const at = now();
+    const waitMs = at - startedAt;
     const context: DatabasePoolContext = {
       name,
       max: pool.options.max,
@@ -340,6 +345,8 @@ export function installSaturationReport(
       waitMs,
     };
     poolContexts.set(error, context);
+    if (at - timeoutReportedAt < SATURATION_REPORT_INTERVAL_MS) return;
+    timeoutReportedAt = at;
     getLogger().warn("db.pool.checkout_timeout", {
       "db.pool.name": context.name,
       "db.pool.max": context.max,
