@@ -17,6 +17,9 @@ func TestDeploymentFlagsLogBooleansAndACountOnly(t *testing.T) {
 	deployment.Messaging.Installs = false
 	deployment.MeEnv.AdminEmails = []string{"admin@secret.example", "second@secret.example"}
 
+	deployment.Voice.PublicHostsDisabled = true
+	deployment.Voice.ScriptedRuntime = true
+
 	var out bytes.Buffer
 	logDeploymentFlags(slog.New(slog.NewJSONHandler(&out, nil)), deployment)
 
@@ -27,12 +30,14 @@ func TestDeploymentFlagsLogBooleansAndACountOnly(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &line); err != nil {
 		t.Fatal(err)
 	}
-	if line["billingConfigured"] != true || line["slackInstalls"] != false || line["adminListCount"] != float64(2) {
+	if line["billingConfigured"] != true || line["slackInstalls"] != false || line["adminListCount"] != float64(2) ||
+		line["voiceScripted"] != true || line["voicePrivateEndpoints"] != false || line["voicePublicHosts"] != false || line["voiceMacOS"] != false {
 		t.Fatalf("line = %v", line)
 	}
 	for key := range line {
 		switch key {
-		case "time", "level", "msg", "billingConfigured", "slackInstalls", "adminListCount":
+		case "time", "level", "msg", "billingConfigured", "slackInstalls", "adminListCount",
+			"voiceScripted", "voicePrivateEndpoints", "voicePublicHosts", "voiceMacOS":
 		default:
 			t.Errorf("unexpected field %q", key)
 		}

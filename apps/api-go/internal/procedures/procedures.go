@@ -1106,6 +1106,7 @@ func All(database *db.DB, deployment shared.Deployment) []local.Procedure {
 	}
 	procedures = append(procedures, drivefiles.Procedures(deployment.Drive)...)
 	procedures = append(procedures, leftovers(database, deployment)...)
+	procedures = append(procedures, voiceProcedures(database, deployment)...)
 	return append(procedures, membership(database, deployment, audit)...)
 }
 
@@ -1134,6 +1135,8 @@ func VaultProcedures() []string {
 		"mcp.servers.remove",
 		"mcp.oauth.disconnect",
 		"models.credentials",
+		"voice.credentials",
+		"voice.voices",
 		"notifications.registerPush",
 		"notifications.registerCallPush",
 		"memory.disconnectProvider",

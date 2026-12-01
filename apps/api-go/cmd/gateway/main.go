@@ -347,6 +347,12 @@ func setupLocal(buildIDFile string, wantsVault bool, logger *slog.Logger) (*loca
 			BillingConfigured:                     deployment.MeEnv.BillingConfigured,
 			PaymentWalletProvider:                 deployment.MeEnv.PaymentWalletProvider,
 		},
+		Voice: shared.VoiceConfig{
+			AllowPrivateEndpoint: deployment.Voice.AllowPrivateEndpoint,
+			PublicHostsDisabled:  deployment.Voice.PublicHostsDisabled,
+			ScriptedRuntime:      deployment.Voice.ScriptedRuntime,
+			MacOSSay:             deployment.Voice.MacOSSay,
+		},
 		Messaging: shared.MessagingConfig{
 			Enabled:    deployment.Messaging.Enabled,
 			Providers:  deployment.Messaging.Providers,
@@ -485,7 +491,8 @@ func driveAppURL(driveURL, webOrigin string) string {
 
 // logDeploymentFlags reports what the gateway derived from its own environment for the procedures
 // that read deployment configuration: whether model credits (billing) are configured, whether
-// Slack workspace installs are, and how many admin addresses are listed. The unit's environment is
+// Slack workspace installs are, how many admin addresses are listed, and the four voice
+// catalog switches (scripted runtime, private endpoints, public self-hosted hosts, macOS speech). The unit's environment is
 // not the TypeScript API's, so an operator compares these with `me` and `messaging.status` before
 // routing accessGrants or messaging.installations.list. Booleans and a count only, never a value.
 func logDeploymentFlags(logger *slog.Logger, deployment config.Config) {
@@ -497,5 +504,9 @@ func deploymentFlagFields(deployment config.Config) []any {
 		"billingConfigured", deployment.MeEnv.BillingConfigured,
 		"slackInstalls", deployment.Messaging.Installs,
 		"adminListCount", len(deployment.MeEnv.AdminEmails),
+		"voiceScripted", deployment.Voice.ScriptedRuntime,
+		"voicePrivateEndpoints", deployment.Voice.AllowPrivateEndpoint,
+		"voicePublicHosts", !deployment.Voice.PublicHostsDisabled,
+		"voiceMacOS", deployment.Voice.MacOSSay,
 	}
 }
