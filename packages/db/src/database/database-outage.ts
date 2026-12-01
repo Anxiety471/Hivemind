@@ -1,5 +1,5 @@
 import { getLogger } from "@rakazo/logging";
-import { isDatabaseUnavailable } from "./client.js";
+import { databasePoolContext, isDatabaseUnavailable } from "./client.js";
 
 /** Bounded backoff for reconnecting to a database that is out of connections or unavailable. */
 export function databaseCapacityBackoffMs(attempt: number): number {
@@ -46,7 +46,17 @@ export class DatabaseOutage {
         "outage.failures": this.failures,
         "outage.ms": now - this.startedAt,
       });
-    else getLogger().error("database unavailable; backing off", error, { "outage.source": source });
+    else {
+      const pool = databasePoolContext(error);
+      getLogger().error("database unavailable; backing off", error, {
+        "outage.source": source,
+        ...(pool && {
+          "db.pool.name": pool.name,
+          "db.pool.max": pool.max,
+          "db.pool.wait_ms": pool.waitMs,
+        }),
+      });
+    }
     this.logged = true;
     return true;
   }

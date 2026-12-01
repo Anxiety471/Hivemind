@@ -1,7 +1,8 @@
 import type { LogEvent } from "@rakazo/logging";
 import { createLogger, createTestSink, getLogger, installLogger } from "@rakazo/logging";
+import type { Pool } from "pg";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isDatabaseUnavailable } from "./client.js";
+import { installSaturationReport, isDatabaseUnavailable } from "./client.js";
 import { DatabaseOutage, retryWhileDatabaseUnavailable } from "./database-outage.js";
 
 /** Prisma's error for a write during a failover, as its pg driver adapter reports it. */
@@ -209,6 +210,44 @@ describe("retryWhileDatabaseUnavailable", () => {
       "error:database unavailable; backing off",
       "info:database available again",
     ]);
+  });
+
+  it("names the pool and its wait when the outage is a checkout timeout", async () => {
+    const timeout = new Error("timeout exceeded when trying to connect");
+    let waited = 0;
+    const pool = {
+      options: { max: 4 },
+      totalCount: 4,
+      idleCount: 0,
+      waitingCount: 3,
+      connect: () => {
+        waited += 10_000;
+        return Promise.reject(timeout);
+      },
+    } as unknown as Pool;
+    installSaturationReport(pool, "rakazo-api", () => waited);
+    await pool.connect().catch(() => undefined);
+
+    const outage = new DatabaseOutage();
+    expect(outage.failed(timeout, "api")).toBe(true);
+
+    const event = events.find((e) => e.message === "database unavailable; backing off");
+    expect(event).toMatchObject({
+      level: "error",
+      "outage.source": "api",
+      "db.pool.name": "rakazo-api",
+      "db.pool.max": 4,
+      "db.pool.wait_ms": 10_000,
+    });
+  });
+
+  it("adds no pool fields to an outage without a pool context", () => {
+    const outage = new DatabaseOutage();
+    expect(outage.failed(readOnlyPrismaError(), "api")).toBe(true);
+    const event = events.find((e) => e.message === "database unavailable; backing off");
+    expect(event).toBeDefined();
+    expect(Object.keys(event ?? {}).filter((key) => key.startsWith("db.pool."))).toEqual([]);
+    expect(event).toMatchObject({ "outage.source": "api" });
   });
 
   it("throws any other error at once", async () => {

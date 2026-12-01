@@ -159,6 +159,34 @@ export function isPoolCheckoutTimeout(error: unknown): boolean {
   return error instanceof Error && error.message === "timeout exceeded when trying to connect";
 }
 
+/** Which pool ran dry and how long the failed checkout queued. */
+export interface DatabasePoolContext {
+  name: string | undefined;
+  max: number | undefined;
+  total: number;
+  idle: number;
+  waiting: number;
+  waitMs: number;
+}
+
+/** Kept beside the error rather than on it, so its message, class and prototype stay as pg made them. */
+const poolContexts = new WeakMap<object, DatabasePoolContext>();
+const MAX_CAUSE_DEPTH = 10;
+
+/** The pool context of a checkout timeout on `error` or in its cause chain, if one was recorded. */
+export function databasePoolContext(error: unknown): DatabasePoolContext | undefined {
+  const seen = new Set<unknown>();
+  let current: unknown = error;
+  for (let depth = 0; current && typeof current === "object" && depth < MAX_CAUSE_DEPTH; depth++) {
+    if (seen.has(current)) return undefined;
+    seen.add(current);
+    const context = poolContexts.get(current);
+    if (context) return context;
+    current = current instanceof Error ? current.cause : undefined;
+  }
+  return undefined;
+}
+
 /**
  * Postgres codes, Prisma codes and pg driver adapter error kinds that say the database cannot
  * take the work right now: read-only during a failover, shutting down or starting up, out of
@@ -294,6 +322,28 @@ export function installSaturationReport(
     (callback: ConnectCallback): void;
   };
   let reportedAt = -Infinity;
+  /** Each timed-out checkout is attributed and logged once; not subject to the saturation throttle. */
+  const attributeTimeout = (error: unknown, startedAt: number) => {
+    if (!isPoolCheckoutTimeout(error) || !(error instanceof Error)) return;
+    const waitMs = now() - startedAt;
+    const context: DatabasePoolContext = {
+      name,
+      max: pool.options.max,
+      total: pool.totalCount,
+      idle: pool.idleCount,
+      waiting: pool.waitingCount,
+      waitMs,
+    };
+    poolContexts.set(error, context);
+    getLogger().warn("db.pool.checkout_timeout", {
+      "db.pool.name": context.name,
+      "db.pool.max": context.max,
+      "db.pool.total": context.total,
+      "db.pool.idle": context.idle,
+      "db.pool.waiting": context.waiting,
+      "db.pool.wait_ms": waitMs,
+    });
+  };
   const report = (startedAt: number) => {
     const at = now();
     const waitMs = at - startedAt;
@@ -313,8 +363,15 @@ export function installSaturationReport(
   function connect(callback: ConnectCallback): void;
   function connect(callback?: ConnectCallback): Promise<PoolClient> | undefined {
     const startedAt = now();
-    if (!callback) return originalConnect().finally(() => report(startedAt));
+    if (!callback)
+      return originalConnect()
+        .catch((error: unknown) => {
+          attributeTimeout(error, startedAt);
+          throw error;
+        })
+        .finally(() => report(startedAt));
     originalConnect((err, client, done) => {
+      if (err) attributeTimeout(err, startedAt);
       report(startedAt);
       callback(err, client, done);
     });
