@@ -149,6 +149,14 @@ export function ChatContextMenu({
         openChatSettings(bot ? "bot" : "group", chat.id);
         onClose();
       }}
+      onChangeAvatar={
+        bot
+          ? () => {
+              dialogs.setAvatarTarget(bot);
+              onClose();
+            }
+          : undefined
+      }
       onDuplicate={() => {
         onClose();
         const request = bot

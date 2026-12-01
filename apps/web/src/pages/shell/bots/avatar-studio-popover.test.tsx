@@ -2,6 +2,7 @@
 
 import type { BotAvatarSet } from "@rakazo/contracts";
 import { DEFAULT_BOT_AVATAR_COLOR } from "@rakazo/ui-web";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { act, useState } from "react";
 import type { Root } from "react-dom/client";
@@ -12,7 +13,7 @@ vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => children,
 }));
 
-import { AvatarStudioPopover } from "./avatar-studio-popover";
+import { AvatarStudioPopover, BotAvatarEditorDialog } from "./avatar-studio-popover";
 
 let container: HTMLDivElement;
 let root: Root;
@@ -112,5 +113,54 @@ describe("selectable bot icon sets", () => {
     expect(button("Original").getAttribute("aria-selected")).toBe("true");
     await click("Rakazo");
     expect(changed).toHaveBeenLastCalledWith("#00C972", "rakazo");
+  });
+});
+
+describe("Avatar Studio opened from a chat's menu", () => {
+  it("saves the picked look once when it closes, and nothing when unchanged", async () => {
+    const sent: { url: string; body: { json?: Record<string, unknown> } }[] = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      sent.push({ url: request.url, body: JSON.parse(await request.text()) });
+      return Response.json({ json: { ok: true } });
+    });
+    const onClose = vi.fn();
+    const onSaved = vi.fn(async () => undefined);
+    const open = (key: string) =>
+      act(async () =>
+        root.render(
+          <QueryClientProvider key={key} client={new QueryClient()}>
+            <BotAvatarEditorDialog
+              bot={{
+                id: "sample-bot",
+                color: "#8B5CF6::shape_2",
+                avatarSet: "organic",
+                status: "idle",
+              }}
+              onClose={onClose}
+              onSaved={onSaved}
+            />
+          </QueryClientProvider>,
+        ),
+      );
+    try {
+      await open("unchanged");
+      await click("Done");
+      expect(onClose).toHaveBeenCalledOnce();
+      expect(sent).toEqual([]);
+
+      await open("changed");
+      await click("Color #00C972");
+      await click("Color #FF781C");
+      await click("Color #00C972");
+      await click("Done");
+      await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(2));
+      expect(onSaved).toHaveBeenCalledOnce();
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.url).toContain("bots/update");
+      expect(sent[0]?.body.json).toEqual({ botId: "sample-bot", color: "#00C972::shape_2" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

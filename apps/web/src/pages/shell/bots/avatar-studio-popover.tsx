@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
-import type { BotAvatarSet } from "@rakazo/contracts";
+import type { Bot, BotAvatarSet } from "@rakazo/contracts";
 import { resolveBotAvatarSet } from "@rakazo/contracts";
 import {
   botLookState,
@@ -25,9 +25,11 @@ import {
   TabsTrigger,
 } from "@rakazo/ui-web";
 import { Button } from "@rakazo/ui-web/components/ui/button";
-import { Check, Pencil, Upload, X } from "lucide-react";
+import { Check, Loader2, Pencil, Upload, X } from "lucide-react";
 import type { ClipboardEvent, DragEvent } from "react";
 import { useRef, useState } from "react";
+import { useSave } from "../../../lib/query/query";
+import { errorText } from "../../../lib/query/user-error";
 
 /**
  * The shape grid and color row for a bot's look. With `organicIdentities`, the grid also offers
@@ -160,88 +162,20 @@ export function BotLookPicker({
   );
 }
 
-export interface AvatarStudioPopoverProps {
+export interface AvatarStudioProps {
   value: string;
   identity?: string;
   status?: string;
   avatarSet?: BotAvatarSet;
-  size?: number;
   onChange: (value: string, avatarSet?: BotAvatarSet) => void;
-  disabled?: boolean;
 }
 
 export function AvatarStudioPopover({
-  value,
-  identity,
-  status,
-  avatarSet = "organic",
   size = 72,
-  onChange,
   disabled = false,
-}: AvatarStudioPopoverProps) {
+  ...studio
+}: AvatarStudioProps & { size?: number; disabled?: boolean }) {
   const [open, setOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"bot" | "upload">("bot");
-  const [dragOver, setDragOver] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  function restoreDefaultAvatar() {
-    const next = defaultBotAvatarValue(value);
-    if (next !== value) onChange(next);
-  }
-
-  function processImageFile(file: File) {
-    if (!file.type.startsWith("image/")) return;
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const src = event.target?.result as string;
-      if (!src) return;
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        const ctx = canvas.getContext("2d");
-        const targetSize = 256;
-        canvas.width = targetSize;
-        canvas.height = targetSize;
-        if (!ctx) return;
-
-        ctx.beginPath();
-        ctx.arc(targetSize / 2, targetSize / 2, targetSize / 2, 0, Math.PI * 2);
-        ctx.clip();
-
-        const minDim = Math.min(img.width, img.height);
-        const sx = (img.width - minDim) / 2;
-        const sy = (img.height - minDim) / 2;
-        ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, targetSize, targetSize);
-
-        onChange(canvas.toDataURL("image/webp", 0.9));
-        setOpen(false);
-      };
-      img.src = src;
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function handleDrop(event: DragEvent<HTMLButtonElement>) {
-    event.preventDefault();
-    setDragOver(false);
-    const file = event.dataTransfer.files?.[0];
-    if (file) processImageFile(file);
-  }
-
-  function handlePaste(event: ClipboardEvent<HTMLButtonElement>) {
-    const items = event.clipboardData?.items;
-    if (!items) return;
-    for (let index = 0; index < items.length; index += 1) {
-      const item = items[index];
-      if (!item?.type.startsWith("image/")) continue;
-      const file = item.getAsFile();
-      if (file) {
-        processImageFile(file);
-        break;
-      }
-    }
-  }
-
   return (
     <>
       <button
@@ -253,136 +187,271 @@ export function AvatarStudioPopover({
         data-testid="avatar-studio-trigger"
       >
         <BotAvatar
-          color={value}
-          identity={identity}
+          color={studio.value}
+          identity={studio.identity}
           size={size}
-          status={status}
-          avatarSet={avatarSet}
+          status={studio.status}
+          avatarSet={studio.avatarSet}
         />
         <div className="absolute -right-0.5 -bottom-0.5 flex size-5 items-center justify-center rounded-full border-2 border-background bg-secondary text-foreground shadow-md opacity-0 transition group-hover:scale-110 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100">
           <Pencil size={10} strokeWidth={2.2} />
         </div>
       </button>
+      <AvatarStudioDialog {...studio} open={open} onOpenChange={setOpen} />
+    </>
+  );
+}
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent
-          showCloseButton={false}
-          className="w-[360px] max-w-full gap-4 rounded-3xl p-5 sm:max-w-[360px]"
-          data-testid="avatar-studio"
+/** Shape, color, or an uploaded picture (GIFs stay animated) for a bot's avatar. */
+export function AvatarStudioDialog({
+  value,
+  identity,
+  status,
+  avatarSet = "organic",
+  onChange,
+  open,
+  onOpenChange,
+  saving = false,
+  error,
+}: AvatarStudioProps & {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  saving?: boolean;
+  error?: string | null;
+}) {
+  const [activeTab, setActiveTab] = useState<"bot" | "upload">("bot");
+  const [dragOver, setDragOver] = useState(false);
+  const [upload, setUpload] = useState<"idle" | "working" | "tooLarge">("idle");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  function restoreDefaultAvatar() {
+    const next = defaultBotAvatarValue(value);
+    if (next !== value) onChange(next);
+  }
+
+  async function processImageFile(file: File) {
+    if (!file.type.startsWith("image/") || upload === "working") return;
+    setUpload("working");
+    // Image encoding is loaded on first upload to keep it out of the startup bundle.
+    const { encodeBotAvatarFile } = await import("./bot-avatar-image");
+    const next = await encodeBotAvatarFile(file).catch(() => null);
+    setUpload(next ? "idle" : "tooLarge");
+    if (!next) return;
+    onChange(next);
+    onOpenChange(false);
+  }
+
+  function handleDrop(event: DragEvent<HTMLButtonElement>) {
+    event.preventDefault();
+    setDragOver(false);
+    const file = event.dataTransfer.files?.[0];
+    if (file) void processImageFile(file);
+  }
+
+  function handlePaste(event: ClipboardEvent<HTMLButtonElement>) {
+    const items = event.clipboardData?.items;
+    if (!items) return;
+    for (let index = 0; index < items.length; index += 1) {
+      const item = items[index];
+      if (!item?.type.startsWith("image/")) continue;
+      const file = item.getAsFile();
+      if (file) {
+        void processImageFile(file);
+        break;
+      }
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        showCloseButton={false}
+        className="w-[360px] max-w-full gap-4 rounded-3xl p-5 sm:max-w-[360px]"
+        data-testid="avatar-studio"
+      >
+        <DialogHeader className="flex-row items-center justify-between space-y-0">
+          <DialogTitle className="text-body font-semibold tracking-tight">
+            <Trans>Avatar Studio</Trans>
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            <Trans>Choose a bot shape, color, or upload an image</Trans>
+          </DialogDescription>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            type="button"
+            onClick={() => onOpenChange(false)}
+            className="rounded-full text-muted-foreground"
+            aria-label={t`Close`}
+          >
+            <X size={16} />
+          </Button>
+        </DialogHeader>
+
+        <div className="flex flex-col items-center justify-center py-2">
+          <BotAvatar
+            color={value}
+            identity={identity}
+            size={78}
+            status={status}
+            avatarSet={avatarSet}
+          />
+        </div>
+
+        <Tabs
+          value={activeTab}
+          onValueChange={(next) => setActiveTab(next as "bot" | "upload")}
+          className="gap-4"
         >
-          <DialogHeader className="flex-row items-center justify-between space-y-0">
-            <DialogTitle className="text-body font-semibold tracking-tight">
-              <Trans>Avatar Studio</Trans>
-            </DialogTitle>
-            <DialogDescription className="sr-only">
-              <Trans>Choose a bot shape, color, or upload an image</Trans>
-            </DialogDescription>
+          <div className="flex items-center justify-between border-b border-border pb-1">
+            <TabsList className="rounded-full">
+              <TabsTrigger value="bot" className="rounded-full px-3 text-label">
+                <Trans>Bot</Trans>
+              </TabsTrigger>
+              <TabsTrigger value="upload" className="rounded-full px-3 text-label">
+                <Trans>Upload</Trans>
+              </TabsTrigger>
+            </TabsList>
+
             <Button
               variant="ghost"
-              size="icon-sm"
+              size="sm"
               type="button"
-              onClick={() => setOpen(false)}
-              className="rounded-full text-muted-foreground"
-              aria-label={t`Close`}
+              onClick={restoreDefaultAvatar}
+              className="text-label text-muted-foreground"
             >
-              <X size={16} />
+              <Trans>Reset</Trans>
             </Button>
-          </DialogHeader>
-
-          <div className="flex flex-col items-center justify-center py-2">
-            <BotAvatar
-              color={value}
-              identity={identity}
-              size={78}
-              status={status}
-              avatarSet={avatarSet}
-            />
           </div>
 
-          <Tabs
-            value={activeTab}
-            onValueChange={(next) => setActiveTab(next as "bot" | "upload")}
-            className="gap-4"
-          >
-            <div className="flex items-center justify-between border-b border-border pb-1">
-              <TabsList className="rounded-full">
-                <TabsTrigger value="bot" className="rounded-full px-3 text-label">
-                  <Trans>Bot</Trans>
-                </TabsTrigger>
-                <TabsTrigger value="upload" className="rounded-full px-3 text-label">
-                  <Trans>Upload</Trans>
-                </TabsTrigger>
-              </TabsList>
-
-              <Button
-                variant="ghost"
-                size="sm"
-                type="button"
-                onClick={restoreDefaultAvatar}
-                className="text-label text-muted-foreground"
-              >
-                <Trans>Reset</Trans>
-              </Button>
-            </div>
-
-            <TabsContent value="bot" className="pt-1" data-testid="avatar-studio-bot-tab">
-              <BotLookPicker
-                value={value}
-                identity={identity}
-                avatarSet={avatarSet}
-                onChange={(next) => onChange(next)}
-                onAvatarSetChange={(set, next) => onChange(next, set)}
-              />
-            </TabsContent>
-            <TabsContent value="upload">
-              <button
-                type="button"
-                aria-label={t`Image upload area`}
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  setDragOver(true);
+          <TabsContent value="bot" className="pt-1" data-testid="avatar-studio-bot-tab">
+            <BotLookPicker
+              value={value}
+              identity={identity}
+              avatarSet={avatarSet}
+              onChange={(next) => onChange(next)}
+              onAvatarSetChange={(set, next) => onChange(next, set)}
+            />
+          </TabsContent>
+          <TabsContent value="upload">
+            <button
+              type="button"
+              aria-label={t`Image upload area`}
+              aria-busy={upload === "working"}
+              onDragOver={(event) => {
+                event.preventDefault();
+                setDragOver(true);
+              }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={handleDrop}
+              onPaste={handlePaste}
+              onClick={() => fileInputRef.current?.click()}
+              className={`flex w-full flex-col items-center justify-center rounded-xl border border-dashed p-6 text-center transition-colors ${
+                dragOver
+                  ? "border-primary bg-primary/10"
+                  : "border-border bg-muted hover:border-foreground/30"
+              }`}
+            >
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (file) void processImageFile(file);
                 }}
-                onDragLeave={() => setDragOver(false)}
-                onDrop={handleDrop}
-                onPaste={handlePaste}
-                onClick={() => fileInputRef.current?.click()}
-                className={`flex w-full flex-col items-center justify-center rounded-xl border border-dashed p-6 text-center transition-colors ${
-                  dragOver
-                    ? "border-primary bg-primary/10"
-                    : "border-border bg-muted hover:border-foreground/30"
-                }`}
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    if (file) processImageFile(file);
-                  }}
-                />
-                <div className="mb-2 grid size-10 place-items-center rounded-full bg-secondary text-muted-foreground">
+              />
+              <div className="mb-2 grid size-10 place-items-center rounded-full bg-secondary text-muted-foreground">
+                {upload === "working" ? (
+                  <Loader2 size={18} strokeWidth={1.8} className="animate-spin" />
+                ) : (
                   <Upload size={18} strokeWidth={1.8} />
-                </div>
-                <p className="text-body-sm font-medium text-muted-foreground">
-                  <Trans>Drag, drop, or paste an image</Trans>
-                </p>
-                <span className="mt-3 rounded-lg bg-secondary px-3 py-1.5 text-label font-medium text-foreground">
-                  <Trans>Choose file</Trans>
-                </span>
-              </button>
-            </TabsContent>
-          </Tabs>
+                )}
+              </div>
+              <p className="text-body-sm font-medium text-muted-foreground">
+                <Trans>Drag, drop, or paste an image or GIF</Trans>
+              </p>
+              <span className="mt-3 rounded-lg bg-secondary px-3 py-1.5 text-label font-medium text-foreground">
+                <Trans>Choose file</Trans>
+              </span>
+            </button>
+            {upload === "tooLarge" ? (
+              <p role="alert" className="mt-2 text-label text-destructive">
+                <Trans>That image is too large. Try a shorter or smaller GIF.</Trans>
+              </p>
+            ) : null}
+          </TabsContent>
+        </Tabs>
 
-          <DialogFooter className="border-border sm:justify-end">
-            <Button variant="secondary" size="sm" type="button" onClick={() => setOpen(false)}>
-              <Check size={14} />
-              <Trans>Done</Trans>
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+        {error ? (
+          <p role="alert" className="text-label text-destructive">
+            {error}
+          </p>
+        ) : null}
+        <DialogFooter className="border-border sm:justify-end">
+          <Button
+            variant="secondary"
+            size="sm"
+            type="button"
+            disabled={saving}
+            onClick={() => onOpenChange(false)}
+          >
+            {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+            <Trans>Done</Trans>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Avatar Studio opened from a chat's menu; the look is saved when the studio closes. */
+export function BotAvatarEditorDialog({
+  bot,
+  onClose,
+  onSaved,
+}: {
+  bot: Pick<Bot, "id" | "color" | "avatarSet" | "status">;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}) {
+  const [look, setLook] = useState({ color: bot.color, avatarSet: bot.avatarSet });
+  // An upload picks and closes in one go, before React shows the pick.
+  const latest = useRef(look);
+  const save = useSave({
+    save: (input: typeof look, client) =>
+      client.bots.update({
+        botId: bot.id,
+        color: input.color,
+        ...(input.avatarSet !== bot.avatarSet ? { avatarSet: input.avatarSet } : {}),
+      }),
+    onSaved: async () => {
+      await onSaved();
+      onClose();
+    },
+    closesScreen: true,
+  });
+  return (
+    <AvatarStudioDialog
+      open
+      value={look.color}
+      identity={bot.id}
+      status={bot.status}
+      avatarSet={look.avatarSet}
+      saving={save.pending}
+      error={save.error ? errorText(save.error, t`Could not save the avatar`) : null}
+      onChange={(color, avatarSet) => {
+        latest.current = { color, avatarSet: avatarSet ?? latest.current.avatarSet };
+        setLook(latest.current);
+      }}
+      onOpenChange={(open) => {
+        if (open || save.pending) return;
+        const next = latest.current;
+        if (next.color === bot.color && next.avatarSet === bot.avatarSet) onClose();
+        else save.run(next);
+      }}
+    />
   );
 }

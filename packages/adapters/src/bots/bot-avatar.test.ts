@@ -17,6 +17,25 @@ describe("bot avatar encoding", () => {
     expect(dataUrl.length).toBeGreaterThan("data:image/webp;base64,".length);
   });
 
+  it("keeps an animated GIF animated, sized to fit", async () => {
+    const { default: sharp } = await import("sharp");
+    const frame = (background: string) =>
+      sharp({ create: { width: 300, height: 200, channels: 3, background } })
+        .png()
+        .toBuffer();
+    const gif = await sharp([await frame("red"), await frame("blue")], {
+      join: { animated: true },
+    })
+      .gif({ delay: [100, 100], loop: 0 })
+      .toBuffer();
+    const dataUrl = await encodeBotAvatarImage(gif);
+    expect(dataUrl.startsWith("data:image/gif;base64,")).toBe(true);
+    const stored = Buffer.from(dataUrl.slice(dataUrl.indexOf(",") + 1), "base64");
+    const meta = await sharp(stored, { animated: true }).metadata();
+    expect(meta.pages).toBe(2);
+    expect([meta.width, meta.pageHeight]).toEqual([128, 128]);
+  });
+
   it("lists attached image artifact ids in order", () => {
     expect(
       attachedImageArtifactIds([

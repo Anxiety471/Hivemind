@@ -14,6 +14,7 @@ import { PAGE_PARAM } from "../../lib/pages/pages";
 import { useSpaceQueries } from "../../lib/query/query";
 import type { createSpaceRpc, RpcClient } from "../../lib/query/rpc";
 import { selectSpace } from "../../lib/query/rpc";
+import { BotAvatarEditorDialog } from "./bots/avatar-studio-popover";
 import type { CreateBotDialogInput } from "./bots/create-bot-dialog";
 import { CreateBotDialog } from "./bots/create-bot-dialog";
 import type { CommandPaletteAction } from "./command-palette";
@@ -52,6 +53,7 @@ export function useShellDialogs() {
   const [newSectionTarget, setNewSectionTarget] = useState<ChatTarget | null>(null);
   const [renameSectionTarget, setRenameSectionTarget] = useState<SectionTarget | null>(null);
   const [deleteSectionTarget, setDeleteSectionTarget] = useState<SectionTarget | null>(null);
+  const [avatarTarget, setAvatarTarget] = useState<Bot | null>(null);
   const [newSpaceOpen, setNewSpaceOpen] = useState(false);
   const [createBotOpen, setCreateBotOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
@@ -80,6 +82,8 @@ export function useShellDialogs() {
     setCreateBotOpen,
     commandPaletteOpen,
     setCommandPaletteOpen,
+    avatarTarget,
+    setAvatarTarget,
   };
 }
 
@@ -150,6 +154,8 @@ export function ShellDialogs({
     setDeleteSectionTarget,
     newSpaceOpen,
     setNewSpaceOpen,
+    avatarTarget,
+    setAvatarTarget,
     createBotOpen,
     setCreateBotOpen,
     commandPaletteOpen,
@@ -385,6 +391,14 @@ export function ShellDialogs({
             setClearTarget(null);
             await refreshBots();
           }}
+        />
+      ) : null}
+
+      {avatarTarget ? (
+        <BotAvatarEditorDialog
+          bot={avatarTarget}
+          onClose={() => setAvatarTarget(null)}
+          onSaved={() => refreshBots()}
         />
       ) : null}
 
