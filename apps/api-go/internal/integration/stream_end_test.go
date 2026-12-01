@@ -523,41 +523,64 @@ func TestNotificationsSubscribeKeepsEverySpaceKindInABurst(t *testing.T) {
 
 // TestStreamKeepaliveWaitsForSilence: oRPC arms its keepalive timer per pull and clears it when a
 // frame arrives, so a stream that keeps sending carries no comment after the opening one.
+//
+// The test's own publisher can stall (a pg_notify round trip under load), and a comment after a
+// real gap is correct, so a window counts only when the publisher itself kept the stream busy:
+// every publish finished within half the keepalive interval of the one before it. A window that
+// is inconclusive is retried; a comment in a busy window, or no busy window at all, fails.
 func TestStreamKeepaliveWaitsForSilence(t *testing.T) {
 	database := openTestDB(t)
 	s := seed(t, database)
 	fanout := events.NewFanout(database.Pool.Config().ConnConfig, nil)
 	t.Cleanup(fanout.Close)
-	server := testServerDeployed(t, database, local.Config{Stream: streamTiming()}, nil, shared.Deployment{Realtime: fanout})
+	timing := streamTiming()
+	server := testServerDeployed(t, database, local.Config{Stream: timing}, nil, shared.Deployment{Realtime: fanout})
 	cookie := "better-auth.session_token=" + signedCookie(testSecret, s.SessionToken)
 	_, frames := openStreamBody(t, server.URL+"/rpc/notifications/subscribe", cookie, s.Space1, `{"json":{}}`)
-	// A frame every few milliseconds for longer than the keepalive interval (50 ms in
-	// streamTiming), so every keepalive timer would fire if it were not reset by a frame.
-	messages, comments := 0, 0
-	deadline := time.After(400 * time.Millisecond)
-	for waiting := true; waiting; {
-		publishSignal(t, database, "space-changes:"+s.Space1, "runs")
-		select {
-		case <-deadline:
-			waiting = false
-		case frame, ok := <-frames:
-			if !ok {
-				t.Fatal("the stream ended")
+	busyGap := timing.Keepalive / 2
+	var violation, lastGap time.Duration
+	busy := false
+	for window := 0; window < 8 && violation == 0; window++ {
+		messages, comments := 0, 0
+		var maxGap time.Duration
+		previous := time.Now()
+		deadline := time.After(300 * time.Millisecond)
+		for waiting := true; waiting; {
+			publishSignal(t, database, "space-changes:"+s.Space1, "runs")
+			if gap := time.Since(previous); gap > maxGap {
+				maxGap = gap
 			}
-			switch frame.event {
-			case "message":
-				messages += 1
-			case "":
-				// A comment block: the opening one is the only one allowed.
-				comments += 1
+			previous = time.Now()
+			select {
+			case <-deadline:
+				waiting = false
+			case frame, ok := <-frames:
+				if !ok {
+					t.Fatal("the stream ended")
+				}
+				switch frame.event {
+				case "message":
+					messages += 1
+				case "":
+					// A comment block: the opening one is the only one allowed.
+					comments += 1
+				}
+			case <-time.After(10 * time.Millisecond):
 			}
-		case <-time.After(10 * time.Millisecond):
+		}
+		lastGap = maxGap
+		if messages < 3 || maxGap >= busyGap {
+			continue
+		}
+		busy = true
+		if comments > 1 {
+			violation = maxGap
 		}
 	}
-	if messages < 3 {
-		t.Fatalf("only %d frames arrived; the keepalive check needs a busy stream", messages)
+	if !busy {
+		t.Fatalf("the publisher never kept the stream busy: longest publish gap %v, want under %v", lastGap, busyGap)
 	}
-	if comments > 1 {
-		t.Fatalf("%d keepalive comments arrived while frames were flowing", comments)
+	if violation > 0 {
+		t.Fatalf("a keepalive comment arrived while frames were flowing (longest publish gap %v)", violation)
 	}
 }
