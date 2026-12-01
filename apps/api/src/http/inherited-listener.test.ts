@@ -16,12 +16,15 @@ describe("takeInheritedListener", () => {
 
   it("ignores variables left over from another process", () => {
     expect(takeInheritedListener({ LISTEN_FDS: "1", LISTEN_PID: "41" }, 42)).toBeUndefined();
+    expect(takeInheritedListener({ LISTEN_FDS: "2", LISTEN_PID: "41" }, 42)).toBeUndefined();
     expect(takeInheritedListener({ LISTEN_FDS: "1" }, 42)).toBeUndefined();
   });
 
-  it("ignores a malformed or empty descriptor count", () => {
-    for (const count of [undefined, "", "0", "1.5", "two"]) {
-      expect(takeInheritedListener({ LISTEN_FDS: count, LISTEN_PID: "42" }, 42)).toBeUndefined();
+  it("refuses an activation that does not carry exactly one socket", () => {
+    for (const count of ["", "0", "1.5", "2", "two"]) {
+      expect(() => takeInheritedListener({ LISTEN_FDS: count, LISTEN_PID: "42" }, 42)).toThrow(
+        /expects one socket/,
+      );
     }
   });
 
