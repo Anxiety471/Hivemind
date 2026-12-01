@@ -1,0 +1,6793 @@
+{
+ "serverCases": [
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://127.0.0.1:8000\"}",
+   "server": {
+    "endpoint": "http://127.0.0.1:8000/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://127.0.0.1:8000\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://127.0.0.1:8000/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://127.0.0.1:8000/\"}",
+   "server": {
+    "endpoint": "http://127.0.0.1:8000/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://127.0.0.1:8000/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://127.0.0.1:8000/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\" http://127.0.0.1:8000/ \"}",
+   "server": {
+    "endpoint": "http://127.0.0.1:8000/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\" http://127.0.0.1:8000/ \"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://127.0.0.1:8000/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"\\thttp://127.0.0.1:8000\\n\"}",
+   "server": {
+    "endpoint": "http://127.0.0.1:8000/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"\\thttp://127.0.0.1:8000\\n\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://127.0.0.1:8000/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test///\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test///\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/v1\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/v1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/v1/\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/v1/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/v2\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/v2",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/v2\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/v2",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/v10\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/v10",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/v10\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/v10",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/v1beta/openai/\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/v1beta/openai",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/v1beta/openai/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/v1beta/openai",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/v1beta2\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/v1beta2/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/v1beta2\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/v1beta2/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/V1\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/V1/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/V1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/V1/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/v\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/v/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/v\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/v/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/vx\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/vx/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/vx\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/vx/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/v1x2\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/v1x2/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/v1x2\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/v1x2/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/v1_\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/v1_/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/v1_\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/v1_/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/a/v1/b\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/a/v1/b",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/a/v1/b\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/a/v1/b",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/a/v1/b/\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/a/v1/b",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/a/v1/b/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/a/v1/b",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/openai\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/openai/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/openai\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/openai/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/openai/\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/openai/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/openai/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/openai/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/api/paas/v4/\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/api/paas/v4",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/api/paas/v4/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/api/paas/v4",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/v1/some-model\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/v1/some-model",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/v1/some-model\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/v1/some-model",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/%76%31\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/%76%31/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/%76%31\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/%76%31/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/v%31\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/v%31/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/v%31\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/v%31/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/a%2Fb\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/a%2Fb/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/a%2Fb\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/a%2Fb/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/a b\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/a%20b/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/a b\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/a%20b/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/é\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/%C3%A9/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/é\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/%C3%A9/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/😀\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/%F0%9F%98%80/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/😀\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/%F0%9F%98%80/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/a/./b/../c\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/a/c/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/a/./b/../c\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/a/c/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/..\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/..\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test//v1\"}",
+   "server": {
+    "endpoint": "https://speech.example.test//v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test//v1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test//v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/?q=1\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/?q=1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/v1?q=1\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/v1?q=1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/v1#frag\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/v1#frag\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test/x?q=/v1\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/x/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test/x?q=/v1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/x/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test:8443\"}",
+   "server": {
+    "endpoint": "https://speech.example.test:8443/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test:8443\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test:8443/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test:443\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test:443\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://speech.example.test:80\"}",
+   "server": {
+    "endpoint": "http://speech.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://speech.example.test:80\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://speech.example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://speech.example.test:80/v1\"}",
+   "server": {
+    "endpoint": "http://speech.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://speech.example.test:80/v1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://speech.example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test:0\"}",
+   "server": {
+    "endpoint": "https://speech.example.test:0/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test:0\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test:0/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test:65536\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test:65536\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test:99999\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test:99999\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test:abc\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test:abc\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"HTTPS://SPEECH.EXAMPLE.TEST/V1\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/V1/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"HTTPS://SPEECH.EXAMPLE.TEST/V1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/V1/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"Https://Speech.Example.Test/Path\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/Path/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"Https://Speech.Example.Test/Path\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/Path/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://user@speech.example.test\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://user@speech.example.test\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://user:pw@speech.example.test\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://user:pw@speech.example.test\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://:pw@speech.example.test\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://:pw@speech.example.test\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://@speech.example.test\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://@speech.example.test\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://:@speech.example.test\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://:@speech.example.test\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"ftp://speech.example.test\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"ftp://speech.example.test\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"file:///etc/passwd\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"file:///etc/passwd\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"javascript:alert(1)\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"javascript:alert(1)\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"data:text/plain,hi\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"data:text/plain,hi\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"ws://speech.example.test\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"ws://speech.example.test\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"speech.example.test\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"speech.example.test\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"127.0.0.1:8000\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"127.0.0.1:8000\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"localhost:8000\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"localhost:8000\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"//speech.example.test\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"//speech.example.test\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"/v1\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"/v1\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\" \"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\" \"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http:/speech.example.test\"}",
+   "server": {
+    "endpoint": "http://speech.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http:/speech.example.test\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://speech.example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http:speech.example.test\"}",
+   "server": {
+    "endpoint": "http://speech.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http:speech.example.test\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://speech.example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https:\\\\\\\\speech.example.test\\\\v1\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https:\\\\\\\\speech.example.test\\\\v1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://speech.example.test\\\\v1\\\\\"}",
+   "server": {
+    "endpoint": "https://speech.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://speech.example.test\\\\v1\\\\\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://speech.example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://[::1]:8000\"}",
+   "server": {
+    "endpoint": "http://[::1]:8000/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://[::1]:8000\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://[::1]:8000/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://[::1]\"}",
+   "server": {
+    "endpoint": "http://[::1]/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://[::1]\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://[::1]/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://[::1]:8000/v1\"}",
+   "server": {
+    "endpoint": "http://[::1]:8000/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://[::1]:8000/v1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://[::1]:8000/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://[0:0:0:0:0:0:0:1]/\"}",
+   "server": {
+    "endpoint": "http://[::1]/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://[0:0:0:0:0:0:0:1]/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://[::1]/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://[2001:db8::1]:80/\"}",
+   "server": {
+    "endpoint": "http://[2001:db8::1]/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://[2001:db8::1]:80/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://[2001:db8::1]/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://[::ffff:1.2.3.4]/\"}",
+   "server": {
+    "endpoint": "http://[::ffff:102:304]/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://[::ffff:1.2.3.4]/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://[::ffff:102:304]/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://[invalid]/\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://[invalid]/\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://127.1/\"}",
+   "server": {
+    "endpoint": "http://127.0.0.1/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://127.1/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://127.0.0.1/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://0x7f.1/\"}",
+   "server": {
+    "endpoint": "http://127.0.0.1/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://0x7f.1/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://127.0.0.1/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://2130706433/\"}",
+   "server": {
+    "endpoint": "http://127.0.0.1/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://2130706433/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://127.0.0.1/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://256.1.1.1/\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://256.1.1.1/\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://1.2.3/\"}",
+   "server": {
+    "endpoint": "http://1.2.0.3/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://1.2.3/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://1.2.0.3/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://1.2.3.4.5/\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://1.2.3.4.5/\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://localhost./\"}",
+   "server": {
+    "endpoint": "http://localhost./v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://localhost./\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://localhost./v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://LOCALHOST/\"}",
+   "server": {
+    "endpoint": "http://localhost/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://LOCALHOST/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://localhost/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://host.docker.internal:8000\"}",
+   "server": {
+    "endpoint": "http://host.docker.internal:8000/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://host.docker.internal:8000\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://host.docker.internal:8000/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://a_b.example.test/\"}",
+   "server": {
+    "endpoint": "http://a_b.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://a_b.example.test/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://a_b.example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://exa mple.test/\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://exa mple.test/\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://exa%20mple.test/\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://exa%20mple.test/\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://%65xample.test/\"}",
+   "server": {
+    "endpoint": "http://example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://%65xample.test/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://example.test%2f/\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://example.test%2f/\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://ünicode.example/\"}",
+   "server": {
+    "endpoint": "http://xn--nicode-2ya.example/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://ünicode.example/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://xn--nicode-2ya.example/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://münchen.de/v1\"}",
+   "server": {
+    "endpoint": "http://xn--mnchen-3ya.de/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://münchen.de/v1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://xn--mnchen-3ya.de/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://例え.jp/\"}",
+   "server": {
+    "endpoint": "http://xn--r8jz45g.jp/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://例え.jp/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://xn--r8jz45g.jp/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://xn--mnchen-3ya.de/\"}",
+   "server": {
+    "endpoint": "http://xn--mnchen-3ya.de/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://xn--mnchen-3ya.de/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://xn--mnchen-3ya.de/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://xn--/\"}",
+   "server": {
+    "endpoint": "http://xn--/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://xn--/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://xn--/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://xn--a/\"}",
+   "server": {
+    "endpoint": "http://xn--a/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://xn--a/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://xn--a/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://a‍b.example/\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://a‍b.example/\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://a­b.example/\"}",
+   "server": {
+    "endpoint": "http://ab.example/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://a­b.example/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://ab.example/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://ＡＢＣ.example/\"}",
+   "server": {
+    "endpoint": "http://abc.example/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://ＡＢＣ.example/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://abc.example/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://example.test。/\"}",
+   "server": {
+    "endpoint": "http://example.test./v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://example.test。/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test./v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://exa\\u0000mple.test/\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://exa\\u0000mple.test/\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://example.test/\\u0000\"}",
+   "server": {
+    "endpoint": "http://example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://example.test/\\u0000\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://exa\\tmple.test/\"}",
+   "server": {
+    "endpoint": "http://example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://exa\\tmple.test/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://example.test/a\\nb\"}",
+   "server": {
+    "endpoint": "http://example.test/ab/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://example.test/a\\nb\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test/ab/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://example.test/a\\r\\nb/v1\"}",
+   "server": {
+    "endpoint": "http://example.test/ab/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://example.test/a\\r\\nb/v1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test/ab/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://example.test/ v1\"}",
+   "server": {
+    "endpoint": "http://example.test/%20v1/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://example.test/ v1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test/%20v1/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://example.test/v1 \"}",
+   "server": {
+    "endpoint": "http://example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://example.test/v1 \"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://example.test/%\"}",
+   "server": {
+    "endpoint": "http://example.test/%/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://example.test/%\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test/%/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://example.test/%zz\"}",
+   "server": {
+    "endpoint": "http://example.test/%zz/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://example.test/%zz\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test/%zz/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://example.test/%E0%A4%A\"}",
+   "server": {
+    "endpoint": "http://example.test/%E0%A4%A/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://example.test/%E0%A4%A\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test/%E0%A4%A/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://example.test/a%2e%2e/v1\"}",
+   "server": {
+    "endpoint": "http://example.test/a%2e%2e/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://example.test/a%2e%2e/v1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test/a%2e%2e/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://example.test/%2e%2e/v1\"}",
+   "server": {
+    "endpoint": "http://example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://example.test/%2e%2e/v1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://example.test/.%2e/v1\"}",
+   "server": {
+    "endpoint": "http://example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://example.test/.%2e/v1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://example.test/v1/..\"}",
+   "server": {
+    "endpoint": "http://example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://example.test/v1/..\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://example.test/v1/../\"}",
+   "server": {
+    "endpoint": "http://example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://example.test/v1/../\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://example.test/v1/.\"}",
+   "server": {
+    "endpoint": "http://example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://example.test/v1/.\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://example.test/a/../v1\"}",
+   "server": {
+    "endpoint": "http://example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://example.test/a/../v1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://example.test/\\\\v1\"}",
+   "server": {
+    "endpoint": "http://example.test//v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://example.test/\\\\v1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test//v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://example.test/a\\\\b\"}",
+   "server": {
+    "endpoint": "http://example.test/a/b/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://example.test/a\\\\b\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test/a/b/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://example.test:80/v1\"}",
+   "server": {
+    "endpoint": "http://example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://example.test:80/v1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://example.test:443/v1\"}",
+   "server": {
+    "endpoint": "https://example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://example.test:443/v1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://example.test:444/v1\"}",
+   "server": {
+    "endpoint": "https://example.test:444/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://example.test:444/v1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://example.test:444/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://example.test?x\"}",
+   "server": {
+    "endpoint": "http://example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://example.test?x\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://example.test#x\"}",
+   "server": {
+    "endpoint": "http://example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://example.test#x\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://example.test/#\"}",
+   "server": {
+    "endpoint": "http://example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://example.test/#\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://example.test/?\"}",
+   "server": {
+    "endpoint": "http://example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://example.test/?\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://api.example.test/openai/v1/\"}",
+   "server": {
+    "endpoint": "https://api.example.test/openai/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://api.example.test/openai/v1/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://api.example.test/openai/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://example.test/v1/chat/completions\"}",
+   "server": {
+    "endpoint": "https://example.test/v1/chat/completions",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://example.test/v1/chat/completions\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://example.test/v1/chat/completions",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://example.test/v3.0\"}",
+   "server": {
+    "endpoint": "https://example.test/v3.0/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://example.test/v3.0\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://example.test/v3.0/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://example.test/v3-0\"}",
+   "server": {
+    "endpoint": "https://example.test/v3-0/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://example.test/v3-0\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://example.test/v3-0/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://example.test/api/v1beta\"}",
+   "server": {
+    "endpoint": "https://example.test/api/v1beta",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://example.test/api/v1beta\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://example.test/api/v1beta",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://example.test/api/v1Beta\"}",
+   "server": {
+    "endpoint": "https://example.test/api/v1Beta/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://example.test/api/v1Beta\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://example.test/api/v1Beta/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://example.test/API/v1\"}",
+   "server": {
+    "endpoint": "https://example.test/API/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://example.test/API/v1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://example.test/API/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://example.test/١\"}",
+   "server": {
+    "endpoint": "https://example.test/%D9%A1/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://example.test/١\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://example.test/%D9%A1/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://example.test/v١\"}",
+   "server": {
+    "endpoint": "https://example.test/v%D9%A1/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://example.test/v١\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://example.test/v%D9%A1/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://example.test/vv1\"}",
+   "server": {
+    "endpoint": "https://example.test/vv1/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://example.test/vv1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://example.test/vv1/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://example.test/v01\"}",
+   "server": {
+    "endpoint": "https://example.test/v01",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://example.test/v01\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://example.test/v01",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://example.test/v1a1\"}",
+   "server": {
+    "endpoint": "https://example.test/v1a1/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://example.test/v1a1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://example.test/v1a1/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://example.test/v1/v2\"}",
+   "server": {
+    "endpoint": "https://example.test/v1/v2",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://example.test/v1/v2\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://example.test/v1/v2",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://example.test/x/\"}",
+   "server": {
+    "endpoint": "https://example.test/x/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://example.test/x/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://example.test/x/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://example.test/x//\"}",
+   "server": {
+    "endpoint": "https://example.test/x/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://example.test/x//\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://example.test/x/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://example.test/x/?\"}",
+   "server": {
+    "endpoint": "https://example.test/x/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://example.test/x/?\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://example.test/x/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://example.test/./\"}",
+   "server": {
+    "endpoint": "https://example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://example.test/./\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://example.test/../v1\"}",
+   "server": {
+    "endpoint": "https://example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://example.test/../v1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://example.test/..%2fv1\"}",
+   "server": {
+    "endpoint": "https://example.test/..%2fv1/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"https://example.test/..%2fv1\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "https://example.test/..%2fv1/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"blob:https://example.test/uuid\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"blob:https://example.test/uuid\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"about:blank\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"about:blank\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://0/\"}",
+   "server": {
+    "endpoint": "http://0.0.0.0/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://0/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://0.0.0.0/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://0.0.0.0:8000\"}",
+   "server": {
+    "endpoint": "http://0.0.0.0:8000/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://0.0.0.0:8000\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://0.0.0.0:8000/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://[::]/\"}",
+   "server": {
+    "endpoint": "http://[::]/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://[::]/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://[::]/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"http://[::ffff:7f00:1]/\"}",
+   "server": {
+    "endpoint": "http://[::ffff:7f00:1]/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://ok.example.test\",\"sttBaseUrl\":\"http://[::ffff:7f00:1]/\"}",
+   "server": {
+    "endpoint": "https://ok.example.test/v1",
+    "sttEndpoint": "http://[::ffff:7f00:1]/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test/v1\",\"ttsModel\":\"tts-1\",\"sttModel\":\"whisper-1\"}",
+   "server": {
+    "endpoint": "https://a.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "tts-1",
+    "sttModel": "whisper-1"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test/v1\",\"ttsModel\":\"\",\"sttModel\":\"\"}",
+   "server": {
+    "endpoint": "https://a.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "",
+    "sttModel": ""
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test/v1\",\"ttsModel\":5,\"sttModel\":null}",
+   "server": {
+    "endpoint": "https://a.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test/v1\",\"ttsModel\":[\"x\"],\"sttModel\":{}}",
+   "server": {
+    "endpoint": "https://a.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test/v1\",\"ttsModel\":\"  spaced  \"}",
+   "server": {
+    "endpoint": "https://a.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "  spaced  ",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test/v1\",\"ttsModel\":\"é😀\"}",
+   "server": {
+    "endpoint": "https://a.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "é😀",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test/v1\",\"sttBaseUrl\":\"\"}",
+   "server": {
+    "endpoint": "https://a.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test/v1\",\"sttBaseUrl\":null}",
+   "server": {
+    "endpoint": "https://a.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test/v1\",\"sttBaseUrl\":5}",
+   "server": {
+    "endpoint": "https://a.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test/v1\",\"sttBaseUrl\":false}",
+   "server": {
+    "endpoint": "https://a.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test/v1\",\"sttBaseUrl\":\" \"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test/v1\",\"sttBaseUrl\":\"https://stt.example.test\"}",
+   "server": {
+    "endpoint": "https://a.example.test/v1",
+    "sttEndpoint": "https://stt.example.test/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test/v1\",\"sttBaseUrl\":\"http://[::1]:9000/\"}",
+   "server": {
+    "endpoint": "https://a.example.test/v1",
+    "sttEndpoint": "http://[::1]:9000/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test/v1\",\"sttBaseUrl\":\"ftp://x\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test/v1\",\"apiKey\":\"secret\",\"sttApiKey\":\"s2\"}",
+   "server": {
+    "endpoint": "https://a.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":5}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":null}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":[\"https://a.example.test\"]}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"OPENAI_COMPATIBLE\",\"baseUrl\":\"https://a.example.test\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"api_key\",\"key\":\"k\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"model_connection\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"oauth\",\"baseUrl\":\"https://a.example.test\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"baseUrl\":\"https://a.example.test\"}",
+   "server": null
+  },
+  {
+   "plaintext": "{}",
+   "server": null
+  },
+  {
+   "plaintext": "[]",
+   "server": null
+  },
+  {
+   "plaintext": "[{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test\"}]",
+   "server": null
+  },
+  {
+   "plaintext": "\"openai_compatible\"",
+   "server": null
+  },
+  {
+   "plaintext": "5",
+   "server": null
+  },
+  {
+   "plaintext": "null",
+   "server": null
+  },
+  {
+   "plaintext": "true",
+   "server": null
+  },
+  {
+   "plaintext": "",
+   "server": null
+  },
+  {
+   "plaintext": " ",
+   "server": null
+  },
+  {
+   "plaintext": "not json",
+   "server": null
+  },
+  {
+   "plaintext": "sk-plain-key",
+   "server": null
+  },
+  {
+   "plaintext": "{",
+   "server": null
+  },
+  {
+   "plaintext": "{}",
+   "server": null
+  },
+  {
+   "plaintext": "null",
+   "server": null
+  },
+  {
+   "plaintext": "[]",
+   "server": null
+  },
+  {
+   "plaintext": "ï»¿{}",
+   "server": null
+  },
+  {
+   "plaintext": "﻿{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test\"}",
+   "server": null
+  },
+  {
+   "plaintext": " {\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test\"} ",
+   "server": {
+    "endpoint": "https://a.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test\",\"baseUrl\":\"https://b.example.test\"}",
+   "server": {
+    "endpoint": "https://b.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"nope\",\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test\"}",
+   "server": {
+    "endpoint": "https://a.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test\",\"__proto__\":{\"kind\":\"x\"}}",
+   "server": {
+    "endpoint": "https://a.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"__proto__\":{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test\"}}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test\",\"ttsModel\":\"\\ud800\"}",
+   "server": {
+    "endpoint": "https://a.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "\ud800",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test/\\ud800\"}",
+   "server": {
+    "endpoint": "https://a.example.test/%EF%BF%BD/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test\",\"sttBaseUrl\":\"https://s.example.test/\\udc00v1\"}",
+   "server": {
+    "endpoint": "https://a.example.test/v1",
+    "sttEndpoint": "https://s.example.test/%EF%BF%BDv1/v1",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test\",\"ttsModel\":1e400}",
+   "server": {
+    "endpoint": "https://a.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test\",}",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\n\"baseUrl\":\"https://a.example.test\"}",
+   "server": {
+    "endpoint": "https://a.example.test/v1",
+    "sttEndpoint": "",
+    "ttsModel": "mlx-community/Kokoro-82M-bf16",
+    "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+   }
+  },
+  {
+   "plaintext": "{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test\"} trailing",
+   "server": null
+  },
+  {
+   "plaintext": "{\"kind\":\"model_connection\"}",
+   "server": null
+  }
+ ],
+ "inputs": [
+  {
+   "procedure": "voice.status",
+   "entries": [
+    {
+     "raw": null,
+     "issues": []
+    },
+    {
+     "raw": "null",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received null"
+      }
+     ]
+    },
+    {
+     "raw": "0",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received number"
+      }
+     ]
+    },
+    {
+     "raw": "1",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received number"
+      }
+     ]
+    },
+    {
+     "raw": "\"\"",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received string"
+      }
+     ]
+    },
+    {
+     "raw": "\"x\"",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received string"
+      }
+     ]
+    },
+    {
+     "raw": "true",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "false",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "[]",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received array"
+      }
+     ]
+    },
+    {
+     "raw": "[\"x\"]",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{}",
+     "issues": []
+    },
+    {
+     "raw": "{\"length\":1}",
+     "issues": []
+    },
+    {
+     "raw": "{\"scope\":null}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":true}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":false}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":0}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":1}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":-1}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":1.5}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"a\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":[]}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":[\"a\"]}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":[1]}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":{}}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":{\"a\":1}}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"account\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"scope\":\"space\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"scope\":\"Account\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"SPACE\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"all\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"account \"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"unknownKey\":1}",
+     "issues": []
+    }
+   ]
+  },
+  {
+   "procedure": "voice.credentials",
+   "entries": [
+    {
+     "raw": null,
+     "issues": []
+    },
+    {
+     "raw": "null",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received null"
+      }
+     ]
+    },
+    {
+     "raw": "0",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received number"
+      }
+     ]
+    },
+    {
+     "raw": "1",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received number"
+      }
+     ]
+    },
+    {
+     "raw": "\"\"",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received string"
+      }
+     ]
+    },
+    {
+     "raw": "\"x\"",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received string"
+      }
+     ]
+    },
+    {
+     "raw": "true",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "false",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "[]",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received array"
+      }
+     ]
+    },
+    {
+     "raw": "[\"x\"]",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{}",
+     "issues": []
+    },
+    {
+     "raw": "{\"length\":1}",
+     "issues": []
+    },
+    {
+     "raw": "{\"scope\":null}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":true}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":false}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":0}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":1}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":-1}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":1.5}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"a\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":[]}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":[\"a\"]}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":[1]}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":{}}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":{\"a\":1}}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"account\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"scope\":\"space\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"scope\":\"Account\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"SPACE\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"all\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"account \"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"unknownKey\":1}",
+     "issues": []
+    }
+   ]
+  },
+  {
+   "procedure": "voice.voices",
+   "entries": [
+    {
+     "raw": null,
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received undefined"
+      }
+     ]
+    },
+    {
+     "raw": "null",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received null"
+      }
+     ]
+    },
+    {
+     "raw": "0",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received number"
+      }
+     ]
+    },
+    {
+     "raw": "1",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received number"
+      }
+     ]
+    },
+    {
+     "raw": "\"\"",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received string"
+      }
+     ]
+    },
+    {
+     "raw": "\"x\"",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received string"
+      }
+     ]
+    },
+    {
+     "raw": "true",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "false",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "[]",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received array"
+      }
+     ]
+    },
+    {
+     "raw": "[\"x\"]",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{}",
+     "issues": []
+    },
+    {
+     "raw": "{\"length\":1}",
+     "issues": []
+    },
+    {
+     "raw": "{\"scope\":null}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":true}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":false}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":0}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":1}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":-1}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":1.5}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"a\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":[]}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":[\"a\"]}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":[1]}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":{}}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":{\"a\":1}}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"account\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"scope\":\"space\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"scope\":\"Account\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"SPACE\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"all\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"account \"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":null}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":true}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":false}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":0}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":-1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":1.5}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":\"\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"provider\":\"a\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"provider\":[]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":[\"a\"]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":[1]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":{}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":{\"a\":1}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":\"openai\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"provider\":\"elevenlabs\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"provider\":\" \"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"provider\":\"openai-compatible\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"provider\":\"xai\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"language\":null}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":true}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":false}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":0}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":-1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":1.5}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":\"\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"language\":\"a\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"language\":[]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":[\"a\"]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":[1]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":{}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":{\"a\":1}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":\"en\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"language\":\"en-US\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"language\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"language\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"language\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+     "issues": [
+      {
+       "origin": "string",
+       "code": "too_big",
+       "maximum": 35,
+       "inclusive": true,
+       "path": [
+        "language"
+       ],
+       "message": "Too big: expected string to have <=35 characters"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"scope\":\"a\",\"language\":\"\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":[1],\"scope\":\"SPACE\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"account \",\"language\":\"en-US\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":-1,\"provider\":\"\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"scope\":[1]}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":\"en-US\",\"provider\":1.5}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":0,\"provider\":1.5}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":false,\"scope\":\"Account\",\"language\":\"en-US\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":\"openai-compatible\",\"scope\":[\"a\"]}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":null,\"language\":\"a\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"Account\",\"provider\":[\"a\"]}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":1,\"provider\":\" \"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"all\",\"provider\":\"openai-compatible\",\"language\":[]}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":[],\"scope\":\"space\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":1,\"provider\":null}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\",\"scope\":\"\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":null,\"scope\":0,\"provider\":null}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received null"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":null,\"provider\":\"a\",\"scope\":-1}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":[1],\"scope\":-1}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":\"\",\"scope\":\"all\",\"language\":1}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":false,\"scope\":0}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"\",\"provider\":\"openai\",\"language\":1}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":-1,\"provider\":null}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received null"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":[\"a\"],\"scope\":\"\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":-1,\"provider\":\"\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":null,\"language\":-1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received null"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":\"\",\"scope\":[1],\"language\":\"en-US\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":\"elevenlabs\",\"scope\":[1]}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":null,\"scope\":{}}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":[],\"scope\":\"account \",\"provider\":\"\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":1,\"language\":1}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":-1,\"scope\":[1]}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"SPACE\",\"language\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\",\"provider\":[]}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":{},\"scope\":null}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":true,\"scope\":\"Account\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":\"xai\",\"language\":false,\"scope\":-1}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":[\"a\"],\"provider\":\"\",\"language\":null}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":[1],\"scope\":\"account \"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":null,\"scope\":{\"a\":1}}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"scope\":\"SPACE\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":1.5,\"language\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":[1],\"scope\":\"Account\",\"provider\":0}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"account\",\"provider\":{\"a\":1}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":[\"a\"],\"language\":false}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":0,\"provider\":\"openai-compatible\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":{},\"language\":1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received object"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":{},\"language\":{},\"scope\":-1}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received object"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":\"openai\",\"scope\":\"all\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"scope\":[]}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":\"\",\"scope\":{}}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":true,\"language\":1,\"scope\":-1}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"account\",\"language\":\"\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"language\":\"a\",\"scope\":null,\"provider\":true}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":[],\"language\":1.5}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":null,\"scope\":\"space\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":{},\"scope\":{}}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":[],\"scope\":\"\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":\"a\",\"language\":[]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":true,\"provider\":{}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received object"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":\"xai\",\"language\":\"\",\"scope\":\"Account\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":1,\"provider\":-1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":true,\"provider\":\"\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":{\"a\":1},\"provider\":null}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"all\",\"language\":\"en-US\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":{},\"provider\":[1]}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":true,\"language\":false}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":1.5,\"scope\":\"SPACE\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"SPACE\",\"language\":{\"a\":1}}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":false,\"language\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":\"openai\",\"language\":true}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":\"a\",\"provider\":{},\"scope\":\"SPACE\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":1.5,\"scope\":1}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":[],\"provider\":[1]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"scope\":{}}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":\"\",\"scope\":\"SPACE\",\"provider\":\"openai\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"account \",\"language\":{}}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":\"a\",\"scope\":1.5}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":null,\"scope\":false}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":{},\"provider\":\" \"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":true,\"language\":\"en-US\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":\"openai\",\"language\":1.5}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":\" \",\"language\":{\"a\":1},\"scope\":\"a\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":[1],\"provider\":\"\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":false,\"language\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"provider\":1.5}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":1.5,\"provider\":\" \",\"scope\":true}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":\"en\",\"provider\":{}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"provider\":1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":\"elevenlabs\",\"scope\":\"account \",\"language\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"\",\"language\":\"a\",\"provider\":1.5}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"space\",\"provider\":false}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":true,\"scope\":\"SPACE\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":\"openai\",\"language\":\"en\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"language\":[1],\"scope\":1.5,\"provider\":[\"a\"]}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":1,\"scope\":0,\"language\":1.5}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":[1],\"provider\":true,\"scope\":\"all\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"space\",\"provider\":[]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":{\"a\":1},\"language\":\"en-US\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"\",\"language\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"provider\":\"\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"provider\":{\"a\":1}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":\"a\",\"language\":-1,\"scope\":false}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":[\"a\"],\"language\":\"a\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":\"\",\"language\":null}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":\"openai-compatible\",\"scope\":\"\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":[1],\"provider\":1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":{\"a\":1},\"language\":[1]}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":[],\"language\":true}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":null,\"scope\":1.5}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":{\"a\":1},\"provider\":\"\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":[\"a\"],\"provider\":true,\"scope\":\"space\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":true,\"scope\":{\"a\":1}}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":{},\"scope\":\"\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":0,\"scope\":[1]}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":[],\"provider\":null}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":-1,\"language\":0,\"provider\":\"\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":\"en\",\"provider\":\"openai-compatible\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"provider\":0,\"scope\":{\"a\":1}}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "provider"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":-1,\"provider\":\"openai-compatible\"}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"scope\":\"account \",\"language\":1}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"language\":1.5,\"scope\":\"account\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "language"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"provider\":\"openai\",\"scope\":{\"a\":1}}",
+     "issues": [
+      {
+       "code": "invalid_value",
+       "values": [
+        "account",
+        "space"
+       ],
+       "path": [
+        "scope"
+       ],
+       "message": "Invalid option: expected one of \"account\"|\"space\""
+      }
+     ]
+    },
+    {
+     "raw": "{\"unknownKey\":1}",
+     "issues": []
+    }
+   ]
+  }
+ ]
+}

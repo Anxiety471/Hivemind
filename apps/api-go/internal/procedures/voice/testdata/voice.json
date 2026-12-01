@@ -1,0 +1,1539 @@
+{
+ "providers": [
+  {
+   "id": "macos",
+   "name": "Server (Mac)",
+   "description": "Voices installed on the Mac running the server.",
+   "transcribe": false,
+   "keyless": true
+  },
+  {
+   "id": "elevenlabs",
+   "name": "ElevenLabs",
+   "description": "Highest quality and cloning. Flash v2.5 for conversational calls.",
+   "transcribe": true,
+   "speechModel": true
+  },
+  {
+   "id": "openai",
+   "name": "OpenAI",
+   "description": "Simple TTS plus Whisper-class transcription. Reuse an OpenAI key.",
+   "transcribe": true
+  },
+  {
+   "id": "cartesia",
+   "name": "Cartesia",
+   "description": "Lowest-latency Sonic voices for interruptible calls.",
+   "transcribe": false
+  },
+  {
+   "id": "fish-audio",
+   "name": "Fish Audio",
+   "description": "Voice models, cloning, and expressive speech with optional transcription.",
+   "transcribe": true,
+   "speechModel": true,
+   "languages": true
+  },
+  {
+   "id": "xai",
+   "name": "xAI",
+   "description": "Expressive Grok voices and transcription, with a key or a Grok sign-in.",
+   "transcribe": true,
+   "modelConnection": true
+  },
+  {
+   "id": "openai-compatible",
+   "name": "Self-hosted",
+   "description": "Any OpenAI-compatible speech server, like Kokoro or Whisper.",
+   "transcribe": true
+  },
+  {
+   "id": "scripted",
+   "name": "Scripted",
+   "description": "Deterministic fixture for tests. No billed speech.",
+   "transcribe": true
+  }
+ ],
+ "openaiVoices": [
+  {
+   "id": "alloy",
+   "label": "Alloy",
+   "description": "Neutral"
+  },
+  {
+   "id": "ash",
+   "label": "Ash",
+   "description": "Clear"
+  },
+  {
+   "id": "ballad",
+   "label": "Ballad",
+   "description": "Warm"
+  },
+  {
+   "id": "cedar",
+   "label": "Cedar"
+  },
+  {
+   "id": "coral",
+   "label": "Coral",
+   "description": "Bright"
+  },
+  {
+   "id": "echo",
+   "label": "Echo",
+   "description": "Even"
+  },
+  {
+   "id": "fable",
+   "label": "Fable",
+   "description": "Narrative"
+  },
+  {
+   "id": "marin",
+   "label": "Marin"
+  },
+  {
+   "id": "onyx",
+   "label": "Onyx",
+   "description": "Deep"
+  },
+  {
+   "id": "nova",
+   "label": "Nova",
+   "description": "Energetic"
+  },
+  {
+   "id": "sage",
+   "label": "Sage",
+   "description": "Calm"
+  },
+  {
+   "id": "shimmer",
+   "label": "Shimmer",
+   "description": "Soft"
+  },
+  {
+   "id": "verse",
+   "label": "Verse",
+   "description": "Expressive"
+  }
+ ],
+ "defaults": {
+  "ttsModel": "mlx-community/Kokoro-82M-bf16",
+  "sttModel": "mlx-community/whisper-large-v3-turbo-asr-fp16"
+ },
+ "modelConnectionSecret": "{\"kind\":\"model_connection\"}",
+ "matrix": [
+  {
+   "agentRuntime": null,
+   "allowPublic": null,
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": null,
+   "allowPublic": null,
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": null,
+   "allowPublic": null,
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": null,
+   "allowPublic": "0",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai"
+   ]
+  },
+  {
+   "agentRuntime": null,
+   "allowPublic": "0",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": null,
+   "allowPublic": "0",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai"
+   ]
+  },
+  {
+   "agentRuntime": null,
+   "allowPublic": "1",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": null,
+   "allowPublic": "1",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": null,
+   "allowPublic": "1",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": null,
+   "allowPublic": "",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": null,
+   "allowPublic": "",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": null,
+   "allowPublic": "",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": null,
+   "allowPublic": "false",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": null,
+   "allowPublic": "false",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": null,
+   "allowPublic": "false",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": null,
+   "allowPublic": "00",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": null,
+   "allowPublic": "00",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": null,
+   "allowPublic": "00",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "scripted",
+   "allowPublic": null,
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible",
+    "scripted"
+   ]
+  },
+  {
+   "agentRuntime": "scripted",
+   "allowPublic": null,
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible",
+    "scripted"
+   ]
+  },
+  {
+   "agentRuntime": "scripted",
+   "allowPublic": null,
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible",
+    "scripted"
+   ]
+  },
+  {
+   "agentRuntime": "scripted",
+   "allowPublic": "0",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "scripted"
+   ]
+  },
+  {
+   "agentRuntime": "scripted",
+   "allowPublic": "0",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible",
+    "scripted"
+   ]
+  },
+  {
+   "agentRuntime": "scripted",
+   "allowPublic": "0",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "scripted"
+   ]
+  },
+  {
+   "agentRuntime": "scripted",
+   "allowPublic": "1",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible",
+    "scripted"
+   ]
+  },
+  {
+   "agentRuntime": "scripted",
+   "allowPublic": "1",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible",
+    "scripted"
+   ]
+  },
+  {
+   "agentRuntime": "scripted",
+   "allowPublic": "1",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible",
+    "scripted"
+   ]
+  },
+  {
+   "agentRuntime": "scripted",
+   "allowPublic": "",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible",
+    "scripted"
+   ]
+  },
+  {
+   "agentRuntime": "scripted",
+   "allowPublic": "",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible",
+    "scripted"
+   ]
+  },
+  {
+   "agentRuntime": "scripted",
+   "allowPublic": "",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible",
+    "scripted"
+   ]
+  },
+  {
+   "agentRuntime": "scripted",
+   "allowPublic": "false",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible",
+    "scripted"
+   ]
+  },
+  {
+   "agentRuntime": "scripted",
+   "allowPublic": "false",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible",
+    "scripted"
+   ]
+  },
+  {
+   "agentRuntime": "scripted",
+   "allowPublic": "false",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible",
+    "scripted"
+   ]
+  },
+  {
+   "agentRuntime": "scripted",
+   "allowPublic": "00",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible",
+    "scripted"
+   ]
+  },
+  {
+   "agentRuntime": "scripted",
+   "allowPublic": "00",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible",
+    "scripted"
+   ]
+  },
+  {
+   "agentRuntime": "scripted",
+   "allowPublic": "00",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible",
+    "scripted"
+   ]
+  },
+  {
+   "agentRuntime": "pi",
+   "allowPublic": null,
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "pi",
+   "allowPublic": null,
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "pi",
+   "allowPublic": null,
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "pi",
+   "allowPublic": "0",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai"
+   ]
+  },
+  {
+   "agentRuntime": "pi",
+   "allowPublic": "0",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "pi",
+   "allowPublic": "0",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai"
+   ]
+  },
+  {
+   "agentRuntime": "pi",
+   "allowPublic": "1",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "pi",
+   "allowPublic": "1",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "pi",
+   "allowPublic": "1",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "pi",
+   "allowPublic": "",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "pi",
+   "allowPublic": "",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "pi",
+   "allowPublic": "",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "pi",
+   "allowPublic": "false",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "pi",
+   "allowPublic": "false",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "pi",
+   "allowPublic": "false",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "pi",
+   "allowPublic": "00",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "pi",
+   "allowPublic": "00",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "pi",
+   "allowPublic": "00",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "Scripted",
+   "allowPublic": null,
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "Scripted",
+   "allowPublic": null,
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "Scripted",
+   "allowPublic": null,
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "Scripted",
+   "allowPublic": "0",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai"
+   ]
+  },
+  {
+   "agentRuntime": "Scripted",
+   "allowPublic": "0",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "Scripted",
+   "allowPublic": "0",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai"
+   ]
+  },
+  {
+   "agentRuntime": "Scripted",
+   "allowPublic": "1",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "Scripted",
+   "allowPublic": "1",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "Scripted",
+   "allowPublic": "1",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "Scripted",
+   "allowPublic": "",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "Scripted",
+   "allowPublic": "",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "Scripted",
+   "allowPublic": "",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "Scripted",
+   "allowPublic": "false",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "Scripted",
+   "allowPublic": "false",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "Scripted",
+   "allowPublic": "false",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "Scripted",
+   "allowPublic": "00",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "Scripted",
+   "allowPublic": "00",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "Scripted",
+   "allowPublic": "00",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "",
+   "allowPublic": null,
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "",
+   "allowPublic": null,
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "",
+   "allowPublic": null,
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "",
+   "allowPublic": "0",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai"
+   ]
+  },
+  {
+   "agentRuntime": "",
+   "allowPublic": "0",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "",
+   "allowPublic": "0",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai"
+   ]
+  },
+  {
+   "agentRuntime": "",
+   "allowPublic": "1",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "",
+   "allowPublic": "1",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "",
+   "allowPublic": "1",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "",
+   "allowPublic": "",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "",
+   "allowPublic": "",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "",
+   "allowPublic": "",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "",
+   "allowPublic": "false",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "",
+   "allowPublic": "false",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "",
+   "allowPublic": "false",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "",
+   "allowPublic": "00",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "",
+   "allowPublic": "00",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "",
+   "allowPublic": "00",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "scripted ",
+   "allowPublic": null,
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "scripted ",
+   "allowPublic": null,
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "scripted ",
+   "allowPublic": null,
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "scripted ",
+   "allowPublic": "0",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai"
+   ]
+  },
+  {
+   "agentRuntime": "scripted ",
+   "allowPublic": "0",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "scripted ",
+   "allowPublic": "0",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai"
+   ]
+  },
+  {
+   "agentRuntime": "scripted ",
+   "allowPublic": "1",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "scripted ",
+   "allowPublic": "1",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "scripted ",
+   "allowPublic": "1",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "scripted ",
+   "allowPublic": "",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "scripted ",
+   "allowPublic": "",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "scripted ",
+   "allowPublic": "",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "scripted ",
+   "allowPublic": "false",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "scripted ",
+   "allowPublic": "false",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "scripted ",
+   "allowPublic": "false",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "scripted ",
+   "allowPublic": "00",
+   "allowPrivate": null,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "scripted ",
+   "allowPublic": "00",
+   "allowPrivate": true,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  },
+  {
+   "agentRuntime": "scripted ",
+   "allowPublic": "00",
+   "allowPrivate": false,
+   "ids": [
+    "elevenlabs",
+    "openai",
+    "cartesia",
+    "fish-audio",
+    "xai",
+    "openai-compatible"
+   ]
+  }
+ ]
+}

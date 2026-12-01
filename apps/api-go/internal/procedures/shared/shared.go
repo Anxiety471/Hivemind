@@ -114,6 +114,21 @@ type Deployment struct {
 	Waker TicketWaker
 	// Drive handles Space Drive file operations and streaming storage.
 	Drive *drive.Service
+	// Voice is the deployment configuration the voice catalog reads (VoiceConfig).
+	Voice VoiceConfig
+}
+
+// VoiceConfig is what decides which voice providers Settings lists, read from the same
+// environment variables the TypeScript API reads per call: MCP_ALLOW_PRIVATE_ENDPOINT === "true"
+// (env.mcpAllowPrivateEndpoint), RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC === "0"
+// (openAiCompatAllowPublicHosts is its negation), AGENT_RUNTIME === "scripted"
+// (scriptedVoiceEnabled) and the macOS `say` binary (macOsSayAvailable). The zero value is the
+// default deployment.
+type VoiceConfig struct {
+	AllowPrivateEndpoint bool
+	PublicHostsDisabled  bool
+	ScriptedRuntime      bool
+	MacOSSay             bool
 }
 
 // MeConfig is apps/api/src/env.ts as `me` reads it (meDto, routes/shared.ts:34): the
