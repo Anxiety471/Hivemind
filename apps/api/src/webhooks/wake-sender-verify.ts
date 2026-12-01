@@ -1,4 +1,5 @@
 import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
+import { runAsSystem } from "@rakazo/db";
 import type { Hono } from "hono";
 import { readBoundedBody } from "../http/http-body.js";
 import type { WakeSenderSecretCache } from "./wake-sender-token.js";
@@ -19,6 +20,11 @@ import type { WebhookDeps } from "./webhook-inbound.js";
  * through the public proxy, so it gets a 404 instead of an answer. The route answers with a bot
  * id or with nothing, never the token and never the expected value, so a refusal teaches the
  * caller nothing it did not already hold.
+ *
+ * It reads as a system, not as a tenant: `bots` and `secrets` are row-level-secured, this
+ * request carries no session to scope them with, and its lookup is by bot id alone because the
+ * caller has nothing else to give. Without the bypass both reads come back empty and every
+ * proof is refused, which is what the first install of this route did (#611 follow-up).
  */
 export const WAKE_SENDER_VERIFY_PATH = "/internal/wake-sender";
 
@@ -45,14 +51,19 @@ export function mountWakeSenderVerifyRoute(
     const botId = typeof claim.botId === "string" ? claim.botId.trim() : "";
     const token = typeof claim.token === "string" ? claim.token.trim() : "";
     if (!botId || !token || botId.length > BOT_ID_MAX) return c.json({ ok: false }, 400);
-    const bot = await deps.prisma.bot.findFirst({
-      where: { id: botId, archivedAt: null },
-      select: { id: true, spaceId: true },
-    });
-    if (!bot) return c.json({ ok: false }, 401);
     try {
-      const verified = await resolveWakeSender(deps, cache, { bot }, `${bot.id}:${token}`);
-      return verified ? c.json({ ok: true, botId: bot.id }) : c.json({ ok: false }, 401);
+      const verified = await runAsSystem(
+        "verify a wake sender proof for the store gate",
+        async () => {
+          const bot = await deps.prisma.bot.findFirst({
+            where: { id: botId, archivedAt: null },
+            select: { id: true, spaceId: true },
+          });
+          if (!bot) return null;
+          return resolveWakeSender(deps, cache, { bot }, `${bot.id}:${token}`);
+        },
+      );
+      return verified ? c.json({ ok: true, botId: verified }) : c.json({ ok: false }, 401);
     } catch (error) {
       if (error instanceof SecretStoreUnavailableError) return c.json({ ok: false }, 503);
       throw error;
