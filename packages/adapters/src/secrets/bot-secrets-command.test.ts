@@ -692,6 +692,10 @@ describe("a shell command's use of its variables", () => {
     const db = fakeDatabase();
     const findFirst = vi.fn(async () => ({ wakeReplyToken: "fake-reply-token-1" }));
     (db.prisma as unknown as Record<string, unknown>).message = { findFirst };
+    // A held wake with a token of its own never overrides the message this run answers.
+    (db.prisma as unknown as Record<string, unknown>).steeringMessage = {
+      findMany: vi.fn(async () => [{ message: { seq: 9, wakeReplyToken: "fake-reply-token-x" } }]),
+    };
     const { ctx, execute, run } = shell(db, "bot-1", { sourceMessageId: "msg-1" });
     expect(await run()).toMatchObject({ code: 0 });
     expect(findFirst).toHaveBeenCalledWith({
