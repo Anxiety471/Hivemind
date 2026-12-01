@@ -21,7 +21,7 @@ import { useRef, useState } from "react";
 import { useSave } from "../../../lib/query/query";
 import type { RpcClient } from "../../../lib/query/rpc";
 import { errorText } from "../../../lib/query/user-error";
-import { BotLookPicker } from "./avatar-studio-popover";
+import { BotLookPicker } from "./avatar-studio-dialog";
 
 export interface CreateBotDialogInput {
   name: string;

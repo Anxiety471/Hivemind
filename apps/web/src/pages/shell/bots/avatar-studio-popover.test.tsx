@@ -13,7 +13,8 @@ vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => children,
 }));
 
-import { AvatarStudioPopover, BotAvatarEditorDialog } from "./avatar-studio-popover";
+import { AvatarStudioPopover } from "./avatar-studio-popover";
+import { BotAvatarEditorDialog } from "./bot-avatar-editor-dialog";
 
 let container: HTMLDivElement;
 let root: Root;

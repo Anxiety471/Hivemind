@@ -9,14 +9,14 @@ import {
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Settings, Trash2 } from "lucide-react";
 import type { ComponentProps, RefObject } from "react";
-import { useCallback, useDeferredValue, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useDeferredValue, useEffect, useRef, useState } from "react";
+import { lazyOverlay } from "../../components/ErrorBoundary";
 import { PAGE_PARAM } from "../../lib/pages/pages";
+import { lazyComponent } from "../../lib/platform/preload-recovery";
 import { useSpaceQueries } from "../../lib/query/query";
 import type { createSpaceRpc, RpcClient } from "../../lib/query/rpc";
 import { selectSpace } from "../../lib/query/rpc";
-import { BotAvatarEditorDialog } from "./bots/avatar-studio-popover";
 import type { CreateBotDialogInput } from "./bots/create-bot-dialog";
-import { CreateBotDialog } from "./bots/create-bot-dialog";
 import type { CommandPaletteAction } from "./command-palette";
 import { CommandPalette } from "./command-palette";
 import {
@@ -29,6 +29,14 @@ import {
   RenameBotSectionDialog,
 } from "./create-delete-dialogs";
 import type { Panel } from "./right-panel-state";
+
+// Avatar Studio comes with these; both open on demand, so they stay out of the startup bundle.
+const BotAvatarEditorDialog = lazyOverlay(() =>
+  import("./bots/bot-avatar-editor-dialog").then((module) => module.BotAvatarEditorDialog),
+);
+const CreateBotDialog = lazyComponent(() =>
+  import("./bots/create-bot-dialog").then((module) => module.CreateBotDialog),
+);
 
 type ChatTarget = { kind: "bot"; chat: Bot } | { kind: "group"; chat: Group };
 type SectionTarget = { section: BotSection; spaceId: string };
@@ -342,11 +350,13 @@ export function ShellDialogs({
       />
 
       {createBotOpen ? (
-        <CreateBotDialog
-          avatarSet={botAvatarSet}
-          onCancel={() => setCreateBotOpen(false)}
-          onCreate={createBot}
-        />
+        <Suspense fallback={null}>
+          <CreateBotDialog
+            avatarSet={botAvatarSet}
+            onCancel={() => setCreateBotOpen(false)}
+            onCreate={createBot}
+          />
+        </Suspense>
       ) : null}
 
       {newSpaceOpen ? (
@@ -395,11 +405,13 @@ export function ShellDialogs({
       ) : null}
 
       {avatarTarget ? (
-        <BotAvatarEditorDialog
-          bot={avatarTarget}
-          onClose={() => setAvatarTarget(null)}
-          onSaved={() => refreshBots()}
-        />
+        <Suspense fallback={null}>
+          <BotAvatarEditorDialog
+            bot={avatarTarget}
+            onClose={() => setAvatarTarget(null)}
+            onSaved={() => refreshBots()}
+          />
+        </Suspense>
       ) : null}
 
       {deleteRoutineDialogProps ? <DeleteItemDialog {...deleteRoutineDialogProps} /> : null}
