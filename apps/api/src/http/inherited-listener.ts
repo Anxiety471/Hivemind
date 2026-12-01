@@ -20,7 +20,9 @@ export function inheritedListener(
   const count = env.LISTEN_FDS;
   if (count === undefined) return undefined;
   if (count !== "1") {
-    throw new Error(`systemd passed LISTEN_FDS=${JSON.stringify(count)}; this service expects one socket`);
+    throw new Error(
+      `systemd passed LISTEN_FDS=${JSON.stringify(count)}; this service expects one socket`,
+    );
   }
   return { fd: FIRST_INHERITED_FD };
 }
