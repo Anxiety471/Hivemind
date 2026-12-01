@@ -539,7 +539,7 @@ func TestStreamKeepaliveWaitsForSilence(t *testing.T) {
 	_, frames := openStreamBody(t, server.URL+"/rpc/notifications/subscribe", cookie, s.Space1, `{"json":{}}`)
 	busyGap := timing.Keepalive / 2
 	var violation, lastGap time.Duration
-	busy := false
+	busy, openingSeen := false, false
 	for window := 0; window < 8 && violation == 0; window++ {
 		messages, comments := 0, 0
 		var maxGap time.Duration
@@ -562,18 +562,24 @@ func TestStreamKeepaliveWaitsForSilence(t *testing.T) {
 				case "message":
 					messages += 1
 				case "":
-					// A comment block: the opening one is the only one allowed.
 					comments += 1
 				}
 			case <-time.After(10 * time.Millisecond):
 			}
 		}
 		lastGap = maxGap
+		// The opening comment is the only one the stream may carry before it falls silent, and it is
+		// allowed once, in whichever window it arrives.
+		allowed := 1
+		if openingSeen {
+			allowed = 0
+		}
+		openingSeen = openingSeen || comments > 0
 		if messages < 3 || maxGap >= busyGap {
 			continue
 		}
 		busy = true
-		if comments > 1 {
+		if comments > allowed {
 			violation = maxGap
 		}
 	}

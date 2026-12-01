@@ -302,6 +302,12 @@ func TestZodURL(t *testing.T) {
 	}
 }
 
+func TestStripTabNewline(t *testing.T) {
+	if got := StripTabNewline("a\tb\nc\rd"); got != "abcd" {
+		t.Fatalf("StripTabNewline = %q", got)
+	}
+}
+
 func FuzzParseRoundTrip(f *testing.F) {
 	seeds := []string{
 		"https://example.com", "http://0x7f.1/", "https://例え.テスト/パス?q#f",
