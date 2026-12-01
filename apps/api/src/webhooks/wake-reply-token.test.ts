@@ -73,7 +73,7 @@ describe("a wake's reply token on the message it delivers", () => {
     const res = await post(fake, { source: "bot:engineer", message: "ready", replyToken: TOKEN });
     expect(res.status).toBe(200);
     expect(sendUserMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ wakeReplyToken: TOKEN }),
+      expect.objectContaining({ wakeReplyToken: TOKEN, allowParallelRun: true }),
     );
     expect(messageUpdate).not.toHaveBeenCalled();
   });
@@ -85,6 +85,7 @@ describe("a wake's reply token on the message it delivers", () => {
       expect(res.status).toBe(200);
       expect(sendUserMessage).toHaveBeenCalledTimes(1);
       expect(sendUserMessage.mock.calls[0]![0]).not.toHaveProperty("wakeReplyToken");
+      expect(sendUserMessage.mock.calls[0]![0]).not.toHaveProperty("allowParallelRun");
       expect(messageUpdate).not.toHaveBeenCalled();
     }
   });
@@ -98,6 +99,7 @@ describe("a wake's reply token on the message it delivers", () => {
       expect(res.status).toBe(200);
       expect(sendUserMessage).toHaveBeenCalledTimes(1);
       expect(sendUserMessage.mock.calls[0]![0]).not.toHaveProperty("wakeReplyToken");
+      expect(sendUserMessage.mock.calls[0]![0]).not.toHaveProperty("allowParallelRun");
       expect(messageUpdate).not.toHaveBeenCalled();
     }
   });

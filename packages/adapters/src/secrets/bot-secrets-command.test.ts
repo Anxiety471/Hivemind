@@ -719,7 +719,10 @@ describe("a shell command's use of its variables", () => {
 
   it("gives no WAKE_REPLY_TOKEN when the message has none or the run has no source message", async () => {
     const db = fakeDatabase();
-    const findFirst = vi.fn(async () => ({ wakeReplyToken: null }));
+    const findFirst = vi.fn(
+      async (args: { where?: { role?: string; wakeReplyToken?: unknown } }) =>
+        args?.where?.role === "bot" ? { seq: 9 } : { wakeReplyToken: null },
+    );
     (db.prisma as unknown as Record<string, unknown>).message = { findFirst };
     const withoutToken = shell(db, "bot-1", { sourceMessageId: "msg-2" });
     await withoutToken.run();
@@ -727,7 +730,28 @@ describe("a shell command's use of its variables", () => {
     const noSource = shell(db, "bot-1", { sourceMessageId: null });
     await noSource.run();
     expect(noSource.execute.mock.calls[0]![1].env ?? {}).not.toHaveProperty("WAKE_REPLY_TOKEN");
-    expect(findFirst).toHaveBeenCalledTimes(1);
+    expect(findFirst).toHaveBeenCalledTimes(5);
+  });
+
+  it("falls back to the newest wake delivery no reply has followed in the run's thread", async () => {
+    const db = fakeDatabase();
+    const findFirst = vi.fn(async (args: { where?: { id?: string; role?: string } }) => {
+      if (args?.where?.id) return { wakeReplyToken: null };
+      if (args?.where?.role === "bot") return { seq: 41 };
+      return { wakeReplyToken: "fake-reply-token-fallback" };
+    });
+    (db.prisma as unknown as Record<string, unknown>).message = { findFirst };
+    const { ctx, execute, run } = shell(db, "bot-1", { sourceMessageId: "msg-2" });
+    await run();
+    expect(execute.mock.calls[0]![1].env).toEqual({
+      WAKE_REPLY_TOKEN: "fake-reply-token-fallback",
+    });
+    expect(findFirst).toHaveBeenLastCalledWith({
+      where: { threadId: "thread-1", wakeReplyToken: { not: null }, seq: { gt: 41 } },
+      orderBy: { seq: "desc" },
+      select: { wakeReplyToken: true },
+    });
+    expect(ctx.secrets).toContain("fake-reply-token-fallback");
   });
 
   it("keeps the wake token when a later message becomes the source", async () => {
