@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
-import type { WebhookDeps } from "./webhook-inbound.js";
 import type { WakeSenderSecretCache } from "./wake-sender-token.js";
 import { mountWakeSenderVerifyRoute, WAKE_SENDER_VERIFY_PATH } from "./wake-sender-verify.js";
+import type { WebhookDeps } from "./webhook-inbound.js";
 
 const TOKEN = "sender-token-value-32-characters!!";
 const BOT = { id: "bot-1", spaceId: "ws-1", userId: "user-1" };
@@ -62,7 +62,11 @@ describe("POST /internal/wake-sender", () => {
   });
 
   it("answers 404 through the public proxy, so the route is loopback only", async () => {
-    const res = await ask(mount(), { botId: BOT.id, token: TOKEN }, { "x-forwarded-for": "203.0.113.9" });
+    const res = await ask(
+      mount(),
+      { botId: BOT.id, token: TOKEN },
+      { "x-forwarded-for": "203.0.113.9" },
+    );
     expect(res.status).toBe(404);
   });
 

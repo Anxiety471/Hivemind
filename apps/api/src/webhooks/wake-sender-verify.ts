@@ -1,9 +1,9 @@
 import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
 import type { Hono } from "hono";
 import { readBoundedBody } from "../http/http-body.js";
-import type { WebhookDeps } from "./webhook-inbound.js";
 import type { WakeSenderSecretCache } from "./wake-sender-token.js";
 import { resolveWakeSender } from "./wake-sender-token.js";
+import type { WebhookDeps } from "./webhook-inbound.js";
 
 /**
  * The loopback reader the wake store gate asks before it appends a record that claims a bot
@@ -26,7 +26,11 @@ export const WAKE_SENDER_VERIFY_PATH = "/internal/wake-sender";
 const BODY_MAX_BYTES = 4096;
 const BOT_ID_MAX = 64;
 
-export function mountWakeSenderVerifyRoute(app: Hono, deps: WebhookDeps, cache: WakeSenderSecretCache) {
+export function mountWakeSenderVerifyRoute(
+  app: Hono,
+  deps: WebhookDeps,
+  cache: WakeSenderSecretCache,
+) {
   app.post(WAKE_SENDER_VERIFY_PATH, async (c) => {
     if (c.req.header("x-forwarded-for") || c.req.header("forwarded")) return c.notFound();
     const raw = await readBoundedBody(c.req.raw, BODY_MAX_BYTES);
