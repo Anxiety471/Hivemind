@@ -42,6 +42,8 @@ const KUBERNETES_SANDBOX =
 
 /** Read by code but never passed to the api or worker containers, with the reason. */
 const LOCAL_VM = "Mac VM computers, which only the desktop app's native stack runs";
+const SYSTEMD_SOCKET =
+  "set by systemd when a socket unit owns the listener; Compose binds the port in the container";
 const NOT_PASSED: Record<string, string> = {
   VITEST: "set by the test runner",
   OWNER_EMAIL: "bootstrap-owner CLI input, passed on its own command line",
@@ -50,6 +52,9 @@ const NOT_PASSED: Record<string, string> = {
   DEMO_ACCOUNT_PASSWORD: "publishes a shared login; only throwaway pull request previews set it",
   PM2_HOME: "restart-supervisor detection for PM2 hosts; Compose restarts containers",
   INVOCATION_ID: "restart-supervisor detection for systemd hosts; Compose restarts containers",
+  LISTEN_FDS: SYSTEMD_SOCKET,
+  LISTEN_FDNAMES: SYSTEMD_SOCKET,
+  LISTEN_PID: SYSTEMD_SOCKET,
   RAKAZO_ALLOW_DEV_SECRETS: "development-only escape hatch for placeholder secrets",
   EMAIL_EMULATOR: "ignored when NODE_ENV=production",
   BILLING_EMULATOR: "ignored when NODE_ENV=production",
