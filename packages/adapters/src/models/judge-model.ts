@@ -1,6 +1,6 @@
-import type { AgentRunModel, SecretStore } from "@rakazo/adapter-kit";
+import type { AgentRunModel, AgentRunRequest, SecretStore } from "@rakazo/adapter-kit";
 import type { PrismaClient } from "@rakazo/db";
-import { findModelCredential } from "@rakazo/db";
+import { appliedModelRole, findModelCredential } from "@rakazo/db";
 import { hostedModelCreditObserver } from "./credits/model-credit-observer.js";
 import {
   persistRefreshedModelCredential,
@@ -9,7 +9,8 @@ import {
   retireToReconnectMarker,
 } from "./model-credential-refresh.js";
 import { deploymentModelRole, resolveMemberMainModel } from "./model-roles.js";
-import { hasHostedModelCredits } from "./model-selection.js";
+import type { ModelCredential } from "./model-selection.js";
+import { findConnectedModelCredential, hasHostedModelCredits } from "./model-selection.js";
 import { connectionModelSettings } from "./model-settings.js";
 
 /** The deployment's default model and key, plus an optional judge override. */
@@ -32,14 +33,20 @@ export interface JudgeModelBot {
   modelId: string | null;
 }
 
+/** The member's main-role backups, tried in order when the judge's model cannot answer. */
+export type JudgeModelBackups = Required<
+  Pick<AgentRunRequest, "fallbackModels" | "resolveFallbackModel">
+>;
+
 /**
  * The model a small judge call runs on: the override when one is set and connected, else the
- * member's main model, else the deployment default. Null when none can run.
+ * member's main model, else the deployment default. Null when none can run. On the member's main
+ * model, its role backups come along so a failing account does not end the judgment.
  */
 export async function resolveJudgeModel(
   deps: JudgeModelDeps,
   bot: JudgeModelBot,
-): Promise<{ model: AgentRunModel } | null> {
+): Promise<{ model: AgentRunModel; backups?: JudgeModelBackups } | null> {
   const settings = await deps.prisma.deploymentSettings.findUnique({
     where: { id: "default" },
   });
@@ -73,15 +80,81 @@ export async function resolveJudgeModel(
   const provider = useOverride ? requestedProvider : (main ?? fallback)?.provider;
   const modelId = useOverride ? requestedModel : (main ?? fallback)?.modelId;
   if (!provider || !modelId) return null;
+  const creditsEnabled = settings?.modelCreditsEnabled === true;
+  const model = await judgeModelOn(deps, bot, creditsEnabled, provider, modelId, credential);
+  if (!model) return null;
+  if (useOverride || !main) return { model };
+  const backups = await mainRoleBackups(deps, bot, creditsEnabled, main);
+  return backups ? { model, backups } : { model };
+}
 
-  const hosted =
-    settings?.modelCreditsEnabled && (await hasHostedModelCredits(deps.prisma, scope, provider));
+/** The main role's backups other than the primary's own connection, resolved only when tried. */
+async function mainRoleBackups(
+  deps: JudgeModelDeps,
+  bot: JudgeModelBot,
+  creditsEnabled: boolean,
+  primary: { provider: string; modelId: string; credential: ModelCredential },
+): Promise<JudgeModelBackups | undefined> {
+  const scope = { userId: bot.userId, spaceId: bot.spaceId };
+  const { backups } = await appliedModelRole(deps.prisma, scope, "main");
+  const fallbackModels = backups
+    .filter(
+      (backup) =>
+        backup.provider !== primary.provider ||
+        backup.modelId !== primary.modelId ||
+        (backup.credentialId !== undefined && backup.credentialId !== primary.credential?.id),
+    )
+    .map(({ provider, modelId, credentialId }) => ({
+      provider,
+      id: modelId,
+      ...(credentialId ? { connectionId: credentialId } : {}),
+    }));
+  if (!fallbackModels.length) return undefined;
+  return {
+    fallbackModels,
+    resolveFallbackModel: async (provider, modelId, connectionId) => {
+      if (
+        !fallbackModels.some(
+          (choice) =>
+            choice.provider === provider &&
+            choice.id === modelId &&
+            choice.connectionId === connectionId,
+        )
+      ) {
+        throw new Error("Backup model is not selected");
+      }
+      const credential = await findConnectedModelCredential(
+        deps.prisma,
+        deps.secrets,
+        scope,
+        provider,
+        modelId,
+        { credentialId: connectionId },
+      );
+      const model = await judgeModelOn(deps, bot, creditsEnabled, provider, modelId, credential);
+      if (!model) throw new Error("The backup model's connection is gone");
+      return model;
+    },
+  };
+}
+
+/** One model on its connection, or on the deployment's key or credits when it has none. */
+async function judgeModelOn(
+  deps: JudgeModelDeps,
+  bot: JudgeModelBot,
+  creditsEnabled: boolean,
+  provider: string,
+  modelId: string,
+  credential: ModelCredential,
+): Promise<AgentRunModel | null> {
+  const scope = { userId: bot.userId, spaceId: bot.spaceId };
+  const hosted = creditsEnabled && (await hasHostedModelCredits(deps.prisma, scope, provider));
   if (!credential || hosted) {
     const apiKey = provider === deps.deploymentProvider ? deps.deploymentModelKey : undefined;
-    const callObserver = settings?.modelCreditsEnabled
+    const callObserver = creditsEnabled
       ? await hostedModelCreditObserver(deps.prisma, scope)
       : undefined;
-    return { model: { provider, id: modelId, ...(apiKey ? { apiKey } : {}), callObserver } };
+    return { provider, id: modelId, ...(apiKey ? { apiKey } : {}), callObserver };
   }
 
   const secret = await deps.prisma.secret.findFirst({
@@ -136,28 +209,24 @@ export async function resolveJudgeModel(
   }
   if (parsed.kind === "openai_compatible") {
     return {
-      model: {
-        provider,
-        id: modelId,
-        apiKey: parsed.apiKey,
-        baseUrl: parsed.baseUrl,
-        headers: parsed.headers,
-        allowPrivateEndpoint: deps.allowPrivateEndpoint === true,
+      provider,
+      id: modelId,
+      apiKey: parsed.apiKey,
+      baseUrl: parsed.baseUrl,
+      headers: parsed.headers,
+      allowPrivateEndpoint: deps.allowPrivateEndpoint === true,
 
-        ...limit,
-        ...context,
-      },
+      ...limit,
+      ...context,
     };
   }
   return {
-    model: {
-      provider,
-      id: modelId,
-      apiKey: auth.apiKey,
-      projectId: parsed.projectId,
-      region: parsed.region,
-      ...limit,
-      ...context,
-    },
+    provider,
+    id: modelId,
+    apiKey: auth.apiKey,
+    projectId: parsed.projectId,
+    region: parsed.region,
+    ...limit,
+    ...context,
   };
 }
