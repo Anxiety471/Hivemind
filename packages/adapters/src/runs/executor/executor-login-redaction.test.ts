@@ -181,7 +181,6 @@ async function runAfterFill(
     },
     message: {
       findMany: vi.fn(async () => []),
-      findFirst: vi.fn(async () => null),
       findUnique: vi.fn(async () => null),
       count: vi.fn(async () => 0),
     },

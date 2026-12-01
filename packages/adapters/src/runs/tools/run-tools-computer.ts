@@ -241,34 +241,7 @@ async function wakeReplyTokenOf(prisma: PrismaClient, run: Run): Promise<string 
     const seq = row.message.seq;
     if (token && (!newest || seq > newest.seq)) newest = { seq, token };
   }
-  return newest?.token ?? (await unansweredDeliveryToken(prisma, run.threadId));
-}
-
-/**
- * The reply token of the newest wake delivery in the thread that no agent reply has followed.
- * A delivery held behind a live run can be read by a later continuation that never owns its
- * steering row. The token is single-use, so only a delivery newer than the thread's last agent
- * reply is handed out: an older one has already been answered.
- */
-async function unansweredDeliveryToken(
-  prisma: PrismaClient,
-  threadId: string,
-): Promise<string | undefined> {
-  const lastReply = await prisma.message.findFirst({
-    where: { threadId, role: "bot" },
-    orderBy: { seq: "desc" },
-    select: { seq: true },
-  });
-  const delivery = await prisma.message.findFirst({
-    where: {
-      threadId,
-      wakeReplyToken: { not: null },
-      ...(lastReply ? { seq: { gt: lastReply.seq } } : {}),
-    },
-    orderBy: { seq: "desc" },
-    select: { wakeReplyToken: true },
-  });
-  return delivery?.wakeReplyToken ?? undefined;
+  return newest?.token;
 }
 
 /** Stop counting the call's payment: its press clearly never happened. */
