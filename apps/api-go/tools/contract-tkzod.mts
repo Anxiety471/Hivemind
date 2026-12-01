@@ -5,7 +5,9 @@
  *   aborting issue (a wrong type, an array past its cap) stops it.
  * - A length check still runs on a value that is not an array: a string, or an object with a
  *   "length" key, including one whose length overflows a double.
- * - The object's own refine (one owner) runs beside a failed field unless that field aborted.
+ * - The object's own refine (one owner) runs beside a failed field unless that field aborted: a
+ *   wrong type, an array past its cap, or a link or repository its normalizer refused.
+ * - .length(n) compares with ===: an object whose "length" only reads as n is not n.
  *
  * Every procedure is already routed `go` in contract.mts; the harness asserts served_by:go per case.
  */
@@ -50,6 +52,20 @@ export function ticketZodCases(system: System): Case[] {
     add(procedure, "both-owners-bad-decision", body(`,"ownerUserId":"p","ownerBotId":"p","decision":{"question":"q","options":["a","b","c"],"recommended":"x"}`), { seed: withLab });
     add(procedure, "both-owners-bad-worker-type", body(`,"ownerUserId":"p","ownerBotId":"p","workerBotIds":"x"`), { seed: withLab });
     add(procedure, "both-owners-bad-worker-cap", body(`,"ownerUserId":"p","ownerBotId":"p","workerBotIds":[${Array.from({ length: 21 }, () => '"b"').join(",")}]`), { seed: withLab });
+    // A link or the repository the normalizer refuses is a transform issue: it aborts the object's
+    // refine, where the decision's superRefine issue does not.
+    const owners = `,"ownerUserId":"p","ownerBotId":"p"`;
+    add(procedure, "both-owners-bad-repository", body(`${owners},"repository":"bad"`), { seed: withLab });
+    add(procedure, "both-owners-bad-pull-request", body(`${owners},"pullRequests":[{"url":"bad"}]`), { seed: withLab });
+    add(procedure, "both-owners-bad-issue", body(`${owners},"issues":[{"url":"bad"}]`), { seed: withLab });
+    add(procedure, "both-owners-bad-link-and-decision", body(`${owners},"repository":"bad","decision":{"question":"q","options":["a","a","c"],"recommended":"x"}`), { seed: withLab });
+    add(procedure, "both-owners-bad-link-and-title", body(`${owners},"issues":[{"url":"bad"}],"title":""`), { seed: withLab });
+    add(procedure, "both-owners-link-state-only", body(`${owners},"pullRequests":[{"url":"https://github.com/o/r/pull/1","state":"nope"}]`), { seed: withLab });
+    // .length(3) compares with ===, so a "length" that only reads as 3 is not 3.
+    add(procedure, "decision-options-length-string", raw(`{${base},"decision":{"question":"q","options":{"length":"3"},"recommended":"a"}}`), { seed: withLab });
+    add(procedure, "decision-options-length-padded", raw(`{${base},"decision":{"question":"q","options":{"length":" 3 "},"recommended":"a"}}`), { seed: withLab });
+    add(procedure, "decision-options-length-three", raw(`{${base},"decision":{"question":"q","options":{"length":3},"recommended":"a"}}`), { seed: withLab });
+    add(procedure, "decision-options-length-null", raw(`{${base},"decision":{"question":"q","options":{"length":null},"recommended":"a"}}`), { seed: withLab });
   }
   // pages: a length that overflows a double is Infinity, not zero.
   add("pages.list", "botId-length-infinity", raw(`{"botId":{"length":1e400}}`));
