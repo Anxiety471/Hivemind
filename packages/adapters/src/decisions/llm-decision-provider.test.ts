@@ -70,4 +70,24 @@ describe("LlmDecisionProvider", () => {
     });
     await expect(provider.decide(request, context)).rejects.toBeInstanceOf(DecisionProviderError);
   });
+
+  it("hands its backups to the runtime and names the model that answered", async () => {
+    const backups = {
+      fallbackModels: [{ provider: "backup-provider", id: "backup-model", connectionId: "conn-2" }],
+      resolveFallbackModel: vi.fn(),
+    };
+    const runtime = {
+      run: vi.fn(async function* (_request: AgentRunRequest) {
+        yield { type: "usage", provider: "backup-provider", model: "backup-model" };
+        yield { type: "done", text: '{"answers":{"next_step":"bot_can_do","paid":"no"}}' };
+      }),
+    };
+    const result = await new LlmDecisionProvider({
+      runtime: runtime as never,
+      model,
+      backups,
+    }).decide(request, context);
+    expect(runtime.run.mock.calls[0]?.[0]).toMatchObject(backups);
+    expect(result.model).toBe("backup-model");
+  });
 });

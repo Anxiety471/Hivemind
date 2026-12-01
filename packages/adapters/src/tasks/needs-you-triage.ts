@@ -160,7 +160,12 @@ export function createNeedsYouTriage(deps: NeedsYouTriageDeps): NeedsYouTriage {
         bot,
       );
       if (!chat) throw new Error("no model can run the triage");
-      provider = new LlmDecisionProvider({ runtime: deps.runtime, model: chat.model, onUsage });
+      provider = new LlmDecisionProvider({
+        runtime: deps.runtime,
+        model: chat.model,
+        ...(chat.backups ? { backups: chat.backups } : {}),
+        onUsage,
+      });
       model = chat.model.id;
     }
     const questions = needsYouTriageQuestions();

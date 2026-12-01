@@ -27,6 +27,8 @@ export class LlmDecisionProvider implements DecisionProvider {
     private readonly options: {
       runtime: AgentRuntime;
       model: AgentRunRequest["model"];
+      /** Models tried in order when `model` cannot answer, as a run's role backups are. */
+      backups?: Pick<AgentRunRequest, "fallbackModels" | "resolveFallbackModel">;
       onUsage?: (event: Extract<AgentRuntimeEvent, { type: "usage" }>) => Promise<void>;
     },
   ) {}
@@ -34,7 +36,8 @@ export class LlmDecisionProvider implements DecisionProvider {
   async decide(request: DecisionRequest, context: AdapterContext): Promise<DecisionResult> {
     const judgeId = `decision-fallback:${randomUUID()}`;
     let text = "";
-    const { onUsage } = this.options;
+    let answeredBy = this.options.model.id;
+    const { onUsage, backups } = this.options;
     for await (const event of this.options.runtime.run(
       {
         botId: context.botId ?? "",
@@ -47,6 +50,7 @@ export class LlmDecisionProvider implements DecisionProvider {
         history: [],
         tools: [],
         model: this.options.model,
+        ...backups,
       },
       {
         operationId: judgeId,
@@ -57,6 +61,7 @@ export class LlmDecisionProvider implements DecisionProvider {
         signal: context.signal,
       },
     )) {
+      if (event.type === "usage") answeredBy = event.model;
       if (event.type === "done" && event.text) text = event.text;
     }
     const picked = parseModelJson(text, replySchema)?.answers;
@@ -70,6 +75,6 @@ export class LlmDecisionProvider implements DecisionProvider {
           ? { type: "choice", choice: key }
           : { type: "noul", noul: key === "yes" ? 1 : 0 };
     }
-    return { model: this.options.model.id, answers, calibrated: false };
+    return { model: answeredBy, answers, calibrated: false };
   }
 }
