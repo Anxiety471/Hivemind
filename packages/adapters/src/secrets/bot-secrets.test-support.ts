@@ -236,6 +236,8 @@ export function fakeDatabase() {
     },
     // Held messages a run took as steering, read for a wake reply token it can answer with.
     steeringMessage: { findMany: vi.fn(async () => []) },
+    // A thread's wake deliveries and its last agent reply, read for the token fallback.
+    message: { findFirst: vi.fn(async () => null) },
     // Run-scoped rows, such as codes a run typed; ids are unique as in Postgres.
     secret: {
       count: vi.fn(async () => 0),
