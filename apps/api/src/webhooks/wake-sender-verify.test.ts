@@ -1,0 +1,74 @@
+import { Hono } from "hono";
+import { describe, expect, it, vi } from "vitest";
+import type { WebhookDeps } from "./webhook-inbound.js";
+import type { WakeSenderSecretCache } from "./wake-sender-token.js";
+import { mountWakeSenderVerifyRoute, WAKE_SENDER_VERIFY_PATH } from "./wake-sender-verify.js";
+
+const TOKEN = "sender-token-value-32-characters!!";
+const BOT = { id: "bot-1", spaceId: "ws-1", userId: "user-1" };
+
+function mount(overrides: { bot?: typeof BOT | null; load?: () => string | null } = {}) {
+  const bot = overrides.bot === undefined ? BOT : overrides.bot;
+  const deps = {
+    prisma: {
+      bot: {
+        findFirst: vi.fn(async (args: { where?: { id?: string } }) =>
+          bot && (!args.where?.id || args.where.id === bot.id) ? bot : null,
+        ),
+      },
+      secret: {
+        findFirst: vi.fn(async () => ({ id: "secret-1", ciphertext: "cipher" })),
+      },
+    },
+    secrets: { load: async () => (overrides.load ?? (() => TOKEN))() },
+    events: { sendUserMessage: vi.fn(), notify: vi.fn() },
+    jobs: { enqueue: vi.fn() },
+  } as unknown as WebhookDeps;
+  const app = new Hono();
+  const cache: WakeSenderSecretCache = new Map();
+  mountWakeSenderVerifyRoute(app, deps, cache);
+  return app;
+}
+
+function ask(app: Hono, body: unknown, headers: Record<string, string> = {}) {
+  return app.request(WAKE_SENDER_VERIFY_PATH, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+}
+
+describe("POST /internal/wake-sender", () => {
+  it("names the bot whose sender token this is", async () => {
+    const res = await ask(mount(), { botId: BOT.id, token: TOKEN });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, botId: BOT.id });
+  });
+
+  it("refuses a token that is not that bot's, without echoing it", async () => {
+    const res = await ask(mount(), { botId: BOT.id, token: "not-the-token" });
+    expect(res.status).toBe(401);
+    expect(await res.text()).not.toContain("not-the-token");
+  });
+
+  it("refuses a bot nobody owns", async () => {
+    const res = await ask(mount({ bot: null }), { botId: "bot-9", token: TOKEN });
+    expect(res.status).toBe(401);
+  });
+
+  it("refuses a secret it cannot decrypt", async () => {
+    const res = await ask(mount({ load: () => null }), { botId: BOT.id, token: TOKEN });
+    expect(res.status).toBe(401);
+  });
+
+  it("answers 404 through the public proxy, so the route is loopback only", async () => {
+    const res = await ask(mount(), { botId: BOT.id, token: TOKEN }, { "x-forwarded-for": "203.0.113.9" });
+    expect(res.status).toBe(404);
+  });
+
+  it("refuses a body that is not an object with a bot id and a token", async () => {
+    expect((await ask(mount(), "not json")).status).toBe(400);
+    expect((await ask(mount(), { botId: BOT.id })).status).toBe(400);
+    expect((await ask(mount(), { botId: BOT.id, token: "x".repeat(5000) })).status).toBe(413);
+  });
+});

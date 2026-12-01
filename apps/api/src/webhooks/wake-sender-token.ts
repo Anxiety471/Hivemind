@@ -104,7 +104,7 @@ export async function loadSenderToken(
 export async function resolveWakeSender(
   deps: { prisma: PrismaClient; secrets: Pick<SecretStore, "load"> },
   cache: WakeSenderSecretCache,
-  target: Pick<WebhookTarget, "bot">,
+  target: { bot: Pick<WebhookTarget["bot"], "spaceId"> },
   header: string | undefined,
 ): Promise<string | null> {
   const claim = parseWakeSenderHeader(header);
