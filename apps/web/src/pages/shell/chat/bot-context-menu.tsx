@@ -20,6 +20,7 @@ import {
   Eraser,
   Folder,
   FolderPlus,
+  Palette,
   Pencil,
   Pin,
   Trash2,
@@ -41,6 +42,7 @@ export function BotContextMenu({
   snoozed,
   onSnooze,
   onEdit,
+  onChangeAvatar,
   onDuplicate,
   onClear,
   onArchive,
@@ -59,6 +61,8 @@ export function BotContextMenu({
   /** An ISO wake time, or null to unsnooze. */
   onSnooze: (until: string | null) => void;
   onEdit: () => void;
+  /** Bots only: opens Avatar Studio. */
+  onChangeAvatar?: () => void;
   onDuplicate: () => void;
   onClear: () => void;
   onArchive: () => void;
@@ -154,6 +158,12 @@ export function BotContextMenu({
         <Pencil />
         {t`Edit Profile`}
       </ContextMenuItem>
+      {onChangeAvatar ? (
+        <ContextMenuItem onClick={onChangeAvatar}>
+          <Palette />
+          {t`Change Avatar`}
+        </ContextMenuItem>
+      ) : null}
       <ContextMenuItem onClick={onDuplicate}>
         <Copy />
         {t`Duplicate`}
