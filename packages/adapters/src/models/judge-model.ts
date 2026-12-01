@@ -188,22 +188,20 @@ async function judgeModelOn(
   const context = parsed.kind === "oauth" ? {} : { cacheCapabilities: parsed.cacheCapabilities };
   if (parsed.kind === "oauth") {
     return {
-      model: {
-        provider,
-        id: modelId,
-        ...limit,
-        oauth: {
-          credential: { ...parsed.credential },
-          persist: persistRefreshedModelCredential(deps.prisma, deps.secrets, scope, secret.id),
-          refresh: refreshStoredModelCredential(
-            deps.prisma,
-            deps.secrets,
-            scope,
-            credential,
-            provider,
-          ),
-          retire,
-        },
+      provider,
+      id: modelId,
+      ...limit,
+      oauth: {
+        credential: { ...parsed.credential },
+        persist: persistRefreshedModelCredential(deps.prisma, deps.secrets, scope, secret.id),
+        refresh: refreshStoredModelCredential(
+          deps.prisma,
+          deps.secrets,
+          scope,
+          credential,
+          provider,
+        ),
+        retire,
       },
     };
   }
