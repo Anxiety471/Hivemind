@@ -26,10 +26,10 @@ import {
   pollUntil,
 } from "@rakazo/core";
 import { parseScreenLeaseId, screenLeaseId } from "@rakazo/core/node/screen-lease";
-import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
+import type { PrismaClient, ThreadEvents } from "@rakazo/db";
 import {
   expireComputerExecutionLeases,
-  isUniqueViolation,
+  Prisma,
   parseComputerMode,
   planComputerSize,
   recordComputerRunEnd,
@@ -910,52 +910,41 @@ export async function acquireDedicatedScreenLeaseFence(
       // An unexpired holder owns the screen until release, pause, or expiry. Keep the
       // expired row so explicit release never resets the next worker's screen fence.
       // The current worker ownership check also permits resuming this run's held takeover.
+      // One conditional upsert: a live holder of another run makes it return no row, so
+      // Postgres never logs a failed INSERT for a busy computer.
       const now = new Date();
       const expiresAt = new Date(now.getTime() + EXECUTION_LEASE_MS);
-      const [existing] = await tx.computerExecutionLease.updateManyAndReturn({
-        where: {
-          computerId: input.computerId,
-          botId: input.botId,
-          OR: [{ expiresAt: { lte: now } }, { runId: input.runId }],
-        },
-        data: { runId: input.runId, expiresAt, fence: { increment: 1 } },
-        select: { fence: true },
-      });
-      if (existing) {
-        return {
-          computerId: input.computerId,
-          botId: input.botId,
-          runId: input.runId,
-          fence: existing.fence,
-        };
-      }
-
-      const history = await tx.run.aggregate({
-        where: { botId: input.botId },
-        _max: { leaseFence: true },
-      });
-      const fence = Math.max(input.runFence, history._max.leaseFence ?? 0) + 1;
-      try {
-        const created = await tx.computerExecutionLease.create({
-          data: {
-            computerId: input.computerId,
-            botId: input.botId,
-            runId: input.runId,
-            fence,
-            expiresAt,
-          },
-          select: { fence: true },
-        });
-        return {
-          computerId: input.computerId,
-          botId: input.botId,
-          runId: input.runId,
-          fence: created.fence,
-        };
-      } catch (error) {
-        if (isUniqueViolation(error)) throw new ComputerBusyError();
-        throw error;
-      }
+      const [acquired] = await tx.$queryRaw<Array<{ fence: number }>>`
+      INSERT INTO "computer_execution_leases"
+        ("id", "computerId", "botId", "runId", "fence", "expiresAt", "createdAt", "updatedAt")
+      VALUES (
+        gen_random_uuid()::text,
+        ${input.computerId},
+        ${input.botId},
+        ${input.runId},
+        GREATEST(
+          ${input.runFence}::int,
+          COALESCE((SELECT MAX("leaseFence") FROM runs WHERE "botId" = ${input.botId}), 0)
+        ) + 1,
+        ${expiresAt},
+        ${now},
+        ${now}
+      )
+      ON CONFLICT ("computerId", "botId") DO UPDATE SET
+        "runId" = EXCLUDED."runId",
+        "expiresAt" = EXCLUDED."expiresAt",
+        "fence" = "computer_execution_leases"."fence" + 1,
+        "updatedAt" = EXCLUDED."updatedAt"
+      WHERE "computer_execution_leases"."expiresAt" <= ${now}
+        OR "computer_execution_leases"."runId" = ${input.runId}
+      RETURNING "fence"`;
+      if (!acquired) throw new ComputerBusyError();
+      return {
+        computerId: input.computerId,
+        botId: input.botId,
+        runId: input.runId,
+        fence: Number(acquired.fence),
+      };
     }),
   );
 }
@@ -1008,48 +997,39 @@ export async function acquireComputerExecutionLease(
       }
       const now = new Date();
       const expiresAt = new Date(now.getTime() + EXECUTION_LEASE_MS);
-      const [reclaimed] = await tx.computerExecutionLease.updateManyAndReturn({
-        where: {
-          computerId: input.computerId,
-          botId: input.botId,
-          OR: [{ expiresAt: { lt: now } }, ...(ownsRun ? [{ runId: input.runId }] : [])],
-        },
-        data: {
-          runId: input.runId,
-          expiresAt,
-          fence: { increment: 1 },
-        },
-        select: { fence: true },
+      // Expired rows are reclaimed in place. A live row is reclaimed only by the same run
+      // when the current worker claim is held. Otherwise the upsert returns no row, so
+      // Postgres never logs a failed INSERT for a busy computer.
+      const sameRunReclaim = ownsRun
+        ? Prisma.sql` OR "computer_execution_leases"."runId" = ${input.runId}`
+        : Prisma.empty;
+      const [acquired] = await tx.$queryRaw<Array<{ fence: number }>>`
+      INSERT INTO "computer_execution_leases"
+        ("id", "computerId", "botId", "runId", "fence", "expiresAt", "createdAt", "updatedAt")
+      VALUES (
+        gen_random_uuid()::text,
+        ${input.computerId},
+        ${input.botId},
+        ${input.runId},
+        1,
+        ${expiresAt},
+        ${now},
+        ${now}
+      )
+      ON CONFLICT ("computerId", "botId") DO UPDATE SET
+        "runId" = EXCLUDED."runId",
+        "expiresAt" = EXCLUDED."expiresAt",
+        "fence" = "computer_execution_leases"."fence" + 1,
+        "updatedAt" = EXCLUDED."updatedAt"
+      WHERE ("computer_execution_leases"."expiresAt" < ${now}${sameRunReclaim})
+      RETURNING "fence"`;
+      if (!acquired) throw new ComputerBusyError();
+      return validateAcquiredComputerLease(tx, {
+        computerId: input.computerId,
+        botId: input.botId,
+        runId: input.runId,
+        fence: Number(acquired.fence),
       });
-      if (reclaimed) {
-        return validateAcquiredComputerLease(tx, {
-          computerId: input.computerId,
-          botId: input.botId,
-          runId: input.runId,
-          fence: reclaimed.fence,
-        });
-      }
-      try {
-        const created = await tx.computerExecutionLease.create({
-          data: {
-            computerId: input.computerId,
-            botId: input.botId,
-            runId: input.runId,
-            fence: 1,
-            expiresAt,
-          },
-          select: { fence: true },
-        });
-        return validateAcquiredComputerLease(tx, {
-          computerId: input.computerId,
-          botId: input.botId,
-          runId: input.runId,
-          fence: created.fence,
-        });
-      } catch (error) {
-        if (isUniqueViolation(error)) throw new ComputerBusyError();
-        throw error;
-      }
     }),
   );
 }
