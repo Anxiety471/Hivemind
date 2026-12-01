@@ -25,6 +25,7 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/contentcrypto"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/effects"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/agentsecrets"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/spacesettings"
@@ -966,7 +967,7 @@ func (w *writer) newVaultItemName(ctx context.Context, base, kind string) (strin
 // newVaultItemNameSlug is newVaultItemName's slug step (bot-secrets.ts:1409-1421): the title
 // folded to ASCII, lowered, and reduced to [a-z0-9-] between a letter and a letter or digit.
 func newVaultItemNameSlug(base string) string {
-	slug := casesLower(norm.NFKD.String(base))
+	slug := jstext.Lower(norm.NFKD.String(base))
 	slug = nonSlugRun.ReplaceAllString(slug, "-")
 	slug = leadingNonLetter.ReplaceAllString(slug, "")
 	slug = trailingDashes.ReplaceAllString(slug, "")

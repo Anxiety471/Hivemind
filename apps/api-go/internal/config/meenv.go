@@ -111,7 +111,7 @@ func splitCommaList(value string) []string {
 func lowerAll(values []string) []string {
 	lowered := make([]string, len(values))
 	for index, value := range values {
-		lowered[index] = jstext.Lower(value)
+		lowered[index] = jstext.Lower(jstext.Trim(value))
 	}
 	return lowered
 }
@@ -159,7 +159,7 @@ func billingConfigured(lookup func(string) (string, bool)) bool {
 // resolvePaymentWalletProvider is resolvePaymentWalletProvider (packages/adapters/src/
 // payments/payment-wallet-factory.ts:7).
 func resolvePaymentWalletProvider(raw string) string {
-	switch strings.ToLower(jstext.Trim(raw)) {
+	switch jstext.Lower(jstext.Trim(raw)) {
 	case "link":
 		return "link"
 	case "emulator":
@@ -220,7 +220,6 @@ func resolveSandboxProvider(lookup func(string) (string, bool)) string {
 
 var navLinkID = regexp.MustCompile(`^[a-z0-9-]{1,32}$`)
 var reservedNavPrefixes = []string{"/app", "/api", "/rpc", "/novnc", "/health"}
-var navPathWhitespace = regexp.MustCompile(`[\t\n\v\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}\\]`)
 
 // parseNavLinks is parseNavLinks (packages/contracts/src/clients/nav-links.ts:34):
 // a JSON array of at most 10 strict links with distinct ids. The second result is true
@@ -287,10 +286,7 @@ func simpleNavPath(path string) bool {
 	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") || len(path) > 400 {
 		return false
 	}
-	if navPathWhitespace.MatchString(path) {
-		return false
-	}
-	if strings.ContainsAny(path, "?#%\\") {
+	if strings.ContainsFunc(path, jstext.IsSpace) || strings.ContainsAny(path, "?#%\\") {
 		return false
 	}
 	for _, segment := range strings.Split(path, "/") {

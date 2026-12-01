@@ -17,6 +17,7 @@ import (
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/effects"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
@@ -577,17 +578,9 @@ func ConnectionsRevoke(ctx context.Context, database *db.DB, actor db.Actor, raw
 // firstWord is `text.split(/\s+/)[0]` with JavaScript's whitespace.
 func firstWord(text string) string {
 	for index, character := range text {
-		if isJSSpace(character) {
+		if jstext.IsSpace(character) {
 			return text[:index]
 		}
 	}
 	return text
-}
-
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200a
 }

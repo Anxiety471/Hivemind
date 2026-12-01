@@ -32,7 +32,7 @@ var trieJSON []byte
 // HostSite is hostSite(hostname): ok is false where TypeScript returns undefined (an empty host
 // after trim, lowercase and removal of one trailing dot).
 func HostSite(hostname string) (string, bool) {
-	host := normalizedHost(jstext.Units(whatwgurl.TrimJS(hostname)))
+	host := normalizedHost(jstext.Units(jstext.Trim(hostname)))
 	if len(host) == 0 {
 		return "", false
 	}
@@ -45,7 +45,7 @@ func HostSite(hostname string) (string, bool) {
 // URLSite is urlSite(input): new URL(input.trim()), http: or https: only, then
 // HostSite(url.hostname). ok is false where TypeScript returns undefined.
 func URLSite(input string) (string, bool) {
-	u, err := whatwgurl.Parse(whatwgurl.TrimJS(input))
+	u, err := whatwgurl.Parse(jstext.Trim(input))
 	if err != nil {
 		return "", false
 	}

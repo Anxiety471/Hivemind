@@ -2,7 +2,8 @@ package secretstore
 
 import (
 	"errors"
-	"strings"
+
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 )
 
 // DevEncryptionKeyPlaceholder is DEV_ENCRYPTION_KEY_PLACEHOLDER
@@ -21,13 +22,13 @@ const runtimeSecretsError = "Set BETTER_AUTH_SECRET and ENCRYPTION_KEY to long r
 // service never seals values TypeScript would refuse to read.
 func ResolveEncryptionKey(getenv func(string) string) (string, error) {
 	value := getenv("ENCRYPTION_KEY")
-	if trimJSString(value) == "" {
+	if jstext.Trim(value) == "" {
 		if isDevSecretAllowed(getenv) {
 			return DevEncryptionKeyPlaceholder, nil
 		}
 		return "", errors.New(runtimeSecretsError)
 	}
-	if !isDevSecretAllowed(getenv) && trimJSString(value) == DevEncryptionKeyPlaceholder {
+	if !isDevSecretAllowed(getenv) && jstext.Trim(value) == DevEncryptionKeyPlaceholder {
 		return "", errors.New(runtimeSecretsError)
 	}
 	return value, nil
@@ -43,18 +44,4 @@ func isDevSecretAllowed(getenv func(string) string) bool {
 	}
 	nodeEnv := getenv("NODE_ENV")
 	return nodeEnv == "development" || nodeEnv == "test"
-}
-
-// trimJSString is JavaScript's String#trim: ECMAScript WhiteSpace and
-// LineTerminator plus U+FEFF, and *not* U+0085 (Go's unicode.IsSpace would
-// strip it).
-func trimJSString(value string) string {
-	return strings.TrimFunc(value, func(r rune) bool {
-		switch r {
-		case '\u0009', '\u000A', '\u000B', '\u000C', '\u000D', '\u0020', '\u00A0',
-			'\u1680', '\u2028', '\u2029', '\u202F', '\u205F', '\u3000', '\uFEFF':
-			return true
-		}
-		return r >= '\u2000' && r <= '\u200A'
-	})
 }

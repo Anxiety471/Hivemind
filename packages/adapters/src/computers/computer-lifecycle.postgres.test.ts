@@ -13,6 +13,7 @@ import { LocalAgentHomeStore } from "../storage/home.js";
 import { sleepComputerIfIdle } from "./computer-idle.js";
 import {
   acquireComputerExecutionLease,
+  acquireDedicatedScreenLeaseFence,
   ComputerBusyError,
   holdComputerExecutionLeaseForTakeover,
   provisionComputer,
@@ -1138,5 +1139,69 @@ describePostgres("Team Computer takeover recovery (PostgreSQL)", () => {
       runId: other.id,
       fence: recovered!.fence + 1,
     });
+  });
+
+  it("fences the dedicated screen lease per run and refuses a live other run", async () => {
+    const { spaceId, botId, threadId, userId } = identity;
+    const task = await prisma.task.create({
+      data: { spaceId, botId, threadId, userId, prompt: "fixture", status: "running" },
+    });
+    const runFor = (leaseOwner: string, leaseFence: number) =>
+      prisma.run.create({
+        data: {
+          spaceId,
+          botId,
+          threadId,
+          userId,
+          taskId: task.id,
+          status: "running",
+          trigger: "user",
+          leaseOwner,
+          leaseFence,
+          leaseExpiresAt: new Date(Date.now() + 60_000),
+        },
+      });
+    const computer = await prisma.computer.findUniqueOrThrow({ where: { id: computerId } });
+    // A fresh row exercises the new-row fence; the earlier cases' row is removed first.
+    await prisma.computerExecutionLease.deleteMany({ where: { computerId, botId } });
+    await prisma.computer.update({ where: { id: computerId }, data: { scope: "dedicated" } });
+    try {
+      const first = await runFor("worker-d1", 3);
+      const input = { computerId, botId, workerId: "worker-d1", runFence: 3 };
+      const lease = await acquireDedicatedScreenLeaseFence(prisma, { ...input, runId: first.id });
+      const history = await prisma.run.aggregate({ where: { botId }, _max: { leaseFence: true } });
+      expect(lease).toEqual({
+        computerId,
+        botId,
+        runId: first.id,
+        fence: Math.max(3, history._max.leaseFence ?? 0) + 1,
+      });
+
+      // The same run resumes its live screen lease, one fence up.
+      await expect(
+        acquireDedicatedScreenLeaseFence(prisma, { ...input, runId: first.id }),
+      ).resolves.toMatchObject({ runId: first.id, fence: lease.fence + 1 });
+
+      const other = await runFor("worker-d2", 1);
+      const otherInput = { computerId, botId, runId: other.id, workerId: "worker-d2", runFence: 1 };
+      await expect(acquireDedicatedScreenLeaseFence(prisma, otherInput)).rejects.toBeInstanceOf(
+        ComputerBusyError,
+      );
+
+      await prisma.computerExecutionLease.updateMany({
+        where: { computerId, botId },
+        data: { expiresAt: new Date(0) },
+      });
+      await expect(acquireDedicatedScreenLeaseFence(prisma, otherInput)).resolves.toMatchObject({
+        runId: other.id,
+        fence: lease.fence + 2,
+      });
+    } finally {
+      await prisma.computer.update({ where: { id: computerId }, data: { scope: computer.scope } });
+      await prisma.computerExecutionLease.updateMany({
+        where: { computerId, botId },
+        data: { expiresAt: new Date(0) },
+      });
+    }
   });
 });

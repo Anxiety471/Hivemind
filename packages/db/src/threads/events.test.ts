@@ -4667,6 +4667,64 @@ describe("sendUserMessage", () => {
     });
   });
 
+  it("starts a wake's own run while a routine run is busy", async () => {
+    const tx = {
+      $queryRaw: vi.fn(async () => []),
+      space: { findUnique: vi.fn() },
+      thread: {
+        update: vi
+          .fn()
+          .mockResolvedValueOnce({ nextMessageSeq: 5 })
+          .mockResolvedValueOnce({ nextEventSeq: 9 }),
+      },
+      message: {
+        create: vi.fn().mockResolvedValue({ id: "message-1", seq: 4 }),
+        update: vi.fn().mockResolvedValue({ id: "message-1" }),
+      },
+      steeringMessage: { create: vi.fn() },
+      task: { create: vi.fn().mockResolvedValue({ id: "task-1" }) },
+      run: {
+        findMany: vi
+          .fn()
+          .mockResolvedValue([{ id: "run-routine", taskId: "task-routine", trigger: "routine" }]),
+        findUnique: vi.fn().mockResolvedValue({ status: "running" }),
+        create: vi.fn().mockResolvedValue({ id: "run-1" }),
+      },
+      event: {
+        create: vi.fn(async ({ data }: { data: { seq: number; type: string } }) => ({
+          ...event(data.seq),
+          type: data.type,
+        })),
+      },
+    };
+    const prisma = {
+      message: { findUnique: vi.fn().mockResolvedValue(null) },
+      $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
+    } as unknown as PrismaClient;
+
+    await expect(
+      sendUserMessage(prisma, {
+        spaceId: "workspace-1",
+        threadId: "thread-1",
+        botId: "bot-1",
+        userId: "user-1",
+        blocks: [{ kind: "delivery" }, { kind: "text", text: "ready" }],
+        prompt: "ready",
+        trigger: "webhook",
+        wakeReplyToken: "fake-reply-token-1",
+        allowParallelRun: true,
+      }),
+    ).resolves.toEqual({ messageId: "message-1", seq: 4, taskId: "task-1", runId: "run-1" });
+
+    expect(tx.run.findMany).not.toHaveBeenCalled();
+    expect(tx.run.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ trigger: "webhook", sourceMessageId: "message-1" }),
+      }),
+    );
+    expect(tx.steeringMessage.create).not.toHaveBeenCalled();
+  });
+
   it("keeps an inbound message pending while the creation intro is active", async () => {
     const tx = {
       $queryRaw: vi.fn(async () => []),

@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
 )
@@ -125,7 +126,7 @@ func connectedChoiceProblem(
 		JOIN user_model_credentials c ON c.id = p."credentialId"
 		WHERE p."userId" = $1 AND p."modelId" = $2 AND c.provider = $3
 		AND ($4 = '' OR p."credentialId" = $4) LIMIT 1`,
-		actor.UserID, trimJS(choice.ModelID), choice.Provider, deref(choice.CredentialID)).Scan(&found)
+		actor.UserID, jstext.Trim(choice.ModelID), choice.Provider, deref(choice.CredentialID)).Scan(&found)
 	if err == nil {
 		return "", nil
 	}
@@ -138,7 +139,7 @@ func connectedChoiceProblem(
 		return "", nil
 	}
 	enabled := enabledIDs(parsed, deref(preference))
-	if contains(enabled, trimJS(choice.ModelID)) {
+	if contains(enabled, jstext.Trim(choice.ModelID)) {
 		return "", nil
 	}
 	return UnknownProviderModel, nil
@@ -164,10 +165,10 @@ func choiceSeesImages(
 		return false, err
 	}
 	parsed := loadParsedSecret(ctx, tx, vault, actor.UserID, secretIDOf(credential))
-	if credential != nil && parsed != nil && modelSeesImages(parsed, *credential, trimJS(choice.ModelID)) {
+	if credential != nil && parsed != nil && modelSeesImages(parsed, *credential, jstext.Trim(choice.ModelID)) {
 		return true, nil
 	}
-	return operatorVisionModels()[trimJS(choice.ModelID)], nil
+	return operatorVisionModels()[jstext.Trim(choice.ModelID)], nil
 }
 
 // RoleChoiceSeesImages is withImageInput's answer for the model the main role runs: the
@@ -215,10 +216,10 @@ func allowedThinkingLevels(
 		return []string{"off"}, nil
 	}
 	enabled := enabledIDs(parsed, deref(preference))
-	if parsed.EnabledModelIDs != nil && !contains(enabled, trimJS(choice.ModelID)) {
+	if parsed.EnabledModelIDs != nil && !contains(enabled, jstext.Trim(choice.ModelID)) {
 		return []string{"off"}, nil
 	}
-	levels := thinkingLevelsFor(parsed, *credential, trimJS(choice.ModelID))
+	levels := thinkingLevelsFor(parsed, *credential, jstext.Trim(choice.ModelID))
 	if len(levels) == 0 {
 		return []string{"off"}, nil
 	}
@@ -304,7 +305,7 @@ func connectedCredentialWithPreference(
 	if canonicalProvider(provider) != openAICompatibleProvider || !wantModel {
 		return selected, preference, nil
 	}
-	if selected.modelID != nil && trimJS(*selected.modelID) == id {
+	if selected.modelID != nil && jstext.Trim(*selected.modelID) == id {
 		return selected, preference, nil
 	}
 	selectedSecret := loadParsedSecret(ctx, tx, vault, actor.UserID, selected.secretID)

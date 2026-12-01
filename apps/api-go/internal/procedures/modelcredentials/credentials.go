@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/spacesettings"
@@ -600,9 +601,9 @@ func storedModelSecretHasAPIKey(plaintext *string) bool {
 	}
 	switch parsed.Kind {
 	case "api_key":
-		return trimJS(parsed.Key) != ""
+		return jstext.Trim(parsed.Key) != ""
 	case "openai_compatible":
-		return parsed.APIKey != nil && trimJS(*parsed.APIKey) != ""
+		return parsed.APIKey != nil && jstext.Trim(*parsed.APIKey) != ""
 	}
 	return false
 }
@@ -674,12 +675,12 @@ func modelIDSupportsImages(modelIDs []string, modelID *string) bool {
 	if modelID == nil {
 		return false
 	}
-	trimmed := trimJS(*modelID)
+	trimmed := jstext.Trim(*modelID)
 	if trimmed == "" {
 		return false
 	}
 	for _, candidate := range modelIDs {
-		if trimJS(candidate) == trimmed {
+		if jstext.Trim(candidate) == trimmed {
 			return true
 		}
 	}
@@ -692,7 +693,7 @@ func modelSeesImages(parsed *secret, row credentialRow, modelID string) bool {
 		return *settings.Images
 	}
 	if parsed.VisionModelIDs == nil && row.supportsImages != nil && *row.supportsImages {
-		return row.modelID != nil && trimJS(*row.modelID) == trimJS(modelID)
+		return row.modelID != nil && jstext.Trim(*row.modelID) == jstext.Trim(modelID)
 	}
 	return modelIDSupportsImages(parsed.VisionModelIDs, &modelID)
 }
@@ -744,7 +745,7 @@ func endpointName(baseURL string) string {
 }
 
 func normalizeBaseURL(raw string) (string, bool) {
-	trimmed := trimJS(raw)
+	trimmed := jstext.Trim(raw)
 	parsed, err := url.Parse(trimmed)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.User != nil {
 		return "", false
@@ -792,7 +793,7 @@ func hasVersionSegment(path string) bool {
 func operatorVisionModels() map[string]bool {
 	declared := map[string]bool{}
 	for _, entry := range strings.Split(os.Getenv("RAKAZO_OPENAI_COMPATIBLE_VISION_MODELS"), ",") {
-		if trimmed := trimJS(entry); trimmed != "" {
+		if trimmed := jstext.Trim(entry); trimmed != "" {
 			declared[trimmed] = true
 		}
 	}

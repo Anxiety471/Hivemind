@@ -15,9 +15,9 @@ package routines
 import (
 	"regexp"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/agentskills"
 )
 
@@ -32,22 +32,13 @@ var routineSkillStop = map[string]bool{
 	"please": true, "the": true, "a": true, "an": true,
 }
 
-// jsSpace is JavaScript's \s, which trimStart uses.
-func jsSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0x00A0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200A
-}
-
-func trimStart(text string) string { return strings.TrimLeftFunc(text, jsSpace) }
+func trimStart(text string) string { return strings.TrimLeftFunc(text, jstext.IsSpace) }
 
 func isBlank(r byte) bool { return r == ' ' || r == '\t' }
 
 // isLead is ROUTINE_SKILL_LEAD: whitespace, `(` and the CJK openers.
 func isLead(r rune) bool {
-	if unicode.IsSpace(r) {
+	if jstext.IsSpace(r) {
 		return true
 	}
 	switch r {
@@ -59,7 +50,7 @@ func isLead(r rune) bool {
 
 // isBoundary is ROUTINE_SKILL_END's lookahead set.
 func isBoundary(r rune) bool {
-	if unicode.IsSpace(r) {
+	if jstext.IsSpace(r) {
 		return true
 	}
 	switch r {
@@ -99,9 +90,9 @@ func extractForcedSkillName(prompt string) (name, rest string, ok bool) {
 	if match == nil {
 		return "", "", false
 	}
-	name = strings.TrimSpace(match[1])
+	name = jstext.Trim(match[1])
 	name = strings.TrimLeft(name, "/")
-	name = strings.TrimSpace(name)
+	name = jstext.Trim(name)
 	if name == "" || len(unitsOf(name)) > 80 {
 		return "", "", false
 	}
@@ -113,8 +104,8 @@ func extractForcedSkillName(prompt string) (name, rest string, ok bool) {
 
 // formatForcedSkillPrompt is formatForcedSkillPrompt (agent-skill.prompt.ts:20).
 func formatForcedSkillPrompt(name, content, rest string) string {
-	parts := []string{"Use skill: " + name, "", strings.TrimSpace(content)}
-	if trailing := strings.TrimSpace(rest); trailing != "" {
+	parts := []string{"Use skill: " + name, "", jstext.Trim(content)}
+	if trailing := jstext.Trim(rest); trailing != "" {
 		parts = append(parts, "", trailing)
 	}
 	return strings.Join(parts, "\n")
@@ -123,8 +114,8 @@ func formatForcedSkillPrompt(name, content, rest string) string {
 // restAlreadyIncludesSkillContent is restAlreadyIncludesSkillContent: a prior
 // expansion pass already put the body in the prompt.
 func restAlreadyIncludesSkillContent(rest, content string) bool {
-	trimmedRest := strings.TrimSpace(rest)
-	trimmedContent := strings.TrimSpace(content)
+	trimmedRest := jstext.Trim(rest)
+	trimmedContent := jstext.Trim(content)
 	if trimmedContent == "" {
 		return false
 	}
@@ -134,12 +125,12 @@ func restAlreadyIncludesSkillContent(rest, content string) bool {
 }
 
 func findSkill(skills []agentskills.Skill, name string) *agentskills.Skill {
-	needle := strings.ToLower(strings.TrimSpace(name))
+	needle := jstext.Lower(jstext.Trim(name))
 	if needle == "" {
 		return nil
 	}
 	for index := range skills {
-		if strings.ToLower(strings.TrimSpace(skills[index].Name)) == needle {
+		if jstext.Lower(jstext.Trim(skills[index].Name)) == needle {
 			return &skills[index]
 		}
 	}
@@ -156,7 +147,7 @@ func extractRoutineSkillMentions(prompt string, knownNames []string) []string {
 	if len(knownNames) > 0 {
 		sorted := make([]string, 0, len(knownNames))
 		for _, name := range knownNames {
-			if trimmed := strings.TrimSpace(name); trimmed != "" {
+			if trimmed := jstext.Trim(name); trimmed != "" {
 				sorted = append(sorted, trimmed)
 			}
 		}
@@ -184,15 +175,15 @@ func extractRoutineSkillMentions(prompt string, knownNames []string) []string {
 				if !boundaryAfter(prompt, end) {
 					continue
 				}
-				matched[strings.ToLower(name)] = true
+				matched[jstext.Lower(name)] = true
 				index = end - 1
 				break
 			}
 		}
 		found := make([]string, 0, len(matched))
 		for _, name := range sorted {
-			if matched[strings.ToLower(name)] {
-				matched[strings.ToLower(name)] = false
+			if matched[jstext.Lower(name)] {
+				matched[jstext.Lower(name)] = false
 				found = append(found, name)
 			}
 		}
@@ -232,14 +223,14 @@ func extractRoutineSkillMentions(prompt string, knownNames []string) []string {
 			continue
 		}
 		parts := strings.Fields(prompt[index+1 : end])
-		for len(parts) > 1 && routineSkillStop[strings.ToLower(parts[len(parts)-1])] {
+		for len(parts) > 1 && routineSkillStop[jstext.Lower(parts[len(parts)-1])] {
 			parts = parts[:len(parts)-1]
 		}
-		name := strings.TrimSpace(strings.Join(parts, " "))
-		if name == "" || strings.ToLower(name) == "everyone" {
+		name := jstext.Trim(strings.Join(parts, " "))
+		if name == "" || jstext.Lower(name) == "everyone" {
 			continue
 		}
-		key := strings.ToLower(name)
+		key := jstext.Lower(name)
 		if seen[key] {
 			continue
 		}
@@ -359,7 +350,7 @@ func expandSkillReferencesInPrompt(prompt string, skills []agentskills.Skill) st
 	}
 	parts := make([]string, 0, len(blocks)+1)
 	for _, part := range append(blocks, remaining) {
-		if strings.TrimSpace(part) != "" {
+		if jstext.Trim(part) != "" {
 			parts = append(parts, part)
 		}
 	}

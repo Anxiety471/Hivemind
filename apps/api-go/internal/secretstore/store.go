@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/contentcrypto"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 )
 
 // Record is SecretRecord (types.ts:1113-1118): the row id, the opaque
@@ -73,7 +74,7 @@ type derivedEntry struct {
 // is refused rather than deriving a key nobody else uses; use
 // ResolveEncryptionKey to read one from the environment with TypeScript's rules.
 func NewStore(encryptionKey string) (*Store, error) {
-	if trimJSString(encryptionKey) == "" {
+	if jstext.Trim(encryptionKey) == "" {
 		return nil, errors.New("secretstore: ENCRYPTION_KEY is required for stored credentials")
 	}
 	return &Store{

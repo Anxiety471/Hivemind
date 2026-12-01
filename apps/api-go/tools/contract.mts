@@ -46,6 +46,7 @@ import {
   Q_LEFTOVERS_WRITES,
 } from "./contract-q-leftovers.mts";
 import { zodReceivedCases } from "./contract-q-zod.mts";
+import { ticketZodCases } from "./contract-tkzod.mts";
 import { oStreamErrorCases } from "./contract-o-wired.mts";
 import { laneLReviewCases } from "./contract-l-review.mts";
 import { membershipCases, membershipReset, membershipState } from "./contract-membership.mts";
@@ -908,6 +909,7 @@ const cases: Case[] = [
   ...lanePSettingsCases(system),
   ...laneQLeftoversCases(system, { seedSettings, adminEmail: CONTRACT_ADMIN_EMAIL }),
   ...zodReceivedCases(system),
+  ...ticketZodCases(system),
   ...laneMReviewCases(system),
   ...laneLReviewCases(system),
   ...laneNDriveCases(system, dataDir, sealArtifactBlob),

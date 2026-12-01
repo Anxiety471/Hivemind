@@ -3,7 +3,6 @@ package threads
 import (
 	"encoding/json"
 	"math"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -11,7 +10,7 @@ import (
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
 
-	"github.com/Anxiety471/Hivemind/apps/api-go/internal/messageblocks"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/wtf8"
@@ -188,9 +187,9 @@ func projectLive(events []liveEvent, runs map[string]string) []liveMessage {
 			}
 			projection.blocks = reduceLive(projection.blocks, liveUpdate{
 				kind: "tool", name: name, detail: detail,
-				skills: payloadStringList(event.Payload["skills"]),
+				skills:    payloadStringList(event.Payload["skills"]),
 				runSkills: payloadStringList(event.Payload["runSkills"]),
-				timing: stepTimingFromPayload(event.Payload),
+				timing:    stepTimingFromPayload(event.Payload),
 			})
 			touchMeta(projection)
 		case "agent.tool.completed":
@@ -322,7 +321,7 @@ func mergeSkillNames(lists ...[]string) []string {
 			if trimmed == "" {
 				continue
 			}
-			key := strings.ToLower(trimmed)
+			key := jstext.Lower(trimmed)
 			if seen[key] {
 				continue
 			}
@@ -488,16 +487,17 @@ func subagentBlock(payload map[string]any) map[string]any {
 
 func units(text string) []uint16 { return wtf8.Units(text) }
 
-var (
-	jsUpper = cases.Upper(language.Und)
-	// \s as JavaScript reads it: the white space and line terminator characters.
-	jsSpace     = `[\t\n\v\f\r \x{00a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]`
-	sentenceEnd = regexp.MustCompile(`[.!?]["'”’)\]]*` + jsSpace + `*$`)
-)
+var jsUpper = cases.Upper(language.Und)
 
 // endsSentence is endsSentence: empty text, or a sentence end followed only by closing marks and space.
 func endsSentence(text string) bool {
-	return validate.JSTrim(text) == "" || sentenceEnd.MatchString(text)
+	rest := strings.TrimRightFunc(text, jstext.IsSpace)
+	if rest == "" {
+		return true
+	}
+	// The pattern `[.!?]["'”’)\]]*\s*$`: space, then closing marks, then the sentence mark.
+	rest = strings.TrimRight(rest, `"'”’)]`)
+	return strings.HasSuffix(rest, ".") || strings.HasSuffix(rest, "!") || strings.HasSuffix(rest, "?")
 }
 
 func humanizeToolName(name string) string {
@@ -505,7 +505,7 @@ func humanizeToolName(name string) string {
 	if spaced == "" {
 		return name
 	}
-	lower := []rune(messageblocks.JSLower.String(spaced))
+	lower := []rune(jstext.Lower(spaced))
 	return jsUpper.String(string(lower[:1])) + string(lower[1:])
 }
 

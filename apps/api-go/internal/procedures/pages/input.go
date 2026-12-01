@@ -1,17 +1,13 @@
 package pages
 
 import (
-	"bytes"
 	"encoding/json"
-	"io"
 	"math"
-	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
-	"github.com/Anxiety471/Hivemind/apps/api-go/internal/wtf8"
 )
 
 const (
@@ -40,33 +36,18 @@ type ListInput struct {
 // and reports every issue, in zod's order: shape keys first, then unrecognized keys.
 func parseList(input orpc.Input) (ListInput, *orpc.Error) {
 	var parsed ListInput
-	if len(input.Raw) == 0 {
-		return parsed, invalid(typeIssue("object", "undefined"))
+	object, issues := validate.Decode(input.Raw, nil)
+	if issues != nil {
+		return parsed, validate.Fail(issues)
 	}
-	keys, values, err := decodeObject(input.Raw)
-	if err != nil {
-		return parsed, orpc.BadRequest("Malformed request.")
-	}
-	if values == nil {
-		var any any
-		dec := json.NewDecoder(bytes.NewReader(input.Raw))
-		dec.UseNumber()
-		_ = dec.Decode(&any)
-		return parsed, invalid(typeIssue("object", validate.JSType(any)))
-	}
-	var issues []map[string]any
-
 	for _, field := range []string{"botId", "groupId"} {
-		raw, ok := values[field]
-		if !ok {
+		v := object.Field(field)
+		if v == validate.Undefined {
 			continue
 		}
-		text, found := stringValue(raw, field, 1, 0)
-		if found == nil && !wtf8.ZodMinPass(text, 1) {
-			found = []map[string]any{tooSmallString(field, 1)}
-		}
-		if found != nil {
-			issues = append(issues, found...)
+		text, problems := validate.String(validate.Path{field}, v, validate.StringRules{Min: 1})
+		if problems != nil {
+			issues = append(issues, problems...)
 			continue
 		}
 		if field == "botId" {
@@ -75,72 +56,38 @@ func parseList(input orpc.Input) (ListInput, *orpc.Error) {
 			parsed.GroupID, parsed.HasGroupID = text, true
 		}
 	}
-	if raw, ok := values["cursor"]; ok {
-		text, found := stringValue(raw, "cursor", 0, cursorMaxLength)
-		if found == nil && !wtf8.ZodMaxPass(text, cursorMaxLength) {
-			found = []map[string]any{tooBigString("cursor", cursorMaxLength)}
-		}
-		if found != nil {
-			issues = append(issues, found...)
+	if v := object.Field("cursor"); v != validate.Undefined {
+		text, problems := validate.String(validate.Path{"cursor"}, v, validate.StringRules{Max: cursorMaxLength})
+		if problems != nil {
+			issues = append(issues, problems...)
 		} else {
 			// An empty cursor is falsy in the handler (`input.cursor ?`), so it is no cursor.
 			parsed.Cursor, parsed.HasCursor = text, text != ""
 		}
 	}
-	if raw, ok := values["limit"]; ok {
-		limit, found := numberIssues("limit", raw)
-		if len(found) > 0 {
-			issues = append(issues, found...)
+	if v := object.Field("limit"); v != validate.Undefined {
+		limit, problems := numberIssues("limit", v)
+		if len(problems) > 0 {
+			issues = append(issues, problems...)
 		} else {
 			parsed.Limit, parsed.HasLimit = limit, true
 		}
 	}
-	if raw, ok := values["query"]; ok {
-		text, found := stringValue(raw, "query", 1, queryMaxLength)
-		if found == nil {
-			text = jsTrim(text)
-			// min and max both run on the trimmed text; at most one can fail.
-			if !wtf8.ZodMinPass(text, 1) {
-				found = []map[string]any{tooSmallString("query", 1)}
-			} else if !wtf8.ZodMaxPass(text, queryMaxLength) {
-				found = []map[string]any{tooBigString("query", queryMaxLength)}
-			}
-		}
-		if found != nil {
-			issues = append(issues, found...)
+	if v := object.Field("query"); v != validate.Undefined {
+		text, problems := validate.String(validate.Path{"query"}, v,
+			validate.StringRules{Trim: true, Min: 1, Max: queryMaxLength})
+		if problems != nil {
+			issues = append(issues, problems...)
 		} else {
 			parsed.Query, parsed.HasQuery = text, true
 		}
 	}
-	var unknown []string
-	for _, key := range keys {
-		switch key {
-		case "botId", "groupId", "cursor", "limit", "query":
-		default:
-			unknown = append(unknown, key)
-		}
-	}
-	if len(unknown) > 0 {
-		quoted := make([]string, len(unknown))
-		for index, key := range unknown {
-			quoted[index] = `"` + key + `"`
-		}
-		label := "key"
-		if len(unknown) > 1 {
-			label = "keys"
-		}
-		issues = append(issues, map[string]any{
-			"code": "unrecognized_keys", "keys": unknown, "path": []string{},
-			"message": "Unrecognized " + label + ": " + strings.Join(quoted, ", "),
-		})
-	}
-	if len(issues) > 0 {
-		return ListInput{}, invalid(issues...)
+	issues = append(issues, object.Unrecognized(nil, "botId", "groupId", "cursor", "limit", "query")...)
+	if issues != nil {
+		return ListInput{}, validate.Fail(issues)
 	}
 	return parsed, nil
 }
-
-func invalid(issues ...map[string]any) *orpc.Error { return orpc.InvalidInput(issues...) }
 
 func typeIssue(expected, received string, path ...string) map[string]any {
 	if path == nil {
@@ -152,88 +99,6 @@ func typeIssue(expected, received string, path ...string) map[string]any {
 	}
 }
 
-// stringValue checks the type of a z.string() field. Zod still runs the length
-// checks on a non-string that has a length (an array, or an object with a
-// "length" key), so those add their own issues after the type issue.
-func stringValue(raw any, field string, minimum, maximum int) (string, []map[string]any) {
-	text, ok := raw.(string)
-	if ok {
-		return text, nil
-	}
-	issues := []map[string]any{typeIssue("string", validate.JSType(raw), field)}
-	length, origin, has := lengthOf(raw)
-	if !has {
-		return "", issues
-	}
-	if minimum > 0 && !(length >= float64(minimum)) {
-		issues = append(issues, map[string]any{
-			"origin": origin, "code": "too_small", "minimum": minimum, "inclusive": true, "path": []string{field},
-			"message": "Too small: expected " + origin + " to " + sizing(origin, ">=", minimum),
-		})
-	}
-	if maximum > 0 && !(length <= float64(maximum)) {
-		issues = append(issues, map[string]any{
-			"origin": origin, "code": "too_big", "maximum": maximum, "inclusive": true, "path": []string{field},
-			"message": "Too big: expected " + origin + " to " + sizing(origin, "<=", maximum),
-		})
-	}
-	return "", issues
-}
-
-func sizing(origin, comparison string, limit int) string {
-	if origin == "array" {
-		return "have " + comparison + strconv.Itoa(limit) + " items"
-	}
-	return "be " + comparison + strconv.Itoa(limit)
-}
-
-// lengthOf is `value.length` for a decoded JSON value, read as a number the way
-// a comparison does; has is false when the value has no length.
-func lengthOf(raw any) (length float64, origin string, has bool) {
-	switch value := raw.(type) {
-	case []any:
-		return float64(len(value)), "array", true
-	case map[string]any:
-		field, ok := value["length"]
-		if !ok {
-			return 0, "", false
-		}
-		switch number := field.(type) {
-		case json.Number:
-			parsed, err := strconv.ParseFloat(number.String(), 64)
-			if err != nil {
-				parsed = math.NaN()
-			}
-			return parsed, "unknown", true
-		case nil:
-			return 0, "unknown", true
-		case bool:
-			if number {
-				return 1, "unknown", true
-			}
-			return 0, "unknown", true
-		default:
-			return math.NaN(), "unknown", true
-		}
-	}
-	return 0, "", false
-}
-
-func tooSmallString(field string, minimum int) map[string]any {
-	return map[string]any{
-		"origin": "string", "code": "too_small", "minimum": minimum, "inclusive": true,
-		"path": []string{field}, "message": "Too small: expected string to have >=" + strconv.Itoa(minimum) + " characters",
-	}
-}
-
-func tooBigString(field string, maximum int) map[string]any {
-	return map[string]any{
-		"origin": "string", "code": "too_big", "maximum": maximum, "inclusive": true,
-		"path": []string{field}, "message": "Too big: expected string to have <=" + strconv.Itoa(maximum) + " characters",
-	}
-}
-
-// numberIssues validates z.number().int().min(1).max(60).
 func numberIssues(field string, raw any) (int, []map[string]any) {
 	number, ok := raw.(json.Number)
 	if !ok {
@@ -298,82 +163,4 @@ func numberIssues(field string, raw any) (int, []map[string]any) {
 		return 0, issues
 	}
 	return int(value), nil
-}
-
-// decodeObject reads a JSON object keeping JavaScript's key order (integer-like
-// keys first, ascending; then insertion order, last duplicate winning). values
-// is nil when the document is not an object.
-func decodeObject(raw []byte) (keys []string, values map[string]any, err error) {
-	if wtf8.NeedsTransform(raw) {
-		if transformed, transformErr := wtf8.Transform(raw); transformErr == nil {
-			raw = transformed
-		}
-	}
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber()
-	first, err := dec.Token()
-	if err != nil {
-		return nil, nil, err
-	}
-	if delim, ok := first.(json.Delim); !ok || delim != '{' {
-		return nil, nil, nil
-	}
-	values = map[string]any{}
-	var order []string
-	for dec.More() {
-		keyToken, err := dec.Token()
-		if err != nil {
-			return nil, nil, err
-		}
-		key := wtf8.RestoreString(keyToken.(string))
-		var value any
-		if err := dec.Decode(&value); err != nil {
-			return nil, nil, err
-		}
-		value = wtf8.RestoreValue(value)
-		if _, seen := values[key]; !seen {
-			order = append(order, key)
-		}
-		values[key] = value
-	}
-	if _, err := dec.Token(); err != nil {
-		return nil, nil, err
-	}
-	if _, err := dec.Token(); err != io.EOF {
-		return nil, nil, io.ErrUnexpectedEOF
-	}
-	var indexed []string
-	var named []string
-	for _, key := range order {
-		if isArrayIndex(key) {
-			indexed = append(indexed, key)
-		} else {
-			named = append(named, key)
-		}
-	}
-	sort.Slice(indexed, func(a, b int) bool {
-		left, _ := strconv.ParseUint(indexed[a], 10, 64)
-		right, _ := strconv.ParseUint(indexed[b], 10, 64)
-		return left < right
-	})
-	return append(indexed, named...), values, nil
-}
-
-func isArrayIndex(key string) bool {
-	if key == "" || (len(key) > 1 && key[0] == '0') {
-		return false
-	}
-	number, err := strconv.ParseUint(key, 10, 64)
-	return err == nil && number < 4294967295
-}
-
-// jsTrim is String.prototype.trim: ECMAScript WhiteSpace and LineTerminator.
-func jsTrim(text string) string {
-	return strings.TrimFunc(text, func(r rune) bool {
-		switch r {
-		case '\t', '\n', '\v', '\f', '\r', ' ', 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff:
-			return true
-		}
-		return r >= 0x2000 && r <= 0x200a
-	})
 }

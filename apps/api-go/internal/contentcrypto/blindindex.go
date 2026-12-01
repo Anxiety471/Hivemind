@@ -8,9 +8,8 @@ import (
 	"sort"
 	"unicode/utf16"
 
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/wtf8"
-	"golang.org/x/text/cases"
-	"golang.org/x/text/language"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -37,10 +36,6 @@ const (
 
 var (
 	searchTermPattern = regexp.MustCompile(`[\p{L}\p{N}]+`)
-	// searchLower is the Unicode default lowercase mapping, including the
-	// SpecialCasing entries JavaScript applies (İ → i + combining dot, final
-	// sigma). strings.ToLower uses the simple mapping and would diverge.
-	searchLower = cases.Lower(language.Und)
 )
 
 // SearchKey derives the per-space search key: HKDF-SHA256 with an empty salt
@@ -52,7 +47,7 @@ func SearchKey(key DataKey) []byte {
 // SearchTerms is searchTerms (content-crypto.ts:163-172): NFKC normalization,
 // lowercase, then runs of letters and numbers, deduplicated in first-seen order.
 func SearchTerms(text string) []string {
-	lowered := searchLower.String(norm.NFKC.String(text))
+	lowered := jstext.Lower(norm.NFKC.String(text))
 	matches := searchTermPattern.FindAllString(lowered, -1)
 	seen := make(map[string]bool, len(matches))
 	terms := matches[:0]
