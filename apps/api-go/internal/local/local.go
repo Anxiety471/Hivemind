@@ -196,10 +196,10 @@ func New(database *db.DB, sessions *auth.Service, procedures []Procedure, config
 	}
 }
 
-// RequestMaxBytes is the signed-in /rpc body limit: room for base64 expansion
-// plus the JSON envelope, at least 16 MiB.
+// RequestMaxBytes is rpcRequestMaxBytes (request-body-limit.ts:65): room for base64 expansion,
+// ceil(max/3)*4, plus the JSON envelope, at least 16 MiB.
 func RequestMaxBytes(maxUpload int64) int64 {
-	limit := (maxUpload/3)*4 + 1024*1024
+	limit := ((maxUpload+2)/3)*4 + 1024*1024
 	if limit < 16*1024*1024 {
 		limit = 16 * 1024 * 1024
 	}
