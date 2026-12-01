@@ -1,0 +1,98 @@
+import { spawn } from "node:child_process";
+import { request } from "node:http";
+import type { AddressInfo } from "node:net";
+import { createServer } from "node:net";
+import { afterEach, describe, expect, it } from "vitest";
+import { FIRST_INHERITED_FD, takeInheritedListener } from "./inherited-listener.js";
+
+describe("takeInheritedListener", () => {
+  it("takes the descriptor systemd passed this process", () => {
+    expect(takeInheritedListener({ LISTEN_FDS: "1", LISTEN_PID: "42" }, 42)).toEqual({
+      fd: FIRST_INHERITED_FD,
+    });
+  });
+
+  it("ignores variables left over from another process", () => {
+    expect(takeInheritedListener({ LISTEN_FDS: "1", LISTEN_PID: "41" }, 42)).toBeUndefined();
+    expect(takeInheritedListener({ LISTEN_FDS: "1" }, 42)).toBeUndefined();
+  });
+
+  it("ignores a malformed or empty descriptor count", () => {
+    for (const count of [undefined, "", "0", "1.5", "two"]) {
+      expect(takeInheritedListener({ LISTEN_FDS: count, LISTEN_PID: "42" }, 42)).toBeUndefined();
+    }
+  });
+
+  it("clears the variables after reading them", () => {
+    const env: NodeJS.ProcessEnv = { LISTEN_FDS: "1", LISTEN_PID: "42", LISTEN_FDNAMES: "api" };
+    expect(takeInheritedListener(env, 42)).toEqual({ fd: FIRST_INHERITED_FD });
+    expect(env).toEqual({});
+    expect(takeInheritedListener(env, 42)).toBeUndefined();
+  });
+});
+
+// The child stands in for the service: it must answer on fd 3 after the process that bound the
+// socket has closed its own copy, which is what keeps a restart from refusing connections.
+const CHILD = `
+const http = require("node:http");
+if (process.env.LISTEN_PID !== String(process.pid)) {
+  console.error("LISTEN_PID does not name this process");
+  process.exit(2);
+}
+const server = http.createServer((_request, response) => response.end("inherited"));
+server.listen({ fd: 3 }, () => console.log("ready"));
+`;
+
+describe("socket activation", () => {
+  const owners: ReturnType<typeof createServer>[] = [];
+  afterEach(() => {
+    for (const owner of owners.splice(0)) owner.close();
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "keeps serving through a descriptor the binding process handed over",
+    async () => {
+      // Stands in for systemd: bind, pass the descriptor, then close this process's copy.
+      const owner = createServer();
+      owners.push(owner);
+      await new Promise<void>((resolve) => owner.listen(0, "127.0.0.1", resolve));
+      const { port } = owner.address() as AddressInfo;
+      const fd = (owner as unknown as { _handle?: { fd?: number } })._handle?.fd;
+      if (fd === undefined) throw new Error("the bound server exposes no descriptor");
+
+      // `$$` is this shell's pid, which exec keeps, so LISTEN_PID names the node that runs.
+      const child = spawn(
+        "/bin/sh",
+        ["-c", 'LISTEN_PID=$$ exec "$0" "$1" "$2"', process.execPath, "-e", CHILD],
+        { stdio: ["ignore", "pipe", "inherit", fd], env: { ...process.env, LISTEN_FDS: "1" } },
+      );
+      const output = child.stdout;
+      if (output === null) throw new Error("the child has no output pipe");
+      const ready = new Promise<void>((resolve, reject) => {
+        output.once("data", () => resolve());
+        child.once("exit", (code) => reject(new Error(`child exited ${code}`)));
+      });
+      try {
+        await ready;
+        await new Promise<void>((resolve) => owner.close(() => resolve()));
+        await expect(get(port)).resolves.toBe("200 inherited");
+      } finally {
+        child.kill();
+      }
+    },
+    20_000,
+  );
+});
+
+function get(port: number) {
+  return new Promise<string>((resolve, reject) => {
+    const req = request({ host: "127.0.0.1", port, path: "/" }, (res) => {
+      let body = "";
+      res.on("data", (chunk) => (body += chunk));
+      res.on("end", () => resolve(`${res.statusCode} ${body}`));
+      res.on("error", reject);
+    });
+    req.on("error", reject);
+    req.end();
+  });
+}
