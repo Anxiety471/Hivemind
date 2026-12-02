@@ -1107,6 +1107,7 @@ func All(database *db.DB, deployment shared.Deployment) []local.Procedure {
 	procedures = append(procedures, drivefiles.Procedures(deployment.Drive)...)
 	procedures = append(procedures, leftovers(database, deployment)...)
 	procedures = append(procedures, voiceProcedures(database, deployment)...)
+	procedures = append(procedures, commitChecksProcedures(database)...)
 	return append(procedures, membership(database, deployment, audit)...)
 }
 

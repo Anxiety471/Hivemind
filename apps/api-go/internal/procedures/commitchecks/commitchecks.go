@@ -1,0 +1,324 @@
+// Package commitchecks ports commitChecks.list (apps/api/src/routes/commit-checks.ts:9-12 over
+// listCommitChecks, packages/db/src/checks/commit-checks.ts:88-148): the check runs of the commits
+// a thread links to, and of the head commits of the pull requests it links to, in the caller's
+// Space. It only reads; recordCommitCheck and recordPullRequestHead stay with the webhook.
+package commitchecks
+
+import (
+	"context"
+	"regexp"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/wtf8"
+)
+
+// MaxTargets is COMMIT_CHECK_TARGETS_MAX (packages/contracts/src/checks/commit-checks.ts:29).
+const MaxTargets = 50
+
+// The patterns zod prints in an invalid_format issue (commit-checks.ts:5-9 and 11).
+const (
+	repositoryPatternSource = `/^[^/\s]+\/[^/\s]+\/[^/\s]+$/`
+	shaPatternSource        = `/^[0-9a-f]{7,64}$/`
+)
+
+var shaPattern = regexp.MustCompile(`^[0-9a-f]{7,64}$`)
+
+// Commit names one commit of a repository.
+type Commit struct{ Repository, SHA string }
+
+// PullRequest names one pull request of a repository.
+type PullRequest struct {
+	Repository string
+	Number     int64
+}
+
+// Input is the validated commitChecks.list input.
+type Input struct {
+	Commits      []Commit
+	PullRequests []PullRequest
+}
+
+// Check is one check of a commit (CommitCheckSchema, commit-checks.ts:17-23), in wire key order.
+type Check struct {
+	Name        string  `json:"name"`
+	State       string  `json:"state"`
+	URL         *string `json:"url"`
+	StartedAt   *string `json:"startedAt"`
+	CompletedAt *string `json:"completedAt"`
+}
+
+// CommitResult is one entry of the output's commits.
+type CommitResult struct {
+	Repository string  `json:"repository"`
+	SHA        string  `json:"sha"`
+	Checks     []Check `json:"checks"`
+}
+
+// PullRequestResult is one entry of the output's pullRequests; SHA is null when no event has
+// named the pull request's head yet.
+type PullRequestResult struct {
+	Repository string  `json:"repository"`
+	Number     int64   `json:"number"`
+	SHA        *string `json:"sha"`
+	Checks     []Check `json:"checks"`
+}
+
+// Result is the procedure's output.
+type Result struct {
+	Commits      []CommitResult      `json:"commits"`
+	PullRequests []PullRequestResult `json:"pullRequests"`
+}
+
+// jsRepository is JS /^[^/\s]+\/[^/\s]+\/[^/\s]+$/: three non-empty parts split by "/", none holding
+// a character of ECMAScript's \s class. An unpaired surrogate (WTF-8 bytes here) is neither.
+func jsRepository(text string) bool {
+	parts := 1
+	length := 0
+	for _, character := range text {
+		switch {
+		case character == '/':
+			if length == 0 {
+				return false
+			}
+			parts++
+			length = 0
+		case validate.IsJSSpace(character):
+			return false
+		default:
+			length++
+		}
+	}
+	return parts == 3 && length > 0
+}
+
+func regexIssue(path validate.Path, pattern string) validate.Issue {
+	return validate.Issue{
+		"origin": "string", "code": "invalid_format", "format": "regex",
+		"pattern": pattern, "path": path.Raw(), "message": "Invalid string: must match pattern " + pattern,
+	}
+}
+
+// repository validates CommitCheckRepository: .min(5).max(300).regex(...). A regex check runs after
+// the length checks that failed, and only on a string.
+func repository(path validate.Path, raw any) (string, []validate.Issue) {
+	text, issues := validate.String(path, raw, validate.StringRules{Min: 5, Max: 300})
+	if value, ok := raw.(string); ok {
+		if !jsRepository(value) {
+			issues = append(issues, regexIssue(path, repositoryPatternSource))
+		}
+		text = value
+	}
+	return text, issues
+}
+
+// sha validates CommitCheckSha: .regex(/^[0-9a-f]{7,64}$/).
+func sha(path validate.Path, raw any) (string, []validate.Issue) {
+	text, issues := validate.String(path, raw, validate.StringRules{})
+	if value, ok := raw.(string); ok && !shaPattern.MatchString(value) {
+		issues = append(issues, regexIssue(path, shaPatternSource))
+	}
+	return text, issues
+}
+
+// Parse validates the input as the contract's z.object does (commit-checks-rpc.ts:10-26): commits
+// then pullRequests, each at most MaxTargets long, unknown keys ignored.
+func Parse(raw orpc.Input) (Input, *orpc.Error) {
+	object, issues := validate.Decode(raw.Raw, nil)
+	if issues != nil {
+		return Input{}, validate.Fail(issues)
+	}
+	var parsed Input
+	var found []validate.Issue
+
+	commitsPath := validate.Path{"commits"}
+	_, problems, _ := validate.Array(commitsPath, object.Field("commits"), validate.ArrayRules{Max: MaxTargets},
+		func(path validate.Path, item any) []validate.Issue {
+			entry, problems := validate.AsObject(item, path)
+			if problems != nil {
+				return problems
+			}
+			repo, problems := repository(path.With("repository"), entry.Field("repository"))
+			commit, more := sha(path.With("sha"), entry.Field("sha"))
+			problems = append(problems, more...)
+			if problems == nil {
+				parsed.Commits = append(parsed.Commits, Commit{Repository: repo, SHA: commit})
+			}
+			return problems
+		})
+	found = append(found, problems...)
+
+	pullsPath := validate.Path{"pullRequests"}
+	_, problems, _ = validate.Array(pullsPath, object.Field("pullRequests"), validate.ArrayRules{Max: MaxTargets},
+		func(path validate.Path, item any) []validate.Issue {
+			entry, problems := validate.AsObject(item, path)
+			if problems != nil {
+				return problems
+			}
+			repo, problems := repository(path.With("repository"), entry.Field("repository"))
+			number, more := validate.Integer(path.With("number"), entry.Field("number"),
+				validate.NumberRules{Gt: validate.Float(0)})
+			problems = append(problems, more...)
+			if problems == nil {
+				parsed.PullRequests = append(parsed.PullRequests, PullRequest{Repository: repo, Number: number})
+			}
+			return problems
+		})
+	found = append(found, problems...)
+
+	if found != nil {
+		return Input{}, validate.Fail(found)
+	}
+	return parsed, nil
+}
+
+type key struct{ repository, sha string }
+
+// stored is one commit_checks row as the database returns it.
+type stored struct {
+	repository, headSHA, name, state string
+	url                              *string
+	startedAt, completedAt           *time.Time
+}
+
+// List implements commitChecks.list. TypeScript runs two Prisma reads inside the caller's tenant
+// context: the pull requests' head rows, then every check row of the named commits and heads, ordered
+// by name in the database's collation. Both are one tenant transaction here (each statement of a
+// read-committed transaction has its own snapshot, as the two TypeScript transactions do).
+func List(ctx context.Context, database *db.DB, actor db.Actor, input Input) (any, *orpc.Error) {
+	heads := map[PullRequest]string{}
+	var rows []stored
+	err := database.Tenant(ctx, actor, func(tx pgx.Tx) error {
+		if len(input.PullRequests) > 0 {
+			repositories := make([]string, len(input.PullRequests))
+			numbers := make([]int64, len(input.PullRequests))
+			for index, pull := range input.PullRequests {
+				repositories[index], numbers[index] = pull.Repository, pull.Number
+			}
+			found, err := tx.Query(ctx, `SELECT "repository", "number", "headSha" FROM pull_request_heads
+				WHERE "spaceId" = $1 AND ("repository", "number") IN (SELECT * FROM unnest($2::text[], $3::bigint[]))`,
+				actor.SpaceID, repositories, numbers)
+			if err != nil {
+				return err
+			}
+			defer found.Close()
+			for found.Next() {
+				var pull PullRequest
+				var number int32
+				var head string
+				if err := found.Scan(&pull.Repository, &number, &head); err != nil {
+					return err
+				}
+				pull.Number = int64(number)
+				if _, seen := heads[pull]; !seen {
+					heads[pull] = head
+				}
+			}
+			if err := found.Err(); err != nil {
+				return err
+			}
+		}
+		var repositories, shas []string
+		for _, commit := range input.Commits {
+			repositories, shas = append(repositories, commit.Repository), append(shas, commit.SHA)
+		}
+		for _, pull := range input.PullRequests {
+			if head, ok := heads[pull]; ok {
+				repositories, shas = append(repositories, pull.Repository), append(shas, head)
+			}
+		}
+		if len(shas) == 0 {
+			return nil
+		}
+		found, err := tx.Query(ctx, `SELECT "repository", "headSha", "name", "state", "url", "startedAt", "completedAt"
+			FROM commit_checks
+			WHERE "spaceId" = $1 AND ("repository", "headSha") IN (SELECT * FROM unnest($2::text[], $3::text[]))
+			ORDER BY "name" ASC`, actor.SpaceID, repositories, shas)
+		if err != nil {
+			return err
+		}
+		defer found.Close()
+		for found.Next() {
+			var entry stored
+			if err := found.Scan(&entry.repository, &entry.headSHA, &entry.name, &entry.state, &entry.url,
+				&entry.startedAt, &entry.completedAt); err != nil {
+				return err
+			}
+			rows = append(rows, entry)
+		}
+		return found.Err()
+	})
+	if err != nil {
+		return nil, shared.Failure(err)
+	}
+	result, valid := assemble(input, heads, rows)
+	if !valid {
+		return nil, shared.OutputInvalid()
+	}
+	return result, nil
+}
+
+// assemble is listCommitChecks after its reads (commit-checks.ts:123-147) and the router's output
+// validation: the checks of a target are the rows that match it exactly (a JavaScript string
+// comparison there, byte equality here), in the order the rows arrive, whose state is one of the
+// five the contract knows. valid is false when the contract's output schema
+// (commit-checks-rpc.ts:27-44) refuses what the answer holds: a check name past 300 characters, a
+// timestamp JavaScript prints with an expanded year, a pull request head that is not a commit hash.
+// A refused row that no target selects does not matter.
+func assemble(input Input, heads map[PullRequest]string, rows []stored) (result Result, valid bool) {
+	byTarget := map[key][]stored{}
+	for _, entry := range rows {
+		if !knownState(entry.state) {
+			continue
+		}
+		target := key{entry.repository, entry.headSHA}
+		byTarget[target] = append(byTarget[target], entry)
+	}
+	valid = true
+	checksFor := func(repository, commit string) []Check {
+		checks := []Check{}
+		for _, entry := range byTarget[key{repository, commit}] {
+			check := Check{Name: entry.name, State: entry.state, URL: entry.url,
+				StartedAt: shared.ISOOrNil(entry.startedAt), CompletedAt: shared.ISOOrNil(entry.completedAt)}
+			valid = valid && wtf8.ZodMaxPass(check.Name, 300) && isoYear(entry.startedAt) && isoYear(entry.completedAt)
+			checks = append(checks, check)
+		}
+		return checks
+	}
+	result = Result{
+		Commits:      make([]CommitResult, len(input.Commits)),
+		PullRequests: make([]PullRequestResult, len(input.PullRequests)),
+	}
+	for index, commit := range input.Commits {
+		result.Commits[index] = CommitResult{Repository: commit.Repository, SHA: commit.SHA,
+			Checks: checksFor(commit.Repository, commit.SHA)}
+	}
+	for index, pull := range input.PullRequests {
+		answer := PullRequestResult{Repository: pull.Repository, Number: pull.Number, Checks: []Check{}}
+		if head, ok := heads[pull]; ok {
+			valid = valid && shaPattern.MatchString(head)
+			answer.SHA, answer.Checks = &head, checksFor(pull.Repository, head)
+		}
+		result.PullRequests[index] = answer
+	}
+	return result, valid
+}
+
+// isoYear is whether toISOString prints the instant in the plain form z.iso.datetime accepts, which
+// is a year from 0000 to 9999 (beyond it JavaScript prints +YYYYYY / -YYYYYY).
+func isoYear(at *time.Time) bool {
+	return at == nil || (at.UTC().Year() >= 0 && at.UTC().Year() <= 9999)
+}
+
+func knownState(state string) bool {
+	switch state {
+	case "queued", "running", "passed", "failed", "skipped":
+		return true
+	}
+	return false
+}
