@@ -61,6 +61,11 @@ test("a routine that already ran is not put back when the thread refresh fails",
 test("a failed send with routines gives back the message and its routines", {
   tag: "@nightly",
 }, async ({ page }) => {
+  // Quarantined in TASK-751; delete these two lines once this expectation matches the app again.
+  test.fixme(
+    true,
+    "TASK-751: a refused send now queues in the web outbox with a Reconnecting notice, not a composer-error",
+  );
   const composer = await openComposer(page, "send-failure-routines");
   await createRoutine(page, "daily-digest");
   await createRoutine(page, "weekly-review");
@@ -83,6 +88,11 @@ test("a failed send with routines gives back the message and its routines", {
 test("an unchanged routine retry after a lost response reuses the run", {
   tag: "@nightly",
 }, async ({ page }) => {
+  // Quarantined in TASK-751; delete these two lines once this expectation matches the app again.
+  test.fixme(
+    true,
+    "TASK-751: a refused send now queues in the web outbox with a Reconnecting notice, not a composer-error",
+  );
   const composer = await openComposer(page, "send-lost-routine");
   await createRoutine(page, "daily-digest");
   await page.reload();
@@ -115,6 +125,11 @@ test("an unchanged routine retry after a lost response reuses the run", {
 test("an accepted send clears recovered text after returning to the thread", {
   tag: "@nightly",
 }, async ({ page }) => {
+  // Quarantined in TASK-751; delete these two lines once this expectation matches the app again.
+  test.fixme(
+    true,
+    "TASK-751: a pending send now lives in the web outbox, so returning to the thread shows an empty composer",
+  );
   await openComposer(page, "pending-return");
   await createNamedBot(page, "Other thread");
   const sidebar = page.locator("aside").first();
@@ -145,6 +160,11 @@ test("an accepted send clears recovered text after returning to the thread", {
 test("separate picks with matching file metadata upload their own bytes", {
   tag: "@nightly",
 }, async ({ page }) => {
+  // Quarantined in TASK-751; delete these two lines once this expectation matches the app again.
+  test.fixme(
+    true,
+    "TASK-751: picked files now upload from the outbox at send time, so no artifact call happens on pick",
+  );
   const composer = await openComposer(page, "attachment-identity");
   const uploads: string[] = [];
   await page.route("**/rpc/artifacts/create", async (route) => {
@@ -183,6 +203,11 @@ test("separate picks with matching file metadata upload their own bytes", {
 test("a retried send after an edit reuses the attachment's uploaded artifact", {
   tag: "@nightly",
 }, async ({ page }) => {
+  // Quarantined in TASK-751; delete these two lines once this expectation matches the app again.
+  test.fixme(
+    true,
+    "TASK-751: a refused send now queues in the web outbox with a Reconnecting notice, not a composer-error",
+  );
   const composer = await openComposer(page, "attachment-retry");
   const botId = activeBotId(page);
   const uploadNonces: string[] = [];

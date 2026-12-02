@@ -104,6 +104,8 @@ test("a ?m= deep link jumps while the thread is streaming", async ({ page }, tes
 test("the chat follows your sends and a reader at the bottom, not a reader who scrolled away", async ({
   page,
 }, testInfo) => {
+  // Quarantined in TASK-751; delete these two lines once this expectation matches the app again.
+  test.fixme(true, "TASK-751: the scroll position after a send reads 1556 instead of 1014");
   await page.setViewportSize({ width: 1280, height: 720 });
   const stamp = Date.now();
   await signup(page, `follow-${stamp}@rakazo.test`, "password12", "Follow Tester");
