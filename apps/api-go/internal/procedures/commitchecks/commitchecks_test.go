@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/tsoracle"
 )
@@ -114,12 +116,11 @@ type fixtureRow struct {
 }
 
 func (r fixtureRow) stored() stored {
-	at := func(millis *float64) *time.Time {
+	at := func(millis *float64) pgtype.Timestamp {
 		if millis == nil {
-			return nil
+			return pgtype.Timestamp{}
 		}
-		value := time.UnixMilli(int64(*millis)).UTC()
-		return &value
+		return pgtype.Timestamp{Time: time.UnixMilli(int64(*millis)).UTC(), Valid: true}
 	}
 	return stored{repository: r.Repository, headSHA: r.HeadSha, name: r.Name, state: r.State, url: r.URL,
 		startedAt: at(r.StartedAt), completedAt: at(r.CompletedAt)}
@@ -227,6 +228,36 @@ func TestJSRepositoryIsTheContractRegex(t *testing.T) {
 	} {
 		if got := jsRepository(text); got != want {
 			t.Errorf("jsRepository(%q) = %v", text, got)
+		}
+	}
+}
+
+// TestInfinityIsOnlyFatalOnASelectedRow pins the reviewer's finding: ±infinity reads as an Invalid
+// Date in TypeScript, and toISOString throws only for a row that survives the state filter and is
+// selected by a target.
+func TestInfinityIsOnlyFatalOnASelectedRow(t *testing.T) {
+	input := Input{Commits: []Commit{{Repository: "a/b/c", SHA: "abcdef0"}}}
+	for _, stamp := range []pgtype.InfinityModifier{pgtype.Infinity, pgtype.NegativeInfinity} {
+		infinite := pgtype.Timestamp{InfinityModifier: stamp, Valid: true}
+		for _, field := range []string{"started", "completed"} {
+			row := func(state, sha string) stored {
+				entry := stored{repository: "a/b/c", headSHA: sha, name: "a", state: state}
+				if field == "started" {
+					entry.startedAt = infinite
+				} else {
+					entry.completedAt = infinite
+				}
+				return entry
+			}
+			if _, failure := assemble(input, nil, []stored{row("neutral", "abcdef0")}); failure != nil {
+				t.Errorf("%v %s: a state outside the enum must not fail: %v", stamp, field, failure)
+			}
+			if _, failure := assemble(input, nil, []stored{row("passed", "1234567")}); failure != nil {
+				t.Errorf("%v %s: an unselected row must not fail: %v", stamp, field, failure)
+			}
+			if _, failure := assemble(input, nil, []stored{row("passed", "abcdef0")}); failure == nil || failure.Message != "Internal server error" {
+				t.Errorf("%v %s: a selected row must fail with the 500: %v", stamp, field, failure)
+			}
 		}
 	}
 }

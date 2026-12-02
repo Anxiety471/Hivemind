@@ -42,6 +42,8 @@ type CheckSeed = {
   completedAt?: number | null;
   /** A stored timestamp as PostgreSQL text, for a year Prisma refuses to write (a BC date). */
   rawStartedAt?: string;
+  /** The same for completedAt. */
+  rawCompletedAt?: string;
 };
 type HeadSeed = { space?: Where; repository?: string; number: number; sha: string; updatedAt?: number };
 
@@ -79,6 +81,10 @@ function seedData(checks: CheckSeed[], heads: HeadSeed[] = []) {
     }
     for (const check of checks.filter((entry) => entry.rawStartedAt !== undefined))
       await system.$executeRaw`UPDATE commit_checks SET "startedAt" = ${check.rawStartedAt}::timestamp
+        WHERE "spaceId" = ${await spaceFor(check.space)} AND repository = ${check.repository ?? REPO}
+          AND "headSha" = ${check.sha ?? SHA} AND name = ${check.name}`;
+    for (const check of checks.filter((entry) => entry.rawCompletedAt !== undefined))
+      await system.$executeRaw`UPDATE commit_checks SET "completedAt" = ${check.rawCompletedAt}::timestamp
         WHERE "spaceId" = ${await spaceFor(check.space)} AND repository = ${check.repository ?? REPO}
           AND "headSha" = ${check.sha ?? SHA} AND name = ${check.name}`;
     for (const head of heads)
@@ -409,5 +415,109 @@ export function laneTCommitChecksCases(system: System): Case[] {
     { space: 0, number: 4, sha: SHA2 },
     { space: 1, number: 4, sha: SHA },
   ]));
+  // ---- review round 1 (lane-t-review): infinity beside a state filter, date edges, ordering over 160 names, fuzz ----
+  {
+    // infinity on a row TypeScript never converts (state outside the enum) or never selects
+    add("inf-state-filtered", one(), seeded([{ name: "a", state: "neutral", rawStartedAt: "infinity" }, { name: "b" }]));
+    add("minusinf-state-filtered", one(), seeded([{ name: "a", state: "bogus", rawStartedAt: "-infinity" }, { name: "b" }]));
+    add("inf-unasked-sha", one(), seeded([{ name: "a", sha: SHA2, rawStartedAt: "infinity" }, { name: "b" }]));
+    add("inf-asked", one(), seeded([{ name: "a", rawStartedAt: "infinity" }, { name: "b" }]));
+    add("inf-completed-asked", one(), seeded([{ name: "a", rawCompletedAt: "infinity" }, { name: "b" }]));
+    add("inf-state-filtered-completed", one(), seeded([{ name: "a", state: "neutral", rawCompletedAt: "-infinity" }, { name: "b" }]));
+    // BC / large years on completedAt too, and state-filtered
+    add("bc-completed", one(), seeded([{ name: "a", rawCompletedAt: "0044-03-15 12:00:00 BC" }]));
+    add("bc-completed-filtered", one(), seeded([{ name: "a", state: "neutral", rawCompletedAt: "0044-03-15 12:00:00 BC" }, { name: "b" }]));
+    // low and edge years through Prisma's own date parsing
+    for (const [label, text] of [
+      ["y0001-ms", "0001-01-01 00:00:00.001"],
+      ["y0001-last", "0001-12-31 23:59:59.999"],
+      ["y0050", "0050-06-15 12:34:56.789"],
+      ["y0099", "0099-12-31 23:59:59.999"],
+      ["y0100", "0100-01-01 00:00:00"],
+      ["y0100-feb29", "0100-02-28 00:00:00"],
+      ["y0400-feb29", "0400-02-29 00:00:00"],
+      ["y0999", "0999-07-04 01:02:03.004"],
+      ["y1000", "1000-01-01 00:00:00"],
+      ["y1582", "1582-10-10 10:10:10.101"],
+      ["y1900", "1900-02-28 23:59:59.999"],
+      ["y1969", "1969-12-31 23:59:59.999"],
+      ["y1970", "1970-01-01 00:00:00.000"],
+      ["y2038", "2038-01-19 03:14:08.000"],
+      ["y2100", "2100-02-28 23:59:59.999"],
+      ["y9999", "9999-12-31 23:59:59.999"],
+      ["y10000", "10000-01-01 00:00:00"],
+      ["y275760", "275760-09-13 00:00:00.001"],
+      ["y294276", "294276-12-31 23:59:59.999"],
+    ] as const) {
+      add(`date-${label}-started`, one(), seeded([{ name: "a", rawStartedAt: text }]));
+      add(`date-${label}-completed`, one(), seeded([{ name: "a", rawCompletedAt: text }]));
+    }
+    // many names, ordering
+    const rnd = (() => { let s = 12345; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); })();
+    const alphabet = ["a", "A", "b", "B", "é", "É", "e", "z", "Z", "-", "_", " ", ".", "/", "0", "9", "ß", "ǆ", "ǅ", "İ", "ı", "😀", "中", "ä", "ñ", "\u0301", "\u00a0", "\u200b", "ﬁ", "Å", "\u212b"];
+    const names = new Set<string>();
+    while (names.size < 160) {
+      let n = ""; const len = 1 + Math.floor(rnd() * 5);
+      for (let i = 0; i < len; i += 1) n += alphabet[Math.floor(rnd() * alphabet.length)];
+      names.add(n);
+    }
+    add("order-160-random", one(), seeded([...names].map((name) => ({ name }))));
+    add("order-160-random-two-commits", { commits: [{ repository: REPO, sha: SHA }, { repository: REPO, sha: SHA2 }], pullRequests: [] },
+      seeded([...names].map((name, i) => ({ name, sha: i % 2 ? SHA : SHA2 }))));
+    // fuzz: both queries over a spread of repositories, shas, pulls with shared names
+    const repos = [REPO, "host.example/acme/other", "a/b/c", "😀/b/c", "\ufffd/b/c"];
+    const shas = [SHA, SHA2, "abcdef0", "ffffffff"];
+    const rows: CheckSeed[] = []; const heads: HeadSeed[] = [];
+    let k = 0;
+    for (const r of repos) for (const s of shas) for (const n of ["x", "Y", "z"]) rows.push({ repository: r, sha: s, name: n, state: ["queued", "running", "passed", "failed", "skipped", "other"][k++ % 6] });
+    repos.forEach((r, i) => { heads.push({ repository: r, number: i + 1, sha: shas[i % shas.length] }); heads.push({ repository: r, number: 100 + i, sha: shas[(i + 1) % shas.length] }); });
+    add("fuzz-all", {
+      commits: repos.flatMap((r) => shas.map((s) => ({ repository: r, sha: s }))),
+      pullRequests: repos.flatMap((r, i) => [{ repository: r, number: i + 1 }, { repository: r, number: 100 + i }, { repository: r, number: 999 }]),
+    }, seeded(rows, heads));
+    // U+FFFD in input and stored vs lone surrogate input
+    add("fffd-input-matches", one(SHA, "\ufffd/b/c"), seeded([{ repository: "\ufffd/b/c", name: "a" }]));
+    add("fffd-and-surrogate-input", { commits: [{ repository: "\ufffd/b/c", sha: SHA }, { repository: "\ud800/b/c", sha: SHA }], pullRequests: [{ repository: "\ufffd/b/c", number: 1 }, { repository: "\ud800/b/c", number: 1 }] },
+      seeded([{ repository: "\ufffd/b/c", name: "a" }], [{ repository: "\ufffd/b/c", number: 1, sha: SHA }]));
+    // names around the cap in lone/astral and combining forms
+    add("name-300-combining", one(), seeded([{ name: "e\u0301".repeat(150) }]));
+    add("name-301-combining", one(), seeded([{ name: "e\u0301".repeat(150) + "e" }]));
+    add("name-300-bmp-max", one(), seeded([{ name: "\uffff".repeat(300) }]));
+    add("name-301-bmp-max", one(), seeded([{ name: "\uffff".repeat(301) }]));
+    add("name-1000", one(), seeded([{ name: "q".repeat(1000) }]));
+    add("name-300-astral-mixed", one(), seeded([{ name: "a" + "😀".repeat(149) + "b" }]));
+    add("name-301-astral-mixed", one(), seeded([{ name: "a" + "😀".repeat(149) + "bc" }]));
+    // url shapes
+    add("url-weird", one(), seeded([{ name: "a", url: "\u0000x".slice(1) }, { name: "b", url: " " }, { name: "c", url: "😀".repeat(1000) }, { name: "d", url: "\ufffd" }, { name: "e", url: "\\u0041\"quote" }]));
+    // PR numbers: duplicates/identical across repos
+    add("pull-dups-and-others", { commits: [], pullRequests: [{ repository: REPO, number: 1 }, { repository: "a/b/c", number: 1 }, { repository: REPO, number: 1 }, { repository: REPO, number: 2147483647 }] },
+      seeded([{ name: "a" }, { name: "b", repository: "a/b/c", sha: SHA2 }], [{ number: 1, sha: SHA }, { repository: "a/b/c", number: 1, sha: SHA2 }, { number: 2147483647, sha: SHA }]));
+    add("pull-over-int4-plus-bad-nul", { commits: [], pullRequests: [{ repository: "a/b/c\u0000", number: 2147483648 }] });
+    add("pull-over-int4-with-commit-only", { commits: [{ repository: REPO, sha: SHA }], pullRequests: [{ repository: REPO, number: 3000000000 }] }, seeded([{ name: "a" }]));
+    add("pull-over-int4-no-seed", pull(3000000000));
+    add("pull-over-int4-and-bad-head-and-long", { commits: [], pullRequests: [{ repository: REPO, number: 5 }, { repository: REPO, number: 3000000000 }] }, seeded([{ name: "n".repeat(301) }], [{ number: 5, sha: SHA }]));
+    add("pull-nul-and-commits-ok", { commits: [{ repository: REPO, sha: SHA }], pullRequests: [{ repository: "a/b/\u0000", number: 5 }] }, seeded([{ name: "x" }]));
+    add("commit-nul-sha-ok-heads", { commits: [{ repository: "a/b/\u0000", sha: SHA }], pullRequests: [{ repository: REPO, number: 5 }] }, seeded([{ name: "x" }], [{ number: 5, sha: SHA }]));
+    // 100-wide uniform load
+    add("fifty-duplicate-commits", { commits: Array.from({ length: 50 }, () => ({ repository: REPO, sha: SHA })), pullRequests: Array.from({ length: 50 }, () => ({ repository: REPO, number: 7 })) },
+      seeded([{ name: "a" }, { name: "B" }], [{ number: 7, sha: SHA }]));
+    // head row sha empty / uppercase but a state-filtered row only
+    add("head-nonhex-and-unknown-state-rows", pull(4), seeded([{ name: "a", sha: "NOTHEX", state: "neutral" }], [{ number: 4, sha: "NOTHEX" }]));
+    add("head-nonhex-checks-empty", pull(4), seeded([], [{ number: 4, sha: "ZZZZZZZ" }]));
+    // active space switching with identical keys
+    for (const space of [0, 1, 2] as const)
+      add(`space-${space}-same-keys`, { commits: one().commits, pullRequests: pull(4).pullRequests }, { space, ...seeded([
+        { space: 0, name: "zero" }, { space: 1, name: "one" }, { space: 2, name: "two" }, { space: "foreign", name: "foreign" }],
+        [{ space: 0, number: 4, sha: SHA2 }, { space: 1, number: 4, sha: SHA }, { space: 2, number: 4, sha: SHA }]) });
+    // request shape extras
+    add("proto-key", new RawJSON('{"__proto__":{"x":1},"commits":[],"pullRequests":[]}'));
+    add("constructor-key", new RawJSON('{"constructor":1,"commits":[],"pullRequests":[]}'));
+    add("deep-nesting", new RawJSON('{"commits":[[[[[[[[[[1]]]]]]]]]],"pullRequests":[]}'));
+    add("bom-prefix", new RawJSON('\ufeff{"commits":[],"pullRequests":[]}'));
+    add("trailing-garbage", new RawJSON('{"commits":[],"pullRequests":[]} x'));
+    add("number-as-big-int-literal", new RawJSON('{"commits":[],"pullRequests":[{"repository":"a/b/c","number":12345678901234567890}]}'));
+    add("number-1e5", new RawJSON('{"commits":[],"pullRequests":[{"repository":"a/b/c","number":1e5}]}'), seeded([{ name: "a" }], [{ repository: "a/b/c", number: 100000, sha: SHA }]));
+    add("number-100.0", new RawJSON('{"commits":[],"pullRequests":[{"repository":"a/b/c","number":100.0}]}'), seeded([{ name: "a", repository: "a/b/c" }], [{ repository: "a/b/c", number: 100, sha: SHA }]));
+  }
   return cases;
 }

@@ -1,5 +1,5 @@
-// Package commitchecks ports commitChecks.list (apps/api/src/routes/commit-checks.ts:9-12 over
-// listCommitChecks, packages/db/src/checks/commit-checks.ts:88-148): the check runs of the commits
+// Package commitchecks ports commitChecks.list (apps/api/src/routes/commit-checks.ts:9-11 over
+// listCommitChecks, packages/db/src/checks/commit-checks.ts:88-155): the check runs of the commits
 // a thread links to, and of the head commits of the pull requests it links to, in the caller's
 // Space. It only reads; recordCommitCheck and recordPullRequestHead stay with the webhook.
 package commitchecks
@@ -9,9 +9,9 @@ import (
 	"fmt"
 	"math"
 	"regexp"
-	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
@@ -20,7 +20,7 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/wtf8"
 )
 
-// MaxTargets is COMMIT_CHECK_TARGETS_MAX (packages/contracts/src/checks/commit-checks.ts:29).
+// MaxTargets is COMMIT_CHECK_TARGETS_MAX (packages/contracts/src/checks/commit-checks.ts:27).
 const MaxTargets = 50
 
 // The patterns zod prints in an invalid_format issue (commit-checks.ts:5-9 and 11).
@@ -185,7 +185,7 @@ type key struct{ repository, sha string }
 type stored struct {
 	repository, headSHA, name, state string
 	url                              *string
-	startedAt, completedAt           *time.Time
+	startedAt, completedAt           pgtype.Timestamp
 }
 
 // List implements commitChecks.list. TypeScript runs two Prisma reads inside the caller's tenant
@@ -269,7 +269,7 @@ func List(ctx context.Context, database *db.DB, actor db.Actor, input Input) (an
 	return result, nil
 }
 
-// assemble is listCommitChecks after its reads (commit-checks.ts:123-147) and the router's output
+// assemble is listCommitChecks after its reads (commit-checks.ts:123-154) and the router's output
 // validation: the checks of a target are the rows that match it exactly (a JavaScript string
 // comparison there, byte equality here), in the order the rows arrive, whose state is one of the
 // five the contract knows. A row no target selects is never looked at. Two stored values fail the
@@ -292,12 +292,12 @@ func assemble(input Input, heads map[PullRequest]string, rows []stored) (Result,
 	checksFor := func(repository, commit string) []Check {
 		checks := []Check{}
 		for _, entry := range byTarget[key{repository, commit}] {
-			for _, at := range []*time.Time{entry.startedAt, entry.completedAt} {
-				thrown = thrown || (at != nil && (at.UTC().Year() < 1 || at.UTC().Year() > 9999))
+			for _, at := range []pgtype.Timestamp{entry.startedAt, entry.completedAt} {
+				thrown = thrown || unreadable(at)
 			}
 			refused = refused || !wtf8.ZodMaxPass(entry.name, 300)
 			checks = append(checks, Check{Name: entry.name, State: entry.state, URL: entry.url,
-				StartedAt: shared.ISOOrNil(entry.startedAt), CompletedAt: shared.ISOOrNil(entry.completedAt)})
+				StartedAt: isoOrNil(entry.startedAt), CompletedAt: isoOrNil(entry.completedAt)})
 		}
 		return checks
 	}
@@ -324,6 +324,28 @@ func assemble(input Input, heads map[PullRequest]string, rows []stored) (Result,
 		return Result{}, shared.OutputInvalid()
 	}
 	return result, nil
+}
+
+// unreadable is whether JavaScript reads the stored timestamp as an Invalid Date: infinity, and a year
+// outside 0001-9999. Nothing is decided until a row is selected, so a row TypeScript never converts
+// (a state outside the enum, another commit) cannot fail the call.
+func unreadable(at pgtype.Timestamp) bool {
+	if !at.Valid {
+		return false
+	}
+	if at.InfinityModifier != pgtype.Finite {
+		return true
+	}
+	year := at.Time.UTC().Year()
+	return year < 1 || year > 9999
+}
+
+func isoOrNil(at pgtype.Timestamp) *string {
+	if !at.Valid || at.InfinityModifier != pgtype.Finite {
+		return nil
+	}
+	value := shared.ISO(at.Time)
+	return &value
 }
 
 func knownState(state string) bool {
