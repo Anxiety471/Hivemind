@@ -30,7 +30,13 @@ import {
   toolResultTaintsRun,
   watchToolRefusal,
 } from "./action-approval.js";
-import { inspectShellCommand, prodGuardClass, shellScriptMatches } from "./prod-guard.js";
+import {
+  DEFAULT_PROTECTED_ROOTS,
+  inspectShellCommand,
+  prodGuardClass,
+  shellCommandText,
+  shellScriptMatches,
+} from "./prod-guard.js";
 
 describe("toolRequiresApproval", () => {
   it.each([
@@ -1141,7 +1147,7 @@ describe("prodGuardClass", () => {
     ["echo $(systemctl restart x)", "systemctl"],
     ["bash -c 'systemctl kill x'", "systemctl"],
     ["timeout 5 systemctl restart x", "systemctl"],
-    ["nginx -s reload", "nginx-reload"],
+    ["nginx -s reload", "nginx-signal"],
     ["docker restart app", "docker"],
     ["docker compose -f docker-compose.yml up -d", "docker"],
     ["docker-compose down", "docker"],
@@ -1153,7 +1159,6 @@ describe("prodGuardClass", () => {
     ["sed --in-place s/a/b/ /var/www/x", "protected-write"],
     ["echo x > /etc/motd", "protected-write"],
     ["echo x 2>/etc/motd", "protected-write"],
-    ["echo x >> /home/hitori/hivemind/a.txt", "protected-write"],
     ["tee -a /var/www/index.html", "protected-write"],
     ["install -m 644 a /opt/app/a", "protected-write"],
     ["mv a /var/lib/rakazo-api/a", "protected-write"],
@@ -1176,5 +1181,107 @@ describe("prodGuardClass", () => {
     expect(shellScriptMatches("build.sh", "/home/run/build.sh")).toBe(true);
     expect(shellScriptMatches("/tmp/a.sh", "a.sh")).toBe(true);
     expect(shellScriptMatches("build.sh", "rebuild.sh")).toBe(false);
+  });
+});
+
+// The live checkout is passed in by the caller; these tests use a fake root.
+const LIVE_ROOTS = { protectedRoots: [...DEFAULT_PROTECTED_ROOTS, "/srv/app"] };
+
+describe("prodGuardClass: review regressions", () => {
+  it.each([
+    // Item 2: a backslash-newline joins the lines, LF and CRLF alike.
+    ["sudo \\\n  systemctl restart x", "systemctl"],
+    ["sudo \\\r\n  systemctl restart x", "systemctl"],
+    ["cp a \\\n/etc/x", "protected-write"],
+    // Item 3: a comment runs to the end of the line; a guarded command on the next line still counts.
+    ["echo hi # systemctl restart x\nsystemctl restart y", "systemctl"],
+    ["echo a#b > /etc/motd", "protected-write"],
+    // Item 4: docker and compose verbs and global value flags.
+    ["docker compose --env-file .env up -d", "docker"],
+    ["docker compose --profile web --project-directory /srv/app restart", "docker"],
+    ["docker-compose --env-file x stop", "docker"],
+    ["docker container restart app", "docker"],
+    ["docker kill app", "docker"],
+    ["docker compose kill", "docker"],
+    ["docker compose rm -f", "docker"],
+    // Item 5: service <name> <verb>, and init scripts.
+    ["service nginx restart", "service"],
+    ["sudo service rakazo-api stop", "service"],
+    ["/etc/init.d/nginx reload", "service"],
+    // Item 6: nginx stop, quit and joined -s forms.
+    ["nginx -s stop", "nginx-signal"],
+    ["nginx -s quit", "nginx-signal"],
+    ["nginx -sreload", "nginx-signal"],
+    // Item 7: the systemctl verbs added to the state-changing set.
+    ["systemctl force-reload x", "systemctl"],
+    ["systemctl try-reload-or-restart x", "systemctl"],
+    ["systemctl reload-or-try-restart x", "systemctl"],
+    ["systemctl unmask x", "systemctl"],
+    ["systemctl reenable x", "systemctl"],
+    ["systemctl isolate rescue.target", "systemctl"],
+    ["systemctl reboot", "systemctl"],
+    ["systemctl poweroff", "systemctl"],
+    ["systemctl halt", "systemctl"],
+    ["systemctl set-property x CPUWeight=1", "systemctl"],
+    // Item 11: more writing commands and the cd tracking.
+    ["rm -rf /etc/nginx/x", "protected-write"],
+    ["rm /tmp/a /var/www/b", "protected-write"],
+    ["chmod 600 /etc/x", "protected-write"],
+    ["chown root /etc/x", "protected-write"],
+    ["truncate -s 0 /etc/x", "protected-write"],
+    ["ln -sf /tmp/src /etc/x", "protected-write"],
+    ["dd if=/dev/zero of=/etc/x", "protected-write"],
+    ["rsync -a build/ /var/www/site/", "protected-write"],
+    ["cd /etc && cp a nginx/x", "protected-write"],
+    ["cd /etc; rm nginx/x", "protected-write"],
+    ["cd /etc && echo x > motd", "protected-write"],
+    ["cd /etc && chmod 644 nginx/x", "protected-write"],
+  ])("classifies %j as %s", (command, guardClass) => {
+    expect(prodGuardClass(command)).toBe(guardClass);
+  });
+
+  it.each([
+    // Item 3: a # inside a word is literal, and a comment is not a guard hit on its own.
+    ["echo hi # > /etc/motd"],
+    ["echo hi # cp a /etc/x"],
+    // Item 4 and 6: harmless compose, service and nginx verbs.
+    ["docker compose ps"],
+    ["docker container ls"],
+    ["service nginx status"],
+    ["nginx -t"],
+    // Item 11: absolute destinations decide on their own, and relative ones after a harmless cd.
+    ["cd /tmp && cp a b"],
+    ["cd /etc && cp a /tmp/x"],
+    ["cd /etc && chmod 644 /tmp/x"],
+    ["cd /tmp && chmod 644 x"],
+    ["cd ~ && cp a etc/x"],
+    ["rm /tmp/x"],
+    ["ln -s /etc/x /tmp/y"],
+    ["dd if=/dev/zero of=/tmp/x"],
+    ["rsync -a src/ /tmp/out/"],
+    ["truncate -s 0 /tmp/x"],
+  ])("lets %j through", (command) => {
+    expect(prodGuardClass(command)).toBeUndefined();
+  });
+
+  it.each([
+    ["echo x >> /srv/app/a.txt", "protected-write"],
+    ["cp a /srv/app", "protected-write"],
+    ["cd /srv/app && cp a b", "protected-write"],
+    ["cp a /srv/app-old/x", undefined],
+    ["cd /srv/app && cp a /tmp/x", undefined],
+  ])("guards the checkout root the caller passes: %j", (command, guardClass) => {
+    expect(prodGuardClass(command, LIVE_ROOTS)).toBe(guardClass);
+  });
+
+  it("guards a checkout root only when the caller passes it", () => {
+    expect(prodGuardClass("echo x >> /srv/app/a.txt")).toBeUndefined();
+  });
+
+  it("classifies the text the shell handler runs, cmd included", () => {
+    expect(shellCommandText({ command: "ls" })).toBe("ls");
+    expect(shellCommandText({ cmd: "systemctl restart x" })).toBe("systemctl restart x");
+    expect(shellCommandText({ command: ["systemctl restart x"] })).toBe("systemctl restart x");
+    expect(shellCommandText({})).toBe("");
   });
 });

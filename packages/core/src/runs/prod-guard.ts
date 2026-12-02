@@ -4,22 +4,36 @@
  * payload. Each class has a stable name; it is recorded as `prod-guard:<class>` on the effect.
  */
 
-/** The live deploy tree: a write under it changes what production runs. */
-const LIVE_DEPLOY_TREE = "/home/hitori/hivemind";
-const PROTECTED_DIRECTORIES = ["/etc", "/opt", "/var/www", LIVE_DEPLOY_TREE];
+/** Directories a write must not land in. The live checkout is added by the caller at runtime. */
+export const DEFAULT_PROTECTED_ROOTS: readonly string[] = ["/etc", "/opt", "/var/www"];
 const PROTECTED_NAME_PREFIXES = ["/var/lib/rakazo-"];
+
+export interface ShellGuardOptions {
+  /** Absolute directories a write must not land in; defaults to DEFAULT_PROTECTED_ROOTS. */
+  readonly protectedRoots?: readonly string[];
+}
 
 const SYSTEMCTL_CHANGES = new Set([
   "restart",
   "try-restart",
   "reload-or-restart",
+  "reload-or-try-restart",
+  "try-reload-or-restart",
+  "force-reload",
   "start",
   "stop",
   "reload",
   "kill",
   "enable",
+  "reenable",
   "disable",
   "mask",
+  "unmask",
+  "isolate",
+  "reboot",
+  "poweroff",
+  "halt",
+  "set-property",
 ]);
 const SYSTEMCTL_VALUE_FLAGS = new Set([
   "-H",
@@ -35,8 +49,18 @@ const SYSTEMCTL_VALUE_FLAGS = new Set([
   "--output",
   "--signal",
 ]);
-const DOCKER_CHANGES = new Set(["restart", "stop", "rm", "start"]);
-const COMPOSE_CHANGES = new Set(["up", "down"]);
+const SERVICE_CHANGES = new Set([
+  "restart",
+  "start",
+  "stop",
+  "reload",
+  "force-reload",
+  "try-restart",
+]);
+const NGINX_SIGNALS = new Set(["reload", "stop", "quit"]);
+const DOCKER_CHANGES = new Set(["restart", "stop", "rm", "start", "kill"]);
+const COMPOSE_CHANGES = new Set(["up", "down", "restart", "stop", "kill", "rm"]);
+/** Global options that take a value, for the docker CLI and docker compose. */
 const DOCKER_VALUE_FLAGS = new Set([
   "-H",
   "--host",
@@ -45,10 +69,19 @@ const DOCKER_VALUE_FLAGS = new Set([
   "-l",
   "--log-level",
   "--config",
+  "--tlscacert",
+  "--tlscert",
+  "--tlskey",
   "-f",
   "--file",
   "-p",
   "--project-name",
+  "--project-directory",
+  "--env-file",
+  "--profile",
+  "--ansi",
+  "--progress",
+  "--parallel",
 ]);
 const PACKAGE_MANAGERS = new Set(["apt", "apt-get", "snap"]);
 const PACKAGE_CHANGES = new Set(["install", "remove", "purge"]);
@@ -75,6 +108,7 @@ const SSH_VALUE_FLAGS = new Set([
   "-W",
   "-w",
 ]);
+const TRUNCATE_VALUE_FLAGS = new Set(["-s", "--size", "-r", "--reference"]);
 /** Commands that run another command after their own options, with the options that take a value. */
 const WRAPPER_VALUE_FLAGS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["sudo", new Set(["-u", "-g", "-C", "-p", "-r", "-t", "-U"])],
@@ -85,13 +119,14 @@ const WRAPPER_VALUE_FLAGS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["exec", new Set()],
   ["time", new Set()],
 ]);
-/** Commands whose written file a later run of it executes: a script path is classified too. */
+/** Shells and interpreters whose script file is classified when this run wrote it. */
 const SCRIPT_RUNNERS = new Set(["bash", "sh", "zsh", "dash", "python", "python3"]);
 const MAX_NESTING = 4;
 
 export const PROD_GUARD_CLASSES = [
   "systemctl",
-  "nginx-reload",
+  "service",
+  "nginx-signal",
   "docker",
   "package-manager",
   "protected-write",
@@ -99,7 +134,13 @@ export const PROD_GUARD_CLASSES = [
 export type ProdGuardClass = (typeof PROD_GUARD_CLASSES)[number];
 
 /** Triggers where a person is there to answer a card. Every other trigger has nobody to ask. */
-const PERSON_ANSWERABLE_TRIGGERS = new Set(["user", "bot_message", "call_end", "follow_up"]);
+const PERSON_ANSWERABLE_TRIGGERS = new Set([
+  "user",
+  "bot_message",
+  "call_end",
+  "follow_up",
+  "messaging",
+]);
 
 export function runTriggerCanAsk(trigger: string): boolean {
   return PERSON_ANSWERABLE_TRIGGERS.has(trigger);
@@ -110,6 +151,14 @@ export function prodGuardReason(guardClass: string): string {
   return `prod-guard:${guardClass}`;
 }
 
+/**
+ * The text a shell call runs. The shell handler runs exactly this, so the guard classifies the same
+ * text and the two cannot drift; a non-string value is stringified the same way the handler does.
+ */
+export function shellCommandText(args: Record<string, unknown>): string {
+  return String(args.command ?? args.cmd ?? "");
+}
+
 export interface ShellInspection {
   /** The first protected class the command (or a payload it runs) matches. */
   guard?: string;
@@ -117,16 +166,27 @@ export interface ShellInspection {
   scripts: string[];
 }
 
+interface Scan {
+  readonly out: ShellInspection;
+  readonly roots: readonly string[];
+}
+
 /** Classifies a shell command text, including ssh and `sh -c` payloads and command chains. */
-export function inspectShellCommand(command: string): ShellInspection {
-  const inspection: ShellInspection = { scripts: [] };
-  inspectText(command, 0, inspection);
-  return inspection;
+export function inspectShellCommand(
+  command: string,
+  options: ShellGuardOptions = {},
+): ShellInspection {
+  const scan: Scan = {
+    out: { scripts: [] },
+    roots: (options.protectedRoots ?? DEFAULT_PROTECTED_ROOTS).map(normalizePath),
+  };
+  inspectText(command, 0, scan);
+  return scan.out;
 }
 
 /** The protected class of a shell command text, or undefined when none matches. */
-export function prodGuardClass(command: string): string | undefined {
-  return inspectShellCommand(command).guard;
+export function prodGuardClass(command: string, options?: ShellGuardOptions): string | undefined {
+  return inspectShellCommand(command, options).guard;
 }
 
 /** Whether a script path a command runs names a file a run wrote at `writtenPath`. */
@@ -136,62 +196,76 @@ export function shellScriptMatches(script: string, writtenPath: string): boolean
   return run === written || run.endsWith(`/${written}`) || written.endsWith(`/${run}`);
 }
 
-function inspectText(text: string, depth: number, out: ShellInspection): void {
+function inspectText(text: string, depth: number, scan: Scan): void {
   if (depth > MAX_NESTING) return;
+  // The directory this command text has moved to with `cd`; undefined while it is unknown.
+  let cwd: string | undefined;
   for (const segment of shellSegments(text)) {
     const words = unwrapCommand(segment.words);
     const [head = "", ...args] = words;
     const name = commandName(head);
     for (const target of [...segment.redirects, ...writeTargets(name, args)]) {
-      if (isProtectedPath(target)) flag(out, "protected-write");
+      const resolved = resolveFrom(cwd, target);
+      if (resolved !== undefined && isProtectedPath(resolved, scan.roots)) {
+        flag(scan.out, "protected-write");
+      }
+    }
+    if (name === "cd") {
+      cwd = changeDirectory(cwd, positionals(args)[0]);
+      continue;
     }
     if (
       name === "systemctl" &&
       SYSTEMCTL_CHANGES.has(positionals(args, SYSTEMCTL_VALUE_FLAGS)[0] ?? "")
     ) {
-      flag(out, "systemctl");
+      flag(scan.out, "systemctl");
     }
-    if (
-      name === "nginx" &&
-      args.some((arg, index) => arg === "-s" && args[index + 1] === "reload")
-    ) {
-      flag(out, "nginx-reload");
-    }
-    if (name === "docker" || name === "docker-compose") inspectDocker(name, args, out);
+    if (name === "service" && SERVICE_CHANGES.has(positionals(args)[1] ?? ""))
+      flag(scan.out, "service");
+    if (head.startsWith("/etc/init.d/") && SERVICE_CHANGES.has(args[0] ?? ""))
+      flag(scan.out, "service");
+    if (name === "nginx" && args.some(isNginxSignal)) flag(scan.out, "nginx-signal");
+    if (name === "docker" || name === "docker-compose") inspectDocker(name, args, scan.out);
     if (PACKAGE_MANAGERS.has(name) && PACKAGE_CHANGES.has(positionals(args)[0] ?? "")) {
-      flag(out, "package-manager");
+      flag(scan.out, "package-manager");
     }
     if (name === "dpkg" && args.some((arg) => DPKG_CHANGE_FLAGS.has(arg)))
-      flag(out, "package-manager");
+      flag(scan.out, "package-manager");
     if (name === "ssh") {
-      const host = afterHost(args);
-      if (host.length > 0) inspectText(host.join(" "), depth + 1, out);
+      const payload = afterHost(args);
+      if (payload.length > 0) inspectText(payload.join(" "), depth + 1, scan);
     }
     if (SCRIPT_RUNNERS.has(name) || name === "source" || name === ".") {
-      inspectRunner(args, depth, out);
+      inspectRunner(args, depth, scan);
     } else if (head.startsWith("/") || head.startsWith("./") || head.startsWith("../")) {
-      out.scripts.push(head);
+      scan.out.scripts.push(head);
     }
   }
+}
+
+function isNginxSignal(arg: string, index: number, args: string[]): boolean {
+  if (arg === "-s") return NGINX_SIGNALS.has(args[index + 1] ?? "");
+  return /^-s/.test(arg) && NGINX_SIGNALS.has(arg.slice(2));
 }
 
 function inspectDocker(name: string, args: string[], out: ShellInspection): void {
   const operands = positionals(args, DOCKER_VALUE_FLAGS);
   const [first = "", second = ""] = name === "docker" ? operands : ["compose", operands[0] ?? ""];
   if (DOCKER_CHANGES.has(first)) flag(out, "docker");
+  if (first === "container" && DOCKER_CHANGES.has(second)) flag(out, "docker");
   if (first === "compose" && COMPOSE_CHANGES.has(second)) flag(out, "docker");
 }
 
 /** A shell or interpreter runs its `-c` payload, or the script file it is given. */
-function inspectRunner(args: string[], depth: number, out: ShellInspection): void {
+function inspectRunner(args: string[], depth: number, scan: Scan): void {
   const commandFlag = args.findIndex((arg) => /^-[a-z]*c[a-z]*$/.test(arg));
   const payload = args[commandFlag + 1];
   if (commandFlag >= 0 && payload !== undefined) {
-    inspectText(payload, depth + 1, out);
+    inspectText(payload, depth + 1, scan);
     return;
   }
   const script = positionals(args)[0];
-  if (script !== undefined && script !== "-") out.scripts.push(script);
+  if (script !== undefined && script !== "-") scan.out.scripts.push(script);
 }
 
 function flag(out: ShellInspection, guardClass: ProdGuardClass): void {
@@ -251,30 +325,71 @@ function commandName(word: string): string {
   return word.slice(word.lastIndexOf("/") + 1);
 }
 
-/** Destinations a command writes: the last operand of cp/mv/install, every operand of tee. */
+/**
+ * Destinations a command writes. Every path operand counts for rm, tee, truncate; the mode or owner
+ * of chmod and chown is not a path; the last operand counts for cp, mv, install, ln and rsync; the
+ * `of=` value counts for dd.
+ */
 function writeTargets(name: string, args: string[]): string[] {
   const operands = positionals(args);
-  if (name === "tee") return operands;
-  if (name === "sed") return args.some(isInPlaceFlag) ? operands : [];
-  if (name === "cp" || name === "mv" || name === "install") {
-    const targetDirectory = args.some(
-      (arg) => arg === "-t" || arg.startsWith("--target-directory"),
-    );
-    return targetDirectory ? operands : operands.slice(-1);
+  switch (name) {
+    case "tee":
+    case "rm":
+      return operands;
+    case "truncate":
+      return positionals(args, TRUNCATE_VALUE_FLAGS);
+    case "chmod":
+      return args.some((arg) => arg.startsWith("--reference")) ? operands : operands.slice(1);
+    case "chown":
+      return operands.slice(1);
+    case "ln": {
+      const at = args.findIndex((arg) => arg === "-t" || arg === "--target-directory");
+      return at >= 0 && args[at + 1] !== undefined ? [args[at + 1] ?? ""] : operands.slice(-1);
+    }
+    case "rsync":
+      return operands.slice(-1);
+    case "dd":
+      return args.filter((arg) => arg.startsWith("of=")).map((arg) => arg.slice(3));
+    case "sed":
+      return args.some(isInPlaceFlag) ? operands : [];
+    case "cp":
+    case "mv":
+    case "install": {
+      const targetDirectory = args.some(
+        (arg) => arg === "-t" || arg.startsWith("--target-directory"),
+      );
+      return targetDirectory ? operands : operands.slice(-1);
+    }
+    default:
+      return [];
   }
-  return [];
 }
 
 function isInPlaceFlag(arg: string): boolean {
   return arg === "--in-place" || /^-[^-]*i/.test(arg);
 }
 
-function isProtectedPath(raw: string): boolean {
-  if (!raw.startsWith("/")) return false;
-  const resolved = normalizePath(raw);
+/**
+ * A path as the shell will see it, given the directory a `cd` in the same command moved to. Paths
+ * that start with `~` or `$` depend on the environment, so they are not resolved.
+ */
+function resolveFrom(cwd: string | undefined, target: string): string | undefined {
+  if (target.startsWith("/")) return target;
+  if (target === "" || /^[~$]/.test(target) || cwd === undefined) return undefined;
+  return `${cwd}/${target}`;
+}
+
+function changeDirectory(cwd: string | undefined, target: string | undefined): string | undefined {
+  const next = target === undefined ? undefined : resolveFrom(cwd, target);
+  return next === undefined ? undefined : normalizePath(next);
+}
+
+function isProtectedPath(path: string, roots: readonly string[]): boolean {
+  const resolved = normalizePath(path);
   return (
-    PROTECTED_DIRECTORIES.some((dir) => resolved === dir || resolved.startsWith(`${dir}/`)) ||
-    PROTECTED_NAME_PREFIXES.some((prefix) => resolved.startsWith(prefix))
+    roots.some(
+      (root) => resolved === root || resolved.startsWith(root.endsWith("/") ? root : `${root}/`),
+    ) || PROTECTED_NAME_PREFIXES.some((prefix) => resolved.startsWith(prefix))
   );
 }
 
@@ -288,13 +403,23 @@ function normalizePath(path: string): string {
   return `/${parts.join("/")}`;
 }
 
+/**
+ * Length of a line continuation (a backslash then a newline, or a backslash then CRLF) at `index`,
+ * or 0. The shell reads it as nothing at all, so it joins the two lines.
+ */
+function lineContinuation(text: string, index: number): number {
+  if (text.charAt(index) !== "\\") return 0;
+  if (text.startsWith("\r\n", index + 1)) return 3;
+  return text.charAt(index + 1) === "\n" ? 2 : 0;
+}
+
 interface ShellSegment {
   words: string[];
   /** Targets of `>` and `>>` redirections in the segment. */
   redirects: string[];
 }
 
-/** Splits shell text into simple commands on operators, honouring quotes and escapes. */
+/** Splits shell text into simple commands on operators, honouring quotes, escapes and comments. */
 function shellSegments(text: string): ShellSegment[] {
   const segments: ShellSegment[] = [];
   let segment: ShellSegment = { words: [], redirects: [] };
@@ -317,6 +442,11 @@ function shellSegments(text: string): ShellSegment[] {
 
   for (let index = 0; index < text.length; index += 1) {
     const char = text.charAt(index);
+    const joined = quote === "'" ? 0 : lineContinuation(text, index);
+    if (joined > 0) {
+      index += joined - 1;
+      continue;
+    }
     if (quote !== undefined) {
       if (char === quote) quote = undefined;
       else if (char === "\\" && quote === '"' && index + 1 < text.length) {
@@ -333,6 +463,11 @@ function shellSegments(text: string): ShellSegment[] {
         index += 1;
         word = `${word ?? ""}${text.charAt(index)}`;
       }
+    } else if (char === "#" && word === undefined) {
+      // A comment starts at a word boundary and runs to the end of the line; the newline still ends
+      // the segment.
+      const end = text.indexOf("\n", index);
+      index = end === -1 ? text.length : end - 1;
     } else if (char === " " || char === "\t" || char === "\r") {
       endWord();
     } else if (char === ">" || char === "<") {

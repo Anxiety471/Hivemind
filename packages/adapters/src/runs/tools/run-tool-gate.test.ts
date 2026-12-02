@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildApprovalAskBlock } from "../../approvals/approval-ask.js";
 import { recordEffect } from "../lifecycle/run-effects.js";
 import { gateToolCall } from "./run-tool-gate.js";
+import { liveDeployRoot } from "./run-tool-prod-guard.js";
 import type { ToolRequest } from "./run-tool-request.js";
 
 const plans = vi.hoisted(() => [] as string[]);
@@ -185,13 +186,14 @@ describe("gateToolCall: the prod guard on shell", () => {
   });
 
   function shell(options: {
-    command: string;
+    command?: unknown;
+    args?: Record<string, unknown>;
     trigger?: string;
     neverAsk?: boolean;
-    rule?: "always_allow" | "deny";
+    rule?: "always_allow" | "deny" | "require_approval";
     writes?: Array<{ id: string; request: unknown }>;
   }) {
-    const args = { command: options.command };
+    const args = options.args ?? { command: options.command };
     const executionId = JSON.stringify(["pi-tool", "main", "call-shell"]);
     const request: ToolRequest = {
       name: "shell",
@@ -367,5 +369,50 @@ describe("gateToolCall: the prod guard on shell", () => {
     expect(prisma.externalEffect.findMany).not.toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ kind: "write_file" }) }),
     );
+  });
+
+  it("asks for the same command however the shell call names it", async () => {
+    // Item 1: the handler runs args.cmd, and a non-string command is stringified the same way.
+    expect(await shell({ args: { cmd: "systemctl restart x" } })).toBe("asks the user");
+    expect(prisma.externalEffect.update).toHaveBeenCalledWith({
+      where: { id: "eff-shell" },
+      data: { reviewReason: "prod-guard:systemctl" },
+    });
+    expect(await shell({ args: { command: ["systemctl restart x"] } })).toBe("asks the user");
+    expect(await shell({ args: { cmd: "systemctl restart x" }, trigger: "routine" })).toEqual({
+      result: { error: expect.stringContaining("prod guard (systemctl)") },
+    });
+  });
+
+  it("asks on a messaging run, a person messaging the bot", async () => {
+    // Item 9: a messaging run is a person's message; tickets, routine and webhook stay denied.
+    expect(await shell({ command: restart, trigger: "messaging" })).toBe("asks the user");
+    for (const trigger of ["tickets", "routine", "webhook"]) {
+      expect(await shell({ command: restart, trigger })).toEqual({
+        result: { error: expect.stringContaining("prod guard (systemctl)") },
+      });
+    }
+  });
+
+  it("marks a guard card once-only, and leaves an ordinary ask card's flag unchanged", async () => {
+    // Item 8: "Always allow" does nothing for a guard ask, so its card is once-only.
+    expect(await shell({ command: restart })).toBe("asks the user");
+    expect(askedCard()).toEqual(expect.objectContaining({ onceOnly: true }));
+    vi.mocked(buildApprovalAskBlock).mockClear();
+    // An ordinary ask (a saved require-approval rule on shell, no guard hit) keeps the flag it had.
+    expect(await shell({ command: "echo hi > /tmp/x", rule: "require_approval" })).toBe(
+      "asks the user",
+    );
+    expect(askedCard()).toEqual(expect.objectContaining({ onceOnly: false }));
+  });
+
+  it("guards writes under the checkout the server runs from", async () => {
+    // Item 10: the live root is resolved at runtime, not written into the source.
+    expect(liveDeployRoot().length).toBeGreaterThan(1);
+    expect(await shell({ command: `cp x ${liveDeployRoot()}/a` })).toBe("asks the user");
+    expect(prisma.externalEffect.update).toHaveBeenCalledWith({
+      where: { id: "eff-shell" },
+      data: { reviewReason: "prod-guard:protected-write" },
+    });
   });
 });

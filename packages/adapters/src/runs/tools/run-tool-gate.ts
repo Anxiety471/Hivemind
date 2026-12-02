@@ -622,7 +622,8 @@ export async function gateToolCall(
     reviewReason,
     summary: request.fleetSummary,
     batch: connectorTool?.batch,
-    onceOnly: asksEveryTime,
+    // A guard ask is asked again on every use, so "Always allow" would save nothing.
+    onceOnly: asksEveryTime || prodGuard !== undefined,
   };
 
   if (applied?.duplicate) {

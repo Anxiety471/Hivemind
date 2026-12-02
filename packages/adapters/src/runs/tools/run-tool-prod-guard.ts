@@ -1,8 +1,14 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import type { ShellGuardOptions } from "@rakazo/core";
 import {
+  DEFAULT_PROTECTED_ROOTS,
   inspectShellCommand,
   prodGuardClass,
   prodGuardReason,
   runTriggerCanAsk,
+  shellCommandText,
   shellScriptMatches,
 } from "@rakazo/core";
 import { JsonColumnMismatchError, readJsonColumn, reportJsonColumnOnce } from "@rakazo/db";
@@ -21,18 +27,47 @@ export interface ProdGuardHit {
 const WriteFileRequest = z.object({ path: z.string(), content: z.string() });
 const EXTERNAL_EFFECT_COLUMN = { table: "external_effects", column: "request" } as const;
 
+let checkoutRoot: string | undefined;
+
 /**
- * The guard's verdict on a shell call: the command text, or a script it runs that this run wrote
- * (one level deep). Other tools are never guarded.
+ * The checkout this server runs from: the nearest directory above this module that holds
+ * pnpm-workspace.yaml, or the working directory when none is found. Resolved once and cached, so a
+ * host with another layout protects whatever checkout the server runs from.
+ */
+export function liveDeployRoot(): string {
+  checkoutRoot ??= findCheckoutRoot();
+  return checkoutRoot;
+}
+
+function findCheckoutRoot(): string {
+  let dir = path.dirname(fileURLToPath(import.meta.url));
+  for (;;) {
+    if (existsSync(path.join(dir, "pnpm-workspace.yaml"))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) return process.cwd();
+    dir = parent;
+  }
+}
+
+/** The static roots plus the checkout this server runs from. */
+function guardOptions(): ShellGuardOptions {
+  return { protectedRoots: [...DEFAULT_PROTECTED_ROOTS, liveDeployRoot()] };
+}
+
+/**
+ * The guard's verdict on a shell call: the text the shell handler runs, or a script it runs that
+ * this run wrote (one level deep). Other tools are never guarded.
  */
 export async function prodGuardHit(
   ctx: RunContext,
   name: string,
   args: Record<string, unknown>,
 ): Promise<ProdGuardHit | undefined> {
-  if (name !== "shell" || typeof args.command !== "string") return undefined;
-  const inspection = inspectShellCommand(args.command);
-  const guardClass = inspection.guard ?? (await writtenScriptClass(ctx, inspection.scripts));
+  if (name !== "shell") return undefined;
+  const options = guardOptions();
+  const inspection = inspectShellCommand(shellCommandText(args), options);
+  const guardClass =
+    inspection.guard ?? (await writtenScriptClass(ctx, inspection.scripts, options));
   if (!guardClass) return undefined;
   return {
     guardClass,
@@ -46,7 +81,11 @@ export async function prodGuardHit(
  * ones that were not refused. A stored request that no longer reads as a write is skipped, as any
  * other unreadable row is.
  */
-async function writtenScriptClass(ctx: RunContext, scripts: string[]): Promise<string | undefined> {
+async function writtenScriptClass(
+  ctx: RunContext,
+  scripts: string[],
+  options: ShellGuardOptions,
+): Promise<string | undefined> {
   if (scripts.length === 0) return undefined;
   const writes = await ctx.deps.prisma.externalEffect.findMany({
     where: { runId: ctx.runId, kind: "write_file", status: { not: "denied" } },
@@ -70,7 +109,7 @@ async function writtenScriptClass(ctx: RunContext, scripts: string[]): Promise<s
       continue;
     }
     if (scripts.some((script) => shellScriptMatches(script, written.path))) {
-      const guardClass = prodGuardClass(written.content);
+      const guardClass = prodGuardClass(written.content, options);
       if (guardClass) return guardClass;
     }
   }
