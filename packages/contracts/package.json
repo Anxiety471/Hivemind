@@ -19,6 +19,11 @@
       "development": "./src/rpc/app-contract.ts",
       "default": "./src/rpc/app-contract.ts"
     },
+    "./account/security-events.js": {
+      "types": "./src/account/security-events.ts",
+      "development": "./src/account/security-events.ts",
+      "default": "./src/account/security-events.ts"
+    },
     "./local-settings": "./src/clients/local-settings.js",
     "./client-build": {
       "types": "./src/clients/client-build.ts",

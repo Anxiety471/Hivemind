@@ -19,17 +19,11 @@
  *   node_modules/.bin/tsx apps/api-go/tools/constants-fixture.mts cases \
  *     > apps/api-go/internal/procedures/constants/testdata/constants-cases.json
  */
-import { SECURITY_EVENT_TYPES } from "../../../packages/contracts/src/account/security-events.ts";
-import { memoryProviderDescriptors } from "../../../packages/adapters/src/memory/memory-provider-factory.ts";
-import { MCP_SOURCE_PRESETS } from "../../../packages/adapters/src/integrations/installed-connectors.ts";
-import {
-  ABSENT,
-  type CorpusEntry,
-  lengthProbes,
-  objectCorpus,
-  outputSchema,
-  SCALARS,
-} from "@rakazo/adapters/contracts/q-corpus.js";
+import { SECURITY_EVENT_TYPES } from "@rakazo/contracts/account/security-events.js";
+import { MCP_SOURCE_PRESETS } from "../integrations/installed-connectors.js";
+import { memoryProviderDescriptors } from "../memory/memory-provider-factory.js";
+import type { CorpusEntry } from "./q-corpus.js";
+import { ABSENT, lengthProbes, objectCorpus, outputSchema, SCALARS } from "./q-corpus.js";
 
 const cases: Array<{ procedure: string; entries: CorpusEntry[] }> = [];
 
@@ -81,8 +75,8 @@ cases.push({
         '{"provider":1e400}',
         '{"provider":-1e400}',
         '{"provider":"a","k":1e400}',
-        '1e400',
-        '-1e400',
+        "1e400",
+        "-1e400",
         '{"provider":"a","provider":"b"}',
         '{"provider":"a","k":"\\ud800"}',
         // The 16,384-unit bound on a trimmed value, at its edges (kept out of the pools: 16 KB each).
@@ -112,7 +106,14 @@ cases.push({
     "security.events",
     {},
     {
-      type: [ABSENT, ...SCALARS, SECURITY_EVENT_TYPES[0], SECURITY_EVENT_TYPES.at(-1), "auth.sign_up.", "AUTH.SIGN_UP"],
+      type: [
+        ABSENT,
+        ...SCALARS,
+        SECURITY_EVENT_TYPES[0],
+        SECURITY_EVENT_TYPES.at(-1),
+        "auth.sign_up.",
+        "AUTH.SIGN_UP",
+      ],
       ip: [ABSENT, ...SCALARS, ...lengthProbes(64)],
       userId: [ABSENT, ...SCALARS, ...lengthProbes(128)],
       cursor: [ABSENT, ...SCALARS, ...lengthProbes(128)],
@@ -124,7 +125,8 @@ cases.push({
 
 const parsed = (procedure: string, value: unknown) => {
   const result = outputSchema(procedure).safeParse(value);
-  if (!result.success) throw new Error(`${procedure}: the shipped list fails its own output schema`);
+  if (!result.success)
+    throw new Error(`${procedure}: the shipped list fails its own output schema`);
   return JSON.parse(JSON.stringify(result.data));
 };
 
@@ -139,9 +141,9 @@ if (process.argv[2] === "cases") {
   const lines = ["["];
   cases.forEach((group, index) => {
     lines.push(` {"procedure": ${JSON.stringify(group.procedure)}, "entries": [`);
-    group.entries.forEach((entry, position) =>
-      lines.push(`  ${JSON.stringify(entry)}${position < group.entries.length - 1 ? "," : ""}`),
-    );
+    group.entries.forEach((entry, position) => {
+      lines.push(`  ${JSON.stringify(entry)}${position < group.entries.length - 1 ? "," : ""}`);
+    });
     lines.push(` ]}${index < cases.length - 1 ? "," : ""}`);
   });
   lines.push("]");
@@ -149,9 +151,11 @@ if (process.argv[2] === "cases") {
 } else {
   const lines = ["{"];
   const entries = Object.entries(runtime);
-  entries.forEach(([key, value], index) =>
-    lines.push(` ${JSON.stringify(key)}: ${JSON.stringify(value)}${index < entries.length - 1 ? "," : ""}`),
-  );
+  entries.forEach(([key, value], index) => {
+    lines.push(
+      ` ${JSON.stringify(key)}: ${JSON.stringify(value)}${index < entries.length - 1 ? "," : ""}`,
+    );
+  });
   lines.push("}");
   process.stdout.write(`${lines.join("\n")}\n`);
 }

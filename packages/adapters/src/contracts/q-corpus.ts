@@ -81,7 +81,8 @@ export function objectCorpus(
   raws.add(encode(base));
   const fields = Object.keys(pools);
   for (const field of fields) {
-    for (const value of pools[field]) raws.add(encode({ ...base, [field]: value }));
+    const pool = pools[field] ?? [];
+    for (const value of pool) raws.add(encode({ ...base, [field]: value }));
   }
   const next = lcg(options.seed ?? 7);
   for (let index = 0; index < (options.pairs ?? 120); index += 1) {
@@ -89,7 +90,9 @@ export function objectCorpus(
     const count = 2 + Math.floor(next() * 3);
     for (let step = 0; step < count; step += 1) {
       const field = fields[Math.floor(next() * fields.length)];
+      if (field === undefined) continue;
       const pool = pools[field];
+      if (pool === undefined) continue;
       mutated[field] = pool[Math.floor(next() * pool.length)];
     }
     raws.add(encode(mutated));

@@ -7,7 +7,7 @@
 //
 // None of them reads the environment or the database, so the answer is the same for every
 // deployment. The two lists are TypeScript-originated and are never hand copied: they come from
-// testdata/constants.json, written by tools/constants-fixture.mts (the shipped
+// testdata/constants.json, written by packages/adapters/src/contracts/constants-fixture.ts (the shipped
 // MCP_SOURCE_PRESETS and memoryProviderDescriptors() through the router's output schemas) and
 // pinned by TestConstantsFixtureIsCurrent. A refused input is the contract's own zod issue list,
 // proven against the real schemas by testdata/constants-cases.json.
@@ -37,7 +37,7 @@ var data = func() fixture {
 		panic(fmt.Sprintf("constants fixture is unreadable: %v", err))
 	}
 	if len(loaded.SecurityEventTypes) == 0 || len(loaded.SourcePresets) == 0 || len(loaded.MemoryProviders) == 0 {
-		panic("constants fixture is missing a list: regenerate it with tools/constants-fixture.mts")
+		panic("constants fixture is missing a list: regenerate it with packages/adapters/src/contracts/constants-fixture.ts")
 	}
 	return loaded
 }()

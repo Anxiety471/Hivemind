@@ -12,7 +12,8 @@
  *   node_modules/.bin/tsx apps/api-go/tools/accessgrants-fixture.mts cases \
  *     > apps/api-go/internal/procedures/accessgrants/testdata/input-cases.json
  */
-import { ABSENT, type CorpusEntry, inputSchema, objectCorpus, SCALARS } from "@rakazo/adapters/contracts/q-corpus.js";
+import type { CorpusEntry } from "./q-corpus.js";
+import { ABSENT, inputSchema, objectCorpus, SCALARS } from "./q-corpus.js";
 
 if (process.argv[2] !== "cases") {
   // The grammar is whatever zod reports for an address it refuses.
@@ -43,7 +44,7 @@ const emails = [
   "a b@example.com",
   "a@exam ple.com",
   "a@example.com\n",
-  "\"quoted\"@example.com",
+  '"quoted"@example.com',
   "a'b@example.com",
   "a_b-c@example.com",
   "a@@example.com",
@@ -71,7 +72,23 @@ const emails = [
   "😀@example.com",
   "a@😀.com",
 ];
-const money = [ABSENT, ...SCALARS, 0, 1, 99, 100_000, 100_001, -1, 1e5, 2.5e4, 1e21, "5", 9007199254740991, 9007199254740992, 1.0];
+const money = [
+  ABSENT,
+  ...SCALARS,
+  0,
+  1,
+  99,
+  100_000,
+  100_001,
+  -1,
+  1e5,
+  2.5e4,
+  1e21,
+  "5",
+  9007199254740991,
+  9007199254740992,
+  1.0,
+];
 const months = [ABSENT, ...SCALARS, 0, 1, 12, 13, -1, 6, "3", 1e2];
 
 const entries: Array<{ procedure: string; entries: CorpusEntry[] }> = [];
@@ -115,9 +132,9 @@ entries.push({
 const lines = ["["];
 entries.forEach((group, index) => {
   lines.push(` {"procedure": ${JSON.stringify(group.procedure)}, "entries": [`);
-  group.entries.forEach((entry, position) =>
-    lines.push(`  ${JSON.stringify(entry)}${position < group.entries.length - 1 ? "," : ""}`),
-  );
+  group.entries.forEach((entry, position) => {
+    lines.push(`  ${JSON.stringify(entry)}${position < group.entries.length - 1 ? "," : ""}`);
+  });
   lines.push(` ]}${index < entries.length - 1 ? "," : ""}`);
 });
 lines.push("]");
