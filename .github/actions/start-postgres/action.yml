@@ -8,11 +8,18 @@ runs:
       shell: bash
       run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
 
+    # Jobs with and without a registry prefix load different image names, so the prefix is part
+    # of the key. A cache key cannot hold a slash; squash anything unusual.
+    - name: Postgres image prefix slug
+      id: postgres-cache-prefix
+      shell: bash
+      run: echo "slug=$(printf '%s' "${TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX:-none}" | tr -c 'A-Za-z0-9._-' '_')" >> "$GITHUB_OUTPUT"
+
     - name: Restore Postgres image cache
       uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: ${{ runner.temp }}/docker-postgres-cache
-        key: docker-postgres-18-alpine-v2-${{ steps.postgres-cache-week.outputs.week }}
+        key: docker-postgres-18-alpine-v3-${{ steps.postgres-cache-week.outputs.week }}-${{ steps.postgres-cache-prefix.outputs.slug }}
 
     - name: Load or pull Postgres image
       shell: bash

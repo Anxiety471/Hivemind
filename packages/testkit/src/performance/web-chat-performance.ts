@@ -858,18 +858,19 @@ function formatValue(value: number | undefined, unit: string) {
 }
 
 /**
- * The nightly scorecard's lines, held against the medians of the largest thread size: input work
- * fits in one frame, opening or switching feels instant, and startup, idle and memory leave
- * headroom over a CI runner's spread.
+ * Absolute regression tripwires for the nightly scorecard, held against the medians of the largest
+ * thread size. Not targets: the chat, switch and resize lines are 1.25x the worst of the seven
+ * nightly runs measured on three runner CPU models (2 Dec 2026), because shared runners vary by
+ * about 20% between models. Revisit when the runner is pinned or a metric changes.
  */
 const BUDGETS: ReadonlyArray<{ key: MetricKey; budget: number }> = [
   { key: "firstPaintMs", budget: 1_500 },
   { key: "coldOpenMs", budget: 2_500 },
-  { key: "openChatMs", budget: 150 },
-  { key: "cachedSwitchMs", budget: 100 },
-  { key: "spaceSwitchMs", budget: 250 },
+  { key: "openChatMs", budget: 180 },
+  { key: "cachedSwitchMs", budget: 90 },
+  { key: "spaceSwitchMs", budget: 280 },
   { key: "typingTaskPerKeyMs", budget: 16 },
-  { key: "resizeTaskPerStepMs", budget: 40 },
+  { key: "resizeTaskPerStepMs", budget: 45 },
   { key: "idleCpuPercent", budget: 2 },
   { key: "heapAfterOpenMiB", budget: 60 },
 ];

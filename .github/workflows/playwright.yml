@@ -233,7 +233,7 @@ jobs:
     timeout-minutes: 10
     env:
       # Secrets cannot be read in a step if; export the presence check at job level.
-      HAS_S3: ${{ secrets.S3_ACCESS_KEY_ID != '' }}
+      HAS_S3: ${{ secrets.S3_ACCESS_KEY_ID != '' && secrets.S3_SECRET_ACCESS_KEY != '' }}
       SUITES_PASSED: >-
         ${{
           (needs.shard.result == 'success' || (inputs.e2e == 'false' && needs.shard.result == 'skipped')) &&
