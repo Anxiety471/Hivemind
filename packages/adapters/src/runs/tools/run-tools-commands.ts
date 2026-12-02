@@ -41,9 +41,17 @@ export const commandTools: ToolHandlers = {
     const knownTools = [
       ...new Set([...offered.map((tool) => tool.name), ...catalogTools.map((tool) => tool.name)]),
     ];
+    const offeredNames = new Set(offered.map((tool) => tool.name));
+    const directOnlyTools = ctx.tools.offered
+      .filter((tool) => !offeredNames.has(tool.name))
+      .map((tool) => tool.name);
     const warnings =
       knownTools.length > 0
-        ? lintCodeModeScript(parsed.command.code, { mode: "command", tools: knownTools })
+        ? lintCodeModeScript(parsed.command.code, {
+            mode: "command",
+            tools: knownTools,
+            directOnlyTools,
+          })
             .filter((finding) => finding.rule === "no-unknown-tool")
             .map((finding) => `line ${finding.line}: ${finding.message}`)
         : [];
