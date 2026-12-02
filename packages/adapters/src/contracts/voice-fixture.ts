@@ -14,28 +14,21 @@
  *  - `voice-cases.json` (`cases`; test only): `openAiCompatibleVoiceServer` over a corpus of stored
  *    secret plaintexts, and each procedure's real input schema over a seeded corpus.
  *
- *   node_modules/.bin/tsx apps/api-go/tools/voice-fixture.mts > apps/api-go/internal/procedures/voice/testdata/voice.json
- *   node_modules/.bin/tsx apps/api-go/tools/voice-fixture.mts cases > apps/api-go/internal/procedures/voice/testdata/voice-cases.json
+ *   node_modules/.bin/tsx packages/adapters/src/contracts/voice-fixture.ts > apps/api-go/internal/procedures/voice/testdata/voice.json
+ *   node_modules/.bin/tsx packages/adapters/src/contracts/voice-fixture.ts cases > apps/api-go/internal/procedures/voice/testdata/voice-cases.json
  */
-import { listVoiceCatalog, voiceCatalogEntry } from "../../../packages/adapters/src/voice/voice-factory.ts";
-import { voiceProviders } from "../../../packages/adapters/src/voice/voice-providers.ts";
-import {
-  MODEL_CONNECTION_VOICE_SECRET,
-} from "../../../packages/adapters/src/voice/voice-model-connection.ts";
-import { openAiCompatibleVoiceServer } from "../../../packages/adapters/src/providers/voice/openai-compatible/openai-compatible-voice.ts";
-import { OPENAI_VOICES } from "../../../packages/adapters/src/providers/voice/openai/openai-voice.ts";
+
 import {
   DEFAULT_COMPATIBLE_STT_MODEL,
   DEFAULT_COMPATIBLE_TTS_MODEL,
-} from "../../../packages/contracts/src/models/openai-compatible-ui.ts";
-import {
-  ABSENT,
-  type CorpusEntry,
-  lengthProbes,
-  objectCorpus,
-  outputSchema,
-  SCALARS,
-} from "./q-corpus.mts";
+} from "@rakazo/contracts/models/openai-compatible-ui.js";
+import { OPENAI_VOICES } from "../providers/voice/openai/openai-voice.js";
+import { openAiCompatibleVoiceServer } from "../providers/voice/openai-compatible/openai-compatible-voice.js";
+import { listVoiceCatalog, voiceCatalogEntry } from "../voice/voice-factory.js";
+import { MODEL_CONNECTION_VOICE_SECRET } from "../voice/voice-model-connection.js";
+import { voiceProviders } from "../voice/voice-providers.js";
+import type { CorpusEntry } from "./q-corpus.js";
+import { ABSENT, lengthProbes, objectCorpus, outputSchema, SCALARS } from "./q-corpus.js";
 
 const catalogSchema = outputSchema("voice.catalog");
 const voicesSchema = outputSchema("voice.voices");
@@ -46,10 +39,19 @@ function parsedCatalog(entries: unknown): unknown {
 }
 
 const ids = Object.keys(voiceProviders);
-const providers = ids.map((id) => parsedCatalog([voiceCatalogEntry(id)])).map((list) => (list as unknown[])[0]);
+const providers = ids
+  .map((id) => parsedCatalog([voiceCatalogEntry(id)]))
+  .map((list) => (list as unknown[])[0]);
 
 // The three inputs that decide which providers Settings lists.
-const agentRuntimes: Array<string | undefined> = [undefined, "scripted", "pi", "Scripted", "", "scripted "];
+const agentRuntimes: Array<string | undefined> = [
+  undefined,
+  "scripted",
+  "pi",
+  "Scripted",
+  "",
+  "scripted ",
+];
 const allowPublic: Array<string | undefined> = [undefined, "0", "1", "", "false", "00"];
 const allowPrivate: Array<boolean | undefined> = [undefined, true, false];
 
@@ -266,13 +268,25 @@ const secrets: Secret[] = [];
 const secret = (value: unknown) => JSON.stringify(value);
 for (const baseUrl of baseUrls) {
   secrets.push(secret({ kind: "openai_compatible", baseUrl }));
-  secrets.push(secret({ kind: "openai_compatible", baseUrl: "https://ok.example.test", sttBaseUrl: baseUrl }));
+  secrets.push(
+    secret({ kind: "openai_compatible", baseUrl: "https://ok.example.test", sttBaseUrl: baseUrl }),
+  );
 }
 const extra: unknown[] = [
-  { kind: "openai_compatible", baseUrl: "https://a.example.test/v1", ttsModel: "tts-1", sttModel: "whisper-1" },
+  {
+    kind: "openai_compatible",
+    baseUrl: "https://a.example.test/v1",
+    ttsModel: "tts-1",
+    sttModel: "whisper-1",
+  },
   { kind: "openai_compatible", baseUrl: "https://a.example.test/v1", ttsModel: "", sttModel: "" },
   { kind: "openai_compatible", baseUrl: "https://a.example.test/v1", ttsModel: 5, sttModel: null },
-  { kind: "openai_compatible", baseUrl: "https://a.example.test/v1", ttsModel: ["x"], sttModel: {} },
+  {
+    kind: "openai_compatible",
+    baseUrl: "https://a.example.test/v1",
+    ttsModel: ["x"],
+    sttModel: {},
+  },
   { kind: "openai_compatible", baseUrl: "https://a.example.test/v1", ttsModel: "  spaced  " },
   { kind: "openai_compatible", baseUrl: "https://a.example.test/v1", ttsModel: "\u00e9\u{1f600}" },
   { kind: "openai_compatible", baseUrl: "https://a.example.test/v1", sttBaseUrl: "" },
@@ -280,10 +294,23 @@ const extra: unknown[] = [
   { kind: "openai_compatible", baseUrl: "https://a.example.test/v1", sttBaseUrl: 5 },
   { kind: "openai_compatible", baseUrl: "https://a.example.test/v1", sttBaseUrl: false },
   { kind: "openai_compatible", baseUrl: "https://a.example.test/v1", sttBaseUrl: " " },
-  { kind: "openai_compatible", baseUrl: "https://a.example.test/v1", sttBaseUrl: "https://stt.example.test" },
-  { kind: "openai_compatible", baseUrl: "https://a.example.test/v1", sttBaseUrl: "http://[::1]:9000/" },
+  {
+    kind: "openai_compatible",
+    baseUrl: "https://a.example.test/v1",
+    sttBaseUrl: "https://stt.example.test",
+  },
+  {
+    kind: "openai_compatible",
+    baseUrl: "https://a.example.test/v1",
+    sttBaseUrl: "http://[::1]:9000/",
+  },
   { kind: "openai_compatible", baseUrl: "https://a.example.test/v1", sttBaseUrl: "ftp://x" },
-  { kind: "openai_compatible", baseUrl: "https://a.example.test/v1", apiKey: "secret", sttApiKey: "s2" },
+  {
+    kind: "openai_compatible",
+    baseUrl: "https://a.example.test/v1",
+    apiKey: "secret",
+    sttApiKey: "s2",
+  },
   { kind: "openai_compatible", baseUrl: 5 },
   { kind: "openai_compatible", baseUrl: null },
   { kind: "openai_compatible", baseUrl: ["https://a.example.test"] },
@@ -312,7 +339,7 @@ secrets.push(
   "null",
   "[]",
   "\u00ef\u00bb\u00bf{}",
-  "\ufeff{\"kind\":\"openai_compatible\",\"baseUrl\":\"https://a.example.test\"}",
+  '\ufeff{"kind":"openai_compatible","baseUrl":"https://a.example.test"}',
   ' {"kind":"openai_compatible","baseUrl":"https://a.example.test"} ',
   '{"kind":"openai_compatible","baseUrl":"https://a.example.test","baseUrl":"https://b.example.test"}',
   '{"kind":"nope","kind":"openai_compatible","baseUrl":"https://a.example.test"}',
@@ -349,7 +376,15 @@ inputs.push({
     {
       scope: scopePool,
       provider: [ABSENT, ...SCALARS, "openai", "elevenlabs", "", " ", "openai-compatible", "xai"],
-      language: [ABSENT, ...SCALARS, "en", "en-US", "", ...lengthProbes(35), "\u{1f600}".repeat(18)],
+      language: [
+        ABSENT,
+        ...SCALARS,
+        "en",
+        "en-US",
+        "",
+        ...lengthProbes(35),
+        "\u{1f600}".repeat(18),
+      ],
     },
     { seed: 37, pairs: 160 },
   ),

@@ -10,9 +10,9 @@
  * The seeds seal real secrets through the shipped store with the run's test key, so a
  * self-hosted connection's address and a model-connection voice key are read by both sides.
  */
-import { EncryptedSecretStore } from "../../../packages/adapters/src/secrets/secrets.js";
-import type { Case, Seeded } from "./contract.mts";
-import { CONTRACT_ENCRYPTION_KEY } from "./contract-key.mts";
+import { EncryptedSecretStore } from "../secrets/secrets.js";
+import { CONTRACT_ENCRYPTION_KEY } from "./contract-key.js";
+import type { Case, Seeded } from "./harness-types.js";
 
 type System = any;
 
@@ -263,7 +263,11 @@ export function laneRVoiceCases(system: System): Case[] {
     "unicode-voice-id",
     undefined,
     connect([
-      { id: "d1", provider: "elevenlabs", account: { voiceId: "voix-é-\u{1f600}", isDefault: true } },
+      {
+        id: "d1",
+        provider: "elevenlabs",
+        account: { voiceId: "voix-é-\u{1f600}", isDefault: true },
+      },
     ]),
   );
 
@@ -274,7 +278,13 @@ export function laneRVoiceCases(system: System): Case[] {
     seed?: Case["seed"],
     extra: Partial<Case> = {},
   ) =>
-    add({ name: `voice-credentials-${name}`, procedure: "voice.credentials", input, seed, ...extra });
+    add({
+      name: `voice-credentials-${name}`,
+      procedure: "voice.credentials",
+      input,
+      seed,
+      ...extra,
+    });
 
   credentials("none", undefined);
   credentials("none-empty-object", {});
@@ -329,9 +339,24 @@ export function laneRVoiceCases(system: System): Case[] {
     "speech-model-null-and-set",
     undefined,
     connect([
-      { id: "s1", provider: "elevenlabs", createdAt: 1, account: { voiceId: "a", speechModel: null } },
-      { id: "s2", provider: "fish-audio", createdAt: 2, account: { voiceId: "b", speechModel: "m" } },
-      { id: "s3", provider: "fish-audio", createdAt: 3, account: { voiceId: "c", speechModel: "" } },
+      {
+        id: "s1",
+        provider: "elevenlabs",
+        createdAt: 1,
+        account: { voiceId: "a", speechModel: null },
+      },
+      {
+        id: "s2",
+        provider: "fish-audio",
+        createdAt: 2,
+        account: { voiceId: "b", speechModel: "m" },
+      },
+      {
+        id: "s3",
+        provider: "fish-audio",
+        createdAt: 3,
+        account: { voiceId: "c", speechModel: "" },
+      },
     ]),
   );
 
@@ -523,7 +548,14 @@ export function laneRVoiceCases(system: System): Case[] {
     declines: boolean | undefined,
     extra: Partial<Case> = {},
   ) =>
-    add({ name: `voice-voices-${name}`, procedure: "voice.voices", input, seed, declines, ...extra });
+    add({
+      name: `voice-voices-${name}`,
+      procedure: "voice.voices",
+      input,
+      seed,
+      declines,
+      ...extra,
+    });
   const openaiKey: Secret = { plaintext: "sk-test" };
   // Answered here.
   voices("none-default", {}, undefined, false);
@@ -538,7 +570,12 @@ export function laneRVoiceCases(system: System): Case[] {
     "openai-default",
     {},
     connect([
-      { id: "o1", provider: "openai", secret: openaiKey, account: { voiceId: "alloy", isDefault: true } },
+      {
+        id: "o1",
+        provider: "openai",
+        secret: openaiKey,
+        account: { voiceId: "alloy", isDefault: true },
+      },
     ]),
     false,
   );
@@ -582,7 +619,14 @@ export function laneRVoiceCases(system: System): Case[] {
     "openai-space-copy",
     { scope: "space" },
     connect(
-      [{ id: "o1", provider: "openai", secret: openaiKey, space: { voiceId: "v", isDefault: true } }],
+      [
+        {
+          id: "o1",
+          provider: "openai",
+          secret: openaiKey,
+          space: { voiceId: "v", isDefault: true },
+        },
+      ],
       true,
     ),
     false,
@@ -614,7 +658,12 @@ export function laneRVoiceCases(system: System): Case[] {
     "default-connection-secret-row-missing",
     {},
     connect([
-      { id: "o1", provider: "openai", secret: { missing: true }, account: { voiceId: "a", isDefault: true } },
+      {
+        id: "o1",
+        provider: "openai",
+        secret: { missing: true },
+        account: { voiceId: "a", isDefault: true },
+      },
     ]),
     false,
   );
@@ -654,7 +703,12 @@ export function laneRVoiceCases(system: System): Case[] {
     "named-provider-has-no-connection-while-another-is-default",
     { provider: "cartesia" },
     connect([
-      { id: "o1", provider: "openai", secret: openaiKey, account: { voiceId: "a", isDefault: true } },
+      {
+        id: "o1",
+        provider: "openai",
+        secret: openaiKey,
+        account: { voiceId: "a", isDefault: true },
+      },
     ]),
     true,
   );
@@ -662,7 +716,12 @@ export function laneRVoiceCases(system: System): Case[] {
     "no-default-and-no-name",
     {},
     connect([
-      { id: "o1", provider: "openai", secret: openaiKey, account: { voiceId: "a", isDefault: false } },
+      {
+        id: "o1",
+        provider: "openai",
+        secret: openaiKey,
+        account: { voiceId: "a", isDefault: false },
+      },
     ]),
     false,
   );
@@ -675,7 +734,12 @@ export function laneRVoiceCases(system: System): Case[] {
       `named-lookalike-${provider.replace(/[^a-z]/gi, "_")}`,
       { provider },
       connect([
-        { id: "o1", provider: "openai", secret: openaiKey, account: { voiceId: "a", isDefault: true } },
+        {
+          id: "o1",
+          provider: "openai",
+          secret: openaiKey,
+          account: { voiceId: "a", isDefault: true },
+        },
       ]),
       true,
     );
@@ -727,7 +791,12 @@ export function laneRVoiceCases(system: System): Case[] {
     "unknown-provider-default",
     {},
     connect([
-      { id: "f1", provider: "fish", secret: { plaintext: "x" }, account: { voiceId: "v", isDefault: true } },
+      {
+        id: "f1",
+        provider: "fish",
+        secret: { plaintext: "x" },
+        account: { voiceId: "v", isDefault: true },
+      },
     ]),
     true,
   );
@@ -817,7 +886,7 @@ export function laneRVoiceCases(system: System): Case[] {
     "https://ollama.com:/v1",
     "https://ollama.com:0443/v1",
   ];
-  modelUrls.forEach((baseUrl, index) =>
+  modelUrls.forEach((baseUrl, index) => {
     add({
       name: `modelcred-endpoint-${index}`,
       procedure: "models.credentials",
@@ -846,7 +915,7 @@ export function laneRVoiceCases(system: System): Case[] {
           },
         });
       },
-    }),
-  );
+    });
+  });
   return cases;
 }

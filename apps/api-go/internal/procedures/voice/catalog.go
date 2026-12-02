@@ -2,7 +2,7 @@
 // voice.catalog and voice.voices (apps/api/src/calls/voice.ts, packages/adapters/src/voice).
 //
 // The provider registry (Settings order, each provider's catalog entry, the OpenAI voice list)
-// is generated from TypeScript by tools/voice-fixture.mts and pinned by a staleness test; the
+// is generated from TypeScript by packages/adapters/src/contracts/voice-fixture.ts and pinned by a staleness test; the
 // rules that decide which providers are offered are code here and are checked against a
 // generated matrix of every input that decides them.
 //
