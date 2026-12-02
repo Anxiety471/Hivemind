@@ -139,6 +139,24 @@ export function laneUCases(system: System): Case[] {
     await credential(seeded, "compat", "openai-compatible");
     await choice(seeded, "openai-compatible", "custom-model", null);
   }));
+  // The stored choice goes out as saved (meDto answers the row, not roles.get's trimmed, checked
+  // view): a padded model id is sent padded and a blank one is a 200, not an output failure.
+  me("model-stored-padded-id", fresh(async (seeded) => {
+    await credential(seeded, "compat", "openai-compatible");
+    await choice(seeded, "openai-compatible", " m2 ", null);
+  }));
+  me("model-stored-blank-id", fresh(async (seeded) => {
+    await credential(seeded, "compat", "openai-compatible");
+    await choice(seeded, "openai-compatible", "  ", null);
+  }));
+  me("model-stored-padded-provider", fresh(async (seeded) => {
+    await credential(seeded, "anthropic", "anthropic");
+    await choice(seeded, " anthropic ", "claude-haiku-5-5", null);
+  }));
+  me("model-stored-padded-id-pinned", fresh(async (seeded) => {
+    const id = await credential(seeded, "anthropic", "anthropic");
+    await choice(seeded, "anthropic", "  claude-haiku-5-5 ", id);
+  }));
   me("model-space-copy", fresh(async (seeded) => {
     const id = await credential(seeded, "anthropic", "anthropic");
     await system.spaceModelRoleChoice.create({
@@ -185,6 +203,24 @@ export function laneUCases(system: System): Case[] {
   // Slack installs change nothing `me` reads.
   me("slack-none", fresh(), { slack: true });
   me("slack-admin", fresh(), { slack: true, admin: true });
+
+  // CONTRACT_ME_ENV=1: the same `me` cases on the pi runtime with docker computers, stdio MCP, a
+  // desktop stack token and a deployment model key (contract.mts ME_ENV_ON). The scripted/fake
+  // default answers needsModel, mcpStdioEnabled, canChooseHostComputer, computerHost and
+  // sandboxProvider the same way for every account, so only this run compares those branches.
+  const plain = cases.filter((testCase) => !testCase.billing && !testCase.slack && !testCase.email);
+  for (const testCase of plain)
+    cases.push({ ...testCase, name: `${testCase.name}-env`, meEnv: true });
+  // Env-only: a deployment default beside a member's own model, and Settings choosing the
+  // provider while the deployment's is docker.
+  const addEnv = (name: string, seed: Case["seed"], extra: Partial<Case> = {}) =>
+    add({ name: `me-${name}-env`, procedure: "me", input: undefined, seed, declines: false, meEnv: true, ...extra });
+  addEnv("admin-docker-computer-host-this-mac", withSettings({ computerHost: "this-mac" }), { admin: true });
+  addEnv("admin-docker-computer-host-docker", withSettings({ computerHost: "docker" }), { admin: true });
+  addEnv("settings-provider-desktop-like", withSettings({ computerProvider: "fake", computerProviderCipher: "sealed" }), { admin: true });
+  addEnv("member-model-with-deployment-key", fresh(withModel("anthropic", "claude-haiku-5-5", "anthropic")));
+  addEnv("unconnected-model-with-deployment-key", fresh(withModel("anthropic", "claude-haiku-5-5", false)));
+  addEnv("settings-default-model-with-deployment-key", withSettings({ defaultModelProvider: "deepseek", defaultModelId: "deepseek-flash" }));
 
   cases.push(...uConstantCases());
   return cases;

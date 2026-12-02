@@ -63,6 +63,8 @@ export type Case = {
   billing?: boolean;
   /** Runs only with CONTRACT_SLACK=1 (Slack workspace installs configured on both sides). */
   slack?: boolean;
+  /** Runs only with CONTRACT_ME_ENV=1 (pi runtime, docker computers, stdio MCP, a deployment model key on both sides). */
+  meEnv?: boolean;
   /** Signs the seeded user in as CONTRACT_ADMIN_EMAIL, for admin-only procedures. */
   admin?: boolean;
   /**

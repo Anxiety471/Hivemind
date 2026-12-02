@@ -109,8 +109,23 @@ const EMAIL_ON = process.env.CONTRACT_EMAIL === "1";
 const BILLING_ON = process.env.CONTRACT_BILLING === "1";
 // biome-ignore lint/suspicious/noUndeclaredEnvVars: manual harness, not a turbo task
 const SLACK_ON = process.env.CONTRACT_SLACK === "1";
+// CONTRACT_ME_ENV=1 runs only the cases flagged `meEnv`, on a deployment that is not the scripted/fake
+// one every other case runs on: the pi runtime, the docker computer provider, stdio MCP, a desktop
+// stack token and a deployment model key. `me` reports what that configuration derives (needsModel,
+// mcpStdioEnabled, canChooseHostComputer, computerHost, sandboxProvider), which the scripted/fake
+// default always answers the same way. Both sides read these variables.
+// biome-ignore lint/suspicious/noUndeclaredEnvVars: manual harness, not a turbo task
+const ME_ENV_ON = process.env.CONTRACT_ME_ENV === "1";
 if (BILLING_ON) {
   process.env.BILLING_EMULATOR = "true";
+}
+if (ME_ENV_ON) {
+  process.env.SANDBOX_SUPERVISOR_TOKEN = "supervisor-token-0123456789abcdef0123456789";
+  process.env.MCP_STDIO_ENABLED = "true";
+  process.env.MCP_STDIO_ALLOWED_COMMANDS = "npx";
+  process.env.RAKAZO_DESKTOP_STACK_TOKEN = "desktop-stack-token-0123456789abcdef";
+  process.env.PI_DEFAULT_PROVIDER = "anthropic";
+  process.env.ANTHROPIC_API_KEY = "sk-ant-contract-key";
 }
 if (SLACK_ON) {
   process.env.SLACK_CLIENT_ID = "contract-slack-client";
@@ -163,8 +178,10 @@ const OPERATOR_INSTRUCTIONS_FILE = join(dataDir, "operator-instructions.md");
 process.env.RAKAZO_RUN_INSTRUCTIONS_FILE = OPERATOR_INSTRUCTIONS_FILE;
 // `me` reports what the configuration derives (needsModel under the scripted runtime, the fake
 // sandbox provider), and the Go child reads the same variables the TypeScript app's loadEnv does.
-process.env.AGENT_RUNTIME = "scripted";
-process.env.SANDBOX_PROVIDER = "fake";
+const CONTRACT_AGENT_RUNTIME = ME_ENV_ON ? "pi" : "scripted";
+const CONTRACT_SANDBOX_PROVIDER = ME_ENV_ON ? "docker" : "fake";
+process.env.AGENT_RUNTIME = CONTRACT_AGENT_RUNTIME;
+process.env.SANDBOX_PROVIDER = CONTRACT_SANDBOX_PROVIDER;
 const handles = await createApp({
   databaseUrl: DATABASE_URL,
   dataDir,
@@ -175,11 +192,11 @@ const handles = await createApp({
   authUrl: WEB_ORIGIN,
   nodeEnv: "test",
   signupsEnabled: "true",
-  agentRuntime: "scripted",
+  agentRuntime: CONTRACT_AGENT_RUNTIME,
   adminEmails: [CONTRACT_ADMIN_EMAIL],
   // The same inbound-email configuration the Go child gets through the environment.
   inboundEmail: { domain: INBOUND_EMAIL_DOMAIN, secret: INBOUND_EMAIL_SECRET },
-  sandboxProvider: "fake",
+  sandboxProvider: CONTRACT_SANDBOX_PROVIDER,
   wakeupDriver: "memory",
   ...(EMAIL_ON ? { email: CONTRACT_EMAIL } : {}),
 } as never);
@@ -9068,6 +9085,7 @@ for (let position = 0; position < cases.length; position += 1) {
   if (process.env.CASE_FILTER && !new RegExp(process.env.CASE_FILTER).test(testCase.name)) continue;
   if (
     Boolean(testCase.email) !== EMAIL_ON ||
+    Boolean(testCase.meEnv) !== ME_ENV_ON ||
     Boolean(testCase.billing) !== BILLING_ON ||
     Boolean(testCase.slack) !== SLACK_ON
   )

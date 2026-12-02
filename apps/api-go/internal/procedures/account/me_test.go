@@ -88,3 +88,50 @@ func TestMobileAppJSON(t *testing.T) {
 		}
 	}
 }
+
+// The wallet `me` names is TypeScript's: id and display name from the shipped providers, for every
+// environment in the oracle that configures one, and nothing for the rest.
+func TestPaymentWalletMatchesTypeScript(t *testing.T) {
+	raw, err := os.ReadFile("../../config/testdata/me-env.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var oracle struct {
+		Cases []struct {
+			Name  string `json:"name"`
+			Boots bool   `json:"boots"`
+			Me    struct {
+				Wallet *struct {
+					ID   string `json:"id"`
+					Name string `json:"name"`
+				} `json:"paymentWalletProvider"`
+			} `json:"me"`
+			Conditions struct {
+				Wallet string `json:"wallet"`
+			} `json:"conditions"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(raw, &oracle); err != nil {
+		t.Fatal(err)
+	}
+	named := map[string]string{}
+	for _, entry := range oracle.Cases {
+		if !entry.Boots {
+			continue
+		}
+		got := paymentWallet(entry.Conditions.Wallet)
+		if entry.Me.Wallet == nil {
+			if got != nil {
+				t.Errorf("%s: Go names a wallet %+v, TypeScript none", entry.Name, got)
+			}
+			continue
+		}
+		named[entry.Me.Wallet.ID] = entry.Me.Wallet.Name
+		if got == nil || got.ID != entry.Me.Wallet.ID || got.Name != entry.Me.Wallet.Name {
+			t.Errorf("%s: wallet = %+v, TypeScript %+v", entry.Name, got, entry.Me.Wallet)
+		}
+	}
+	if len(named) != 2 {
+		t.Fatalf("the oracle configures %d wallets, want link and emulator: %v", len(named), named)
+	}
+}
