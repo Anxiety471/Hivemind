@@ -12,7 +12,7 @@
  *   node_modules/.bin/tsx apps/api-go/tools/accessgrants-fixture.mts cases \
  *     > apps/api-go/internal/procedures/accessgrants/testdata/input-cases.json
  */
-import { ABSENT, type CorpusEntry, inputSchema, objectCorpus, SCALARS } from "./q-corpus.mts";
+import { ABSENT, type CorpusEntry, inputSchema, objectCorpus, SCALARS } from "@rakazo/adapters/contracts/q-corpus.js";
 
 if (process.argv[2] !== "cases") {
   // The grammar is whatever zod reports for an address it refuses.

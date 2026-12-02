@@ -143,6 +143,12 @@
       "linter": { "rules": { "suspicious": { "noExplicitAny": "off" } } }
     },
     {
+      // The same manual harness, relocated: the lane R fixtures live beside the adapters they
+      // exercise and still read untyped JSON and the TypeScript system object by design.
+      "includes": ["packages/adapters/src/contracts/**"],
+      "linter": { "rules": { "suspicious": { "noExplicitAny": "off" } } }
+    },
+    {
       "includes": ["packages/ui-web/src/components/ui/**", "packages/ui-web/src/shadcn.css"],
       "linter": {
         "rules": {

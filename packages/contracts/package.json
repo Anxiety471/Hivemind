@@ -9,6 +9,16 @@
       "development": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./models/openai-compatible-ui.js": {
+      "types": "./src/models/openai-compatible-ui.ts",
+      "development": "./src/models/openai-compatible-ui.ts",
+      "default": "./src/models/openai-compatible-ui.ts"
+    },
+    "./rpc/app-contract.js": {
+      "types": "./src/rpc/app-contract.ts",
+      "development": "./src/rpc/app-contract.ts",
+      "default": "./src/rpc/app-contract.ts"
+    },
     "./local-settings": "./src/clients/local-settings.js",
     "./client-build": {
       "types": "./src/clients/client-build.ts",

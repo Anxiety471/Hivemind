@@ -16,7 +16,7 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
 )
 
-const tool = "apps/api-go/tools/voice-fixture.mts"
+const tool = "packages/adapters/src/contracts/voice-fixture.ts"
 
 // TestFixturesAreCurrent regenerates both fixtures from TypeScript and requires the committed
 // bytes to match: a new provider, a reworded catalog entry, a changed gating rule or a changed

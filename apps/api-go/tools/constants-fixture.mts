@@ -29,7 +29,7 @@ import {
   objectCorpus,
   outputSchema,
   SCALARS,
-} from "./q-corpus.mts";
+} from "@rakazo/adapters/contracts/q-corpus.js";
 
 const cases: Array<{ procedure: string; entries: CorpusEntry[] }> = [];
 

@@ -8,7 +8,7 @@
  * what oRPC puts under `data.issues` — the standard-schema issue list the schema returns, which
  * for zod 4 are `result.error.issues` verbatim — or `[]` when the input parses.
  */
-import { appContract } from "../../../packages/contracts/src/rpc/app-contract.ts";
+import { appContract } from "@rakazo/contracts/rpc/app-contract.js";
 
 export const ABSENT = Symbol("absent");
 
@@ -97,7 +97,9 @@ export function objectCorpus(
   raws.add(encode({ ...base, unknownKey: 1 }));
   raws.add(encode(Object.fromEntries(fields.map((field) => [field, ABSENT]))));
   for (const extra of options.extra ?? []) raws.add(extra);
-  return [...raws].map((raw) => ({ raw, ...issuesFor(schema, raw) })).map(({ raw, issues }) => ({ raw, issues }));
+  return [...raws]
+    .map((raw) => ({ raw, ...issuesFor(schema, raw) }))
+    .map(({ raw, issues }) => ({ raw, issues }));
 }
 
 /** Strings straddling a length bound, for `.max(n)` / `.min(n)` probes. */
@@ -105,4 +107,19 @@ export function lengthProbes(bound: number): string[] {
   return ["x".repeat(bound - 1), "x".repeat(bound), "x".repeat(bound + 1)];
 }
 
-export const SCALARS: unknown[] = [null, true, false, 0, 1, -1, 1.5, "", "a", [], ["a"], [1], {}, { a: 1 }];
+export const SCALARS: unknown[] = [
+  null,
+  true,
+  false,
+  0,
+  1,
+  -1,
+  1.5,
+  "",
+  "a",
+  [],
+  ["a"],
+  [1],
+  {},
+  { a: 1 },
+];
