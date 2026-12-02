@@ -269,17 +269,18 @@ export async function openUserSettings(
 }
 
 /**
- * Pick an appearance from account settings, so a spec starts from a known theme. The default Warm
- * palette fixes the scheme, so system or light schemes need this choice first.
+ * Store an appearance and reload, so a spec starts from a known theme. Warm is the default and
+ * fixes the scheme, so a spec that checks the OS or light scheme has to choose it first.
  */
 export async function chooseAppearance(
   page: Page,
   appearance: "system" | "light" | "warm" | "dark" | "tokyo-night",
 ) {
-  const settings = await openUserSettings(page);
-  await settings.getByTestId(`ui-appearance-${appearance}`).click();
-  await settings.getByRole("button", { name: "Close user settings" }).click();
-  await expect(settings).toBeHidden();
+  await page.evaluate(
+    (value) => window.localStorage.setItem("rakazo.uiAppearance", value),
+    appearance,
+  );
+  await page.reload();
 }
 
 /** The connection page for a provider, titled "Connect X" until it is connected and "X" after. */
