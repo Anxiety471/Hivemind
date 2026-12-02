@@ -221,8 +221,15 @@ func GetCredentials(ctx context.Context, database *db.DB, deployment shared.Depl
 	if failure != nil {
 		return nil, failure
 	}
+	// This process must hold the credential store: TypeScript always does, and an answer built
+	// without it would list a self-hosted server as blank and a model-connection key as a key.
+	// (A reload that routes this procedure without the restart VaultProcedures needs lands here.)
+	vault, err := shared.VaultDeps(deployment.Vault)
+	if err != nil {
+		return nil, shared.Failure(err)
+	}
 	credentials := []Credential{}
-	err := database.Tenant(ctx, actor, func(tx pgx.Tx) error {
+	err = database.Tenant(ctx, actor, func(tx pgx.Tx) error {
 		target, err := spacesettings.Target(ctx, tx, actor, "voice", requested)
 		if err != nil {
 			return err
@@ -249,7 +256,7 @@ func GetCredentials(ctx context.Context, database *db.DB, deployment shared.Depl
 		if err != nil {
 			return err
 		}
-		reader := secretReader{vault: deployment.Vault}
+		reader := secretReader{vault: vault}
 		for _, row := range found {
 			preference := preferences[row.id]
 			credential := Credential{
@@ -417,6 +424,13 @@ func Voices(ctx context.Context, database *db.DB, deployment shared.Deployment, 
 	if failure != nil {
 		return nil, failure
 	}
+	// Only OpenAI's list is served here. A named provider other than it is TypeScript's whatever
+	// the account holds (its voices come over the provider's own API, or the name is unknown and
+	// TypeScript words the failure; with no connection TypeScript answers []), so it is handed
+	// back before a transaction or the vault is touched.
+	if input.provider != "" && input.provider != "openai" {
+		return nil, local.ErrDecline
+	}
 	var answer []Info
 	err := database.Tenant(ctx, actor, func(tx pgx.Tx) error {
 		target, err := spacesettings.Target(ctx, tx, actor, "voice", input.scope)
@@ -437,6 +451,10 @@ func Voices(ctx context.Context, database *db.DB, deployment shared.Deployment, 
 			answer = []Info{}
 			return nil
 		}
+		// A default that is not OpenAI is TypeScript's too: decline before reading its secret.
+		if row.provider != "openai" {
+			return local.ErrDecline
+		}
 		_, state, readErr := secretReader{vault: deployment.Vault}.open(ctx, tx, actor.UserID, row.secretID)
 		if readErr != nil {
 			return readErr
@@ -444,7 +462,7 @@ func Voices(ctx context.Context, database *db.DB, deployment shared.Deployment, 
 		switch {
 		case state == secretMissing:
 			answer = []Info{}
-		case state == secretOpened && row.provider == "openai" && Available(deployment.Voice, row.provider):
+		case state == secretOpened:
 			answer = append([]Info{}, openAIList...)
 		default:
 			return local.ErrDecline

@@ -2,11 +2,14 @@ package voice
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"os"
 	"reflect"
 	"testing"
 
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/local"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/tsoracle"
@@ -273,5 +276,43 @@ func TestStatusOfIsToVoiceStatus(t *testing.T) {
 	provider = "fish"
 	if want := (Status{Configured: true, Ready: true, Provider: &provider, VoiceID: "v"}); !reflect.DeepEqual(got, want) {
 		t.Fatalf("unknown provider: %+v", got)
+	}
+}
+
+// A process without the credential store must refuse voice.credentials, not list every
+// self-hosted server as blank and every model-connection key as a key. The check comes before
+// the transaction, so a nil database proves it.
+func TestCredentialsFailWithoutAVault(t *testing.T) {
+	actor := db.Actor{UserID: "u", SpaceID: "s"}
+	for _, vault := range []*shared.SecretVault{nil, {}} {
+		got, failure := GetCredentials(context.Background(), nil, shared.Deployment{Vault: vault}, actor, orpc.Input{})
+		if failure == nil || got != nil {
+			t.Fatalf("vault %+v: got %v, %v; want a failure", vault, got, failure)
+		}
+		if failure == local.ErrDecline {
+			t.Fatal("a missing credential store is a failure, not a decline")
+		}
+	}
+	// Input errors are zod's and come first: a bad scope is a 400 whatever the vault.
+	_, failure := GetCredentials(context.Background(), nil, shared.Deployment{}, actor, orpc.Input{Raw: json.RawMessage(`{"scope":"x"}`)})
+	if failure == nil || failure.Status != 400 {
+		t.Fatalf("bad scope: %+v", failure)
+	}
+}
+
+// voice.voices hands every named provider other than OpenAI back before it opens a transaction
+// (nil database) or the vault (nil vault); its own input errors still come first.
+func TestVoicesDeclinesNamedProvidersBeforeTheTransaction(t *testing.T) {
+	actor := db.Actor{UserID: "u", SpaceID: "s"}
+	for _, provider := range []string{"elevenlabs", "cartesia", "fish-audio", "xai", "openai-compatible", "macos", "scripted", "nope", "OpenAI", " openai", "constructor", "__proto__"} {
+		body, _ := json.Marshal(map[string]string{"provider": provider})
+		got, failure := Voices(context.Background(), nil, shared.Deployment{}, actor, orpc.Input{Raw: body})
+		if failure != local.ErrDecline || got != nil {
+			t.Errorf("%q: got %v, %v; want a decline", provider, got, failure)
+		}
+	}
+	_, failure := Voices(context.Background(), nil, shared.Deployment{}, actor, orpc.Input{Raw: json.RawMessage(`{"provider":"elevenlabs","language":5}`)})
+	if failure == nil || failure == local.ErrDecline || failure.Status != 400 {
+		t.Fatalf("a bad input is zod's 400, not a decline: %+v", failure)
 	}
 }
