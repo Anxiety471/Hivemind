@@ -114,8 +114,23 @@ jobs:
           # and generated dashboard consumed by the comment step.
           python3 scripts/extract-playwright-artifacts.py \
             "$RUNNER_TEMP/playwright-artifacts.zip" "$RUNNER_TEMP/playwright-artifacts"
+      - name: Check publishing credentials
+        id: creds
+        env:
+          S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+          S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "${S3_ACCESS_KEY_ID}" && -n "${S3_SECRET_ACCESS_KEY}" ]]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Screenshot gallery not published::S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are not configured for this repository, so the gallery upload is skipped."
+          fi
       - name: Publish trusted Playwright screenshot gallery
         id: publish
+        if: steps.creds.outputs.configured == 'true'
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
