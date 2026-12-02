@@ -225,6 +225,8 @@ function inspectText(text: string, depth: number, scan: Scan, startDir: string |
     const words = unwrapCommand(segment.words);
     const [head = "", ...args] = words;
     const name = commandName(head);
+    // eval joins its words and runs the result as shell text, so the text is classified.
+    if (name === "eval" && args.length > 0) inspectText(args.join(" "), depth + 1, scan, cwd);
     for (const target of [...segment.redirects, ...writeTargets(name, args)]) {
       const resolved = resolveFrom(cwd, target);
       if (resolved !== undefined && isProtectedPath(resolved, scan))
@@ -325,6 +327,13 @@ function unwrapCommand(words: string[]): string[] {
   for (;;) {
     rest = rest.slice(assignmentCount(rest));
     const head = rest[0];
+    if (head !== undefined && commandName(head) === "command") {
+      // The command builtin runs the words after its own options; -v/-V only print a path.
+      const ran = commandOperand(rest.slice(1));
+      if (ran === undefined) return rest;
+      rest = ran;
+      continue;
+    }
     const wrapper = head === undefined ? undefined : WRAPPER_VALUE_FLAGS.get(commandName(head));
     if (head === undefined || wrapper === undefined) return rest;
     let index = 1;
@@ -338,6 +347,20 @@ function unwrapCommand(words: string[]): string[] {
     if (commandName(head) === "timeout") index += 1;
     rest = rest.slice(index);
   }
+}
+
+/**
+ * The words the command builtin runs: its own options are stripped and the rest is the command.
+ * -v and -V only print where a name resolves, so undefined means no command runs at all.
+ */
+function commandOperand(args: string[]): string[] | undefined {
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index] ?? "";
+    if (arg === "--") return args.slice(index + 1);
+    if (/^-[a-zA-Z]*[vV]/.test(arg)) return undefined;
+    if (!arg.startsWith("-")) return args.slice(index);
+  }
+  return [];
 }
 
 function assignmentCount(words: string[]): number {

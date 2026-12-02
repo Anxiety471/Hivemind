@@ -1287,6 +1287,36 @@ describe("prodGuardClass: review regressions", () => {
   });
 });
 
+// Review round 4 (Grok at 6dc3ddfa): the command builtin hid the command it runs, and eval
+// runs its words as shell text. Both are classified now; -v/-V only prints, so it is not.
+describe("prodGuardClass: the command builtin and eval (E)", () => {
+  it.each([
+    ["command systemctl restart x", "systemctl"],
+    ["command -p systemctl restart x", "systemctl"],
+    ["command -- systemctl restart x", "systemctl"],
+    ["command docker restart app", "docker"],
+    ["command nginx -s reload", "nginx-signal"],
+    ["command apt-get install -y foo", "package-manager"],
+    ["env X=1 command systemctl stop nginx", "systemctl"],
+    ["sudo command systemctl restart x", "systemctl"],
+    ["bash -c 'command systemctl stop nginx'", "systemctl"],
+    ["eval 'systemctl restart x'", "systemctl"],
+    ["eval systemctl restart x", "systemctl"],
+    ['eval "docker stop app"', "docker"],
+  ])("classifies %j as %s", (command, guardClass) => {
+    expect(prodGuardClass(command)).toBe(guardClass);
+  });
+
+  it.each([
+    ["command -v systemctl"],
+    ["command -V systemctl"],
+    ["command -pv systemctl"],
+    ["command"],
+  ])("does not classify %j", (command) => {
+    expect(prodGuardClass(command)).toBeUndefined();
+  });
+});
+
 // Review round 3. The live checkout and its data folder are fake roots here.
 const CHECKOUT = { protectedRoots: [...DEFAULT_PROTECTED_ROOTS, "/srv/app"] };
 const WITH_DATA: ShellGuardOptions = { ...CHECKOUT, ignoredRoots: ["/srv/app/data"] };
