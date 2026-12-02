@@ -30,6 +30,7 @@ import {
   toolResultTaintsRun,
   watchToolRefusal,
 } from "./action-approval.js";
+import { inspectShellCommand, prodGuardClass, shellScriptMatches } from "./prod-guard.js";
 
 describe("toolRequiresApproval", () => {
   it.each([
@@ -1105,5 +1106,75 @@ describe("approvalRuleEffectChoices", () => {
       "deny",
     ]);
     expect(approvalRuleEffectChoices(rule("category", "email"))).toEqual([]);
+  });
+});
+
+describe("prodGuardClass", () => {
+  it.each([
+    ["systemctl show x"],
+    ["systemctl is-active x"],
+    ["systemctl status x"],
+    ["journalctl -u x"],
+    ['grep "systemctl restart" f'],
+    ["sed -n 1,5p f"],
+    ["cat /etc/nginx/sites-enabled/x"],
+    ["cp /etc/nginx/x /tmp/"],
+    ["bun build --outfile=/tmp/x"],
+    ["echo hi > /tmp/x"],
+    ["echo hi 2>&1 > /tmp/x"],
+    ["cp a /optimized/x"],
+    ["ssh h 'systemctl status nginx'"],
+  ])("lets %s through", (command) => {
+    expect(prodGuardClass(command)).toBeUndefined();
+  });
+
+  it.each([
+    ["sudo -n systemctl restart x", "systemctl"],
+    ["/usr/bin/systemctl restart x", "systemctl"],
+    ["systemctl --no-block reload-or-restart rakazo-api", "systemctl"],
+    ["sudo -u root systemctl stop x", "systemctl"],
+    ["systemctl restart rakazo-api --no-block", "systemctl"],
+    ["ssh h 'sudo systemctl reload nginx'", "systemctl"],
+    ["ssh -i key h sudo systemctl enable x", "systemctl"],
+    ["true && systemctl start x", "systemctl"],
+    ["false || sudo systemctl stop x; echo done", "systemctl"],
+    ["echo $(systemctl restart x)", "systemctl"],
+    ["bash -c 'systemctl kill x'", "systemctl"],
+    ["timeout 5 systemctl restart x", "systemctl"],
+    ["nginx -s reload", "nginx-reload"],
+    ["docker restart app", "docker"],
+    ["docker compose -f docker-compose.yml up -d", "docker"],
+    ["docker-compose down", "docker"],
+    ["apt-get install -y curl", "package-manager"],
+    ["sudo dpkg -P foo", "package-manager"],
+    ["snap remove core", "package-manager"],
+    ["sudo -n cp -a /etc/nginx/sites-enabled/x /etc/nginx/sites-enabled/y", "protected-write"],
+    ["sed -i s/a/b/ /etc/nginx/x", "protected-write"],
+    ["sed --in-place s/a/b/ /var/www/x", "protected-write"],
+    ["echo x > /etc/motd", "protected-write"],
+    ["echo x 2>/etc/motd", "protected-write"],
+    ["echo x >> /home/hitori/hivemind/a.txt", "protected-write"],
+    ["tee -a /var/www/index.html", "protected-write"],
+    ["install -m 644 a /opt/app/a", "protected-write"],
+    ["mv a /var/lib/rakazo-api/a", "protected-write"],
+    ["cp x /etc/../etc/y", "protected-write"],
+    ["cp x /opt", "protected-write"],
+    ["cp -t /etc x", "protected-write"],
+  ])("guards %s as %s", (command, guardClass) => {
+    expect(prodGuardClass(command)).toBe(guardClass);
+  });
+
+  it("reports the scripts a command runs, through sudo and wrappers", () => {
+    expect(inspectShellCommand("sudo -n bash build.sh").scripts).toEqual(["build.sh"]);
+    expect(inspectShellCommand("python3 ./deploy.py --x").scripts).toEqual(["./deploy.py"]);
+    expect(inspectShellCommand("bash build.sh")).toEqual({ scripts: ["build.sh"] });
+  });
+
+  it("matches a script path against a written path by its trailing segments", () => {
+    expect(shellScriptMatches("build.sh", "build.sh")).toBe(true);
+    expect(shellScriptMatches("./build.sh", "build.sh")).toBe(true);
+    expect(shellScriptMatches("build.sh", "/home/run/build.sh")).toBe(true);
+    expect(shellScriptMatches("/tmp/a.sh", "a.sh")).toBe(true);
+    expect(shellScriptMatches("build.sh", "rebuild.sh")).toBe(false);
   });
 });

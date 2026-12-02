@@ -43,7 +43,6 @@ import {
   boundDirectApprovalDetails,
   DENIED_ACTION_ERROR,
   resolveDuplicateEffectGate,
-  settleUncertainEffect,
   uncertainEffectResult,
 } from "../../approvals/approval-effect.js";
 import type { AutoReviewChecker } from "../../approvals/auto-review.js";
@@ -86,10 +85,10 @@ import { enqueueSteeringContinuation, renewRunLease } from "../lifecycle/run-lif
 import { notifyRun } from "../lifecycle/run-notifications.js";
 import { autoReviewCheckerProvider } from "../turn/run-auto-review.js";
 import { refusal } from "../turn/tool-refusal.js";
+import { applyProdGuard, prodGuardHit } from "./run-tool-prod-guard.js";
 import type { ToolRequest } from "./run-tool-request.js";
 import { BUILTIN_AGENT_TOOL_NAMES, READ_ONLY_AGENT_TOOLS } from "./run-tool-selection.js";
-import { callMediaTool } from "./run-tools-files.js";
-import { callPaidService } from "./run-tools-integrations.js";
+import { settleToolUncertainty } from "./run-tool-uncertainty.js";
 import { USER_COMPUTER_TOOLS, userComputerGate } from "./run-tools-user-computer.js";
 
 export type AppliedEffect = Awaited<ReturnType<typeof recordEffect>>;
@@ -370,7 +369,7 @@ export async function gateToolCall(
             ),
           )
         : false));
-  const plan = USER_COMPUTER_TOOLS.has(name)
+  let plan = USER_COMPUTER_TOOLS.has(name)
     ? await userComputerGate(ctx, approvalResolved.decision === "deny", name, args)
     : planActionGate({
         resolved: approvalResolved,
@@ -386,6 +385,9 @@ export async function gateToolCall(
         newDestination: siteGate === "new",
         purchase: paying,
       });
+  // The prod guard asks even where the rules allow, and a saved deny still stands.
+  const prodGuard = await prodGuardHit(ctx, name, args);
+  if (prodGuard && plan !== "deny") plan = "ask";
   // Nobody is there to approve a purchase, or a sign-in that asks first, a webhook run reaches.
   if (paying && run.trigger === "webhook" && plan !== "deny") {
     await auditToolCall(ctx, name, "denied", {
@@ -428,7 +430,7 @@ export async function gateToolCall(
       return { result: refusal("spending_limit", refused) };
     }
   }
-  let reviewReason: string | undefined;
+  let reviewReason: string | undefined = prodGuard?.reason;
   let gateDecision: "ask" | "allow" = plan === "ask" ? "ask" : "allow";
   const needsApprovalEarly = plan === "ask" || plan === "judge";
   // A resumed approval keeps its key even if "Always allow" changed the policy.
@@ -476,6 +478,16 @@ export async function gateToolCall(
           batch && (batch.complete ? batch.actions : []),
         );
 
+  if (prodGuard) {
+    const guardRefusal = await applyProdGuard(ctx, applied, prodGuard);
+    if (guardRefusal) {
+      await auditToolCall(ctx, name, "denied", {
+        reason: "prod_guard",
+        guardClass: prodGuard.guardClass,
+      });
+      return { result: guardRefusal };
+    }
+  }
   // Refuse a repeat of a tool the user denied earlier in this run. Refusals carry a result,
   // so only real denies match. A stored row is checked only while it still waits for an
   // answer. web_fetch and secret_request target one site per call; request_secret and
@@ -764,33 +776,6 @@ function createToolCall(
     },
   };
   return call;
-}
-
-async function settleToolUncertainty(
-  ctx: RunContext,
-  call: ToolCall,
-  effectId: string,
-  toolName: string,
-) {
-  if (call.name === "generate_image" || call.name === "generate_video") {
-    const recovered = await callMediaTool(ctx, call, true);
-    if (
-      recovered !== undefined &&
-      (await completeEffect(ctx.deps, effectId, "executing", recovered))
-    )
-      return recovered;
-  }
-  if (call.name === "service_call") {
-    const recovered = await callPaidService(ctx, call).catch(() => undefined);
-    // Only an answer the provider settled carries a cost; anything else stays uncertain.
-    if (
-      recovered &&
-      "cost_usd" in recovered &&
-      (await completeEffect(ctx.deps, effectId, "executing", recovered))
-    )
-      return recovered;
-  }
-  return settleUncertainEffect(ctx.deps.prisma, effectId, toolName, call.args);
 }
 
 /** Ask the owner through an approval card. Parallel calls share the first call's pause. */
