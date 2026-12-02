@@ -1,6 +1,6 @@
 import type { ConnectorTool } from "@rakazo/adapter-kit";
 import { describe, expect, it } from "vitest";
-import { codeFirstListedTools } from "./run-tool-selection.js";
+import { codeFirstListedTools, codeModeCallableTools } from "./run-tool-selection.js";
 
 function tool(name: string): ConnectorTool {
   return { name, description: name, inputSchema: { type: "object" } };
@@ -13,6 +13,16 @@ describe("codeFirstListedTools", () => {
     expect(
       listed(["code_mode", "skill_mode", "shell", "ask_user", "message_user", "request_secret"]),
     ).toEqual(["code_mode", "skill_mode", "shell", "ask_user", "message_user", "request_secret"]);
+  });
+
+  it("excludes ask_user from codeModeCallableTools while keeping it listed", () => {
+    const tools = ["code_mode", "ask_user", "message_user", "remember"].map(tool);
+    expect(codeModeCallableTools(tools).map((t) => t.name)).toEqual(["message_user", "remember"]);
+    expect(codeFirstListedTools(tools).map((t) => t.name)).toEqual([
+      "code_mode",
+      "ask_user",
+      "message_user",
+    ]);
   });
 
   it("keeps document and data mode listed, since each writes files of its own", () => {

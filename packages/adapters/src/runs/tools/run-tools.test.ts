@@ -4,7 +4,9 @@ import {
   createApprovedEffectReplayQueue,
   terminatingToolResult,
 } from "../../approvals/approval-effect.js";
+import { builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import { CATALOG_EXECUTE } from "../../tools/lazy-tool-catalog.js";
+import { codeModeCallableTools } from "./run-tool-selection.js";
 
 const audited = vi.hoisted(() => [] as { tool: string; outcome: string; metadata: unknown }[]);
 vi.mock("./run-tool-gate.js", async (importOriginal) => ({
@@ -34,7 +36,7 @@ vi.mock("./run-tool-gate.js", async (importOriginal) => ({
 }));
 
 import { gateToolCall } from "./run-tool-gate.js";
-import { applyTool, isToolError } from "./run-tools.js";
+import { applyTool, hasBuiltinToolHandler, isToolError } from "./run-tools.js";
 
 function dispatchContext(tainted: boolean) {
   return {
@@ -406,5 +408,42 @@ describe("daily check-in dispatch restriction", () => {
     expect(
       (ctx.state as { toolRefusals?: Map<string, unknown> }).toolRefusals?.get("call-1"),
     ).toEqual({ code: "daily_check_in_tool_not_allowed" });
+  });
+});
+
+describe("runtime-only built-in guard", () => {
+  it("refuses ask_user before resolving or calling connector execute", async () => {
+    const execute = vi.fn(async function* () {
+      yield { type: "result", data: {} };
+    });
+    const ctx = {
+      ...dispatchContext(false),
+      deps: {
+        ...dispatchContext(false).deps,
+        connector: { execute },
+      },
+    };
+    expect(
+      await applyTool(
+        ctx as never,
+        "ask_user",
+        { question: "Proceed?", options: ["Yes", "No"] },
+        "call-ask",
+      ),
+    ).toEqual({
+      error: "ask_user must be called directly as a tool, not through the tool executor.",
+    });
+    expect(execute).not.toHaveBeenCalled();
+    expect(audited).toEqual([]);
+    expect(
+      (ctx.state as { toolRefusals?: Map<string, unknown> }).toolRefusals?.get("call-ask"),
+    ).toEqual({ code: "runtime_tool_direct_only" });
+  });
+
+  it("provides a local handler for every code_mode-callable built-in tool", () => {
+    const missing = codeModeCallableTools(builtinAgentTools)
+      .map((tool) => tool.name)
+      .filter((name) => !hasBuiltinToolHandler(name));
+    expect(missing).toEqual([]);
   });
 });

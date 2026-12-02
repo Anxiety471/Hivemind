@@ -9,6 +9,7 @@ export interface CodeModeLintFinding {
 export interface CodeModeLintOptions {
   mode?: "script" | "command";
   tools?: readonly string[];
+  directOnlyTools?: readonly string[];
   commandPrefix?: string;
 }
 
@@ -395,12 +396,21 @@ export function lintCodeModeScript(
 
   if (options.tools) {
     const allowed = new Set(options.tools);
+    const directOnly = new Set(options.directOnlyTools ?? []);
     const prefixNs = options.commandPrefix?.endsWith(".")
       ? options.commandPrefix.slice(0, -1)
       : undefined;
     const reportUnknownTool = (idx: number, name: string) => {
       if (allowed.has(name) || name === prefixNs) return;
       if (inTryBlock(tryRanges, idx)) return;
+      if (directOnly.has(name)) {
+        findings.push({
+          rule: "no-unknown-tool",
+          line: lineNumberAt(stripped, idx),
+          message: `${name} cannot be called from code_mode; call ${name} directly as a tool instead.`,
+        });
+        return;
+      }
       const suggestion = closestToolName(name, options.tools!);
       findings.push({
         rule: "no-unknown-tool",

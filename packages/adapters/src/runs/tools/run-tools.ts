@@ -127,6 +127,11 @@ function toolHandler(name: string): ToolHandler {
   );
 }
 
+/** Whether a built-in tool has a local handler (rather than falling through to a connector). */
+export function hasBuiltinToolHandler(name: string): boolean {
+  return toolHandler(name) !== connectorTool;
+}
+
 /** Run one tool call of this run's model: gate it, then hand it to its tool family. */
 export async function applyTool(
   ctx: RunContext,
@@ -226,6 +231,14 @@ async function dispatchTool(
   }
   if (IMAGE_RETURNING_COMPUTER_TOOLS.has(name) && !ctx.computer.acceptsImages) {
     return refuse(refusal("model_cannot_see_images", MODEL_CANNOT_SEE_MESSAGE));
+  }
+  if (BUILTIN_AGENT_TOOL_NAMES.has(name) && toolHandler(name) === connectorTool) {
+    return refuse(
+      refusal(
+        "runtime_tool_direct_only",
+        `${name} must be called directly as a tool, not through the tool executor.`,
+      ),
+    );
   }
   const request = await resolveToolRequest(ctx, name, args, executionId);
   if ("error" in request) return refuse(request);
@@ -422,6 +435,10 @@ async function runCodeModeTool(ctx: RunContext, call: ToolCall, receipt: CodeMod
     ...(searches ? [CODE_MODE_SEARCH] : []),
     ...(describes ? [CODE_MODE_DESCRIBE] : []),
   ];
+  const directOnlyTools = ctx.tools.offered
+    .filter((tool) => !callable.has(tool.name))
+    .map((tool) => tool.name);
+  const directOnlySet = new Set(directOnlyTools);
   const startedAt = Date.now();
   let totalCalls = 0;
   let callLimitExceeded = false;
@@ -555,9 +572,16 @@ async function runCodeModeTool(ctx: RunContext, call: ToolCall, receipt: CodeMod
     const directTool = callable.get(name);
     const catalogTool = catalogByName.get(name);
     if (!directTool && !catalogTool) {
-      throw Object.assign(new Error(`${name} is not a tool this run offers`), {
-        name: "ToolUnavailable",
-      });
+      throw Object.assign(
+        new Error(
+          directOnlySet.has(name)
+            ? `${name} cannot be called from code_mode; call ${name} directly as a tool instead.`
+            : `${name} is not a tool this run offers`,
+        ),
+        {
+          name: "ToolUnavailable",
+        },
+      );
     }
     const target = resolveTargetTool(name, args);
     const countsAsWrite = target ? isCodeModeWrite(target) : true;
@@ -679,6 +703,7 @@ async function runCodeModeTool(ctx: RunContext, call: ToolCall, receipt: CodeMod
       mode: "command",
       globals: { __args: args },
       tools: toolNames,
+      directOnlyTools,
       commandPrefix: CODE_COMMAND_PREFIX,
       signal: AbortSignal.any([ctx.context.signal, stop.signal]),
       timeoutMs: Math.max(1, CODE_MODE_TIMEOUT_MS - (Date.now() - startedAt)),
@@ -712,6 +737,7 @@ async function runCodeModeTool(ctx: RunContext, call: ToolCall, receipt: CodeMod
   const outcome = await runCodeModeScript({
     code,
     tools: toolNames,
+    directOnlyTools,
     commandPrefix: CODE_COMMAND_PREFIX,
     signal: AbortSignal.any([ctx.context.signal, stop.signal]),
     canRunConcurrently,
