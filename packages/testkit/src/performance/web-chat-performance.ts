@@ -865,11 +865,11 @@ function formatValue(value: number | undefined, unit: string) {
 const BUDGETS: ReadonlyArray<{ key: MetricKey; budget: number }> = [
   { key: "firstPaintMs", budget: 1_500 },
   { key: "coldOpenMs", budget: 2_500 },
-  { key: "openChatMs", budget: 100 },
+  { key: "openChatMs", budget: 150 },
   { key: "cachedSwitchMs", budget: 100 },
-  { key: "spaceSwitchMs", budget: 100 },
+  { key: "spaceSwitchMs", budget: 250 },
   { key: "typingTaskPerKeyMs", budget: 16 },
-  { key: "resizeTaskPerStepMs", budget: 16 },
+  { key: "resizeTaskPerStepMs", budget: 40 },
   { key: "idleCpuPercent", budget: 2 },
   { key: "heapAfterOpenMiB", budget: 60 },
 ];

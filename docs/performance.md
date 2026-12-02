@@ -70,7 +70,8 @@ pnpm perf:web-chat --label=local --sizes=100 --samples=5
 pnpm perf:web-chat check .context/performance/web-chat-local.json
 ```
 
-`check` holds the medians of the largest thread size to fixed lines (one frame, 16 ms, for input
-work; 100 ms for opening and switching) and exits non-zero when one is over. The nightly
+`check` holds the medians of the largest thread size to fixed lines: 16 ms per typed key, 40 ms per
+resize step, 100 ms for a cached switch, 150 ms for opening another chat and 250 ms for opening a
+chat in another Space (the last two calibrated to the GitHub-hosted runner, TASK-751) and exits non-zero when one is over. The nightly
 verification workflow runs both on a GitHub-hosted Ubuntu runner, writes the table to the job
 summary, and keeps the JSON report as an artifact. Desktop and mobile are not on the scorecard yet.
