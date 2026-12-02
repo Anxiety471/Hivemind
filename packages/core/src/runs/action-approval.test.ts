@@ -1336,6 +1336,22 @@ describe("prodGuardClass: arithmetic and heredoc input (F)", () => {
   });
 });
 
+// Review round 6: a body piped into ssh is the remote shell's input too, and a pipe chain keeps
+// carrying it until something that does not run it reads it. A quoted remote command splits.
+describe("prodGuardClass: heredoc into ssh through a pipe (G)", () => {
+  it.each([
+    ["cat <<EOF | ssh host\nsystemctl restart x\nEOF", "systemctl"],
+    ["cat <<EOF | ssh host bash\nsystemctl restart x\nEOF", "systemctl"],
+    ['cat <<EOF | ssh host "bash -s"\nsystemctl restart x\nEOF', "systemctl"],
+    ["cat <<EOF | tee /tmp/s.sh | bash\nsystemctl restart x\nEOF", "systemctl"],
+    ["ssh host 'bash -s' <<EOF\nsystemctl restart x\nEOF", "systemctl"],
+    ["cat <<EOF | ssh host cat\nsystemctl restart x\nEOF", undefined],
+    ["cat <<EOF | tee /tmp/s.sh\nsystemctl restart x\nEOF", undefined],
+  ])("classifies %j as %s", (command, guardClass) => {
+    expect(prodGuardClass(command)).toBe(guardClass);
+  });
+});
+
 describe("dataRootsToIgnore", () => {
   it("keeps only a data root strictly inside a protected root", () => {
     expect(

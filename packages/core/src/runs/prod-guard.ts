@@ -766,17 +766,41 @@ function shellRunsStdin(words: string[]): boolean {
   );
 }
 
+/** The words of an ssh remote command, split the way the remote shell splits it. */
+function remoteWords(remote: string[]): string[] {
+  return remote
+    .join(" ")
+    .split(/[ \t]+/)
+    .filter((word) => word !== "");
+}
+
 /**
- * Whether a heredoc body is shell text: the stdin of a shell, the remote command of ssh, or the
- * input of the shell a pipe feeds (cat <<EOF | bash). A body written for cat or a file is data.
+ * Whether a command runs shell text from its stdin: a shell with no -c text and no script, or ssh
+ * with no remote command (its stdin is the remote shell's input).
  */
-function heredocRunsShell(segment: ShellSegment, segments: ShellSegment[]): boolean {
-  const [head = "", ...args] = unwrapCommand(segment.words);
+function runsStdin(words: string[]): boolean {
+  const [head = "", ...args] = unwrapCommand(words);
   if (commandName(head) === "ssh") {
     const remote = afterHost(args);
-    return remote.length === 0 || shellRunsStdin(remote);
+    return remote.length === 0 || shellRunsStdin(remoteWords(remote));
   }
-  if (shellRunsStdin(segment.words)) return true;
-  const next = segments[segments.indexOf(segment) + 1];
-  return segment.piped && next !== undefined && shellRunsStdin(next.words);
+  return shellRunsStdin(words);
+}
+
+/**
+ * Whether a heredoc body is shell text: the stdin of a shell, the remote command of ssh, or the
+ * input of a shell a pipe chain feeds (cat <<EOF | tee f | bash). A body written for cat or a
+ * file is data.
+ */
+function heredocRunsShell(segment: ShellSegment, segments: ShellSegment[]): boolean {
+  if (runsStdin(segment.words)) return true;
+  let index = segments.indexOf(segment);
+  if (index < 0) return false;
+  while (segments[index]?.piped === true) {
+    index += 1;
+    const next = segments[index];
+    if (next === undefined) return false;
+    if (runsStdin(next.words)) return true;
+  }
+  return false;
 }
