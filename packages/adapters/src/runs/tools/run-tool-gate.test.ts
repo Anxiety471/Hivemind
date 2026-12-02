@@ -1,3 +1,4 @@
+import path from "node:path";
 import type * as Core from "@rakazo/core";
 import type * as Db from "@rakazo/db";
 import { recordAuditEvent } from "@rakazo/db";
@@ -5,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildApprovalAskBlock } from "../../approvals/approval-ask.js";
 import { recordEffect } from "../lifecycle/run-effects.js";
 import { gateToolCall } from "./run-tool-gate.js";
-import { liveDataRoot, liveDeployRoot } from "./run-tool-prod-guard.js";
+import { checkoutDataRoot, liveDeployRoot } from "./run-tool-prod-guard.js";
 import type { ToolRequest } from "./run-tool-request.js";
 
 const plans = vi.hoisted(() => [] as string[]);
@@ -192,6 +193,8 @@ describe("gateToolCall: the prod guard on shell", () => {
     neverAsk?: boolean;
     rule?: "always_allow" | "deny" | "require_approval";
     writes?: Array<{ id: string; request: unknown }>;
+    /** The runtime data directory the run was started with (deps.dataDir); unset by default. */
+    dataDir?: string;
     /** The kind of the computer the shell call runs on; docker by default (no native shell). */
     computer?: "desktop" | "docker";
   }) {
@@ -219,7 +222,7 @@ describe("gateToolCall: the prod guard on shell", () => {
       query.where.kind === "write_file" ? (options.writes ?? []) : [],
     );
     const ctx = {
-      deps: { prisma, events: {}, jobs: {} },
+      deps: { prisma, events: {}, jobs: {}, dataDir: options.dataDir },
       run: {
         id: "run-1",
         userId: "user-1",
@@ -426,10 +429,30 @@ describe("gateToolCall: the prod guard on shell", () => {
 
   it("lets a write into the data folder inside the checkout through", async () => {
     // A: DATA_DIR inside the checkout is data, not code; the same checkout's code is still guarded.
-    expect(await shell({ command: `echo x > ${liveDataRoot()}/homes/bot/notes.txt` })).toEqual({
+    expect(await shell({ command: `echo x > ${checkoutDataRoot()}/homes/bot/notes.txt` })).toEqual({
       call: expect.anything(),
     });
     expect(await shell({ command: `cp a ${liveDeployRoot()}/apps/x` })).toBe("asks the user");
+    expect(prisma.externalEffect.update).toHaveBeenCalledWith({
+      where: { id: "eff-shell" },
+      data: { reviewReason: "prod-guard:protected-write" },
+    });
+  });
+
+  it("does not guard the runtime's own data folder, absolute or relative to the working directory", async () => {
+    // A (follow-up): the data folder the runtime writes to is deps.dataDir, which a dev start from a
+    // subfolder of the checkout puts under that subfolder, not under the checkout's data folder.
+    const runtimeData = `${liveDeployRoot()}/apps/worker/data`;
+    const relativeToCwd = path.relative(process.cwd(), runtimeData);
+    for (const dataDir of [runtimeData, relativeToCwd]) {
+      expect(
+        await shell({ command: `echo x > ${runtimeData}/homes/bot/notes.txt`, dataDir }),
+      ).toEqual({ call: expect.anything() });
+    }
+    // The same checkout's code is still guarded when the runtime data folder is set.
+    expect(await shell({ command: `cp a ${liveDeployRoot()}/apps/x`, dataDir: runtimeData })).toBe(
+      "asks the user",
+    );
     expect(prisma.externalEffect.update).toHaveBeenCalledWith({
       where: { id: "eff-shell" },
       data: { reviewReason: "prod-guard:protected-write" },

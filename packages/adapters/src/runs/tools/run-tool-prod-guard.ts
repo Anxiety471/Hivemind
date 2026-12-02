@@ -30,7 +30,7 @@ const WriteFileRequest = z.object({ path: z.string(), content: z.string() });
 const EXTERNAL_EFFECT_COLUMN = { table: "external_effects", column: "request" } as const;
 
 let checkoutRoot: string | undefined;
-let dataRoot: string | undefined;
+let cachedCheckoutDataRoot: string | undefined;
 
 /**
  * The checkout this server runs from: the nearest directory above this module that holds
@@ -53,13 +53,23 @@ function findCheckoutRoot(): string {
 }
 
 /**
- * The data directory, resolved once from DATA_DIR the way the API and worker read it (an empty value
- * is unset). Unset, it is the data folder of the checkout. Data is not code, so it is not protected
- * even when it sits inside the checkout. Production sets DATA_DIR outside the checkout.
+ * The data folder the environment names: DATA_DIR the way the API and worker read it (an empty value
+ * is unset), else the data folder of the checkout. Resolved once and cached.
  */
-export function liveDataRoot(): string {
-  dataRoot ??= path.resolve(process.env.DATA_DIR?.trim() || path.join(liveDeployRoot(), "data"));
-  return dataRoot;
+export function checkoutDataRoot(): string {
+  cachedCheckoutDataRoot ??= path.resolve(
+    process.env.DATA_DIR?.trim() || path.join(liveDeployRoot(), "data"),
+  );
+  return cachedCheckoutDataRoot;
+}
+
+/**
+ * The data folder this run's runtime writes to: the same resolution the computer lifecycle uses for
+ * its home folders, so a dev start from a subfolder of the checkout is covered too. Depends on the
+ * run's dependencies, so it is not cached.
+ */
+export function runtimeDataRoot(ctx: RunContext): string {
+  return path.resolve(ctx.deps.dataDir ?? "./data");
 }
 
 /** Whether the computer a shell call runs on has a native shell, read without starting it. */
@@ -84,7 +94,8 @@ function guardOptions(ctx: RunContext, args: Record<string, unknown>): ShellGuar
     : undefined;
   return {
     protectedRoots: [...DEFAULT_PROTECTED_ROOTS, liveDeployRoot()],
-    ignoredRoots: [liveDataRoot()],
+    // Data is not code, so the folders it lives in are not protected, even inside the checkout.
+    ignoredRoots: [...new Set([runtimeDataRoot(ctx), checkoutDataRoot()])],
     ...(cwd !== undefined && path.posix.isAbsolute(cwd) ? { cwd } : {}),
   };
 }
