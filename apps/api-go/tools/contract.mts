@@ -47,6 +47,7 @@ import {
 } from "./contract-q-leftovers.mts";
 import { laneRVoiceCases, R_VOICE_ROUTES } from "../../../packages/adapters/src/contracts/contract-r.js";
 import { laneTCommitChecksCases, T_COMMIT_CHECKS_ROUTES } from "./contract-t.mts";
+import { laneUCases, U_ROUTES } from "./contract-u.mts";
 import { zodReceivedCases } from "./contract-q-zod.mts";
 import { ticketZodCases } from "./contract-tkzod.mts";
 import { oStreamErrorCases } from "./contract-o-wired.mts";
@@ -160,6 +161,10 @@ const dataDir = await mkdtemp(join(tmpdir(), "rakazo-contract-"));
 const OPERATOR_INSTRUCTIONS_FILE = join(dataDir, "operator-instructions.md");
 // biome-ignore lint/suspicious/noUndeclaredEnvVars: manual harness, not a turbo task
 process.env.RAKAZO_RUN_INSTRUCTIONS_FILE = OPERATOR_INSTRUCTIONS_FILE;
+// `me` reports what the configuration derives (needsModel under the scripted runtime, the fake
+// sandbox provider), and the Go child reads the same variables the TypeScript app's loadEnv does.
+process.env.AGENT_RUNTIME = "scripted";
+process.env.SANDBOX_PROVIDER = "fake";
 const handles = await createApp({
   databaseUrl: DATABASE_URL,
   dataDir,
@@ -284,6 +289,7 @@ await writeFile(
       ...Q_LEFTOVERS_ROUTES,
       ...R_VOICE_ROUTES,
       ...T_COMMIT_CHECKS_ROUTES,
+      ...U_ROUTES,
       "approvalRules.remove": { mode: "go" },
       "spaceSettings.overrides": { mode: "go", readOnly: true },
       "connections.list": { mode: "go", readOnly: true },
@@ -796,6 +802,7 @@ const cases: Case[] = [
   ...laneQLeftoversCases(system, { seedSettings, adminEmail: CONTRACT_ADMIN_EMAIL }),
   ...laneRVoiceCases(system),
   ...laneTCommitChecksCases(system),
+  ...laneUCases(system),
   ...zodReceivedCases(system),
   ...ticketZodCases(system),
   ...laneMReviewCases(system),
