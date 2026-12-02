@@ -45,7 +45,7 @@ import {
   Q_LEFTOVERS_ROUTES,
   Q_LEFTOVERS_WRITES,
 } from "./contract-q-leftovers.mts";
-import { laneRVoiceCases, R_VOICE_ROUTES } from "@rakazo/adapters/contracts/contract-r.js";
+import { laneRVoiceCases, R_VOICE_ROUTES } from "../../../packages/adapters/src/contracts/contract-r.js";
 import { zodReceivedCases } from "./contract-q-zod.mts";
 import { ticketZodCases } from "./contract-tkzod.mts";
 import { oStreamErrorCases } from "./contract-o-wired.mts";
@@ -144,7 +144,7 @@ process.env.PHONE_CALL_RING_SECONDS = "45";
 process.env.AUDIT_EVENT_RETENTION_DAYS = "10000";
 
 
-import type { Case, Seeded, SideOutcome } from "@rakazo/adapters/contracts/harness-types.js";
+import type { Case, Seeded, SideOutcome } from "../../../packages/adapters/src/contracts/harness-types.js";
 
 export type { Case, Seeded, SideOutcome };
 

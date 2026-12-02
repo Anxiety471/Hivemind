@@ -7,9 +7,9 @@
  *
  * The runtime fixture is the email grammar zod applies (`z.email()`'s regular expression, as
  * JavaScript prints it), so the Go side runs the grammar TypeScript ships and never a copy:
- *   node_modules/.bin/tsx apps/api-go/tools/accessgrants-fixture.mts \
+ *   node_modules/.bin/tsx packages/adapters/src/contracts/accessgrants-fixture.ts \
  *     > apps/api-go/internal/procedures/accessgrants/testdata/email.json
- *   node_modules/.bin/tsx apps/api-go/tools/accessgrants-fixture.mts cases \
+ *   node_modules/.bin/tsx packages/adapters/src/contracts/accessgrants-fixture.ts cases \
  *     > apps/api-go/internal/procedures/accessgrants/testdata/input-cases.json
  */
 import type { CorpusEntry } from "./q-corpus.js";

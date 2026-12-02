@@ -87,6 +87,10 @@ const RULES = {
     title: "relative imports stay inside their own package",
     fix: "Import the package by name through its exports map; if the symbol is not exported, export it deliberately.",
   },
+  bare: {
+    title: "apps/api-go imports workspace code by path, not by name",
+    fix: "apps/api-go is outside the pnpm workspace and has no node_modules, so an @rakazo/ specifier cannot resolve there. Import the file by relative path; if the folder should be a workspace member, add its package.json deliberately.",
+  },
   exports: {
     title: "imports go through a package's exports map",
     fix: "Import a subpath the package exports; if none fits, add one to its package.json exports deliberately.",
@@ -275,6 +279,7 @@ function findViolations(sources, workspaces) {
         if (provider && targetProvider && provider !== targetProvider) flag("vendor");
         if (browser && under(SERVER_DIRS, resolved)) flag("runtime");
       } else {
+        if (file.startsWith("apps/api-go/") && specifier.startsWith(SCOPE)) flag("bare");
         if (browser && SERVER_SUBPATH.test(specifier)) flag("runtime");
         const workspace = byName.get(specifier.split("/", 2).join("/"));
         if (!workspace) continue;
@@ -483,6 +488,10 @@ test("resolves specifiers to packages and reports each rule", () => {
       specifiers: [scoped("api"), "../../../apps/api/src/app.ts"],
     },
     { file: `${TESTKIT}/src/browser.ts`, specifiers: [scoped("web")] },
+    {
+      file: "apps/api-go/tools/contract.mts",
+      specifiers: [scoped("adapters/contracts/contract-r.js"), "./contract-key.mts"],
+    },
     { file: "scripts/build.mjs", specifiers: ["../packages/core/src/index.ts", "./pnpm.mjs"] },
     {
       file: "packages/adapters/src/providers/computer/one/one-sandbox.ts",
@@ -497,6 +506,7 @@ test("resolves specifiers to packages and reports each rule", () => {
       "app: packages/db/src/index.ts -> @rakazo/api",
       "app: packages/testkit/src/browser.ts -> @rakazo/web",
       "app: packages/testkit/src/index.ts -> ../../../apps/api/src/app.ts",
+      "bare: apps/api-go/tools/contract.mts -> @rakazo/adapters/contracts/contract-r.js",
       "core: packages/core/src/index.ts -> @rakazo/db",
       "exports: apps/web/src/app.tsx -> @rakazo/ui-web/src/internal",
       "leaf: packages/contracts/src/index.ts -> @rakazo/core",

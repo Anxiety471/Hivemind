@@ -14,9 +14,9 @@
  *   TypeScript's refusals, including a present `null` on every optional key.
  *
  * Two outputs, so the runtime fixture the gateway embeds stays small:
- *   node_modules/.bin/tsx apps/api-go/tools/constants-fixture.mts \
+ *   node_modules/.bin/tsx packages/adapters/src/contracts/constants-fixture.ts \
  *     > apps/api-go/internal/procedures/constants/testdata/constants.json
- *   node_modules/.bin/tsx apps/api-go/tools/constants-fixture.mts cases \
+ *   node_modules/.bin/tsx packages/adapters/src/contracts/constants-fixture.ts cases \
  *     > apps/api-go/internal/procedures/constants/testdata/constants-cases.json
  */
 import { SECURITY_EVENT_TYPES } from "@rakazo/contracts/account/security-events.js";
