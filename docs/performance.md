@@ -75,12 +75,12 @@ non-zero when one is over: first paint 1500 ms, cold open 2500 ms, opening anoth
 cached switch 90 ms, another Space 280 ms, typing 16 ms per key, resize 45 ms per step, idle CPU 2%
 and JS heap 60 MiB.
 
-The lines are regression tripwires, not targets. The chat, switch and resize lines are at least 1.25x the
-worst of the seven nightly runs measured on three runner CPU models on 2 Dec 2026; typing, first
-paint, cold open, idle and heap keep wider headroom. Shared GitHub runners vary by roughly 20%
-between models, so a smaller regression cannot be detected without a pinned runner. The resize line
-is total main-thread TaskDuration over twelve viewport steps divided by twelve, so it includes
-protocol overhead rather than a single frame.
+The lines are regression tripwires, not targets. The chat, switch and resize lines are at least
+1.25x the worst of the seven nightly runs measured on three runner CPU models on 2 Dec 2026; typing,
+first paint, cold open, idle and heap keep wider headroom. The slowest CPU model measured about 1.5x
+the fastest, so on the fastest runners a regression has to reach about 1.8x before a line trips. The
+resize line is total main-thread TaskDuration over twelve viewport steps divided by twelve, so it
+includes protocol overhead rather than a single frame.
 
 The nightly verification workflow runs both on a GitHub-hosted Ubuntu runner, writes the table to
 the job summary, and keeps the JSON report as an artifact. Desktop and mobile are not on the

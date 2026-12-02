@@ -859,9 +859,9 @@ function formatValue(value: number | undefined, unit: string) {
 
 /**
  * Absolute regression tripwires for the nightly scorecard, held against the medians of the largest
- * thread size. Not targets: the chat, switch and resize lines are 1.25x the worst of the seven
- * nightly runs measured on three runner CPU models (2 Dec 2026), because shared runners vary by
- * about 20% between models. Revisit when the runner is pinned or a metric changes.
+ * thread size. Not targets: the chat, switch and resize lines are at least 1.25x the worst of the
+ * seven nightly runs measured on three runner CPU models (2 Dec 2026); the slowest model measured
+ * about 1.5x the fastest. Revisit when the runner is pinned or a metric changes.
  */
 const BUDGETS: ReadonlyArray<{ key: MetricKey; budget: number }> = [
   { key: "firstPaintMs", budget: 1_500 },

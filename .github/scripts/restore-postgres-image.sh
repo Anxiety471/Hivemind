@@ -14,21 +14,10 @@ else
   docker save -o "$CACHE_TAR" "$IMAGE"
 fi
 
-# The cache key carries the registry prefix, so a hit should already hold this job's tag. A tarball
-# saved under the old week-only key can still arrive; then find the loaded postgres tag and align it
-# with this job's names instead of failing on a tag that no layer has.
+# A tarball can be corrupt, or a slug collision can make it hold another prefix's tag. Fall back to
+# a pull rather than failing on a tag no layer has.
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
-  loaded=""
-  if listing="$(docker image ls --format '{{.Repository}}:{{.Tag}}')"; then
-    loaded="$(printf '%s\n' "$listing" | grep -E '(^|/)library/postgres:18-alpine$' | head -n1 || true)"
-  else
-    echo "::warning::docker image ls failed; pulling $IMAGE instead of retagging a cached load."
-  fi
-  if [[ -n "$loaded" ]]; then
-    docker tag "$loaded" "$IMAGE"
-  else
-    docker pull "$IMAGE"
-  fi
+  docker pull "$IMAGE"
 fi
 
 # Testcontainers prefixes postgres without the library/ namespace used by docker run.

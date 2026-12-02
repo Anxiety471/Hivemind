@@ -25,14 +25,14 @@ jobs:
       S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
 
   # User-felt web numbers (startup, opening and switching chats, typing, resize, idle) held to
-  # fixed lines on one runner type. Results land in the job summary; a number past its line fails
-  # the job.
+  # fixed lines on GitHub-hosted ubuntu-latest (the CPU model varies). Results land in the job
+  # summary; a number past its line fails the job.
   web-performance:
     name: Web performance scorecard
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # The start-postgres action restores a Postgres image from the shared CI cache and retags it
-    # through this prefix. Without it the tag step names an image the cache never loaded.
+    # start-postgres pulls and runs mirror.gcr.io/library/postgres:18-alpine; this prefix makes the
+    # cached image the same one instead of a Docker Hub pull for Testcontainers.
     env:
       TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX: mirror.gcr.io/
     steps:

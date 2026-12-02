@@ -9,7 +9,7 @@ runs:
       run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
 
     # Jobs with and without a registry prefix load different image names, so the prefix is part
-    # of the key. A cache key cannot hold a slash; squash anything unusual.
+    # of the key. Keep the key to plain characters; squash anything unusual.
     - name: Postgres image prefix slug
       id: postgres-cache-prefix
       shell: bash
@@ -33,6 +33,6 @@ runs:
           -e POSTGRES_PASSWORD=postgres \
           -e POSTGRES_DB=rakazo \
           -p 5432:5432 \
-          mirror.gcr.io/library/postgres:18-alpine \
+          "${TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX:-}library/postgres:18-alpine" \
           postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c max_connections=500
         echo "CI_POSTGRES_URL=postgres://postgres:postgres@127.0.0.1:5432/rakazo" >> "$GITHUB_ENV"
