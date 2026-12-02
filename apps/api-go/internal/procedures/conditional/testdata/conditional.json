@@ -1,0 +1,34 @@
+{
+ "source": "apps/api-go/tools/conditional-fixture.mts",
+ "outcomes": {
+  "analytics.screen": {"output":{"ok":true}},
+  "cloudComputers.list": {"output":null},
+  "billing.selectFunding": {"error":{"code":"NOT_FOUND","status":404,"message":"Billing is not enabled"}},
+  "billing.purchaseCredits": {"error":{"code":"NOT_FOUND","status":404,"message":"Billing is not enabled"}},
+  "billing.setMonthlyCredits": {"error":{"code":"NOT_FOUND","status":404,"message":"Billing is not enabled"}},
+  "billing.status": {"error":{"code":"NOT_FOUND","status":404,"message":"Billing is not enabled"}},
+  "billing.computerUsage": {"error":{"code":"NOT_FOUND","status":404,"message":"Billing is not enabled"}},
+  "billing.refresh": {"error":{"code":"NOT_FOUND","status":404,"message":"Billing is not enabled"}},
+  "billing.checkout": {"error":{"code":"NOT_FOUND","status":404,"message":"Billing is not enabled"}},
+  "billing.portal": {"error":{"code":"NOT_FOUND","status":404,"message":"Billing is not enabled"}},
+  "billing.endTrial": {"error":{"code":"NOT_FOUND","status":404,"message":"Billing is not enabled"}},
+  "billing.switchToYearly": {"error":{"code":"NOT_FOUND","status":404,"message":"Billing is not enabled"}},
+  "billing.changeTier": {"error":{"code":"NOT_FOUND","status":404,"message":"Billing is not enabled"}},
+  "billing.claimReferral": {"error":{"code":"NOT_FOUND","status":404,"message":"Billing is not enabled"}},
+  "cloudComputers.setSize": {"error":{"code":"NOT_FOUND","status":404,"message":"Billing is not enabled"}},
+  "paymentWallet.connect": {"error":{"code":"NOT_FOUND","status":404,"message":"Not Found"}},
+  "notifications.followWorkActivity": {"output":{"following":false}},
+  "notifications.registerWorkActivityStarts": {"output":{"ok":true}}
+ },
+ "unauthorized": {
+  "notifications.followWorkActivity": {"error":{"code":"UNAUTHORIZED","status":401,"message":"Unauthorized"}},
+  "notifications.registerWorkActivityStarts": {"error":{"code":"UNAUTHORIZED","status":401,"message":"Unauthorized"}}
+ },
+ "screens": ["home","chat","onboarding","settings","integrations","artifacts","board","computer","search","bot_profile","routine","new_bot","plans"],
+ "surfaces": ["web","desktop","ios","android"],
+ "planLayouts": ["cards","tiers"],
+ "intervals": ["month","year"],
+ "tiers": ["standard","pro","max"],
+ "computerSizes": ["standard","large","xlarge"],
+ "creditAmounts": [2000,3000,5000,10000,20000]
+}

@@ -324,28 +324,12 @@ func setupLocal(buildIDFile string, wantsVault bool, logger *slog.Logger) (*loca
 			ModelID:  deployment.ApprovalModel,
 		},
 		ApprovalModelConfigured: deployment.ApprovalModelConfigured,
-		Me: shared.MeConfig{
-			DeploymentProvider:                    deployment.DefaultModelProvider,
-			DeploymentModel:                       deployment.DefaultModel,
-			DeploymentModelConfigured:             deployment.DefaultModelConfigured,
-			DeploymentModelHostCredentials:        deployment.DeploymentModelHostCredentials,
-			DeploymentModelHostCredentialsUnknown: deployment.DeploymentModelHostCredentialsUnknown,
-			DeploymentLabs:                        deploymentLabs(deployment.BoardLab, deployment.CodeModeLab, deployment.CodeFirstLab, deployment.DocModeLab, deployment.DataModeLab),
-			NavLinks:                              navLinks(deployment.MeEnv.NavLinks),
-			NavLinksUnknown:                       deployment.MeEnv.NavLinksUnknown,
-			DriveURL:                              deployment.MeEnv.DriveURL,
-			AppURL:                                driveAppURL(deployment.MeEnv.DriveURL, deployment.WebOrigin),
-			ComputerSettingsEnabled:               deployment.MeEnv.ComputerSettingsEnabled,
-			DesktopHostChoiceEnabled:              deployment.MeEnv.DesktopHostChoiceEnabled,
-			SandboxProvider:                       deployment.MeEnv.SandboxProvider,
-			AgentRuntime:                          deployment.MeEnv.AgentRuntime,
-			McpStdioEnabled:                       deployment.MeEnv.McpStdioEnabled && len(deployment.MeEnv.McpStdioAllowedCommands) > 0,
-			AdminEmails:                           deployment.MeEnv.AdminEmails,
-			MaxUploadBytes:                        deployment.MaxUploadBytes,
-			MaxAttachmentsPerMessage:              deployment.MeEnv.MaxAttachmentsPerMessage,
-			AttachmentsUnknown:                    deployment.MeEnv.AttachmentsUnknown,
-			BillingConfigured:                     deployment.MeEnv.BillingConfigured,
-			PaymentWalletProvider:                 deployment.MeEnv.PaymentWalletProvider,
+		Me:                      meConfig(deployment),
+		Conditional: shared.ConditionalConfig{
+			BillingConfigured:     deployment.MeEnv.BillingConfigured,
+			AnalyticsActive:       deployment.MeEnv.AnalyticsActive,
+			WorkActivities:        deployment.MeEnv.WorkActivities,
+			PaymentWalletProvider: deployment.MeEnv.PaymentWalletProvider,
 		},
 		Voice: shared.VoiceConfig{
 			AllowPrivateEndpoint: deployment.Voice.AllowPrivateEndpoint,
@@ -470,6 +454,40 @@ func deploymentLabs(board, code, codeFirst, doc, data bool) []string {
 	return labs
 }
 
+// meConfig is the environment `me` answers from: config.Config as shared.MeConfig. It is its own
+// function so a test can run the real Load over an environment and compare the result with what
+// TypeScript derives from it (me_config_test.go).
+func meConfig(deployment config.Config) shared.MeConfig {
+	return shared.MeConfig{
+		DeploymentProvider:                    deployment.DefaultModelProvider,
+		DeploymentModel:                       deployment.DefaultModel,
+		DeploymentModelConfigured:             deployment.DefaultModelConfigured,
+		DeploymentModelHostCredentials:        deployment.DeploymentModelHostCredentials,
+		DeploymentModelHostCredentialsUnknown: deployment.DeploymentModelHostCredentialsUnknown,
+		DeploymentLabs:                        deploymentLabs(deployment.BoardLab, deployment.CodeModeLab, deployment.CodeFirstLab, deployment.DocModeLab, deployment.DataModeLab),
+		NavLinks:                              navLinks(deployment.MeEnv.NavLinks),
+		NavLinksUnknown:                       deployment.MeEnv.NavLinksUnknown,
+		MobileApp:                             mobileApp(deployment.MeEnv.MobileApp),
+		MobileAppUnknown:                      deployment.MeEnv.MobileAppUnknown,
+		DriveURL:                              deployment.MeEnv.DriveURL,
+		DriveURLUnknown:                       deployment.MeEnv.DriveURLUnknown,
+		AppURL:                                driveAppURL(deployment.MeEnv.DriveURL, deployment.WebOrigin),
+		ComputerSettingsEnabled:               deployment.MeEnv.ComputerSettingsEnabled,
+		DesktopHostChoiceEnabled:              deployment.MeEnv.DesktopHostChoiceEnabled,
+		SandboxProvider:                       deployment.MeEnv.SandboxProvider,
+		AgentRuntime:                          deployment.MeEnv.AgentRuntime,
+		McpStdioEnabled:                       deployment.MeEnv.McpStdioEnabled && len(deployment.MeEnv.McpStdioAllowedCommands) > 0,
+		AdminEmails:                           deployment.MeEnv.AdminEmails,
+		MaxUploadBytes:                        deployment.MeEnv.MaxUploadBytes,
+		MaxFileUploadBytes:                    deployment.MeEnv.MaxFileUploadBytes,
+		MaxAttachmentsPerMessage:              deployment.MeEnv.MaxAttachmentsPerMessage,
+		AttachmentsUnknown:                    deployment.MeEnv.AttachmentsUnknown,
+		UploadsUnknown:                        deployment.MeEnv.UploadsUnknown,
+		BillingConfigured:                     deployment.MeEnv.BillingConfigured,
+		PaymentWalletProvider:                 deployment.MeEnv.PaymentWalletProvider,
+	}
+}
+
 // navLinks converts the parsed RAKAZO_NAV_LINKS to the wire shape `me` returns.
 func navLinks(links []config.NavLink) []shared.NavLink {
 	converted := make([]shared.NavLink, len(links))
@@ -477,6 +495,15 @@ func navLinks(links []config.NavLink) []shared.NavLink {
 		converted[index] = shared.NavLink{
 			ID: link.ID, Label: link.Label, Path: link.Path, Trusted: link.Trusted,
 		}
+	}
+	return converted
+}
+
+// mobileApp converts env.mobileApp, keeping TypeScript's key order.
+func mobileApp(links []config.MobileLink) shared.MobileApp {
+	converted := make(shared.MobileApp, len(links))
+	for index, link := range links {
+		converted[index] = shared.MobileLink{Platform: link.Platform, Target: link.Target}
 	}
 	return converted
 }
@@ -508,5 +535,20 @@ func deploymentFlagFields(deployment config.Config) []any {
 		"voicePrivateEndpoints", deployment.Voice.AllowPrivateEndpoint,
 		"voicePublicHosts", !deployment.Voice.PublicHostsDisabled,
 		"voiceMacOS", deployment.Voice.MacOSSay,
+		// `me` declines while any *Unknown flag is true, and the Lane U constants decline while
+		// their feature is on: the operator confirms these against the TypeScript unit before
+		// routing either. mobileLinks and driveURLSet show whether MOBILE_APP_* and DRIVE_URL
+		// reached this unit at all (the TypeScript unit reads them from a drop-in this one may lack).
+		"meNavLinksUnknown", deployment.MeEnv.NavLinksUnknown,
+		"meAttachmentsUnknown", deployment.MeEnv.AttachmentsUnknown,
+		"meUploadsUnknown", deployment.MeEnv.UploadsUnknown,
+		"meMobileAppUnknown", deployment.MeEnv.MobileAppUnknown,
+		"meDriveURLUnknown", deployment.MeEnv.DriveURLUnknown,
+		"meHostCredentialsUnknown", deployment.DeploymentModelHostCredentialsUnknown,
+		"meMobileLinks", len(deployment.MeEnv.MobileApp),
+		"meDriveURLSet", deployment.MeEnv.DriveURL != "",
+		"analyticsActive", deployment.MeEnv.AnalyticsActive,
+		"workActivities", deployment.MeEnv.WorkActivities,
+		"paymentWalletProvider", deployment.MeEnv.PaymentWalletProvider,
 	}
 }

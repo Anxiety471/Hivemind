@@ -9,6 +9,7 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/effects"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/local"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/account"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/agentsecrets"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/agentskills"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/approvalrules"
@@ -71,6 +72,16 @@ func All(database *db.DB, deployment shared.Deployment) []local.Procedure {
 			Public:   true,
 			Serve: func(_ context.Context, _ db.Actor, _ orpc.Input) (any, *orpc.Error) {
 				return HealthResult{OK: true, Version: "0.1.0"}, nil
+			},
+		},
+		{
+			// `me` is read on every page load. It declines (account.Me) when the answer depends on
+			// something this process cannot see, so a decline must precede every side effect.
+			Name:       "me",
+			ReadOnly:   true,
+			MayDecline: true,
+			Serve: func(ctx context.Context, actor db.Actor, _ orpc.Input) (any, *orpc.Error) {
+				return account.Me(ctx, database, &deployment, actor)
 			},
 		},
 		{
@@ -1108,6 +1119,7 @@ func All(database *db.DB, deployment shared.Deployment) []local.Procedure {
 	procedures = append(procedures, leftovers(database, deployment)...)
 	procedures = append(procedures, voiceProcedures(database, deployment)...)
 	procedures = append(procedures, commitChecksProcedures(database)...)
+	procedures = append(procedures, conditional(database, deployment)...)
 	return append(procedures, membership(database, deployment, audit)...)
 }
 
@@ -1138,6 +1150,7 @@ func VaultProcedures() []string {
 		"models.credentials",
 		"voice.credentials",
 		"voice.voices",
+		"me",
 		"notifications.registerPush",
 		"notifications.registerCallPush",
 		"memory.disconnectProvider",
