@@ -33,6 +33,7 @@ import {
 import type { ShellGuardOptions } from "./prod-guard.js";
 import {
   DEFAULT_PROTECTED_ROOTS,
+  dataRootsToIgnore,
   inspectShellCommand,
   prodGuardClass,
   shellCommandText,
@@ -1314,6 +1315,36 @@ describe("prodGuardClass: the command builtin and eval (E)", () => {
     ["command"],
   ])("does not classify %j", (command) => {
     expect(prodGuardClass(command)).toBeUndefined();
+  });
+});
+
+// Review round 5 (Grok at 88c7ffa): an arithmetic shift is not a heredoc, and a heredoc body fed
+// to ssh or to a shell through a pipe is shell text.
+describe("prodGuardClass: arithmetic and heredoc input (F)", () => {
+  it.each([
+    ["echo $((1 << 2))\nsystemctl restart x", "systemctl"],
+    ["echo $((1 << 2))", undefined],
+    ["(( x = 1 << 2 ))\nsystemctl restart x", "systemctl"],
+    ['echo "$(( 1 << 2 ))"\nsystemctl restart x', "systemctl"],
+    ["ssh host <<EOF\nsystemctl restart x\nEOF", "systemctl"],
+    ["ssh host bash -s <<EOF\nsystemctl restart x\nEOF", "systemctl"],
+    ["cat <<EOF | bash\nsystemctl restart x\nEOF", "systemctl"],
+    ["cat <<EOF | cat\nsystemctl restart x\nEOF", undefined],
+    ["ssh host cat <<EOF\nsystemctl restart x\nEOF", undefined],
+  ])("classifies %j as %s", (command, guardClass) => {
+    expect(prodGuardClass(command)).toBe(guardClass);
+  });
+});
+
+describe("dataRootsToIgnore", () => {
+  it("keeps only a data root strictly inside a protected root", () => {
+    expect(
+      dataRootsToIgnore(["/etc", "/srv/app"], ["/", "/etc", "/srv/app", "/srv/app/data", "/var"]),
+    ).toEqual(["/srv/app/data"]);
+  });
+
+  it("drops a relative data root, which would resolve against the server cwd", () => {
+    expect(dataRootsToIgnore(["/etc"], [".", "data"])).toEqual([]);
   });
 });
 

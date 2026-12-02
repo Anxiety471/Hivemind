@@ -464,6 +464,25 @@ function isProtectedPath(path: string, scan: Scan): boolean {
   );
 }
 
+/**
+ * The data roots to ignore: only those strictly inside a protected root. A data root that is a
+ * protected root itself, or above one, would unguard the code beside it (DATA_DIR set to /, /etc or
+ * a relative path), so it is dropped.
+ */
+export function dataRootsToIgnore(
+  protectedRoots: readonly string[],
+  dataRoots: readonly string[],
+): string[] {
+  const roots = protectedRoots.map(normalizePath);
+  const kept: string[] = [];
+  for (const data of dataRoots) {
+    if (!data.startsWith("/")) continue;
+    const resolved = normalizePath(data);
+    if (roots.some((root) => resolved !== root && isUnderRoot(resolved, root))) kept.push(resolved);
+  }
+  return kept;
+}
+
 function normalizePath(path: string): string {
   const parts: string[] = [];
   for (const part of path.split("/")) {
@@ -490,6 +509,8 @@ interface ShellSegment {
   redirects: string[];
   /** Shell text the segment runs from inside it: `$( )` and backticks in double quotes, stdin bodies. */
   embedded: string[];
+  /** The segment's stdout is the next segment's stdin (a single pipe, not ||). */
+  piped: boolean;
 }
 
 interface PendingHeredoc {
@@ -497,14 +518,12 @@ interface PendingHeredoc {
   readonly stripTabs: boolean;
   /** The segment the heredoc operator is in. */
   readonly target: ShellSegment;
-  /** The body is the stdin of a shell, so it is shell text. */
-  readonly feedsShell: boolean;
 }
 
 /** Splits shell text into simple commands on operators, honouring quotes, escapes and comments. */
 function shellSegments(text: string): ShellSegment[] {
   const segments: ShellSegment[] = [];
-  let segment: ShellSegment = { words: [], redirects: [], embedded: [] };
+  let segment: ShellSegment = { words: [], redirects: [], embedded: [], piped: false };
   let word: string | undefined;
   let quote: string | undefined;
   let redirectNext = false;
@@ -516,13 +535,14 @@ function shellSegments(text: string): ShellSegment[] {
     redirectNext = false;
     word = undefined;
   };
-  const endSegment = () => {
+  const endSegment = (piped = false) => {
     endWord();
     redirectNext = false;
+    segment.piped = piped;
     if (segment.words.length > 0 || segment.redirects.length > 0 || segment.embedded.length > 0) {
       segments.push(segment);
     }
-    segment = { words: [], redirects: [], embedded: [] };
+    segment = { words: [], redirects: [], embedded: [], piped: false };
   };
 
   for (let index = 0; index < text.length; index += 1) {
@@ -537,6 +557,11 @@ function shellSegments(text: string): ShellSegment[] {
       else if (char === "\\" && quote === '"' && index + 1 < text.length) {
         index += 1;
         word = `${word ?? ""}${text.charAt(index)}`;
+      } else if (quote === '"' && char === "$" && text.startsWith("$((", index)) {
+        const arithmetic = readArithmetic(text, index + 1);
+        segment.embedded.push(...arithmetic.embedded);
+        word = (word ?? "") + text.slice(index, arithmetic.end);
+        index = arithmetic.end - 1;
       } else if (quote === '"' && char === "$" && text.charAt(index + 1) === "(") {
         // A command substitution inside double quotes runs its text, so it is classified.
         const close = closingParen(text, index + 1);
@@ -553,7 +578,7 @@ function shellSegments(text: string): ShellSegment[] {
     if (char === "\n" && heredocs.length > 0) {
       // The bodies of the heredocs on the line start after it; they are skipped or classified.
       endSegment();
-      index = readHeredocBodies(text, index, heredocs);
+      index = readHeredocBodies(text, index, heredocs, segments);
       heredocs = [];
       continue;
     }
@@ -577,7 +602,7 @@ function shellSegments(text: string): ShellSegment[] {
       endWord();
       const at = skipBlanks(text, index + 3);
       const input = readHeredocWord(text, at);
-      if (feedsShell(segment.words)) segment.embedded.push(input.word);
+      if (shellRunsStdin(segment.words)) segment.embedded.push(input.word);
       index = input.end - 1;
     } else if (char === "<" && text.startsWith("<<", index)) {
       // A heredoc: its delimiter word follows; the body starts on the next line.
@@ -590,7 +615,6 @@ function shellSegments(text: string): ShellSegment[] {
         delimiter: delimiter.word,
         stripTabs,
         target: segment,
-        feedsShell: feedsShell(segment.words),
       });
       index = delimiter.end - 1;
     } else if (char === ">" || char === "<") {
@@ -605,8 +629,20 @@ function shellSegments(text: string): ShellSegment[] {
         index += duplicates[0].length;
         redirectNext = false;
       } else redirectNext = char === ">";
+    } else if (char === "$" && text.startsWith("$((", index)) {
+      // Arithmetic runs no command of its own; a shift inside it is not a heredoc.
+      const arithmetic = readArithmetic(text, index + 1);
+      segment.embedded.push(...arithmetic.embedded);
+      word = (word ?? "") + text.slice(index, arithmetic.end);
+      index = arithmetic.end - 1;
+    } else if (char === "(" && word === undefined && text.startsWith("((", index)) {
+      // An arithmetic command is the same text: nothing in it runs but a substitution.
+      const arithmetic = readArithmetic(text, index);
+      segment.embedded.push(...arithmetic.embedded);
+      index = arithmetic.end - 1;
     } else if (";&|()`\n".includes(char)) {
-      endSegment();
+      // A single pipe carries this segment stdout into the next segment.
+      endSegment(char === "|" && text.charAt(index + 1) !== "|");
     } else {
       word = `${word ?? ""}${char}`;
     }
@@ -626,6 +662,40 @@ function closingParen(text: string, open: number): number {
     }
   }
   return text.length;
+}
+
+/** End index (exclusive) of the double-parenthesised span whose "((" starts at at. */
+function doubleParenEnd(text: string, at: number): number {
+  let depth = 2;
+  for (let index = at + 2; index < text.length; index += 1) {
+    const char = text.charAt(index);
+    if (char === "(") depth += 1;
+    else if (char === ")") {
+      depth -= 1;
+      if (depth === 0) return index + 1;
+    }
+  }
+  return text.length;
+}
+
+/** Command substitutions inside arithmetic: the arithmetic runs no command, but $( ) inside does. */
+function arithmeticSubstitutions(text: string): string[] {
+  const found: string[] = [];
+  for (let index = 0; index < text.length; index += 1) {
+    const next = text.charAt(index + 1);
+    if (text.charAt(index) === "$" && next === "(" && text.charAt(index + 2) !== "(") {
+      const close = closingParen(text, index + 1);
+      found.push(text.slice(index + 2, close));
+      index = close;
+    }
+  }
+  return found;
+}
+
+/** An arithmetic expansion or command at at (its first "("), and the substitutions it runs. */
+function readArithmetic(text: string, at: number): { end: number; embedded: string[] } {
+  const end = doubleParenEnd(text, at);
+  return { end, embedded: arithmeticSubstitutions(text.slice(at + 2, Math.max(at + 2, end - 2))) };
 }
 
 function skipBlanks(text: string, from: number): number {
@@ -661,7 +731,12 @@ function readHeredocWord(text: string, start: number): { word: string; end: numb
  * up to its delimiter line (leading tabs ignored for `<<-`). Returns the index to resume at: the
  * newline that ends the last delimiter line, less one so the caller's loop reaches it.
  */
-function readHeredocBodies(text: string, newlineAt: number, heredocs: PendingHeredoc[]): number {
+function readHeredocBodies(
+  text: string,
+  newlineAt: number,
+  heredocs: PendingHeredoc[],
+  segments: ShellSegment[],
+): number {
   let at = newlineAt + 1;
   let resume = text.length;
   for (const doc of heredocs) {
@@ -676,17 +751,32 @@ function readHeredocBodies(text: string, newlineAt: number, heredocs: PendingHer
       if (compared === doc.delimiter) break;
       body.push(line);
     }
-    if (doc.feedsShell) doc.target.embedded.push(body.join("\n"));
+    if (heredocRunsShell(doc.target, segments)) doc.target.embedded.push(body.join("\n"));
   }
   return resume - 1;
 }
 
-/** Whether a heredoc fed to this command is executed by it: a shell with no -c text and no script. */
-function feedsShell(words: string[]): boolean {
+/** Whether these words run shell text from stdin: a shell with no -c text and no script. */
+function shellRunsStdin(words: string[]): boolean {
   const [head = "", ...args] = unwrapCommand(words);
   return (
     SHELL_NAMES.has(commandName(head)) &&
     !args.some((arg) => /^-[a-z]*c[a-z]*$/.test(arg)) &&
     positionals(args).every((arg) => arg === "-")
   );
+}
+
+/**
+ * Whether a heredoc body is shell text: the stdin of a shell, the remote command of ssh, or the
+ * input of the shell a pipe feeds (cat <<EOF | bash). A body written for cat or a file is data.
+ */
+function heredocRunsShell(segment: ShellSegment, segments: ShellSegment[]): boolean {
+  const [head = "", ...args] = unwrapCommand(segment.words);
+  if (commandName(head) === "ssh") {
+    const remote = afterHost(args);
+    return remote.length === 0 || shellRunsStdin(remote);
+  }
+  if (shellRunsStdin(segment.words)) return true;
+  const next = segments[segments.indexOf(segment) + 1];
+  return segment.piped && next !== undefined && shellRunsStdin(next.words);
 }

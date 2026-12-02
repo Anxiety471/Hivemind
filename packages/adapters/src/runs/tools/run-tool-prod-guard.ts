@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { ShellGuardOptions } from "@rakazo/core";
 import {
   DEFAULT_PROTECTED_ROOTS,
+  dataRootsToIgnore,
   inspectShellCommand,
   prodGuardClass,
   prodGuardReason,
@@ -92,10 +93,12 @@ function guardOptions(ctx: RunContext, args: Record<string, unknown>): ShellGuar
   const cwd = nativeShellComputer(ctx.computer)
     ? resolveBotWorkspaceCwd(ctx.computer.mode, ctx.bot.id, requested)
     : undefined;
+  const protectedRoots = [...DEFAULT_PROTECTED_ROOTS, liveDeployRoot()];
   return {
-    protectedRoots: [...DEFAULT_PROTECTED_ROOTS, liveDeployRoot()],
-    // Data is not code, so the folders it lives in are not protected, even inside the checkout.
-    ignoredRoots: [...new Set([runtimeDataRoot(ctx), checkoutDataRoot()])],
+    protectedRoots,
+    // Data is not code, so the folders it lives in are not protected, even inside the checkout. A
+    // data root that is not strictly inside a protected root would unguard the code beside it.
+    ignoredRoots: dataRootsToIgnore(protectedRoots, [runtimeDataRoot(ctx), checkoutDataRoot()]),
     ...(cwd !== undefined && path.posix.isAbsolute(cwd) ? { cwd } : {}),
   };
 }
