@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildApprovalAskBlock } from "../../approvals/approval-ask.js";
 import { recordEffect } from "../lifecycle/run-effects.js";
 import { gateToolCall } from "./run-tool-gate.js";
-import { liveDeployRoot } from "./run-tool-prod-guard.js";
+import { liveDataRoot, liveDeployRoot } from "./run-tool-prod-guard.js";
 import type { ToolRequest } from "./run-tool-request.js";
 
 const plans = vi.hoisted(() => [] as string[]);
@@ -192,6 +192,8 @@ describe("gateToolCall: the prod guard on shell", () => {
     neverAsk?: boolean;
     rule?: "always_allow" | "deny" | "require_approval";
     writes?: Array<{ id: string; request: unknown }>;
+    /** The kind of the computer the shell call runs on; docker by default (no native shell). */
+    computer?: "desktop" | "docker";
   }) {
     const args = options.args ?? { command: options.command };
     const executionId = JSON.stringify(["pi-tool", "main", "call-shell"]);
@@ -235,7 +237,13 @@ describe("gateToolCall: the prod guard on shell", () => {
       secrets: [],
       context: { signal: new AbortController().signal },
       source: { ownerStartedRun: true },
-      computer: { checkpoint: { flush: async () => {} } },
+      computer: {
+        checkpoint: { flush: async () => {} },
+        mode: "dedicated",
+        kind: options.computer ?? "docker",
+        stored: { kind: options.computer ?? "docker" },
+        lazy: { ready: undefined },
+      },
       settleRunningHelpers: async () => {},
       tools: { connector: new Map(), connectedPlugins: [] },
       state: {
@@ -414,5 +422,53 @@ describe("gateToolCall: the prod guard on shell", () => {
       where: { id: "eff-shell" },
       data: { reviewReason: "prod-guard:protected-write" },
     });
+  });
+
+  it("lets a write into the data folder inside the checkout through", async () => {
+    // A: DATA_DIR inside the checkout is data, not code; the same checkout's code is still guarded.
+    expect(await shell({ command: `echo x > ${liveDataRoot()}/homes/bot/notes.txt` })).toEqual({
+      call: expect.anything(),
+    });
+    expect(await shell({ command: `cp a ${liveDeployRoot()}/apps/x` })).toBe("asks the user");
+    expect(prisma.externalEffect.update).toHaveBeenCalledWith({
+      where: { id: "eff-shell" },
+      data: { reviewReason: "prod-guard:protected-write" },
+    });
+  });
+
+  it("guards a heredoc body fed to a shell on an unattended run", async () => {
+    // B: the body is the shell's stdin, so an unattended run is refused with the class named.
+    expect(
+      await shell({ command: "bash <<'EOF'\nsystemctl restart x\nEOF", trigger: "webhook" }),
+    ).toEqual({
+      result: { error: expect.stringContaining("prod guard (systemctl)") },
+    });
+  });
+
+  it("resolves a relative write against the directory a native shell starts in", async () => {
+    // D: a desktop computer has a native shell, so its requested directory is the starting one.
+    expect(
+      await shell({
+        command: "echo x > a",
+        computer: "desktop",
+        args: { command: "echo x > a", cwd: liveDeployRoot() },
+      }),
+    ).toBe("asks the user");
+    expect(prisma.externalEffect.update).toHaveBeenCalledWith({
+      where: { id: "eff-shell" },
+      data: { reviewReason: "prod-guard:protected-write" },
+    });
+  });
+
+  it("ignores the requested directory on a container computer", async () => {
+    // D: a container's directory is confined under its workspace, so it is not used here.
+    expect(
+      await shell({
+        command: "echo x > a",
+        computer: "docker",
+        args: { command: "echo x > a", cwd: "/etc" },
+      }),
+    ).toEqual({ call: expect.anything() });
+    expect(prisma.externalEffect.update).not.toHaveBeenCalled();
   });
 });

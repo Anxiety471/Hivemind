@@ -11,6 +11,13 @@ const PROTECTED_NAME_PREFIXES = ["/var/lib/rakazo-"];
 export interface ShellGuardOptions {
   /** Absolute directories a write must not land in; defaults to DEFAULT_PROTECTED_ROOTS. */
   readonly protectedRoots?: readonly string[];
+  /**
+   * Absolute directories inside a protected root that hold data, not code. A target equal to or
+   * under one of them is not protected, even when it is also under a protected root.
+   */
+  readonly ignoredRoots?: readonly string[];
+  /** Absolute directory the command starts in, when the caller knows it. Relative writes resolve here. */
+  readonly cwd?: string;
 }
 
 const SYSTEMCTL_CHANGES = new Set([
@@ -109,6 +116,9 @@ const SSH_VALUE_FLAGS = new Set([
   "-w",
 ]);
 const TRUNCATE_VALUE_FLAGS = new Set(["-s", "--size", "-r", "--reference"]);
+/** chmod options that take no mode and no path; any other leading "-" word is a symbolic mode. */
+const CHMOD_OPTIONS = /^(--[a-z-]+(=.*)?|-[RfvcHLP]+)$/;
+const CHMOD_MODE = /^([ugoa]*[-+=]|[0-7]+$)/;
 /** Commands that run another command after their own options, with the options that take a value. */
 const WRAPPER_VALUE_FLAGS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["sudo", new Set(["-u", "-g", "-C", "-p", "-r", "-t", "-U"])],
@@ -119,8 +129,10 @@ const WRAPPER_VALUE_FLAGS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["exec", new Set()],
   ["time", new Set()],
 ]);
-/** Shells and interpreters whose script file is classified when this run wrote it. */
-const SCRIPT_RUNNERS = new Set(["bash", "sh", "zsh", "dash", "python", "python3"]);
+/** Shells that execute their input, whether a script file, `-c` text, or stdin. */
+const SHELL_NAMES = new Set(["bash", "sh", "zsh", "dash"]);
+/** Interpreters whose script file is classified when this run wrote it. */
+const SCRIPT_RUNNERS = new Set([...SHELL_NAMES, "python", "python3"]);
 const MAX_NESTING = 4;
 
 export const PROD_GUARD_CLASSES = [
@@ -169,6 +181,7 @@ export interface ShellInspection {
 interface Scan {
   readonly out: ShellInspection;
   readonly roots: readonly string[];
+  readonly ignored: readonly string[];
 }
 
 /** Classifies a shell command text, including ssh and `sh -c` payloads and command chains. */
@@ -179,8 +192,10 @@ export function inspectShellCommand(
   const scan: Scan = {
     out: { scripts: [] },
     roots: (options.protectedRoots ?? DEFAULT_PROTECTED_ROOTS).map(normalizePath),
+    ignored: (options.ignoredRoots ?? []).map(normalizePath),
   };
-  inspectText(command, 0, scan);
+  const start = options.cwd === undefined ? undefined : normalizePath(options.cwd);
+  inspectText(command, 0, scan, start);
   return scan.out;
 }
 
@@ -196,22 +211,31 @@ export function shellScriptMatches(script: string, writtenPath: string): boolean
   return run === written || run.endsWith(`/${written}`) || written.endsWith(`/${run}`);
 }
 
-function inspectText(text: string, depth: number, scan: Scan): void {
+/**
+ * Classifies one command text. `startDir` is the directory it starts in when known; a `cd`, `pushd`
+ * or `popd` moves it, and a command it cannot follow leaves it unknown.
+ */
+function inspectText(text: string, depth: number, scan: Scan, startDir: string | undefined): void {
   if (depth > MAX_NESTING) return;
-  // The directory this command text has moved to with `cd`; undefined while it is unknown.
-  let cwd: string | undefined;
+  // The directory this command text is in, while it is known.
+  let cwd = startDir;
   for (const segment of shellSegments(text)) {
+    // A substitution or stdin body runs where the command is, so it starts in the same directory.
+    for (const embedded of segment.embedded) inspectText(embedded, depth + 1, scan, cwd);
     const words = unwrapCommand(segment.words);
     const [head = "", ...args] = words;
     const name = commandName(head);
     for (const target of [...segment.redirects, ...writeTargets(name, args)]) {
       const resolved = resolveFrom(cwd, target);
-      if (resolved !== undefined && isProtectedPath(resolved, scan.roots)) {
+      if (resolved !== undefined && isProtectedPath(resolved, scan))
         flag(scan.out, "protected-write");
-      }
     }
-    if (name === "cd") {
+    if (name === "cd" || name === "pushd") {
       cwd = changeDirectory(cwd, positionals(args)[0]);
+      continue;
+    }
+    if (name === "popd") {
+      cwd = undefined;
       continue;
     }
     if (
@@ -229,14 +253,15 @@ function inspectText(text: string, depth: number, scan: Scan): void {
     if (PACKAGE_MANAGERS.has(name) && PACKAGE_CHANGES.has(positionals(args)[0] ?? "")) {
       flag(scan.out, "package-manager");
     }
-    if (name === "dpkg" && args.some((arg) => DPKG_CHANGE_FLAGS.has(arg)))
+    if (name === "dpkg" && args.some((arg) => DPKG_CHANGE_FLAGS.has(arg))) {
       flag(scan.out, "package-manager");
+    }
     if (name === "ssh") {
       const payload = afterHost(args);
-      if (payload.length > 0) inspectText(payload.join(" "), depth + 1, scan);
+      if (payload.length > 0) inspectText(payload.join(" "), depth + 1, scan, undefined);
     }
     if (SCRIPT_RUNNERS.has(name) || name === "source" || name === ".") {
-      inspectRunner(args, depth, scan);
+      inspectRunner(args, depth, scan, cwd);
     } else if (head.startsWith("/") || head.startsWith("./") || head.startsWith("../")) {
       scan.out.scripts.push(head);
     }
@@ -257,11 +282,11 @@ function inspectDocker(name: string, args: string[], out: ShellInspection): void
 }
 
 /** A shell or interpreter runs its `-c` payload, or the script file it is given. */
-function inspectRunner(args: string[], depth: number, scan: Scan): void {
+function inspectRunner(args: string[], depth: number, scan: Scan, cwd: string | undefined): void {
   const commandFlag = args.findIndex((arg) => /^-[a-z]*c[a-z]*$/.test(arg));
   const payload = args[commandFlag + 1];
   if (commandFlag >= 0 && payload !== undefined) {
-    inspectText(payload, depth + 1, scan);
+    inspectText(payload, depth + 1, scan, cwd);
     return;
   }
   const script = positionals(args)[0];
@@ -325,10 +350,21 @@ function commandName(word: string): string {
   return word.slice(word.lastIndexOf("/") + 1);
 }
 
+/** The directory a cp, mv, install or ln writes into, given as -t, -tDIR or --target-directory. */
+function targetDirectoryOf(args: string[]): string | undefined {
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index] ?? "";
+    if (arg === "-t" || arg === "--target-directory") return args[index + 1];
+    if (arg.startsWith("--target-directory=")) return arg.slice("--target-directory=".length);
+    if (/^-t./.test(arg)) return arg.slice(2);
+  }
+  return undefined;
+}
+
 /**
- * Destinations a command writes. Every path operand counts for rm, tee, truncate; the mode or owner
- * of chmod and chown is not a path; the last operand counts for cp, mv, install, ln and rsync; the
- * `of=` value counts for dd.
+ * Destinations a command writes. Every path operand counts for rm, tee and truncate; the mode of
+ * chmod and the owner of chown are not paths; the last operand counts for cp, mv, install, ln and
+ * rsync unless a target directory names it; the `of=` value counts for dd.
  */
 function writeTargets(name: string, args: string[]): string[] {
   const operands = positionals(args);
@@ -339,12 +375,16 @@ function writeTargets(name: string, args: string[]): string[] {
     case "truncate":
       return positionals(args, TRUNCATE_VALUE_FLAGS);
     case "chmod":
-      return args.some((arg) => arg.startsWith("--reference")) ? operands : operands.slice(1);
+      return chmodTargets(args);
     case "chown":
       return operands.slice(1);
+    case "cp":
+    case "mv":
+    case "install":
     case "ln": {
-      const at = args.findIndex((arg) => arg === "-t" || arg === "--target-directory");
-      return at >= 0 && args[at + 1] !== undefined ? [args[at + 1] ?? ""] : operands.slice(-1);
+      const directory = targetDirectoryOf(args);
+      if (directory !== undefined) return [directory];
+      return operands.slice(-1);
     }
     case "rsync":
       return operands.slice(-1);
@@ -352,21 +392,24 @@ function writeTargets(name: string, args: string[]): string[] {
       return args.filter((arg) => arg.startsWith("of=")).map((arg) => arg.slice(3));
     case "sed":
       return args.some(isInPlaceFlag) ? operands : [];
-    case "cp":
-    case "mv":
-    case "install": {
-      const targetDirectory = args.some(
-        (arg) => arg === "-t" || arg.startsWith("--target-directory"),
-      );
-      return targetDirectory ? operands : operands.slice(-1);
-    }
     default:
       return [];
   }
 }
 
+/**
+ * chmod's operands are a mode and then the files. A mode can itself start with "-" (chmod -x f), so
+ * only known option words are dropped before the mode is taken off the front.
+ */
+function chmodTargets(args: string[]): string[] {
+  const operands = args.filter((arg) => !CHMOD_OPTIONS.test(arg));
+  if (args.some((arg) => arg.startsWith("--reference"))) return operands;
+  const [mode, ...files] = operands;
+  return mode !== undefined && CHMOD_MODE.test(mode) ? files : operands;
+}
+
 function isInPlaceFlag(arg: string): boolean {
-  return arg === "--in-place" || /^-[^-]*i/.test(arg);
+  return arg.startsWith("--in-place") || /^-[^-]*i/.test(arg);
 }
 
 /**
@@ -384,12 +427,17 @@ function changeDirectory(cwd: string | undefined, target: string | undefined): s
   return next === undefined ? undefined : normalizePath(next);
 }
 
-function isProtectedPath(path: string, roots: readonly string[]): boolean {
+/** Equal to `root` or under it, on whole path segments: /srv/app-old is not under /srv/app. */
+function isUnderRoot(resolved: string, root: string): boolean {
+  return resolved === root || resolved.startsWith(root.endsWith("/") ? root : `${root}/`);
+}
+
+function isProtectedPath(path: string, scan: Scan): boolean {
   const resolved = normalizePath(path);
+  if (scan.ignored.some((root) => isUnderRoot(resolved, root))) return false;
   return (
-    roots.some(
-      (root) => resolved === root || resolved.startsWith(root.endsWith("/") ? root : `${root}/`),
-    ) || PROTECTED_NAME_PREFIXES.some((prefix) => resolved.startsWith(prefix))
+    scan.roots.some((root) => isUnderRoot(resolved, root)) ||
+    PROTECTED_NAME_PREFIXES.some((prefix) => resolved.startsWith(prefix))
   );
 }
 
@@ -415,17 +463,29 @@ function lineContinuation(text: string, index: number): number {
 
 interface ShellSegment {
   words: string[];
-  /** Targets of `>` and `>>` redirections in the segment. */
+  /** Targets of `>`, `>|` and `>>` redirections in the segment. */
   redirects: string[];
+  /** Shell text the segment runs from inside it: `$( )` and backticks in double quotes, stdin bodies. */
+  embedded: string[];
+}
+
+interface PendingHeredoc {
+  readonly delimiter: string;
+  readonly stripTabs: boolean;
+  /** The segment the heredoc operator is in. */
+  readonly target: ShellSegment;
+  /** The body is the stdin of a shell, so it is shell text. */
+  readonly feedsShell: boolean;
 }
 
 /** Splits shell text into simple commands on operators, honouring quotes, escapes and comments. */
 function shellSegments(text: string): ShellSegment[] {
   const segments: ShellSegment[] = [];
-  let segment: ShellSegment = { words: [], redirects: [] };
+  let segment: ShellSegment = { words: [], redirects: [], embedded: [] };
   let word: string | undefined;
   let quote: string | undefined;
   let redirectNext = false;
+  let heredocs: PendingHeredoc[] = [];
 
   const endWord = () => {
     if (word === undefined) return;
@@ -436,8 +496,10 @@ function shellSegments(text: string): ShellSegment[] {
   const endSegment = () => {
     endWord();
     redirectNext = false;
-    if (segment.words.length > 0 || segment.redirects.length > 0) segments.push(segment);
-    segment = { words: [], redirects: [] };
+    if (segment.words.length > 0 || segment.redirects.length > 0 || segment.embedded.length > 0) {
+      segments.push(segment);
+    }
+    segment = { words: [], redirects: [], embedded: [] };
   };
 
   for (let index = 0; index < text.length; index += 1) {
@@ -452,7 +514,24 @@ function shellSegments(text: string): ShellSegment[] {
       else if (char === "\\" && quote === '"' && index + 1 < text.length) {
         index += 1;
         word = `${word ?? ""}${text.charAt(index)}`;
+      } else if (quote === '"' && char === "$" && text.charAt(index + 1) === "(") {
+        // A command substitution inside double quotes runs its text, so it is classified.
+        const close = closingParen(text, index + 1);
+        segment.embedded.push(text.slice(index + 2, close));
+        index = close;
+      } else if (quote === '"' && char === "`") {
+        const close = text.indexOf("`", index + 1);
+        const end = close === -1 ? text.length : close;
+        segment.embedded.push(text.slice(index + 1, end));
+        index = end;
       } else word = `${word ?? ""}${char}`;
+      continue;
+    }
+    if (char === "\n" && heredocs.length > 0) {
+      // The bodies of the heredocs on the line start after it; they are skipped or classified.
+      endSegment();
+      index = readHeredocBodies(text, index, heredocs);
+      heredocs = [];
       continue;
     }
     if (char === '"' || char === "'") {
@@ -470,11 +549,33 @@ function shellSegments(text: string): ShellSegment[] {
       index = end === -1 ? text.length : end - 1;
     } else if (char === " " || char === "\t" || char === "\r") {
       endWord();
+    } else if (char === "<" && text.startsWith("<<<", index)) {
+      // A here-string is one word of input; a shell given it runs that text.
+      endWord();
+      const at = skipBlanks(text, index + 3);
+      const input = readHeredocWord(text, at);
+      if (feedsShell(segment.words)) segment.embedded.push(input.word);
+      index = input.end - 1;
+    } else if (char === "<" && text.startsWith("<<", index)) {
+      // A heredoc: its delimiter word follows; the body starts on the next line.
+      endWord();
+      let at = index + 2;
+      const stripTabs = text.charAt(at) === "-";
+      if (stripTabs) at += 1;
+      const delimiter = readHeredocWord(text, skipBlanks(text, at));
+      heredocs.push({
+        delimiter: delimiter.word,
+        stripTabs,
+        target: segment,
+        feedsShell: feedsShell(segment.words),
+      });
+      index = delimiter.end - 1;
     } else if (char === ">" || char === "<") {
       // A file-descriptor number before a redirect (2>) is not a word.
       if (word !== undefined && /^\d+$/.test(word)) word = undefined;
       endWord();
-      if (text.charAt(index + 1) === ">") index += 1;
+      // `>|` clobbers the file, so it is a redirect as well.
+      if (text.charAt(index + 1) === ">" || text.charAt(index + 1) === "|") index += 1;
       // A descriptor duplication (2>&1) names no file.
       const duplicates = text.slice(index + 1).match(/^&-?\d*/);
       if (duplicates) {
@@ -489,4 +590,80 @@ function shellSegments(text: string): ShellSegment[] {
   }
   endSegment();
   return segments;
+}
+
+/** Index of the `)` that closes the `(` at `open`, or the end of the text when none does. */
+function closingParen(text: string, open: number): number {
+  let depth = 0;
+  for (let index = open; index < text.length; index += 1) {
+    if (text.charAt(index) === "(") depth += 1;
+    else if (text.charAt(index) === ")") {
+      depth -= 1;
+      if (depth === 0) return index;
+    }
+  }
+  return text.length;
+}
+
+function skipBlanks(text: string, from: number): number {
+  let at = from;
+  while (text.charAt(at) === " " || text.charAt(at) === "\t") at += 1;
+  return at;
+}
+
+/** A heredoc delimiter word, with its quotes and backslashes removed, and where it ends. */
+function readHeredocWord(text: string, start: number): { word: string; end: number } {
+  let word = "";
+  let at = start;
+  while (at < text.length && !/[\s;&|()<>`]/.test(text.charAt(at))) {
+    const char = text.charAt(at);
+    if (char === "'" || char === '"') {
+      const close = text.indexOf(char, at + 1);
+      const end = close === -1 ? text.length : close;
+      word += text.slice(at + 1, end);
+      at = end + 1;
+    } else if (char === "\\") {
+      word += text.charAt(at + 1);
+      at += 2;
+    } else {
+      word += char;
+      at += 1;
+    }
+  }
+  return { word, end: at };
+}
+
+/**
+ * Reads the bodies of the heredocs opened on the line ending at `newlineAt`, one after another, each
+ * up to its delimiter line (leading tabs ignored for `<<-`). Returns the index to resume at: the
+ * newline that ends the last delimiter line, less one so the caller's loop reaches it.
+ */
+function readHeredocBodies(text: string, newlineAt: number, heredocs: PendingHeredoc[]): number {
+  let at = newlineAt + 1;
+  let resume = text.length;
+  for (const doc of heredocs) {
+    const body: string[] = [];
+    while (at < text.length) {
+      const lineEnd = text.indexOf("\n", at);
+      const stop = lineEnd === -1 ? text.length : lineEnd;
+      const line = text.slice(at, stop).replace(/\r$/, "");
+      const compared = doc.stripTabs ? line.replace(/^\t+/, "") : line;
+      at = stop + 1;
+      resume = stop;
+      if (compared === doc.delimiter) break;
+      body.push(line);
+    }
+    if (doc.feedsShell) doc.target.embedded.push(body.join("\n"));
+  }
+  return resume - 1;
+}
+
+/** Whether a heredoc fed to this command is executed by it: a shell with no -c text and no script. */
+function feedsShell(words: string[]): boolean {
+  const [head = "", ...args] = unwrapCommand(words);
+  return (
+    SHELL_NAMES.has(commandName(head)) &&
+    !args.some((arg) => /^-[a-z]*c[a-z]*$/.test(arg)) &&
+    positionals(args).every((arg) => arg === "-")
+  );
 }

@@ -30,6 +30,7 @@ import {
   toolResultTaintsRun,
   watchToolRefusal,
 } from "./action-approval.js";
+import type { ShellGuardOptions } from "./prod-guard.js";
 import {
   DEFAULT_PROTECTED_ROOTS,
   inspectShellCommand,
@@ -1178,7 +1179,7 @@ describe("prodGuardClass", () => {
   it("matches a script path against a written path by its trailing segments", () => {
     expect(shellScriptMatches("build.sh", "build.sh")).toBe(true);
     expect(shellScriptMatches("./build.sh", "build.sh")).toBe(true);
-    expect(shellScriptMatches("build.sh", "/home/run/build.sh")).toBe(true);
+    expect(shellScriptMatches("build.sh", "/srv/run/build.sh")).toBe(true);
     expect(shellScriptMatches("/tmp/a.sh", "a.sh")).toBe(true);
     expect(shellScriptMatches("build.sh", "rebuild.sh")).toBe(false);
   });
@@ -1283,5 +1284,109 @@ describe("prodGuardClass: review regressions", () => {
     expect(shellCommandText({ cmd: "systemctl restart x" })).toBe("systemctl restart x");
     expect(shellCommandText({ command: ["systemctl restart x"] })).toBe("systemctl restart x");
     expect(shellCommandText({})).toBe("");
+  });
+});
+
+// Review round 3. The live checkout and its data folder are fake roots here.
+const CHECKOUT = { protectedRoots: [...DEFAULT_PROTECTED_ROOTS, "/srv/app"] };
+const WITH_DATA: ShellGuardOptions = { ...CHECKOUT, ignoredRoots: ["/srv/app/data"] };
+
+describe("prodGuardClass: data folder inside the checkout (A)", () => {
+  it.each([
+    ["echo x > /srv/app/data/homes/bot/notes.txt", undefined],
+    ["cp a /srv/app/data", undefined],
+    ["cp a /srv/app/apps/x", "protected-write"],
+    ["echo x > /srv/app/data-old/x", "protected-write"],
+  ])("%j with the data folder ignored gives %s", (command, guardClass) => {
+    expect(prodGuardClass(command, WITH_DATA)).toBe(guardClass);
+  });
+
+  it("still protects the data folder when it is not ignored", () => {
+    expect(prodGuardClass("echo x > /srv/app/data/homes/bot/notes.txt", CHECKOUT)).toBe(
+      "protected-write",
+    );
+  });
+});
+
+describe("prodGuardClass: heredocs (B)", () => {
+  it.each([
+    // The apostrophe in the body must not open a quote over the next command.
+    [
+      "cat > /tmp/notes.md <<'EOF'\nDon't forget\nEOF\nsudo systemctl restart rakazo-api",
+      "systemctl",
+    ],
+    ["cat <<EOF > /tmp/n\ndon't\nEOF", undefined],
+    ["cat <<EOF\nsystemctl restart x\nEOF", undefined],
+    ["bash <<'EOF'\nsystemctl restart x\nEOF", "systemctl"],
+    ["sudo bash -s <<EOF\nsystemctl restart x\nEOF", "systemctl"],
+    ["bash <<\\EOF\nsystemctl restart x\nEOF", "systemctl"],
+    ["bash <<-'EOF'\n\tsystemctl restart x\n\tEOF", "systemctl"],
+    ["cat <<-EOF\n\tdon't\n\tEOF\nsystemctl restart x", "systemctl"],
+    ['bash <<< "systemctl restart x"', "systemctl"],
+    ['cat <<< "systemctl restart x"', undefined],
+    ["cat <<EOF | cat\nno body here\nEOF", undefined],
+  ])("classifies %j as %s", (command, guardClass) => {
+    expect(prodGuardClass(command)).toBe(guardClass);
+  });
+
+  it("does not read a heredoc operator inside quotes", () => {
+    expect(prodGuardClass("echo '<<EOF' && systemctl restart x")).toBe("systemctl");
+  });
+});
+
+describe("prodGuardClass: command substitution in double quotes (C)", () => {
+  it.each([
+    ['echo "$(systemctl restart x)"', "systemctl"],
+    ['echo "`systemctl restart x`"', "systemctl"],
+    ["echo $(systemctl restart x)", "systemctl"],
+    ["echo `systemctl restart x`", "systemctl"],
+    ['echo "$(echo $(systemctl restart x))"', "systemctl"],
+    ["echo '$(systemctl restart x)'", undefined],
+    ["echo '`systemctl restart x`'", undefined],
+  ])("classifies %j as %s", (command, guardClass) => {
+    expect(prodGuardClass(command)).toBe(guardClass);
+  });
+});
+
+describe("prodGuardClass: the starting directory of a native shell (D)", () => {
+  it("resolves a relative write against the starting directory", () => {
+    expect(prodGuardClass("echo x > a", { ...CHECKOUT, cwd: "/srv/app" })).toBe("protected-write");
+  });
+
+  it("does not resolve a relative write without a starting directory", () => {
+    expect(prodGuardClass("echo x > a", CHECKOUT)).toBeUndefined();
+  });
+
+  it("keeps a cd made in the command ahead of the starting directory", () => {
+    expect(
+      prodGuardClass("cd /tmp && echo x > a", { ...CHECKOUT, cwd: "/srv/app" }),
+    ).toBeUndefined();
+  });
+});
+
+describe("prodGuardClass: small parser fixes", () => {
+  it.each([
+    // pushd sets the directory like cd; popd leaves it unknown.
+    ["pushd /etc && cp a nginx/x", "protected-write"],
+    ["pushd /etc && popd && cp a nginx/x", undefined],
+    // >| clobbers a file.
+    ["echo x >| /etc/motd", "protected-write"],
+    // Attached target-directory forms.
+    ["cp a --target-directory=/etc", "protected-write"],
+    ["cp -t/etc a", "protected-write"],
+    ["mv a --target-directory=/etc", "protected-write"],
+    ["install -t/etc a", "protected-write"],
+    ["ln -s /tmp/x -t/etc", "protected-write"],
+    // With -t the named directory is the destination, so /etc/x here is only a source.
+    ["cp -t/tmp a /etc/x", undefined],
+    // sed --in-place with a suffix.
+    ["sed --in-place=.bak s/a/b/ /etc/x", "protected-write"],
+    ["sed --in-place=.bak s/a/b/ /tmp/x", undefined],
+    // chmod with a symbolic mode that starts with "-".
+    ["chmod -x /etc/x", "protected-write"],
+    ["chmod -x /tmp/x", undefined],
+    ["chmod -R -x /etc/x", "protected-write"],
+  ])("classifies %j as %s", (command, guardClass) => {
+    expect(prodGuardClass(command)).toBe(guardClass);
   });
 });

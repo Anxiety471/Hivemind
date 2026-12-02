@@ -13,6 +13,8 @@ import {
 } from "@rakazo/core";
 import { JsonColumnMismatchError, readJsonColumn, reportJsonColumnOnce } from "@rakazo/db";
 import { z } from "zod";
+import { sandboxKindCapabilities } from "../../computers/sandbox/sandbox-kind-capabilities.js";
+import { resolveBotWorkspaceCwd } from "../../computers/screens/computer-support.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { refusal } from "../turn/tool-refusal.js";
 import type { AppliedEffect } from "./run-tool-gate.js";
@@ -28,6 +30,7 @@ const WriteFileRequest = z.object({ path: z.string(), content: z.string() });
 const EXTERNAL_EFFECT_COLUMN = { table: "external_effects", column: "request" } as const;
 
 let checkoutRoot: string | undefined;
+let dataRoot: string | undefined;
 
 /**
  * The checkout this server runs from: the nearest directory above this module that holds
@@ -49,9 +52,41 @@ function findCheckoutRoot(): string {
   }
 }
 
-/** The static roots plus the checkout this server runs from. */
-function guardOptions(): ShellGuardOptions {
-  return { protectedRoots: [...DEFAULT_PROTECTED_ROOTS, liveDeployRoot()] };
+/**
+ * The data directory, resolved once from DATA_DIR the way the API and worker read it (an empty value
+ * is unset). Unset, it is the data folder of the checkout. Data is not code, so it is not protected
+ * even when it sits inside the checkout. Production sets DATA_DIR outside the checkout.
+ */
+export function liveDataRoot(): string {
+  dataRoot ??= path.resolve(process.env.DATA_DIR?.trim() || path.join(liveDeployRoot(), "data"));
+  return dataRoot;
+}
+
+/** Whether the computer a shell call runs on has a native shell, read without starting it. */
+function nativeShellComputer(computer: RunContext["computer"]): boolean {
+  // Until the computer starts, it may be the kind it stores or the kind it starts as. Either one with
+  // a native shell is enough to seed the cwd: over-protecting a cwd is the safe error.
+  const kinds = computer.lazy.ready
+    ? [computer.lazy.ready.kind]
+    : [computer.stored.kind, computer.kind ?? computer.stored.kind];
+  return kinds.some((kind) => sandboxKindCapabilities(kind).nativeShell);
+}
+
+/**
+ * The static roots plus the checkout this server runs from; the data folder is ignored. A native
+ * shell starts in the directory the call asks for, so that directory seeds the relative paths; a
+ * remote or container computer's cwd is confined under its workspace, so it is not used.
+ */
+function guardOptions(ctx: RunContext, args: Record<string, unknown>): ShellGuardOptions {
+  const requested = args.cwd ? String(args.cwd) : undefined;
+  const cwd = nativeShellComputer(ctx.computer)
+    ? resolveBotWorkspaceCwd(ctx.computer.mode, ctx.bot.id, requested)
+    : undefined;
+  return {
+    protectedRoots: [...DEFAULT_PROTECTED_ROOTS, liveDeployRoot()],
+    ignoredRoots: [liveDataRoot()],
+    ...(cwd !== undefined && path.posix.isAbsolute(cwd) ? { cwd } : {}),
+  };
 }
 
 /**
@@ -64,7 +99,7 @@ export async function prodGuardHit(
   args: Record<string, unknown>,
 ): Promise<ProdGuardHit | undefined> {
   if (name !== "shell") return undefined;
-  const options = guardOptions();
+  const options = guardOptions(ctx, args);
   const inspection = inspectShellCommand(shellCommandText(args), options);
   const guardClass =
     inspection.guard ?? (await writtenScriptClass(ctx, inspection.scripts, options));
