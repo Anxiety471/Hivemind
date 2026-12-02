@@ -14,8 +14,8 @@ else
   docker save -o "$CACHE_TAR" "$IMAGE"
 fi
 
-# A tarball can be corrupt, or a slug collision can make it hold another prefix's tag. Fall back to
-# a pull rather than failing on a tag no layer has.
+# A slug collision can make a cache hit hold another prefix's tag; pull this job's image rather
+# than failing on a tag no layer has.
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
   docker pull "$IMAGE"
 fi
