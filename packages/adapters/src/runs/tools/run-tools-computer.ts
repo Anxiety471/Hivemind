@@ -3,7 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { BrowserProvider, SandboxProvider } from "@rakazo/adapter-kit";
 import type { ComputerCommand } from "@rakazo/contracts";
 import { COMPUTER_COMMAND_OUTPUT_MAX_CHARS } from "@rakazo/contracts";
-import { redactSecrets } from "@rakazo/core";
+import { redactSecrets, shellCommandText } from "@rakazo/core";
 import {
   boundedSandboxCommandTimeoutMs,
   MAX_SANDBOX_COMMAND_TIMEOUT_MS,
@@ -554,7 +554,7 @@ export const computerTools: ToolHandlers = {
   async shell(ctx, call) {
     const { deps, run, runId, bot, context } = ctx;
     const { name, args, executionId, observer } = call;
-    const command = String(args.command ?? args.cmd ?? "");
+    const command = shellCommandText(args);
     const refusal = protectedComputerLifecycleRefusal(command);
     if (desktopGuardApplies(ctx.computer) && refusal) {
       return call.finish({ error: desktopProtectionGuardMessage(refusal, command) });
