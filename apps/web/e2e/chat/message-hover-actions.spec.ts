@@ -419,11 +419,14 @@ test.describe("touch message actions", () => {
       timeout: 20_000,
     });
     await page.getByRole("button", { name: /Day-to-day work/ }).click();
-    // Scope to the transcript: the sidebar preview repeats the same words.
-    const transcript = page.getByTestId("transcript");
-    const botText = transcript.getByText(/Got it\./);
+    const botText = page.getByText(/Got it\./);
+    // The sidebar preview repeats the bot words, so assert on the first match and let the row filter scope it.
     await expect(botText.first()).toBeVisible({ timeout: 20_000 });
-    const row = transcript.locator("[data-message-id]").filter({ has: botText }).first();
+    const row = page
+      .getByTestId("transcript")
+      .locator("[data-message-id]")
+      .filter({ has: botText })
+      .first();
     const rail = row.getByTestId("message-hover-rail");
     await expect(rail).toHaveCSS("opacity", "1");
     await expect(rail.getByRole("button", { name: "Reply", exact: true })).toBeVisible();
