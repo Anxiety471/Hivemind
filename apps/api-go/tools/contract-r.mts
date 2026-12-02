@@ -528,7 +528,7 @@ export function laneRVoiceCases(system: System): Case[] {
   // Answered here.
   voices("none-default", {}, undefined, false);
   voices("none-named", { provider: "openai" }, undefined, false);
-  voices("none-named-unknown", { provider: "nope" }, undefined, false);
+  voices("none-named-unknown", { provider: "nope" }, undefined, true);
   voices("none-empty-provider-means-default", { provider: "" }, undefined, false);
   voices("none-language", { language: "en-US" }, undefined, false);
   voices("none-scope-space", { scope: "space" }, undefined, false);
@@ -622,7 +622,7 @@ export function laneRVoiceCases(system: System): Case[] {
     "named-connection-secret-row-missing",
     { provider: "elevenlabs" },
     connect([{ id: "e1", provider: "elevenlabs", secret: { missing: true } }]),
-    false,
+    true,
   );
   voices(
     "default-connection-secret-is-another-members",
@@ -656,7 +656,7 @@ export function laneRVoiceCases(system: System): Case[] {
     connect([
       { id: "o1", provider: "openai", secret: openaiKey, account: { voiceId: "a", isDefault: true } },
     ]),
-    false,
+    true,
   );
   voices(
     "no-default-and-no-name",
@@ -666,8 +666,19 @@ export function laneRVoiceCases(system: System): Case[] {
     ]),
     false,
   );
-  // Handed back to TypeScript: the provider lists its voices over its own HTTP API, or the
-  // secret cannot be opened and the failure is TypeScript's to word.
+  // Handed back to TypeScript: a named provider other than OpenAI is declined before the
+  // transaction whatever the account holds (the three cases above that name one), the other
+  // providers list their voices over their own HTTP API, or the secret cannot be opened and the
+  // failure is TypeScript's to word.
+  for (const provider of ["OpenAI", "openai ", " openai", "__proto__", "constructor", "toString"])
+    voices(
+      `named-lookalike-${provider.replace(/[^a-z]/gi, "_")}`,
+      { provider },
+      connect([
+        { id: "o1", provider: "openai", secret: openaiKey, account: { voiceId: "a", isDefault: true } },
+      ]),
+      true,
+    );
   voices(
     "openai-unopenable-secret",
     {},
@@ -772,5 +783,70 @@ export function laneRVoiceCases(system: System): Case[] {
     ["everything-wrong", { scope: 1, provider: 2, language: 3 }],
   ] as const)
     voices(`input-${label}`, input, undefined, false);
+
+  // ---- models.credentials: the self-hosted preset label over non-canonical stored addresses ----
+  // endpointName normalizes the stored base URL like the voice server does (WHATWG `new URL`, not
+  // Go's net/url); a row stored before normalization, restored, or edited by hand carries these.
+  const modelUrls = [
+    "https://ollama.com/v1",
+    "https://ollama.com",
+    "HTTPS://OLLAMA.COM",
+    "https://ollama.com:443/v1",
+    "https://OLLAMA.com/v1",
+    "https://ollama.com/%76%31",
+    "https://ollama.com/v1%2F",
+    "https://@ollama.com/v1",
+    "https://ollama.com/v1?x=1",
+    "https://ollama.com/v1#f",
+    "https://ollama.com\\v1",
+    "https://ollama.com/./v1",
+    "https://ollama.com//v1",
+    "https://ollama.com/a/../v1",
+    "https://api.longcat.chat/openai",
+    "https://api.longcat.chat/openai/",
+    "https://api.longcat.chat:443/openai",
+    "https://api.longcat.chat/%6Fpenai/v1",
+    "https://api.longcat.chat/openai/v1",
+    "https://ollama.com/v1/",
+    "https://ollama.com/V1",
+    "https://ollama\u3002com/v1",
+    "https://ollama\uFF0Ecom/v1",
+    "https://ollama.com\t/v1",
+    "https://oll\nama.com/v1",
+    "https://ollama.com/v1\n",
+    "https://ollama.com:/v1",
+    "https://ollama.com:0443/v1",
+  ];
+  modelUrls.forEach((baseUrl, index) =>
+    add({
+      name: `modelcred-endpoint-${index}`,
+      procedure: "models.credentials",
+      input: undefined,
+      seed: async (seeded) => {
+        const secretId = `${seeded.userId}-mc${index}-secret`;
+        await system.secret.create({
+          data: {
+            id: secretId,
+            userId: seeded.userId,
+            spaceId: null,
+            kind: "model",
+            ciphertext: await seal(
+              secretId,
+              JSON.stringify({ kind: "openai_compatible", baseUrl, apiKey: "sk-test-123456" }),
+            ),
+          },
+        });
+        await system.userModelCredential.create({
+          data: {
+            id: `${seeded.userId}-mc${index}`,
+            userId: seeded.userId,
+            provider: "openai-compatible",
+            label: `mc${index}`,
+            secretId,
+          },
+        });
+      },
+    }),
+  );
   return cases;
 }
