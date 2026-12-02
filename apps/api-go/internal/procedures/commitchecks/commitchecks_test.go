@@ -133,16 +133,16 @@ func TestAssembleMatchesListCommitChecks(t *testing.T) {
 		t.Fatal(err)
 	}
 	var scenarios []struct {
-		Name  string `json:"name"`
+		Name  string          `json:"name"`
 		Input json.RawMessage `json:"input"`
 		Heads []struct {
 			Repository string `json:"repository"`
 			Number     int64  `json:"number"`
 			HeadSha    string `json:"headSha"`
 		} `json:"heads"`
-		Rows   []fixtureRow `json:"rows"`
-		OK     bool         `json:"ok"`
-		Result any          `json:"result"`
+		Rows    []fixtureRow `json:"rows"`
+		Outcome string       `json:"outcome"`
+		Result  any          `json:"result"`
 	}
 	if err := json.Unmarshal(body, &scenarios); err != nil {
 		t.Fatal(err)
@@ -150,7 +150,7 @@ func TestAssembleMatchesListCommitChecks(t *testing.T) {
 	if len(scenarios) < 100 {
 		t.Fatalf("only %d scenarios", len(scenarios))
 	}
-	refused, answered := 0, 0
+	refused, thrown, answered := 0, 0, 0
 	for _, scenario := range scenarios {
 		// The request parser keeps an unpaired surrogate, which json.Unmarshal would replace.
 		input, failure := Parse(orpc.Input{Raw: scenario.Input})
@@ -189,13 +189,21 @@ func TestAssembleMatchesListCommitChecks(t *testing.T) {
 			}
 		next:
 		}
-		result, valid := assemble(input, heads, selected)
-		if valid != scenario.OK {
-			t.Errorf("%s: valid = %v, TypeScript %v", scenario.Name, valid, scenario.OK)
+		result, refusal := assemble(input, heads, selected)
+		outcome := "ok"
+		if refusal != nil {
+			outcome = refusal.Message
+		}
+		if outcome != scenario.Outcome {
+			t.Errorf("%s: %s, TypeScript %s", scenario.Name, outcome, scenario.Outcome)
 			continue
 		}
-		if !valid {
-			refused++
+		if refusal != nil {
+			if outcome == "Internal server error" {
+				thrown++
+			} else {
+				refused++
+			}
 			continue
 		}
 		answered++
@@ -205,8 +213,8 @@ func TestAssembleMatchesListCommitChecks(t *testing.T) {
 			t.Errorf("%s\n   go: %s\n   ts: %s", scenario.Name, g, w)
 		}
 	}
-	if refused < 10 || answered < 40 {
-		t.Errorf("the scenarios hold %d refusals and %d answers; both outcomes need real coverage", refused, answered)
+	if refused < 10 || thrown < 2 || answered < 40 {
+		t.Errorf("the scenarios hold %d refusals, %d thrown errors and %d answers; every outcome needs real coverage", refused, thrown, answered)
 	}
 }
 

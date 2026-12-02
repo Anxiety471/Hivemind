@@ -217,6 +217,14 @@ type Scenario = {
   rows: Row[];
 };
 
+/** What Prisma hands back for a stored timestamp: outside years 0001-9999 it is an Invalid Date. */
+const prismaDate = (millis: number | null) =>
+  millis === null
+    ? null
+    : millis < Date.parse("0001-01-01T00:00:00Z") || millis > Date.parse("9999-12-31T23:59:59.999Z")
+      ? new Date(Number.NaN)
+      : new Date(millis);
+
 const T0 = Date.UTC(2026, 2, 1, 10, 0, 0);
 const row = (name: string, extra: Partial<Row> = {}): Row => ({
   repository: REPO,
@@ -281,6 +289,14 @@ function scenarios(): Scenario[] {
     row("n".repeat(301), { headSha: "bbbbbbb" }),
     row("n".repeat(301), { repository: "other/acme/app" }),
     row("x", { startedAt: Date.UTC(10000, 0, 1), headSha: "ccccccc" }),
+  ]);
+  add("year-10000-on-a-state-filtered-row", { commits: [commit()], pullRequests: [] }, [], [
+    row("a", { state: "neutral", startedAt: Date.UTC(10000, 0, 1) }),
+    row("b"),
+  ]);
+  add("year-10000-beats-a-long-name", { commits: [commit()], pullRequests: [] }, [], [
+    row("n".repeat(301)),
+    row("b", { completedAt: Date.UTC(10000, 0, 1) }),
   ]);
   add("state-outside-enum-and-long-name", { commits: [commit()], pullRequests: [] }, [], [
     row("n".repeat(301), { state: "neutral" }),
@@ -407,14 +423,23 @@ async function assemble() {
             .filter((entry) => matches(where, entry, ["repository", "headSha"]))
             .map((entry) => ({
               ...entry,
-              startedAt: entry.startedAt === null ? null : new Date(entry.startedAt),
-              completedAt: entry.completedAt === null ? null : new Date(entry.completedAt),
+              startedAt: prismaDate(entry.startedAt),
+              completedAt: prismaDate(entry.completedAt),
             })),
       },
     };
-    const result = await listCommitChecks(prisma as never, "space", scenario.input);
-    const parsed = schema.safeParse(JSON.parse(JSON.stringify(result)));
-    results.push({ ...scenario, ok: parsed.success, result: parsed.success ? JSON.parse(JSON.stringify(parsed.data)) : null });
+    let outcome = "ok";
+    let answer: unknown = null;
+    try {
+      const result = await listCommitChecks(prisma as never, "space", scenario.input);
+      const parsed = schema.safeParse(JSON.parse(JSON.stringify(result)));
+      if (parsed.success) answer = JSON.parse(JSON.stringify(parsed.data));
+      else outcome = "Output validation failed";
+    } catch {
+      // toISOString of an Invalid Date throws: the router answers an unhandled 500.
+      outcome = "Internal server error";
+    }
+    results.push({ ...scenario, outcome, result: answer });
   }
   return results;
 }

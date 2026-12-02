@@ -46,6 +46,7 @@ import {
   Q_LEFTOVERS_WRITES,
 } from "./contract-q-leftovers.mts";
 import { laneRVoiceCases, R_VOICE_ROUTES } from "../../../packages/adapters/src/contracts/contract-r.js";
+import { laneTCommitChecksCases, T_COMMIT_CHECKS_ROUTES } from "./contract-t.mts";
 import { zodReceivedCases } from "./contract-q-zod.mts";
 import { ticketZodCases } from "./contract-tkzod.mts";
 import { oStreamErrorCases } from "./contract-o-wired.mts";
@@ -282,6 +283,7 @@ await writeFile(
       "approvalRules.set": { mode: "go" },
       ...Q_LEFTOVERS_ROUTES,
       ...R_VOICE_ROUTES,
+      ...T_COMMIT_CHECKS_ROUTES,
       "approvalRules.remove": { mode: "go" },
       "spaceSettings.overrides": { mode: "go", readOnly: true },
       "connections.list": { mode: "go", readOnly: true },
@@ -793,6 +795,7 @@ const cases: Case[] = [
   ...lanePSettingsCases(system),
   ...laneQLeftoversCases(system, { seedSettings, adminEmail: CONTRACT_ADMIN_EMAIL }),
   ...laneRVoiceCases(system),
+  ...laneTCommitChecksCases(system),
   ...zodReceivedCases(system),
   ...ticketZodCases(system),
   ...laneMReviewCases(system),

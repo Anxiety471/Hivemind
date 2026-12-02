@@ -6,6 +6,8 @@ package commitchecks
 
 import (
 	"context"
+	"fmt"
+	"math"
 	"regexp"
 	"time"
 
@@ -198,6 +200,10 @@ func List(ctx context.Context, database *db.DB, actor db.Actor, input Input) (an
 			repositories := make([]string, len(input.PullRequests))
 			numbers := make([]int64, len(input.PullRequests))
 			for index, pull := range input.PullRequests {
+				// The column is INTEGER: Prisma refuses a larger number, which is a 500 there.
+				if pull.Number > math.MaxInt32 {
+					return fmt.Errorf("pull request number %d does not fit the INTEGER column", pull.Number)
+				}
 				repositories[index], numbers[index] = pull.Repository, pull.Number
 			}
 			found, err := tx.Query(ctx, `SELECT "repository", "number", "headSha" FROM pull_request_heads
@@ -256,9 +262,9 @@ func List(ctx context.Context, database *db.DB, actor db.Actor, input Input) (an
 	if err != nil {
 		return nil, shared.Failure(err)
 	}
-	result, valid := assemble(input, heads, rows)
-	if !valid {
-		return nil, shared.OutputInvalid()
+	result, failure := assemble(input, heads, rows)
+	if failure != nil {
+		return nil, failure
 	}
 	return result, nil
 }
@@ -266,11 +272,14 @@ func List(ctx context.Context, database *db.DB, actor db.Actor, input Input) (an
 // assemble is listCommitChecks after its reads (commit-checks.ts:123-147) and the router's output
 // validation: the checks of a target are the rows that match it exactly (a JavaScript string
 // comparison there, byte equality here), in the order the rows arrive, whose state is one of the
-// five the contract knows. valid is false when the contract's output schema
-// (commit-checks-rpc.ts:27-44) refuses what the answer holds: a check name past 300 characters, a
-// timestamp JavaScript prints with an expanded year, a pull request head that is not a commit hash.
-// A refused row that no target selects does not matter.
-func assemble(input Input, heads map[PullRequest]string, rows []stored) (result Result, valid bool) {
+// five the contract knows. A row no target selects is never looked at. Two stored values fail the
+// whole call:
+//   - a timestamp outside years 0001-9999 (a BC date, or past 9999): Prisma hands node-postgres's text
+//     to `new Date`, which is an Invalid Date, and toISOString throws while the checks are built, an
+//     unhandled 500 ("Internal server error"), before any validation;
+//   - what the contract's output schema (commit-checks-rpc.ts:27-44) refuses: a check name past 300
+//     characters or a pull request head that is not a commit hash: "Output validation failed".
+func assemble(input Input, heads map[PullRequest]string, rows []stored) (Result, *orpc.Error) {
 	byTarget := map[key][]stored{}
 	for _, entry := range rows {
 		if !knownState(entry.state) {
@@ -279,18 +288,20 @@ func assemble(input Input, heads map[PullRequest]string, rows []stored) (result 
 		target := key{entry.repository, entry.headSHA}
 		byTarget[target] = append(byTarget[target], entry)
 	}
-	valid = true
+	thrown, refused := false, false
 	checksFor := func(repository, commit string) []Check {
 		checks := []Check{}
 		for _, entry := range byTarget[key{repository, commit}] {
-			check := Check{Name: entry.name, State: entry.state, URL: entry.url,
-				StartedAt: shared.ISOOrNil(entry.startedAt), CompletedAt: shared.ISOOrNil(entry.completedAt)}
-			valid = valid && wtf8.ZodMaxPass(check.Name, 300) && isoYear(entry.startedAt) && isoYear(entry.completedAt)
-			checks = append(checks, check)
+			for _, at := range []*time.Time{entry.startedAt, entry.completedAt} {
+				thrown = thrown || (at != nil && (at.UTC().Year() < 1 || at.UTC().Year() > 9999))
+			}
+			refused = refused || !wtf8.ZodMaxPass(entry.name, 300)
+			checks = append(checks, Check{Name: entry.name, State: entry.state, URL: entry.url,
+				StartedAt: shared.ISOOrNil(entry.startedAt), CompletedAt: shared.ISOOrNil(entry.completedAt)})
 		}
 		return checks
 	}
-	result = Result{
+	result := Result{
 		Commits:      make([]CommitResult, len(input.Commits)),
 		PullRequests: make([]PullRequestResult, len(input.PullRequests)),
 	}
@@ -301,18 +312,18 @@ func assemble(input Input, heads map[PullRequest]string, rows []stored) (result 
 	for index, pull := range input.PullRequests {
 		answer := PullRequestResult{Repository: pull.Repository, Number: pull.Number, Checks: []Check{}}
 		if head, ok := heads[pull]; ok {
-			valid = valid && shaPattern.MatchString(head)
+			refused = refused || !shaPattern.MatchString(head)
 			answer.SHA, answer.Checks = &head, checksFor(pull.Repository, head)
 		}
 		result.PullRequests[index] = answer
 	}
-	return result, valid
-}
-
-// isoYear is whether toISOString prints the instant in the plain form z.iso.datetime accepts, which
-// is a year from 0000 to 9999 (beyond it JavaScript prints +YYYYYY / -YYYYYY).
-func isoYear(at *time.Time) bool {
-	return at == nil || (at.UTC().Year() >= 0 && at.UTC().Year() <= 9999)
+	switch {
+	case thrown:
+		return Result{}, orpc.Internal()
+	case refused:
+		return Result{}, shared.OutputInvalid()
+	}
+	return result, nil
 }
 
 func knownState(state string) bool {
