@@ -18,8 +18,8 @@
  *   enums        name -> the values an enum / literal declaration allows. A value is printed only
  *                when it is a member.
  *   datetimes    names only ever declared as a datetime string (z.string().datetime()).
- *   ids          names that read as identifiers (id, fooId, fooIds) and are only ever declared as
- *                plain strings.
+ *   ids          names that read as identifiers (id, fooId, fooIds), are only ever declared as
+ *                plain strings and are not on ID_DENYLIST (identifiers a user or provider supplies).
  *   numbers      names only ever declared as numbers AND on NUMBER_ALLOWLIST below: the counts,
  *                sequence numbers, versions and sizes whose value a read-race analysis needs.
  *                Money, dates-as-integers, card expiry and contact digits are not on it.
@@ -32,6 +32,38 @@ import { appContract } from "../../../packages/contracts/src/rpc/app-contract.ts
 
 type Node = any;
 type Defs = Record<string, Node>;
+
+/**
+ * Identifier-named fields that are NOT row ids the system generated: a value the user, a provider
+ * or a model supplied (a Cloudflare account / gateway, a project, an OAuth client, a login or OAuth
+ * session, an external identity, an audit target / actor, a model slug, a voice, a tool call, a
+ * connector, an external chat channel, a job or operation). Their schemas are plain strings, so
+ * whatever the user typed there is an id-shaped string as far as the walker can tell: these are
+ * never in `ids`, and their values are hashed like any other text. Reviewed like NUMBER_ALLOWLIST:
+ * a new `fooId` that is not a cuid/UUID the system minted belongs here.
+ */
+const ID_DENYLIST = [
+  "accountId",
+  "gatewayId",
+  "projectId",
+  "oauthClientId",
+  "loginId",
+  "sessionId",
+  "identityId",
+  "targetId",
+  "actorId",
+  "modelId",
+  "enabledModelIds",
+  "visionModelIds",
+  "voiceId",
+  "callId",
+  "connectorId",
+  "channelId",
+  "jobId",
+  "operationId",
+  "executionId",
+  "answerId",
+];
 
 /**
  * Property names whose number may be printed. Each must be declared number-typed (and nothing
@@ -204,7 +236,7 @@ function procedures(tree: any, path: string[], out: [string, any][]): void {
 const all: [string, any][] = [];
 procedures(appContract, [], all);
 let walked = 0;
-for (const [, meta] of all) {
+for (const [name, meta] of all) {
   const schema = meta.outputSchema;
   // Event-iterator procedures (subscribe) carry no plain output schema and are never compared.
   if (!schema?.["~standard"]?.jsonSchema) continue;
@@ -214,6 +246,13 @@ for (const [, meta] of all) {
     target: "draft-2020-12",
     libraryOptions: { unrepresentable: "any", cycles: "ref", reused: "inline" },
   }) as Node;
+  // Untrusted is carried by key NAMES, and a root has none: a free-form root (a record, an
+  // any/unknown, an array of those) would be walked as trusted. None exists today; a new one must
+  // be a decision (the detail would need the procedure name), not a silent leak.
+  if (classify(json, json.$defs ?? {}, new Set()).has("free")) {
+    console.error(`${name}: the output schema's root is free-form; the shadow diff detail cannot withhold it`);
+    process.exit(1);
+  }
   walk(json, json.$defs ?? {}, new Set());
   walked++;
 }
@@ -238,7 +277,7 @@ for (const name of NUMBER_ALLOWLIST) {
 
 const enumTable: Record<string, string[]> = {};
 for (const name of sorted(enums.keys())) enumTable[name] = sorted(enums.get(name)!);
-const ids = sorted(kinds.keys()).filter((name) => /^(id|[a-z][A-Za-z0-9]*Ids?)$/.test(name) && only(name, "string"));
+const ids = sorted(kinds.keys()).filter((name) => /^(id|[a-z][A-Za-z0-9]*Ids?)$/.test(name) && only(name, "string") && !ID_DENYLIST.includes(name));
 const out = {
   procedures: walked,
   properties: sorted(kinds.keys()),

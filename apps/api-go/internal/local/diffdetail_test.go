@@ -65,6 +65,17 @@ func TestShadowSchemaGrantsOnlyWhatTheSchemasDeclare(t *testing.T) {
 	if tables.datetimes["updatedAt"] || tables.datetimes["createdAt"] || !tables.datetimes["savedAt"] {
 		t.Errorf("datetime fields: updatedAt %v createdAt %v savedAt %v", tables.datetimes["updatedAt"], tables.datetimes["createdAt"], tables.datetimes["savedAt"])
 	}
+	// Identifiers a user or provider supplies are declared properties but never printable ids.
+	for _, name := range []string{"accountId", "gatewayId", "projectId", "oauthClientId", "loginId", "sessionId", "identityId", "targetId", "actorId", "modelId", "voiceId", "callId", "channelId"} {
+		if !tables.properties[name] || tables.ids[name] {
+			t.Errorf("%q: declared %v, printable id %v (want declared, not printable)", name, tables.properties[name], tables.ids[name])
+		}
+	}
+	for _, name := range []string{"botId", "spaceId", "threadId", "messageId", "userId", "pageId", "skillId"} {
+		if !tables.ids[name] {
+			t.Errorf("%q is not a printable id", name)
+		}
+	}
 	if tables.properties["SECRET_KEY_charlie"] || tables.properties["ssn"] {
 		t.Error("a name no schema declares is in the property table")
 	}
@@ -277,8 +288,14 @@ func TestNumbersPrintOnlyOnTheAllowlist(t *testing.T) {
 		if got["kind"] != "number" || got["ts"] != nil || got["go"] != nil || got["ts_hash"] == nil || got["go_hash"] == nil {
 			t.Errorf("%s: detail = %s", c.name, text)
 		}
-		if strings.Contains(text, c.ts) || strings.Contains(text, c.goValue) {
-			t.Errorf("%s: a raw number is in %s", c.name, text)
+		// No substring check on the text: the keyed hashes are random hex, so a short decimal
+		// ("11", "2031") occurs inside one by chance. A raw number would be a numeric JSON value
+		// of the detail, and the only one a number diff may carry is none (ts/go are the raw
+		// values; same_len is a boolean).
+		for field, value := range got {
+			if _, isNumber := value.(float64); isNumber && field != "row" {
+				t.Errorf("%s: numeric field %q in %s", c.name, field, text)
+			}
 		}
 	}
 	_, got, _ = diff(t, `{"json":{"expMonth":9}}`, `{"json":{"expMonth":10}}`)
@@ -299,6 +316,15 @@ func TestKeyDiffNamesDeclaredKeysAndHashesOthers(t *testing.T) {
 	}
 	if !strings.Contains(reason, "[~") || got["only_ts"].([]any)[0].(string)[:2] != "[~" {
 		t.Errorf("reason = %q only_ts = %v, want the keys hashed", reason, got["only_ts"])
+	}
+	// An undeclared container is untrusted: keys beneath it that happen to be schema words are hashed too.
+	reason, got, text = diff(t, `{"json":{"labels":{"note":1}}}`, `{"json":{"labels":{"body":1}}}`)
+	if leaks(reason, text, "note", "body", "labels") {
+		t.Errorf("a key under an undeclared container printed: %q %s", reason, text)
+	}
+	reason, got, text = diff(t, `{"json":{"labels":{"botName":{"count":1}}}}`, `{"json":{"labels":{"botName":{"count":2}}}}`)
+	if leaks(reason, text, "botName", "count") || got["ts"] != nil || got["go"] != nil {
+		t.Errorf("a declared name under an undeclared container printed: %q %s", reason, text)
 	}
 }
 
@@ -367,6 +393,20 @@ func TestIDsPrintOnlyForDeclaredIDFields(t *testing.T) {
 			t.Errorf("id-shaped text on a free field printed: %s", text)
 		}
 	}
+	// An identifier a user or provider supplies (account, login, session, target ...) is hashed even
+	// when it is cuid- or UUID-shaped; a system-minted id field prints.
+	for _, field := range []string{"accountId", "gatewayId", "projectId", "oauthClientId", "loginId", "sessionId", "identityId", "targetId"} {
+		for _, shaped := range []string{"c0123456789abcdef0123456789abcd", "deadbeef-dead-beef-dead-beefdeadbeef"} {
+			_, got, text = diff(t, `{"json":{"`+field+`":"`+shaped+`"}}`, `{"json":{"`+field+`":"other"}}`)
+			if strings.Contains(text, shaped) || got["ts"] != nil || got["ts_hash"] == nil {
+				t.Errorf("%s: a user-supplied identifier printed: %s", field, text)
+			}
+		}
+	}
+	_, got, text = diff(t, `{"json":{"botId":"`+idA+`"}}`, `{"json":{"botId":"`+idB+`"}}`)
+	if got["ts"] != idA || got["go"] != idB {
+		t.Errorf("a system-minted id field should print: %s", text)
+	}
 	// And in a free-form element's id: hashed.
 	_, _, text = diff(t,
 		`{"json":{"toolResult":[{"id":"cdeltadeltadeltadeltadelta"}]}}`,
@@ -420,6 +460,9 @@ func TestReasonAndPathAreCapped(t *testing.T) {
 	reason, got, text := diff(t, `{"json":`+deep(`1`)+`}`, `{"json":`+deep(`2`)+`}`)
 	if limit := len("body differs at ") + maxPathBytes + len("...") + len(" (length)"); len(reason) > limit {
 		t.Errorf("reason is %d bytes, cap %d", len(reason), limit)
+	}
+	if len(got["path"].(string)) > maxPathBytes+len("...") {
+		t.Errorf("path is %d bytes, cap %d", len(got["path"].(string)), maxPathBytes+len("..."))
 	}
 	if !strings.HasSuffix(got["path"].(string), "...") || len(text) > maxDetailBytes {
 		t.Errorf("path = %.40s... (%d bytes), detail %d bytes", got["path"], len(got["path"].(string)), len(text))
@@ -528,4 +571,18 @@ func TestNoRawUserTextEverAppearsInTheLine(t *testing.T) {
 			}
 		}
 	}
+}
+
+// leaks reports whether a word appears as a key or path segment (".word" in the reason, a quoted
+// "word" or ".word" in the detail). Bare substrings would match the English of the reason itself
+// ("body differs") and the hex of the keyed hashes.
+func leaks(reason, text string, words ...string) bool {
+	for _, word := range words {
+		for _, needle := range []string{"." + word, `"` + word + `"`} {
+			if strings.Contains(reason, needle) || strings.Contains(text, needle) {
+				return true
+			}
+		}
+	}
+	return false
 }

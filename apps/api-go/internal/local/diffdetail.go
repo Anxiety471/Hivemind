@@ -50,7 +50,8 @@ const (
 	maxListedRows = 12
 	// maxListedOnly is how many ids / keys present on one side only a detail lists.
 	maxListedOnly = 6
-	// maxPathBytes bounds the path in a detail and in the reason (a longer path ends in "...").
+	// maxPathBytes bounds the path in a detail and in the reason: a longer path is cut at this
+	// length and ends in "...", so a path is at most maxPathBytes+3 bytes.
 	maxPathBytes = 200
 	// hashHexBytes is the length of a keyed hash: 6 bytes, 12 hex characters.
 	hashHexBytes = 6
@@ -310,10 +311,13 @@ func (w *walker) walk(left, right any, untrusted bool, field string) bool {
 			w.missing, w.missingPrintable = &name, w.printableKey(name, untrusted)
 			return true
 		}
+		// A key no schema declares is a record's entry or a container the tables do not know:
+		// nothing below it is trusted either, so an object under it cannot print its own keys.
+		printable := w.printableKey(name, untrusted)
 		w.stack = append(w.stack, frame{
 			name:      name,
-			printable: w.printableKey(name, untrusted),
-			untrusted: untrusted || w.tables.freeform[name],
+			printable: printable,
+			untrusted: !printable || w.tables.freeform[name],
 		})
 		if w.walk(leftValue[name], rightValue[name], w.stack[len(w.stack)-1].untrusted, name) {
 			return true
@@ -370,38 +374,52 @@ func (w *walker) keyText(name string, printable bool) string {
 	return "[~" + keyedHash(w.key, name) + "]"
 }
 
-// path renders the stack, ending in "..." once it passes maxPathBytes.
+// path renders the stack. A path longer than maxPathBytes is cut there (at a character boundary)
+// and ends in "..."; rendering stops as soon as the cap is passed, so a deep body costs no more.
 func (w *walker) path() string {
 	var b strings.Builder
 	b.WriteString(rootPath)
-	over := func() bool {
-		if b.Len() < maxPathBytes {
+	more := false
+	add := func(segment func()) bool {
+		if b.Len() >= maxPathBytes {
+			more = true
 			return false
 		}
-		b.WriteString("...")
+		segment()
 		return true
 	}
 	for _, f := range w.stack {
-		if over() {
-			return b.String()
+		if !add(func() {
+			if f.isIndex {
+				b.WriteByte('[')
+				b.WriteString(strconv.Itoa(f.index))
+				b.WriteByte(']')
+				return
+			}
+			b.WriteByte('.')
+			b.WriteString(w.keyText(f.name, f.printable))
+		}) {
+			break
 		}
-		if f.isIndex {
-			b.WriteByte('[')
-			b.WriteString(strconv.Itoa(f.index))
-			b.WriteByte(']')
-			continue
-		}
-		b.WriteByte('.')
-		b.WriteString(w.keyText(f.name, f.printable))
 	}
-	if w.missing != nil {
-		if over() {
-			return b.String()
-		}
-		b.WriteByte('.')
-		b.WriteString(w.keyText(*w.missing, w.missingPrintable))
+	if w.missing != nil && !more {
+		add(func() {
+			b.WriteByte('.')
+			b.WriteString(w.keyText(*w.missing, w.missingPrintable))
+		})
 	}
-	return b.String()
+	path := b.String()
+	if len(path) > maxPathBytes {
+		cut := maxPathBytes
+		for cut > 0 && !utf8.RuneStart(path[cut]) {
+			cut--
+		}
+		path, more = path[:cut], true
+	}
+	if more {
+		path += "..."
+	}
+	return path
 }
 
 // finish renders the reason and completes the detail with its path and row.

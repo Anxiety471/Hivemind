@@ -596,7 +596,7 @@ func (s *Server) log(r *http.Request, procedure string, status int, started time
 
 // CompareDetailed reports whether two responses are wire-equivalent. Volatile headers (request
 // id, traceparent, date, set-cookie) are ignored; the JSON body is compared structurally. The
-// reason names the first difference (at most maxPathBytes of path; an object key that is not a
+// reason names the first difference (a path of at most maxPathBytes, then "..."; an object key that is not a
 // declared property appears as a keyed hash, never as the key). For a body difference the detail
 // says, privacy-safely, where the two bodies differ (see diffdetail.go); it is nil for any other
 // difference and for equal responses.
