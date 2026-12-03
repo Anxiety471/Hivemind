@@ -34,6 +34,17 @@ const (
 	runTurnCheckpointKind = "runtime_checkpoint"
 )
 
+// answeredByUser selects a run a person has answered in this chat. A peer or background run stays
+// off the transcript until then; once answered the chat shows it working until it ends.
+const answeredByUser = `EXISTS (SELECT 1 FROM messages m WHERE m."runId" = r.id AND m.role = 'user' AND m."authorUserId" IS NOT NULL)`
+
+// quietWhileWorking reports a peer or background run at work: the chat shows it working, never its
+// steps.
+func quietWhileWorking(run runRow) bool {
+	return (run.Trigger == peerTrigger || run.Trigger == backgroundTrigger) &&
+		run.Status != "waiting_input" && run.Status != "waiting_takeover"
+}
+
 var (
 	activeRunStatusList = []string{"queued", "leased", "running", "waiting_input", "waiting_takeover"}
 	activeRunStatuses   = map[string]bool{"queued": true, "leased": true, "running": true, "waiting_input": true, "waiting_takeover": true}
@@ -134,7 +145,7 @@ func (s snapshotReader) botSnapshot(target botTarget) (map[string]any, error) {
 		return nil, err
 	}
 	activeRuns, err := s.runs(`r."botId" = $1 AND r.status = ANY($2)
-		AND (r.trigger <> $3 OR r.status IN ('waiting_input', 'waiting_takeover'))
+		AND (r.trigger <> $3 OR r.status IN ('waiting_input', 'waiting_takeover') OR `+answeredByUser+`)
 		AND (r."threadId" = $4 OR (`+startedHelpers("$4")+` AND r.status = 'waiting_input'))
 		ORDER BY r."createdAt" DESC, r.id DESC`, target.ID, activeRunStatusList, backgroundTrigger, target.ThreadID)
 	if err != nil {
@@ -179,7 +190,7 @@ func (s snapshotReader) botSnapshot(target botTarget) (map[string]any, error) {
 	}
 	var live []runRow
 	for _, run := range activeRuns {
-		if run.Trigger != peerTrigger {
+		if run.Trigger != peerTrigger && !quietWhileWorking(run) {
 			live = append(live, run)
 		}
 	}
@@ -274,7 +285,7 @@ func (s snapshotReader) group(actor db.Actor, groupID string) (map[string]any, e
 		return nil, err
 	}
 	activeRuns, err := s.runs(`(r."threadId" = $1 OR (`+startedHelpers("$1")+` AND r.status = 'waiting_input'))
-		AND r.status = ANY($2) AND (r.trigger NOT IN ($3, $4) OR r.status IN ('waiting_input', 'waiting_takeover'))
+		AND r.status = ANY($2) AND (r.trigger NOT IN ($3, $4) OR r.status IN ('waiting_input', 'waiting_takeover') OR `+answeredByUser+`)
 		ORDER BY r."createdAt" DESC`, *threadID, activeRunStatusList, peerTrigger, backgroundTrigger)
 	if err != nil {
 		return nil, err
@@ -292,7 +303,8 @@ func (s snapshotReader) group(actor db.Actor, groupID string) (map[string]any, e
 	if err != nil {
 		return nil, err
 	}
-	messages, err := s.withLive(*threadID, page.messages, activeRuns, activeRuns)
+	live := slices.DeleteFunc(slices.Clone(activeRuns), quietWhileWorking)
+	messages, err := s.withLive(*threadID, page.messages, live, activeRuns)
 	if err != nil {
 		return nil, err
 	}
