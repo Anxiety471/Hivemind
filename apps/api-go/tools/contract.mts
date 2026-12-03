@@ -49,7 +49,7 @@ import {
 import { laneRVoiceCases, R_VOICE_ROUTES } from "../../../packages/adapters/src/contracts/contract-r.js";
 import { laneTCommitChecksCases, T_COMMIT_CHECKS_ROUTES } from "./contract-t.mts";
 import { laneUCases, U_ROUTES } from "./contract-u.mts";
-import { laneVCases } from "./contract-v.mts";
+import { laneVCases, V_ROUTES } from "./contract-v.mts";
 import { zodReceivedCases } from "./contract-q-zod.mts";
 import { ticketZodCases } from "./contract-tkzod.mts";
 import { oStreamErrorCases } from "./contract-o-wired.mts";
@@ -309,6 +309,7 @@ await writeFile(
       ...R_VOICE_ROUTES,
       ...T_COMMIT_CHECKS_ROUTES,
       ...U_ROUTES,
+      ...V_ROUTES,
       "approvalRules.remove": { mode: "go" },
       "spaceSettings.overrides": { mode: "go", readOnly: true },
       "connections.list": { mode: "go", readOnly: true },
