@@ -1,7 +1,7 @@
 import type { Artifact, DriveFile, FileSource } from "@rakazo/contracts";
 import { attachmentMaxBytes, DriveFileSchema, fileContentPath } from "@rakazo/contracts";
 import { isServerUnreachable, isUnreachableStatus, parseRetryAfter } from "@rakazo/core";
-import { Directory, File, Paths } from "expo-file-system";
+import { Directory, File, Paths, UploadType } from "expo-file-system";
 import type { ApiRequestContext } from "../api/api";
 import {
   captureApiRequestContext,
@@ -10,7 +10,7 @@ import {
   rpc,
   selectedSpaceId,
 } from "../api/api";
-import { fetchServer } from "../api/server-headers";
+import { serverHeadersForUrl } from "../api/server-headers";
 import { currentSessionGeneration } from "../api/session";
 
 export type MobileFileUpload = {
@@ -184,26 +184,26 @@ export async function uploadMobileFile(input: MobileFileUpload): Promise<DriveFi
     uri = staged.uri;
   }
   if (!uri) throw new Error("Could not read this file");
-  const form = new FormData();
-  for (const [field, value] of uploadFormFields(input)) form.append(field, value);
-  form.append("file", {
-    uri,
-    name: input.name,
-    type: input.mimeType,
-  } as unknown as Blob);
+  const url = `${context.apiBase}/api/v1/files`;
   try {
     let response: Response;
     try {
-      response = await fetchServer(
-        `${context.apiBase}/api/v1/files`,
-        {
-          method: "POST",
-          headers: { origin: "rakazo://", ...context.headers },
-          body: form,
-          signal: input.signal,
+      // Expo's fetch cannot send a `{ uri }` form part ("Unsupported FormDataPart implementation"),
+      // so the native upload task streams the file. Fields go before the file part, as the server's
+      // single-pass multipart reader requires.
+      const result = await new File(uri).upload(url, {
+        uploadType: UploadType.MULTIPART,
+        headers: {
+          origin: "rakazo://",
+          ...context.headers,
+          ...serverHeadersForUrl(url, context.apiBase),
         },
-        context.apiBase,
-      );
+        fieldName: "file",
+        mimeType: input.mimeType,
+        parameters: Object.fromEntries(uploadFormFields(input)),
+        signal: input.signal,
+      });
+      response = new Response(result.body, { status: result.status, headers: result.headers });
     } catch (error) {
       // An upload that never reached the server proves the connection, not the server, failed.
       if (matchesCurrent() && isServerUnreachable(error)) noteServerReachable(false);
