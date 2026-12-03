@@ -24,6 +24,7 @@
       "!**/testdata",
       "!**/apps/api-go/tools",
       "!**/apps/api-go/**/computer_kinds.json",
+      "!**/apps/api-go/**/shadow_schema.json",
       "!**/*.astro",
       "!**/apps/www/.astro",
       "!**/apps/www/.vercel",
