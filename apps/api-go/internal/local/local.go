@@ -594,17 +594,12 @@ func (s *Server) log(r *http.Request, procedure string, status int, started time
 	)
 }
 
-// Compare reports whether two responses are wire-equivalent. Volatile headers
-// (request id, traceparent, date, set-cookie) are ignored; the JSON body is
-// compared structurally. The reason names the first difference; an object key that is not a plain
-// identifier appears in it as a keyed hash, never as the key.
-func Compare(ts, goResp Snapshot) (bool, string) {
-	equal, reason, _ := CompareDetailed(ts, goResp)
-	return equal, reason
-}
-
-// CompareDetailed is Compare plus, for a body difference, the privacy-safe detail of where the
-// two bodies differ (see diffdetail.go). The detail is nil for any other difference.
+// CompareDetailed reports whether two responses are wire-equivalent. Volatile headers (request
+// id, traceparent, date, set-cookie) are ignored; the JSON body is compared structurally. The
+// reason names the first difference (at most maxPathBytes of path; an object key that is not a
+// declared property appears as a keyed hash, never as the key). For a body difference the detail
+// says, privacy-safely, where the two bodies differ (see diffdetail.go); it is nil for any other
+// difference and for equal responses.
 func CompareDetailed(ts, goResp Snapshot) (bool, string, *DiffDetail) {
 	if ts.Status != goResp.Status {
 		return false, fmt.Sprintf("status %d != %d", ts.Status, goResp.Status), nil
@@ -621,11 +616,15 @@ func CompareDetailed(ts, goResp Snapshot) (bool, string, *DiffDetail) {
 	if err := json.Unmarshal(goResp.Body, &right); err != nil {
 		return false, "go body is not JSON", nil
 	}
-	w := &walker{key: diffKey}
-	if path := w.firstDifference(left, right, "json", "", nil); path != "" {
-		return false, "body differs at " + path, w.detail
+	// Equal bodies are the common case and cost one allocation-free comparison, no path and no hashing.
+	if jsonEqual(left, right) {
+		return true, "", nil
 	}
-	return true, "", nil
+	w := newWalker()
+	if !w.walk(left, right, false, "") {
+		return true, "", nil
+	}
+	return false, w.finish(), w.detail
 }
 
 // statusWriter keeps the streaming capabilities while recording the status.
