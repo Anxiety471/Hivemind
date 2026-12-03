@@ -857,7 +857,35 @@ export const driveTools: Record<string, ToolHandler> = {
         folderId: true,
       },
     });
-    if (!row) return call.finish({ error: "File not found in Space Drive" });
+    if (!row) {
+      // A folder id is not an artifact: resolve it in file_folders and rename it there (#810).
+      const folder = await deps.prisma.fileFolder.findFirst({
+        where: { id: fileId, spaceId: run.spaceId, trashedAt: null },
+        select: { id: true, name: true, parentId: true },
+      });
+      if (!folder) return call.finish({ error: "File not found in Space Drive" });
+      if (nextName === undefined) {
+        return call.finish({ error: "description and slug apply to files only" });
+      }
+      try {
+        await deps.prisma.fileFolder.update({
+          where: { id: folder.id },
+          data: { name: nextName, updatedAt: new Date() },
+        });
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          return call.finish({ error: "A folder with that name already exists here" });
+        }
+        return call.finish({
+          error: error instanceof Error ? error.message : "Could not rename folder",
+        });
+      }
+      await bestEffort(
+        "drive_update folder space change",
+        Promise.resolve(deps.events.publishSpaceChange?.(run.spaceId, "files")),
+      );
+      return call.finish({ ok: true, folderId: folder.id, name: nextName });
+    }
 
     const root = row.rootArtifactId ?? row.id;
     const now = new Date();
