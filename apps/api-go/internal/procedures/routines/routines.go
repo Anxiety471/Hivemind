@@ -26,10 +26,28 @@ func List(ctx context.Context, database *db.DB, actor db.Actor, raw orpc.Input) 
 	if failure != nil {
 		return nil, failure
 	}
+	list, failure := listFor(ctx, database, actor, botID, true)
+	if failure != nil {
+		return nil, failure
+	}
+	return list, nil
+}
+
+// ForBot is listRoutinesDto on its own (routines.ts:151), the way the app bootstrap calls it: the
+// routines of a bot the caller already holds, without routines.list's check that the bot is an
+// open one of the Space. A bot archived between the bootstrap's navigation read and this one still
+// answers its routines there, where List would answer NOT_FOUND.
+func ForBot(ctx context.Context, database *db.DB, actor db.Actor, botID string) ([]Routine, *orpc.Error) {
+	return listFor(ctx, database, actor, botID, false)
+}
+
+func listFor(ctx context.Context, database *db.DB, actor db.Actor, botID string, requireBot bool) ([]Routine, *orpc.Error) {
 	list := []Routine{}
 	err := database.Tenant(ctx, actor, func(tx pgx.Tx) error {
-		if err := shared.RequireBot(ctx, tx, actor, botID); err != nil {
-			return err
+		if requireBot {
+			if err := shared.RequireBot(ctx, tx, actor, botID); err != nil {
+				return err
+			}
 		}
 		loaded, err := loadRoutines(ctx, tx, actor.SpaceID, []string{botID})
 		list = loaded

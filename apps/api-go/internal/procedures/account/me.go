@@ -101,6 +101,10 @@ func declines(config *shared.MeConfig) bool {
 		config.DriveURLUnknown || config.BillingConfigured
 }
 
+// Declines reports whether every `me` on this deployment is handed to TypeScript, so a caller that
+// embeds it (the app bootstrap) can decide before it reads anything.
+func Declines(deployment *shared.Deployment) bool { return declines(&deployment.Me) }
+
 // Me implements `me`. It declines (local.ErrDecline) when its configuration cannot
 // reproduce the TypeScript answer exactly; see the package comment. Every decline is a return
 // value of a read: nothing has been written when it is taken.
