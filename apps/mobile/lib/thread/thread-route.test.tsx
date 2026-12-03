@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   selectSpace: vi.fn(),
   replace: vi.fn(),
   params: {} as { spaceId?: string },
+  verifiedScope: vi.fn(),
 }));
 
 const { element } = vi.hoisted(() => ({
@@ -46,13 +47,14 @@ vi.mock("../api/session", () => ({
   currentReadySessionGeneration: () => 1,
   currentSessionGeneration: () => 1,
   subscribeSessionGeneration: () => () => undefined,
-  loadVerifiedIntegrationsScope: async () => ({
-    apiBase: "https://app.example.test",
-    userId: "user-1",
-  }),
+  loadVerifiedIntegrationsScope: state.verifiedScope,
 }));
-vi.mock("../api/user-error", () => ({ errorText: () => "error" }));
+vi.mock("../api/user-error", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  errorText: () => "error",
+}));
 
+import { Alert } from "react-native";
 import ThreadRoute from "../../app/thread";
 
 let root: Root;
@@ -64,6 +66,9 @@ beforeEach(() => {
   state.params = {};
   state.selectSpace.mockReset();
   state.replace.mockReset();
+  state.verifiedScope.mockReset();
+  state.verifiedScope.mockResolvedValue({ apiBase: "https://app.example.test", userId: "user-1" });
+  vi.mocked(Alert.alert).mockReset();
   container = document.createElement("div");
   root = createRoot(container);
 });
@@ -101,4 +106,18 @@ it("shows the thread without switching when no space is requested", async () => 
   await render();
   expect(state.selectSpace).not.toHaveBeenCalled();
   expect(container.textContent).toBe("thread:user-1");
+});
+
+const statusError = (status: number) => Object.assign(new Error("failed"), { status });
+
+it("leaves a rejected session to the sign-in screen instead of alerting", async () => {
+  state.verifiedScope.mockRejectedValueOnce(statusError(401));
+  await render();
+  expect(Alert.alert).not.toHaveBeenCalled();
+});
+
+it("tells the user when the chat cannot load for another reason", async () => {
+  state.verifiedScope.mockRejectedValueOnce(statusError(403));
+  await render();
+  expect(Alert.alert).toHaveBeenCalledOnce();
 });

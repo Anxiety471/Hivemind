@@ -12,7 +12,7 @@ import {
   loadVerifiedIntegrationsScope,
   subscribeSessionGeneration,
 } from "../lib/api/session";
-import { errorText } from "../lib/api/user-error";
+import { errorText, loadFailureKind } from "../lib/api/user-error";
 import { integrationsCacheScope } from "../lib/integrations/integrations-cache";
 import { useMobileTokens } from "../lib/native/native";
 import {
@@ -51,9 +51,11 @@ export default function ThreadRoute() {
             });
         })
         .catch((error) => {
-          if (!cancelled && !notified) Alert.alert(t`Could not continue`, errorText(error));
+          // A rejected session is the sign-in screen's to show (sign-out leaves this route mounted).
+          if (cancelled || loadFailureKind(error) === "session") return;
+          if (!notified) Alert.alert(t`Could not continue`, errorText(error));
           notified = true;
-          if (!cancelled && isRetryableError(error)) timer = setTimeout(verify, 5_000);
+          if (isRetryableError(error)) timer = setTimeout(verify, 5_000);
         });
     verify();
     return () => {
