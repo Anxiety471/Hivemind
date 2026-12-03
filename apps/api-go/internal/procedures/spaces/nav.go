@@ -69,23 +69,38 @@ type membershipRow struct {
 
 // List implements spaces.list: every Space the member belongs to, with each one's bots,
 // groups, external chats and sections (memberSpaceNavigation, apps/api/src/routes/
-// spaces.ts:355). It reads across Spaces, so it runs as system and limits every query to
-// the member's own memberships.
+// spaces.ts:355).
 func List(
 	ctx context.Context,
 	database *db.DB,
 	deployment *shared.Deployment,
 	actor db.Actor,
 ) (any, *orpc.Error) {
+	navigation, failure := Load(ctx, database, deployment, actor)
+	if failure != nil {
+		return nil, failure
+	}
+	return navigation, nil
+}
+
+// Load is spaceNavigationDto (spaces.ts:345), the navigation the app bootstrap also carries. It
+// reads across Spaces, so it runs as system in one transaction and limits every query to the
+// member's own memberships; the answer is parsed as SpaceNavigationSchema before it is returned.
+func Load(
+	ctx context.Context,
+	database *db.DB,
+	deployment *shared.Deployment,
+	actor db.Actor,
+) (Navigation, *orpc.Error) {
 	var navigation Navigation
 	err := database.System(ctx, "space navigation across the member's Spaces", func(tx pgx.Tx) error {
 		return navigate(ctx, tx, deployment, actor, &navigation)
 	})
 	if err != nil {
-		return nil, shared.Failure(err)
+		return Navigation{}, shared.Failure(err)
 	}
 	if failure := validateNavigation(navigation, actor); failure != nil {
-		return nil, failure
+		return Navigation{}, failure
 	}
 	return navigation, nil
 }
@@ -453,18 +468,40 @@ func noChatHistory(ctx context.Context, tx pgx.Tx, actor db.Actor) (bool, error)
 	return !found, nil
 }
 
-// validateNavigation is the router's parse of SpaceNavigationSchema for the stored values
-// the DTO echoes.
+// validateNavigation is the router's parse of SpaceNavigationSchema (packages/contracts/src/
+// spaces/space.ts:111) over the whole answer: the current Space, then every Space entry with its
+// bots, groups, external chats and sections. Each list is checked by the schema's own rules (the
+// package that builds the rows owns them), so a stored value zod refuses fails the call whether
+// it sits in the current Space or in another one. A bootstrap carries all of it, so a gap here
+// is an app that does not load, not a sidebar that is wrong.
 func validateNavigation(navigation Navigation, actor db.Actor) *orpc.Error {
-	if navigation.Current.ID == "" || navigation.Current.ID != actor.SpaceID {
+	current := navigation.Current
+	if current.ID == "" || current.ID != actor.SpaceID {
 		return shared.OutputInvalid()
 	}
-	if failure := bots.ValidateRows(navigation.Current.Bots); failure != nil {
-		return failure
+	for _, failure := range []*orpc.Error{
+		bots.ValidateRows(current.Bots),
+		groups.ValidateGroups(current.Groups),
+		externalconversations.ValidateConversations(current.ExternalConversations),
+		botsections.ValidateSections(current.BotSections),
+	} {
+		if failure != nil {
+			return failure
+		}
 	}
 	for _, entry := range navigation.Spaces {
 		if entry.ID == "" || entry.BotCount < 0 {
 			return shared.OutputInvalid()
+		}
+		for _, failure := range []*orpc.Error{
+			bots.ValidateSpaceBots(entry.Bots),
+			groups.ValidateSpaceGroups(entry.Groups),
+			externalconversations.ValidateConversations(entry.ExternalConversations),
+			botsections.ValidateSections(entry.BotSections),
+		} {
+			if failure != nil {
+				return failure
+			}
 		}
 	}
 	return nil

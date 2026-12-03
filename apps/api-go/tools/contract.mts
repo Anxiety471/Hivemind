@@ -49,6 +49,7 @@ import {
 import { laneRVoiceCases, R_VOICE_ROUTES } from "../../../packages/adapters/src/contracts/contract-r.js";
 import { laneTCommitChecksCases, T_COMMIT_CHECKS_ROUTES } from "./contract-t.mts";
 import { laneUCases, U_ROUTES } from "./contract-u.mts";
+import { laneVCases } from "./contract-v.mts";
 import { zodReceivedCases } from "./contract-q-zod.mts";
 import { ticketZodCases } from "./contract-tkzod.mts";
 import { oStreamErrorCases } from "./contract-o-wired.mts";
@@ -821,6 +822,7 @@ const cases: Case[] = [
   ...laneRVoiceCases(system),
   ...laneTCommitChecksCases(system),
   ...laneUCases(system),
+  ...laneVCases(system),
   ...zodReceivedCases(system),
   ...ticketZodCases(system),
   ...laneMReviewCases(system),
