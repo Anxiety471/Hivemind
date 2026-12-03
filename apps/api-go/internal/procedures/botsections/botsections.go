@@ -38,6 +38,12 @@ func List(ctx context.Context, database *db.DB, actor db.Actor) ([]Section, *orp
 	if err != nil {
 		return nil, shared.Failure(err)
 	}
+	// The router parses the answer (BotSectionSchema): an id is a nonempty string and a position a
+	// nonnegative integer. ListForSpaces leaves that to its callers, so that a caller that reads
+	// more than sections can let an error thrown by a later read win over an invalid row.
+	if failure := ValidateSections(sections); failure != nil {
+		return nil, failure
+	}
 	return sections, nil
 }
 
@@ -69,11 +75,6 @@ func ListForSpaces(ctx context.Context, tx pgx.Tx, spaceIDs []string) ([]Section
 		if err := rows.Scan(&section.ID, &section.Name, &section.Position, &createdAt, &updatedAt,
 			&section.SpaceID); err != nil {
 			return nil, err
-		}
-		// The router parses the output (BotSectionSchema): an id is a nonempty string and a
-		// position a nonnegative integer.
-		if failure := validateSection(section.Section); failure != nil {
-			return nil, failure
 		}
 		section.CreatedAt = createdAt.UTC().Format(isoMillis)
 		section.UpdatedAt = updatedAt.UTC().Format(isoMillis)

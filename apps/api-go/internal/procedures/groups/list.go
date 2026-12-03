@@ -104,11 +104,16 @@ func listGroups(ctx context.Context, database *db.DB, deployment shared.Deployme
 	if failure != nil {
 		return nil, failure
 	}
+	if failure := ValidateGroups(groups); failure != nil {
+		return nil, failure
+	}
 	return groups, nil
 }
 
-// ListRows is repos.listGroups as validated Group rows: the Space's open groups, or the
-// archived list when `archived` is set.
+// ListRows is repos.listGroups: the Space's open groups, or the archived list when `archived` is
+// set. The rows are read, not parsed: the router parses an answer only after the whole handler has
+// run, so a caller that composes several reads (the app bootstrap) validates with ValidateGroups
+// once they have all been read, and a thrown error in any of them wins over an invalid row.
 func ListRows(ctx context.Context, database *db.DB, deployment shared.Deployment, actor db.Actor, archived bool) ([]Group, *orpc.Error) {
 	groups := []Group{}
 	err := database.Tenant(ctx, actor, func(tx pgx.Tx) error {
@@ -324,9 +329,6 @@ func groupRows(
 			if row.ArchivedAt != nil {
 				archivedAt := shared.ISO(*row.ArchivedAt)
 				group.ArchivedAt = &archivedAt
-			}
-			if failure := validateGroup(group); failure != nil {
-				return nil, failure
 			}
 			groups = append(groups, group)
 		}

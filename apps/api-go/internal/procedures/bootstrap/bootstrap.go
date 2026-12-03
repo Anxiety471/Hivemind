@@ -3,7 +3,7 @@
 // is looking at, its thread snapshot and routines. It adds nothing of its own to what each piece
 // already answers; it assembles them the way the TypeScript handler does.
 //
-// Three rules keep the assembly exact (design §68):
+// Four rules keep the assembly exact (design §68):
 //
 //   - Every piece keeps its own transaction, as in TypeScript, where each Prisma call is its own
 //     checkout and only threadSnapshot opens a transaction (with its FOR SHARE lock on the thread).
@@ -12,6 +12,9 @@
 //   - The pieces run in TypeScript's order: me, navigation, the archived bots and groups; then the
 //     two "other Space" lookups; then the thread snapshot and the routines. The snapshot therefore
 //     reads at least as late as the navigation it comes with.
+//   - The output parse is last. TypeScript parses the answer only after the handler has returned, so
+//     an error any piece throws beats a row the schema refuses, in whichever piece either is. The
+//     pieces are read unparsed, the first refusal is kept, and it is answered once all are read.
 //   - A decline is whole. Whatever `me` cannot answer exactly hands the whole call to TypeScript,
 //     and it is decided before anything else is read: a deployment whose configuration declines
 //     every `me` is handed over before the input is even parsed.
@@ -19,7 +22,6 @@ package bootstrap
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/local"
@@ -103,6 +105,17 @@ func Bootstrap(
 		return nil, failure
 	}
 
+	// The router parses the answer only after the handler has returned, so in TypeScript every
+	// error a read throws beats every row the output schema refuses, whichever piece it is in. The
+	// pieces are therefore read without their parse, the first refusal is kept, and it is answered
+	// only once everything has been read (design §68.4).
+	var invalid *orpc.Error
+	refuse := func(failure *orpc.Error) {
+		if invalid == nil {
+			invalid = failure
+		}
+	}
+
 	// Stage one, in the order the handler starts them. `me` is first: its declines (a nil vault
 	// with a stored model choice, an account row that is gone, an address zod refuses) are read
 	// results, and nothing below has written anything either way.
@@ -110,18 +123,21 @@ func Bootstrap(
 	if failure != nil {
 		return nil, failure
 	}
-	navigation, failure := spaces.Load(ctx, database, deployment, actor)
+	navigation, failure := spaces.Read(ctx, database, deployment, actor)
 	if failure != nil {
 		return nil, failure
 	}
-	archivedBots, failure := bots.ListArchivedBots(ctx, database, *deployment, actor)
+	refuse(spaces.Validate(navigation, actor))
+	archivedBots, failure := bots.ArchivedRows(ctx, database, *deployment, actor)
 	if failure != nil {
 		return nil, failure
 	}
-	archivedGroups, failure := groups.ListArchived(ctx, database, *deployment, actor)
+	refuse(bots.ValidateRows(archivedBots))
+	archivedGroups, failure := groups.ListRows(ctx, database, *deployment, actor, true)
 	if failure != nil {
 		return nil, failure
 	}
+	refuse(groups.ValidateGroups(archivedGroups))
 	current := navigation.Current
 
 	// The bot asked for must be one of the current Space's open bots; any other id is looked for in
@@ -171,22 +187,38 @@ func Bootstrap(
 		active = &current.Bots[0]
 	}
 	if active == nil {
+		if invalid != nil {
+			return nil, invalid
+		}
 		return result, nil
 	}
-	target, err := json.Marshal(map[string]string{"botId": active.ID})
-	if err != nil {
-		return nil, orpc.Internal()
-	}
-	thread, failure := threads.Get(ctx, database, *deployment, actor, orpc.Input{Raw: target})
+	// The thread's own parse (ThreadSnapshotSchema) is part of the piece, so a refusal from it is
+	// kept like the others; anything else it answers, a decline included, is thrown.
+	thread, failure := threads.GetOpenBot(ctx, database, *deployment, actor, active.ID)
 	if failure != nil {
-		return nil, failure
+		if !isRefusal(failure) {
+			return nil, failure
+		}
+		refuse(failure)
 	}
 	list, failure := routines.ForBot(ctx, database, actor, active.ID)
 	if failure != nil {
-		return nil, failure
+		if !isRefusal(failure) {
+			return nil, failure
+		}
+		refuse(failure)
+	}
+	if invalid != nil {
+		return nil, invalid
 	}
 	result.Thread, result.Routines = thread, list
 	return result, nil
+}
+
+// isRefusal is the router's "Output validation failed", which the pieces that parse their own
+// answer return from the same call that reads it.
+func isRefusal(failure *orpc.Error) bool {
+	return failure.Code == "INTERNAL_SERVER_ERROR" && failure.Message == shared.OutputInvalid().Message
 }
 
 func hasGroup(list []groups.Group, id string) bool {

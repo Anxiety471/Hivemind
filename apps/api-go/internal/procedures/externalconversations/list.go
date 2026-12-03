@@ -232,9 +232,6 @@ func ListForSpaces(
 		if conversation.AutomatedSenders == nil {
 			conversation.AutomatedSenders = []AutomatedSender{}
 		}
-		if failure := validateConversation(conversation); failure != nil {
-			return nil, failure
-		}
 		conversations = append(conversations, conversation)
 	}
 	return conversations, nil
