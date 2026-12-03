@@ -19,6 +19,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { isDeepStrictEqual } from "node:util";
 import { spendingPeriodStart } from "../../../packages/core/src/billing/spending.js";
 import { asSystem, contentEncryptionOf, sealArtifact } from "../../../packages/db/src/index.js";
 import { createApp } from "../../api/src/app.js";
@@ -4257,12 +4258,49 @@ function seedComputerUpdates(
     await update("up8", "cp4", "b5", "update", "queued", "preparing", 8);
     await update("up9", "cpx", "bx", "update", "queued", "preparing", 9);
     await update("up10", "cp1", "nobot", "update", "failed", "preparing", 10);
-    if (config.badAction) await update("up11", "cp2", "b3", "reinstall", "queued", "preparing", 11);
-    if (config.badStage) await update("up12", "cp2", "b3", "update", "queued", "rebooting", 12);
+    // The bad rows are seeded `failed`, which the list still includes: the API's job reconciler
+    // runs every `queued` update (up1, up6, up8, up9, up11...) to `completed` on its 30 s tick, and
+    // a drained bad row would turn the call's 500 into a 200 on whichever side the tick reached
+    // first. Nothing selects a `failed` row, and the call fails on it whatever else the list holds.
+    if (config.badAction) await update("up11", "cp2", "b3", "reinstall", "failed", "preparing", 11);
+    if (config.badStage) await update("up12", "cp2", "b3", "update", "failed", "rebooting", 12);
   };
 }
 
+/**
+ * The seeded updates that are `queued` (up1, up6, up8, up9). The TypeScript API's job reconciler
+ * republishes every queued computer update on a 30 s tick (job-reconciler.ts:19,542;
+ * computer-update.ts:680-724) and the job runs it, so a tick between the two sides' seeds changes
+ * these rows (running, completed or failed) for one side only. computer.updates is a read: it
+ * does not touch them, and the two sides cannot be seeded at one instant.
+ */
+/**
+ * The reconciler's signature, and nothing else: both sides answered 200 with a list, and the
+ * two lists are identical once the queued seeds are removed from each. A difference in any other
+ * row, in their order, in a status or a field, or a non-200, is not this and fails first time. A
+ * Go defect in how a queued row is shown reproduces on the rerun, which has no retry left.
+ */
+function onlyReconciledRowsDiffer(_error: unknown, ts: SideOutcome, go: SideOutcome): boolean {
+  const reconciled = /-up(1|6|8|9)$/;
+  if (ts.status !== 200 || go.status !== 200) return false;
+  const rest = (side: SideOutcome): unknown[] | undefined => {
+    const list = side.body?.json;
+    if (!Array.isArray(list)) return undefined;
+    return list.filter((row) => !(typeof row?.id === "string" && reconciled.test(row.id)));
+  };
+  const tsRest = rest(ts);
+  const goRest = rest(go);
+  return tsRest !== undefined && goRest !== undefined && isDeepStrictEqual(tsRest, goRest);
+}
+
 function computerUpdateCases(): Case[] {
+  // Inside the function: the case list is built before this module's later consts initialise.
+  const RECONCILER_RETRY: Partial<Case> = {
+    retries: 1,
+    retryReason:
+      "The TypeScript API's job reconciler runs every queued computer update on a 30 s tick (job-reconciler.ts:542, computer-update.ts:680-724) and completes it, so a tick between the TypeScript call and the Go call (a second seed and the call, about a second) leaves the queued seeded rows (up1, up6, up8, up9) listed on one side only.",
+    retryWhen: onlyReconciledRowsDiffer,
+  };
   const updates = (name: string, extra: Partial<Case> = {}): Case => ({
     name: `cu-updates-${name}`,
     procedure: "computer.updates",
@@ -4271,13 +4309,13 @@ function computerUpdateCases(): Case[] {
     ...extra,
   });
   return [
-    updates("default"),
+    updates("default", RECONCILER_RETRY),
     updates("none", { seed: seedComputerUpdates({ none: true }) }),
-    updates("space-two-header", { space: 1 }),
-    updates("space-three-header", { space: 2 }),
+    updates("space-two-header", { space: 1, ...RECONCILER_RETRY }),
+    updates("space-three-header", { space: 2, ...RECONCILER_RETRY }),
     updates("unknown-action-fails-the-call", { seed: seedComputerUpdates({ badAction: true }) }),
     updates("unknown-stage-fails-the-call", { seed: seedComputerUpdates({ badStage: true }) }),
-    updates("junk-input-is-ignored", { input: { anything: 1 } }),
+    updates("junk-input-is-ignored", { input: { anything: 1 }, ...RECONCILER_RETRY }),
     updates("anonymous", { anonymous: true }),
   ];
 }
