@@ -105,6 +105,7 @@
     "apps/api-go/tools/publicsuffix-corpus-fixture.mts -> ../../../packages/core/src/primitives/egress.ts",
     "apps/api-go/tools/reply-excerpt-fuzz.mts -> ../../../packages/core/src/messages/message-quote.js",
     "apps/api-go/tools/reviewer-r5-corpus.mts -> ../../../packages/contracts/src/threads/message-blocks.js",
+    "apps/api-go/tools/shadow-schema-fixture.mts -> ../../../packages/contracts/src/rpc/app-contract.ts",
     "apps/api-go/tools/systemprompt-fixture.mts -> ../../../packages/adapters/src/runs/assembly/system-prompt.prompt.ts",
     "apps/api-go/tools/systemprompt-fixture.mts -> ../../../packages/contracts/src/labs.ts",
     "apps/api/src/account/account-deletion.postgres.test.ts -> ../../../../packages/adapters/src/storage/object-storage.test-support.js",
