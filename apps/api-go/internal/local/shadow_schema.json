@@ -872,7 +872,6 @@
  "ids": [
   "activeOrganizationId",
   "activeSpaceId",
-  "agentId",
   "answerMessageId",
   "approvalEffectId",
   "artifactId",
@@ -917,7 +916,6 @@
   "runId",
   "runIds",
   "sectionId",
-  "serverId",
   "skillId",
   "spaceId",
   "spaceIds",

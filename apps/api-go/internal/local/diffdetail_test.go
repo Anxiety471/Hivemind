@@ -66,7 +66,11 @@ func TestShadowSchemaGrantsOnlyWhatTheSchemasDeclare(t *testing.T) {
 		t.Errorf("datetime fields: updatedAt %v createdAt %v savedAt %v", tables.datetimes["updatedAt"], tables.datetimes["createdAt"], tables.datetimes["savedAt"])
 	}
 	// Identifiers a user or provider supplies are declared properties but never printable ids.
-	for _, name := range []string{"accountId", "gatewayId", "projectId", "oauthClientId", "loginId", "sessionId", "identityId", "targetId", "actorId", "modelId", "voiceId", "callId", "channelId"} {
+	for _, name := range []string{
+		"accountId", "gatewayId", "projectId", "oauthClientId", "loginId", "sessionId", "identityId", "targetId", "actorId",
+		"modelId", "enabledModelIds", "visionModelIds", "voiceId", "callId", "connectorId", "channelId", "jobId", "operationId",
+		"executionId", "answerId", "serverId", "agentId",
+	} {
 		if !tables.properties[name] || tables.ids[name] {
 			t.Errorf("%q: declared %v, printable id %v (want declared, not printable)", name, tables.properties[name], tables.ids[name])
 		}
@@ -395,13 +399,18 @@ func TestIDsPrintOnlyForDeclaredIDFields(t *testing.T) {
 	}
 	// An identifier a user or provider supplies (account, login, session, target ...) is hashed even
 	// when it is cuid- or UUID-shaped; a system-minted id field prints.
-	for _, field := range []string{"accountId", "gatewayId", "projectId", "oauthClientId", "loginId", "sessionId", "identityId", "targetId"} {
+	for _, field := range []string{"accountId", "gatewayId", "projectId", "oauthClientId", "loginId", "sessionId", "identityId", "targetId", "serverId", "agentId"} {
 		for _, shaped := range []string{"c0123456789abcdef0123456789abcd", "deadbeef-dead-beef-dead-beefdeadbeef"} {
 			_, got, text = diff(t, `{"json":{"`+field+`":"`+shaped+`"}}`, `{"json":{"`+field+`":"other"}}`)
 			if strings.Contains(text, shaped) || got["ts"] != nil || got["ts_hash"] == nil {
 				t.Errorf("%s: a user-supplied identifier printed: %s", field, text)
 			}
 		}
+	}
+	// A printing id field still needs an id-shaped value: user text there is hashed (the scalar path, not the row id).
+	_, got, text = diff(t, `{"json":{"botId":"hunter2 password"}}`, `{"json":{"botId":"hunter3 password"}}`)
+	if strings.Contains(text, "hunter") || got["ts"] != nil || got["go"] != nil || got["ts_hash"] == nil {
+		t.Errorf("non-id-shaped text on a printing id field: %s", text)
 	}
 	_, got, text = diff(t, `{"json":{"botId":"`+idA+`"}}`, `{"json":{"botId":"`+idB+`"}}`)
 	if got["ts"] != idA || got["go"] != idB {

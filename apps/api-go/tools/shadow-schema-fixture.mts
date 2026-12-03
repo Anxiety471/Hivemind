@@ -37,7 +37,7 @@ type Defs = Record<string, Node>;
  * Identifier-named fields that are NOT row ids the system generated: a value the user, a provider
  * or a model supplied (a Cloudflare account / gateway, a project, an OAuth client, a login or OAuth
  * session, an external identity, an audit target / actor, a model slug, a voice, a tool call, a
- * connector, an external chat channel, a job or operation). Their schemas are plain strings, so
+ * connector, an external chat channel, a job or operation, an imported server or agent). Their schemas are plain strings, so
  * whatever the user typed there is an id-shaped string as far as the walker can tell: these are
  * never in `ids`, and their values are hashed like any other text. Reviewed like NUMBER_ALLOWLIST:
  * a new `fooId` that is not a cuid/UUID the system minted belongs here.
@@ -63,6 +63,8 @@ const ID_DENYLIST = [
   "operationId",
   "executionId",
   "answerId",
+  "serverId", // from an imported agent file
+  "agentId", // a subagent block / usage row names the agent the model or user gave
 ];
 
 /**
