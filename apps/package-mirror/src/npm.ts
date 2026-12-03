@@ -8,7 +8,9 @@ import type { ArtifactDigests } from "./upstream.js";
 
 const NPM_NAME = /^(?:@[A-Za-z0-9][A-Za-z0-9._~-]*\/)?[A-Za-z0-9][A-Za-z0-9._~-]*$/;
 const TARBALL_NAME = /^[A-Za-z0-9][A-Za-z0-9._~+-]*\.tgz$/;
-const MAX_PACKUMENT_BYTES = 64 * 1024 * 1024;
+// Packages that publish daily builds outgrow 64 MiB: @prisma/client's packument passed it in
+// December 2026, and a refused packument stops every install that resolves it.
+const MAX_PACKUMENT_BYTES = 128 * 1024 * 1024;
 const MAX_TARBALL_BYTES = 2 * 1024 * 1024 * 1024;
 
 /** `/npm/<package>` packuments and `/npm/<package>/-/<file>.tgz` tarballs. */
