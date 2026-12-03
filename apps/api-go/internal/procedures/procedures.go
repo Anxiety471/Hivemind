@@ -17,6 +17,7 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/auditevents"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/availability"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/boards"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/bootstrap"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/bots"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/botsections"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/capabilities"
@@ -82,6 +83,17 @@ func All(database *db.DB, deployment shared.Deployment) []local.Procedure {
 			MayDecline: true,
 			Serve: func(ctx context.Context, actor db.Actor, _ orpc.Input) (any, *orpc.Error) {
 				return account.Me(ctx, database, &deployment, actor)
+			},
+		},
+		{
+			// `bootstrap` is the app's first read: `me`, the Space navigation, the archived lists, and the
+			// thread and routines of the bot being opened. It is declined whole, before any read, when
+			// `me` cannot be answered exactly (bootstrap.Bootstrap).
+			Name:       "bootstrap",
+			ReadOnly:   true,
+			MayDecline: true,
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return bootstrap.Bootstrap(ctx, database, &deployment, actor, input)
 			},
 		},
 		{
@@ -1151,6 +1163,7 @@ func VaultProcedures() []string {
 		"voice.credentials",
 		"voice.voices",
 		"me",
+		"bootstrap",
 		"notifications.registerPush",
 		"notifications.registerCallPush",
 		"memory.disconnectProvider",
