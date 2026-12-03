@@ -1,5 +1,6 @@
 import type { Messages } from "@lingui/core";
 import { i18n } from "@lingui/core";
+import { compileMessage } from "@lingui/message-utils/compileMessage";
 import { messages as de } from "@rakazo/i18n/locales/de/messages.po";
 import { messages as en } from "@rakazo/i18n/locales/en/messages.po";
 import { messages as es } from "@rakazo/i18n/locales/es/messages.po";
@@ -39,6 +40,9 @@ const catalogs: Record<UiLocale, Messages> = {
 };
 
 installPluralRules();
+// Release builds start Lingui without a compiler, so a string the catalogs do not list yet would
+// show its raw `{name}` placeholders instead of its English text.
+i18n.setMessagesCompiler(compileMessage);
 i18n.load(catalogs);
 i18n.activate("en");
 
