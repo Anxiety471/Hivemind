@@ -3,8 +3,8 @@
 //   list                        each active bot and whether it has a sender token
 //   mint <botId>... [--rotate]  mint those bots' sender tokens (--rotate replaces existing ones)
 //   mint-all [--rotate]         the same for every active bot
-// Only the secret id and a sha256 prefix are printed; the token itself never leaves the secret
-// store and reaches a bot's runs through WAKE_SENDER_TOKEN.
+// This script never prints the token: only the secret id and a sha256 prefix. A bot's runs receive
+// the token as WAKE_SENDER_TOKEN, and the database row holds only the ciphertext.
 import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
 import {
@@ -14,6 +14,7 @@ import {
   unwrapEnvFromKeyManager,
   WAKE_SENDER_KIND_PREFIX,
   wakeSenderKind,
+  withSecretPersistence,
 } from "@rakazo/adapters";
 import { createDb, runAsSystem } from "@rakazo/db";
 import { loadEnv } from "../env.js";
@@ -47,6 +48,9 @@ await unwrapEnvFromKeyManager();
 const env = loadEnv();
 const { prisma, pool } = createDb(env.databaseUrl, { keyProvider: contentKeyProviderFromEnv() });
 const secrets = createSecretStore(env.encryptionKey, process.env);
+// Minting through the wrapper records and deletes the remote entries of replaced rows; the raw
+// client stays for the read-only queries.
+const secretPrisma = withSecretPersistence(prisma, secrets);
 
 const write = (line: string) => process.stdout.write(`${line}\n`);
 
@@ -80,25 +84,33 @@ try {
     await secrets.start();
     for (const bot of bots) {
       const existed = hasRow.has(wakeSenderKind(bot.id));
-      const minted = await runAsSystem(`mint wake sender token for ${bot.id}`, () =>
-        mintWakeSenderToken(
-          { prisma, secretStore: secrets },
-          bot,
-          {
-            operationId: "wake.sender.mint",
-            traceId: `wake.sender.mint:${bot.id}`,
-            spaceId: bot.spaceId,
-            userId: bot.userId,
-            signal: new AbortController().signal,
-          },
-          { rotate: parsed.rotate },
-        ),
-      );
-      if (!minted) write(`${bot.id}|${bot.name}|kept`);
-      else
-        write(
-          `${bot.id}|${bot.name}|${existed ? "rotated" : "minted"} ${minted.secretId} sha8 ${sha8(minted.token)}`,
+      try {
+        const minted = await runAsSystem(`mint wake sender token for ${bot.id}`, () =>
+          mintWakeSenderToken(
+            { prisma: secretPrisma, secretStore: secrets },
+            bot,
+            {
+              operationId: "wake.sender.mint",
+              traceId: `wake.sender.mint:${bot.id}`,
+              spaceId: bot.spaceId,
+              userId: bot.userId,
+              signal: new AbortController().signal,
+            },
+            { rotate: parsed.rotate },
+          ),
         );
+        if (!minted) write(`${bot.id}|${bot.name}|kept`);
+        else
+          write(
+            `${bot.id}|${bot.name}|${existed ? "rotated" : "minted"} ${minted.secretId} sha8 ${sha8(minted.token)}`,
+          );
+      } catch (error) {
+        // Only the error message is printed; the token never reaches this path.
+        process.stderr.write(
+          `${bot.id}|${bot.name}|failed ${error instanceof Error ? error.message : String(error)}\n`,
+        );
+        process.exitCode = 1;
+      }
     }
   }
 } finally {

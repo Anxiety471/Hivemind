@@ -8,7 +8,8 @@ import { it } from "vitest";
 
 // Run the actual CLI in a separate process against offline replacements for the database,
 // secret store and key manager. The stub mirrors mintWakeSenderToken's rule: without rotate, a
-// bot that already has a sender row keeps it (null); with rotate, it always mints.
+// bot that already has a sender row keeps it (null); with rotate, it always mints. It also refuses
+// a raw client: the CLI must hand it the withSecretPersistence wrapper, and the stub reports that.
 function run(args: string[], scenario = "default") {
   const dir = mkdtempSync(path.join(tmpdir(), "wake-sender-test-"));
   try {
@@ -33,10 +34,15 @@ export const loadEnv = () => ({ databaseUrl: "offline", encryptionKey: "offline"
 export const unwrapEnvFromKeyManager = async () => {};
 export const contentKeyProviderFromEnv = () => undefined;
 export const createSecretStore = () => ({
+  __stubStore: true,
   start: async () => {},
   close: async () => {},
   put: async () => ({ id: "unused", ciphertext: "unused" }),
 });
+export function withSecretPersistence(client, store) {
+  if (store?.__stubStore !== true) throw new Error("withSecretPersistence needs the secret store");
+  return { ...client, __secretPersistence: true };
+}
 export const runAsSystem = (_reason, fn) => fn();
 export const createDb = () => {
   const scenario = process.env.SCENARIO;
@@ -60,8 +66,11 @@ export const createDb = () => {
     pool: { end: async () => {} },
   };
 };
-export async function mintWakeSenderToken(_deps, bot, _context, options) {
-  console.log("MINT " + bot.id + " rotate=" + options.rotate);
+export async function mintWakeSenderToken(deps, bot, _context, options) {
+  if (deps.prisma.__secretPersistence !== true) throw new Error("raw client passed to mint");
+  console.log("MINT " + bot.id + " rotate=" + options.rotate + " WRAPPED=true");
+  if (process.env.SCENARIO === "throw-bot-a" && bot.id === "bot-a")
+    throw new Error("store unavailable");
   const hasRow = bot.id === "bot-b" && process.env.SCENARIO !== "none";
   if (hasRow && !options.rotate) return null;
   return { token: "tok-" + bot.id, secretId: "sec-" + bot.id };
@@ -160,4 +169,19 @@ it("mints a repeated bot id once", () => {
   const result = run(["mint", "bot-a", "bot-a"]);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout.split("MINT bot-a").length - 1, 1, result.stdout);
+});
+
+it("hands the mint the withSecretPersistence wrapper, not the raw client", () => {
+  const result = run(["mint", "bot-a"]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /MINT bot-a rotate=false WRAPPED=true/);
+  assert.doesNotMatch(result.stderr, /raw client/);
+});
+
+it("reports a failed mint on stderr, still mints the other bot, and exits 1 without the token", () => {
+  const result = run(["mint-all", "--rotate"], "throw-bot-a");
+  assert.equal(result.status, 1, result.stdout);
+  assert.match(result.stderr, /^bot-a\|Alpha\|failed store unavailable$/m);
+  assert.match(result.stdout, /^bot-b\|Beta\|rotated sec-bot-b sha8 /m);
+  assert.doesNotMatch(result.stdout + result.stderr, /tok-/);
 });
