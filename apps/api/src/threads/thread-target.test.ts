@@ -1193,10 +1193,6 @@ describe("threadSnapshot", () => {
             },
           ],
           status: { in: ["queued", "leased", "running", "waiting_input", "waiting_takeover"] },
-          OR: [
-            { trigger: { notIn: ["bot_message", "tickets"] } },
-            { status: { in: ["waiting_input", "waiting_takeover"] } },
-          ],
         },
       }),
     );
@@ -1301,10 +1297,6 @@ describe("threadSnapshot", () => {
     expect(findManyRuns).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          OR: [
-            { trigger: { notIn: ["bot_message", "tickets"] } },
-            { status: { in: ["waiting_input", "waiting_takeover"] } },
-          ],
           status: { in: ["queued", "leased", "running", "waiting_input", "waiting_takeover"] },
         }),
       }),
@@ -1317,6 +1309,32 @@ describe("threadSnapshot", () => {
         }),
       }),
     );
+  });
+
+  it("shows a peer run the person answered as working, never its steps", async () => {
+    const answered = {
+      id: "run-peer-answered",
+      botId: "bot-a",
+      threadId: "thread-1",
+      taskId: "task-peer",
+      status: "running",
+      trigger: "bot_message",
+      modelProvider: null,
+      modelId: null,
+      error: null,
+      startedAt: new Date("2026-08-23T00:00:05.000Z"),
+      completedAt: null,
+      createdAt: new Date("2026-08-23T00:00:05.000Z"),
+    };
+    const snapshot = await threadSnapshot(
+      { prisma: groupPrisma(groupRunFindMany({ active: [answered] }), [answered.id]) },
+      groupTarget(),
+    );
+
+    expect(snapshot.activeRuns?.map((run) => [run.id, run.status])).toEqual([
+      ["run-peer-answered", "running"],
+    ]);
+    expect(snapshot.messages).toEqual([]);
   });
 
   it("includes waiting peer bot_message runs in group activeRuns", async () => {
@@ -1817,13 +1835,20 @@ function groupRunFindMany(input: { active?: unknown[]; terminals?: unknown[] }) 
   );
 }
 
-function groupPrisma(findManyRuns: ReturnType<typeof groupRunFindMany>) {
+function groupPrisma(
+  findManyRuns: ReturnType<typeof groupRunFindMany>,
+  answeredRunIds: string[] = [],
+) {
   const tx = {
     user: { findMany: vi.fn().mockResolvedValue([]) },
     spaceMember: { count: vi.fn().mockResolvedValue(1) },
     $executeRaw: vi.fn(async () => 0),
     $queryRaw: vi.fn().mockResolvedValue([{ id: "thread-1" }]),
-    message: { findMany: vi.fn().mockResolvedValue([]) },
+    message: {
+      findMany: vi.fn(async (args: { where?: { runId?: unknown } }) =>
+        args.where?.runId ? answeredRunIds.map((runId) => ({ runId })) : [],
+      ),
+    },
     event: {
       findFirst: vi.fn().mockResolvedValue(null),
       findMany: vi.fn().mockResolvedValue([]),

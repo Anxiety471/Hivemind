@@ -612,6 +612,27 @@ describe("thread event reduction", () => {
     expect(resumed?.run?.routineName).toBe("Daily check");
   });
 
+  it("shows an answered ticket run working again but never starts an unseen one", () => {
+    const payload = { trigger: "tickets" };
+    const waiting = reduceThreadSnapshot(
+      snapshot([]),
+      event({ type: "run.waiting_input", seq: 4, runId: "ticket-1", payload }),
+    );
+    expect(waiting?.activeRuns?.map((run) => run.status)).toEqual(["waiting_input"]);
+    const resumed = reduceThreadSnapshot(
+      waiting,
+      event({ type: "run.started", seq: 5, runId: "ticket-1", payload }),
+    );
+    expect(resumed?.activeRuns?.map((run) => [run.id, run.status])).toEqual([
+      ["ticket-1", "running"],
+    ]);
+    const unseen = reduceThreadSnapshot(
+      resumed,
+      event({ type: "run.started", seq: 6, runId: "ticket-2", payload }),
+    );
+    expect(unseen?.activeRuns?.map((run) => run.id)).toEqual(["ticket-1"]);
+  });
+
   it("event-sources the active run on run.started so Stop does not wait on threads.get", () => {
     const initial = snapshot([]);
     const started = reduceThreadSnapshot(

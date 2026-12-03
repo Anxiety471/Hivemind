@@ -2,6 +2,7 @@ import type { ThreadSnapshot } from "@rakazo/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   BACKGROUND_RUN_TRIGGERS,
+  isRunWaitingOnUser,
   projectMessages,
   runFailureError,
 } from "@rakazo/core";
@@ -32,7 +33,7 @@ export async function threadSnapshot(
     const core = await deps.prisma.$transaction(
       async (tx) => {
         await tx.$queryRaw`SELECT id FROM threads WHERE id = ${target.threadId} FOR SHARE`;
-        const [messagePage, last, activeRuns, busyOrFailed, shared, computer, work] =
+        const [messagePage, last, candidateRuns, busyOrFailed, shared, computer, work] =
           await Promise.all([
             loadMessagePage(tx, target.threadId, undefined, THREAD_MESSAGE_PAGE_SIZE),
             tx.event.findFirst({
@@ -44,10 +45,6 @@ export async function threadSnapshot(
               where: {
                 botId: target.botId,
                 status: { in: [...ACTIVE_RUN_STATUSES] },
-                OR: [
-                  { trigger: { notIn: [...BACKGROUND_RUN_TRIGGERS] } },
-                  { status: { in: ["waiting_input", "waiting_takeover"] } },
-                ],
                 AND: [
                   {
                     OR: [
@@ -80,6 +77,8 @@ export async function threadSnapshot(
               botName: target.bot.name,
             }),
           ]);
+        // Busy ticket work stays silent unless the person answered it here.
+        const activeRuns = await withAnsweredQuietRuns(tx, candidateRuns, BACKGROUND_RUN_TRIGGERS);
         const run = pickPrimaryPrivateActiveRun(activeRuns) ?? busyOrFailed;
         // A failure only surfaces while it is still the newest terminal run, or a stale
         // failure would reappear on every load. Compare by ordering, not timestamps:
@@ -99,7 +98,9 @@ export async function threadSnapshot(
               })
             : null;
         const currentRun = run?.status === "failed" && newestTerminal?.id !== run.id ? null : run;
-        const liveRuns = activeRuns.filter((run) => run.trigger !== "bot_message");
+        const liveRuns = activeRuns.filter(
+          (run) => run.trigger !== "bot_message" && !quietWhileWorking(run),
+        );
         const liveEvents =
           liveRuns.length > 0
             ? await tx.event.findMany({
@@ -162,53 +163,53 @@ export async function threadSnapshot(
   const core = await deps.prisma.$transaction(
     async (tx) => {
       await tx.$queryRaw`SELECT id FROM threads WHERE id = ${target.threadId} FOR SHARE`;
-      const [messagePage, last, activeRuns, recentTerminals, memberStatuses] = await Promise.all([
-        loadMessagePage(tx, target.threadId, undefined, THREAD_MESSAGE_PAGE_SIZE),
-        tx.event.findFirst({
-          where: { threadId: target.threadId },
-          orderBy: { seq: "desc" },
-          select: { seq: true },
-        }),
-        tx.run.findMany({
-          where: {
-            AND: [
-              {
-                OR: [
-                  { threadId: target.threadId },
-                  { ...startedHelpersWhere(target.threadId), status: "waiting_input" },
-                ],
-              },
-            ],
-            status: { in: [...ACTIVE_RUN_STATUSES] },
-            // Waiting peer and ticket asks stay answerable. Busy ticket runs stay off
-            // the transcript; only their waiting_input / waiting_takeover states surface.
-            OR: [
-              { trigger: { notIn: ["bot_message", ...BACKGROUND_RUN_TRIGGERS] } },
-              { status: { in: ["waiting_input", "waiting_takeover"] } },
-            ],
-          },
-          orderBy: { createdAt: "desc" },
-          include: { routine: { select: { name: true } } },
-        }),
-        // Recently updated terminals (completion bumps updatedAt). pickLatestTerminalRun then
-        // ranks by completedAt ?? createdAt so null timestamps cannot revive a stale failure.
-        tx.run.findMany({
-          where: {
-            threadId: target.threadId,
-            trigger: { notIn: ["bot_message", ...BACKGROUND_RUN_TRIGGERS] },
-            status: { in: ["failed", "completed", "cancelled"] },
-          },
-          orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
-          take: 50,
-        }),
-        botRunStatuses(tx, target.memberBotIds),
-      ]);
+      const [messagePage, last, candidateRuns, recentTerminals, memberStatuses] = await Promise.all(
+        [
+          loadMessagePage(tx, target.threadId, undefined, THREAD_MESSAGE_PAGE_SIZE),
+          tx.event.findFirst({
+            where: { threadId: target.threadId },
+            orderBy: { seq: "desc" },
+            select: { seq: true },
+          }),
+          tx.run.findMany({
+            where: {
+              AND: [
+                {
+                  OR: [
+                    { threadId: target.threadId },
+                    { ...startedHelpersWhere(target.threadId), status: "waiting_input" },
+                  ],
+                },
+              ],
+              status: { in: [...ACTIVE_RUN_STATUSES] },
+            },
+            orderBy: { createdAt: "desc" },
+            include: { routine: { select: { name: true } } },
+          }),
+          // Recently updated terminals (completion bumps updatedAt). pickLatestTerminalRun then
+          // ranks by completedAt ?? createdAt so null timestamps cannot revive a stale failure.
+          tx.run.findMany({
+            where: {
+              threadId: target.threadId,
+              trigger: { notIn: ["bot_message", ...BACKGROUND_RUN_TRIGGERS] },
+              status: { in: ["failed", "completed", "cancelled"] },
+            },
+            orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+            take: 50,
+          }),
+          botRunStatuses(tx, target.memberBotIds),
+        ],
+      );
+      // Waiting peer and ticket asks stay answerable. Busy ones stay off the transcript unless
+      // the person answered them here.
+      const activeRuns = await withAnsweredQuietRuns(tx, candidateRuns, QUIET_RUN_TRIGGERS);
+      const liveRuns = activeRuns.filter((run) => !quietWhileWorking(run));
       const liveEvents =
-        activeRuns.length > 0
+        liveRuns.length > 0
           ? await tx.event.findMany({
               where: {
                 threadId: target.threadId,
-                runId: { in: activeRuns.map((run) => run.id) },
+                runId: { in: liveRuns.map((run) => run.id) },
                 type: {
                   in: [
                     "thread.progress",
@@ -271,6 +272,43 @@ export async function threadSnapshot(
           : null,
     activeRuns: core.activeRuns.map((item) => mapRun(item, core.costByRunId)),
   };
+}
+
+/** Peer and background runs: off the transcript except while the chat shows them. */
+const QUIET_RUN_TRIGGERS = ["bot_message", ...BACKGROUND_RUN_TRIGGERS] as const;
+
+/** A peer or background run at work: the chat shows it working, never its steps. */
+function quietWhileWorking(run: { trigger: string; status: string }): boolean {
+  return (
+    (QUIET_RUN_TRIGGERS as readonly string[]).includes(run.trigger) &&
+    !isRunWaitingOnUser(run.status)
+  );
+}
+
+/**
+ * Drops busy runs of the quiet triggers unless a person answered them in chat: once answered, the
+ * chat shows them working until they end. Waiting runs stay so their cards remain answerable.
+ */
+async function withAnsweredQuietRuns<T extends { id: string; trigger: string; status: string }>(
+  tx: Pick<PrismaClient, "message">,
+  runs: T[],
+  quietTriggers: readonly string[],
+): Promise<T[]> {
+  const busy = runs.filter(
+    (run) => quietTriggers.includes(run.trigger) && !isRunWaitingOnUser(run.status),
+  );
+  if (busy.length === 0) return runs;
+  const answered = await tx.message.findMany({
+    where: {
+      runId: { in: busy.map((run) => run.id) },
+      role: "user",
+      authorUserId: { not: null },
+    },
+    select: { runId: true },
+    distinct: ["runId"],
+  });
+  const kept = new Set(answered.map((message) => message.runId));
+  return runs.filter((run) => !busy.includes(run) || kept.has(run.id));
 }
 
 /** Keep waiting asks and takeovers in the group headline ahead of newer busy runs. */

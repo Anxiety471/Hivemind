@@ -489,6 +489,19 @@ func forwardEvent(ctx context.Context, database *db.DB, actor db.Actor, cache ma
 		}
 		cache[*event.runID] = trigger
 	}
+	if (trigger == peerTrigger || trigger == backgroundTrigger) && event.eventType == "run.started" {
+		// A quiet run's start shows only once a person answered it here (isRunAnsweredByUser): the
+		// answer set it working again, and the chat shows that until it ends.
+		var answered bool
+		err := database.Tenant(ctx, actor, func(tx pgx.Tx) error {
+			// writeaudit:dynamic read: answeredByUser is a fixed EXISTS fragment; the run id is a filter
+			return tx.QueryRow(ctx, `SELECT `+answeredByUser+` FROM runs r WHERE r.id = $1`, *event.runID).Scan(&answered)
+		})
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return false, err
+		}
+		return answered, nil
+	}
 	if trigger == peerTrigger {
 		return shouldForwardPeerEvent(event), nil
 	}
@@ -498,8 +511,8 @@ func forwardEvent(ctx context.Context, database *db.DB, actor db.Actor, cache ma
 	return true, nil
 }
 
-// shouldForwardPeerEvent is shouldForwardPeerThreadEvent: terminals, waits, receipts, asks,
-// text, charts and attachments still reach an open thread.
+// shouldForwardPeerEvent is shouldForwardPeerThreadEvent: terminals, waits, receipts, asks, text,
+// charts and attachments still reach an open thread.
 func shouldForwardPeerEvent(event storedEvent) bool {
 	switch event.eventType {
 	case "run.completed", "run.failed", "run.cancelled", "run.waiting_input",

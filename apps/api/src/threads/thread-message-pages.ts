@@ -196,6 +196,21 @@ export async function isBackgroundRun(
   return backgroundRun;
 }
 
+/**
+ * A run a person has answered in chat. A peer or background run's start reaches an open thread
+ * only then: the answer set it working again, and the chat shows that until it ends.
+ */
+export async function isRunAnsweredByUser(
+  prisma: Pick<PrismaClient, "message">,
+  runId: string,
+): Promise<boolean> {
+  const answer = await prisma.message.findFirst({
+    where: { runId, role: "user", authorUserId: { not: null } },
+    select: { id: true },
+  });
+  return Boolean(answer);
+}
+
 /** Peer-run SSE events that must still reach an open thread (terminals, waits, receipts, asks, text, charts, attachments). */
 export function shouldForwardPeerThreadEvent(event: {
   type: string;
