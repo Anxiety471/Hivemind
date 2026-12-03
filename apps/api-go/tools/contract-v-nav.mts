@@ -46,7 +46,8 @@ export type RosterContext = {
 export function roster(system: System, over: RosterOverride = {}) {
   return async (seeded: Seeded) => {
     const { userId, spaces } = seeded;
-    const idOf = (key: string) => over.id?.[key] ?? `${userId}-v-${key}`;
+    // `__s-v<key>__` in an input expands to this (the placeholder pattern has no hyphen after `__s-`).
+    const idOf = (key: string) => over.id?.[key] ?? `${userId}-v${key}`;
     const make = (key: string) => !over.skip?.includes(key);
     const row = (key: string, data: Record<string, unknown>) => ({ ...data, ...(over.row?.[key] ?? {}) });
 
@@ -66,7 +67,9 @@ export function roster(system: System, over: RosterOverride = {}) {
       ["b1", 1, {}],
       ["b2", 1, {}],
     ];
-    for (const [key, space, extra] of bots) {
+    // Lists order by (pinned, position, createdAt): distinct creation times keep a tie from being a
+    // coin flip between the two sides' query plans.
+    for (const [index, [key, space, extra]] of bots.entries()) {
       if (make(key))
         await system.bot.create({
           data: row(key, {
@@ -75,6 +78,7 @@ export function roster(system: System, over: RosterOverride = {}) {
             userId,
             name: `Bot ${key}`,
             color: "blue",
+            createdAt: new Date(OLD.getTime() + index * 1000),
             updatedAt: OLD,
             ...extra,
           }),
@@ -93,14 +97,24 @@ export function roster(system: System, over: RosterOverride = {}) {
           }),
         });
     }
-    for (const [key, space, members, extra] of [
-      ["g0", 0, ["a1", "a2"], {}],
-      ["ag", 0, ["a1", "a2"], { archivedAt: OLD }],
-      ["g1", 1, ["b1", "b2"], {}],
-    ] as const) {
+    for (const [index, [key, space, members, extra]] of (
+      [
+        ["g0", 0, ["a1", "a2"], {}],
+        ["ag", 0, ["a1", "a2"], { archivedAt: OLD }],
+        ["g1", 1, ["b1", "b2"], {}],
+      ] as const
+    ).entries()) {
       if (!make(key)) continue;
       await system.chatGroup.create({
-        data: row(key, { id: idOf(key), spaceId: spaces[space], userId, name: `Group ${key}`, updatedAt: OLD, ...extra }),
+        data: row(key, {
+          id: idOf(key),
+          spaceId: spaces[space],
+          userId,
+          name: `Group ${key}`,
+          createdAt: new Date(OLD.getTime() + index * 1000),
+          updatedAt: OLD,
+          ...extra,
+        }),
       });
       for (const [index, member] of members.entries())
         if (make(member))
