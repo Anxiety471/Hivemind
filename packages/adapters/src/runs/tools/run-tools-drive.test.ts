@@ -558,4 +558,123 @@ describe("driveTools", () => {
       }),
     );
   });
+
+  it("renames a Space Drive folder through drive_update and rejects file-only fields on folders", async () => {
+    type FolderRow = {
+      id: string;
+      spaceId: string;
+      parentId: string | null;
+      name: string;
+      botId: string | null;
+      trashedAt: null;
+      updatedAt: Date;
+    };
+    const folders: FolderRow[] = [
+      {
+        id: "fold-a",
+        spaceId: "space-1",
+        parentId: null,
+        name: "Specs",
+        botId: null,
+        trashedAt: null,
+        updatedAt: new Date("2026-11-22T00:00:00Z"),
+      },
+      {
+        id: "fold-b",
+        spaceId: "space-1",
+        parentId: null,
+        name: "Archive",
+        botId: null,
+        trashedAt: null,
+        updatedAt: new Date("2026-11-22T00:00:00Z"),
+      },
+    ];
+    const publishSpaceChange = vi.fn();
+    const fileFolder = {
+      findMany: vi.fn(async ({ where }: { where: { parentId: string | null; spaceId: string } }) =>
+        folders.filter((f) => f.spaceId === where.spaceId && f.parentId === where.parentId),
+      ),
+      findFirst: vi.fn(
+        async ({ where }: { where: { id: string; spaceId: string } }) =>
+          folders.find((f) => f.id === where.id && f.spaceId === where.spaceId) ?? null,
+      ),
+      update: vi.fn(
+        async ({
+          where,
+          data,
+        }: {
+          where: { id: string };
+          data: { name: string; updatedAt: Date };
+        }) => {
+          const row = folders.find((f) => f.id === where.id);
+          if (!row) throw new Error("not found");
+          if (
+            folders.some(
+              (f) => f.id !== row.id && f.parentId === row.parentId && f.name === data.name,
+            )
+          ) {
+            throw Object.assign(new Error("Unique constraint failed"), { code: "P2002" });
+          }
+          row.name = data.name;
+          row.updatedAt = data.updatedAt;
+          return row;
+        },
+      ),
+    };
+    const artifact = {
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(null),
+      updateMany: vi.fn(),
+    };
+    const ctx = {
+      bot: { id: "bot-1" },
+      run: { spaceId: "space-1", userId: "user-1", id: "run-1" },
+      secrets: [],
+      context: { signal: new AbortController().signal },
+      deps: { prisma: { fileFolder, artifact }, events: { publishSpaceChange } },
+    } as unknown as RunContext;
+
+    const renamed = await driveTools.drive_update!(
+      ctx,
+      makeCall("drive_update", { file_id: "fold-a", name: "Product Specs" }),
+    );
+    expect(renamed).toEqual({ ok: true, folderId: "fold-a", name: "Product Specs" });
+    expect(artifact.updateMany).not.toHaveBeenCalled();
+    expect(publishSpaceChange).toHaveBeenCalledWith("space-1", "files");
+
+    const listed = (await driveTools.drive_list!(ctx, makeCall("drive_list", {}))) as {
+      folders: Array<{ id: string; name: string }>;
+    };
+    expect(listed.folders.map((f) => [f.id, f.name])).toEqual([
+      ["fold-a", "Product Specs"],
+      ["fold-b", "Archive"],
+    ]);
+
+    expect(
+      await driveTools.drive_update!(
+        ctx,
+        makeCall("drive_update", { file_id: "fold-a", description: "Nope" }),
+      ),
+    ).toEqual({ error: "description and slug apply to files only" });
+    expect(
+      await driveTools.drive_update!(
+        ctx,
+        makeCall("drive_update", { file_id: "fold-a", slug: "specs" }),
+      ),
+    ).toEqual({ error: "description and slug apply to files only" });
+
+    expect(
+      await driveTools.drive_update!(
+        ctx,
+        makeCall("drive_update", { file_id: "fold-a", name: "Archive" }),
+      ),
+    ).toEqual({ error: "A folder with that name already exists in the same folder" });
+
+    expect(
+      await driveTools.drive_update!(
+        ctx,
+        makeCall("drive_update", { file_id: "missing-id", name: "Anything" }),
+      ),
+    ).toEqual({ error: "File not found in Space Drive" });
+  });
 });
