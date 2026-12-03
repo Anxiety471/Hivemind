@@ -306,50 +306,85 @@ func typescriptUnauthorizedWith(t *testing.T, change func(envelope map[string]an
 }
 
 // TestShadowBodyDiffLogsDetailAndTimingButNoUserText is the diff-detail contract: a body diff's
-// log line carries a bounded detail and the timing of the two reads, and none of the strings the
-// bodies hold. The TypeScript answer here carries a distinctive user string where Go's says
-// "Unauthorized".
+// log line carries a bounded detail and the timing of the two reads, and none of the user text
+// the bodies hold, in any shape: an identifier-shaped value, an identifier-shaped key, a number, a
+// cuid- or UUID-shaped string, a timestamp-shaped string.
 func TestShadowBodyDiffLogsDetailAndTimingButNoUserText(t *testing.T) {
-	const secret = "SECRET-USER-TEXT-do-not-log"
-	logs := &shadowLogs{}
-	server, _ := shadowGateway(t, logs, typescriptUnauthorizedWith(t, func(envelope map[string]any) {
-		envelope["json"].(map[string]any)["message"] = secret
-		envelope["json"].(map[string]any)[secret] = "SECRET-KEY-VALUE-do-not-log"
-	}))
-	shadowPost(t, server.Client(), server.URL)
-	logs.waitForComparisons(t, 1, 5*time.Second)
-	deadline := time.Now().Add(5 * time.Second)
-	for len(logs.matching("go.wire.diff")) == 0 && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
+	secrets := []string{
+		"SECRET_VALUE_alpha", "SECRET_KEY_charlie", "5550123987", "cdeltadeltadeltadeltadelta",
+		"deadbeef-dead-beef-dead-beefdeadbeef", "2031-04-05T06:07:08Z", "SECRET-USER-TEXT-do-not-log",
 	}
-	diffs := logs.matching("go.wire.diff")
-	if len(diffs) != 1 {
-		t.Fatalf("go.wire.diff lines = %d, want 1 (logs: %v)", len(diffs), logs.snapshot())
+	for _, c := range []struct {
+		name   string
+		change func(envelope map[string]any)
+	}{
+		{"a string value", func(envelope map[string]any) {
+			envelope["json"].(map[string]any)["message"] = "SECRET_VALUE_alpha"
+		}},
+		{"a hyphenated string value", func(envelope map[string]any) {
+			envelope["json"].(map[string]any)["message"] = "SECRET-USER-TEXT-do-not-log"
+		}},
+		{"a cuid-shaped string value", func(envelope map[string]any) {
+			envelope["json"].(map[string]any)["message"] = "cdeltadeltadeltadeltadelta"
+		}},
+		{"a uuid-shaped string value", func(envelope map[string]any) {
+			envelope["json"].(map[string]any)["message"] = "deadbeef-dead-beef-dead-beefdeadbeef"
+		}},
+		{"a timestamp-shaped string value", func(envelope map[string]any) {
+			envelope["json"].(map[string]any)["message"] = "2031-04-05T06:07:08Z"
+		}},
+		{"an extra identifier-shaped key with a number", func(envelope map[string]any) {
+			envelope["json"].(map[string]any)["SECRET_KEY_charlie"] = 5550123987
+		}},
+		{"a number where Go has a string", func(envelope map[string]any) {
+			envelope["json"].(map[string]any)["message"] = 5550123987
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			logs := &shadowLogs{}
+			server, _ := shadowGateway(t, logs, typescriptUnauthorizedWith(t, c.change))
+			shadowPost(t, server.Client(), server.URL)
+			logs.waitForComparisons(t, 1, 5*time.Second)
+			deadline := time.Now().Add(5 * time.Second)
+			for len(logs.matching("go.wire.diff")) == 0 && time.Now().Before(deadline) {
+				time.Sleep(5 * time.Millisecond)
+			}
+			diffs := logs.matching("go.wire.diff")
+			if len(diffs) != 1 {
+				t.Fatalf("go.wire.diff lines = %d, want 1 (logs: %v)", len(diffs), logs.snapshot())
+			}
+			record := diffs[0]
+			line, err := json.Marshal(record)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, text := range secrets {
+				if strings.Contains(string(line), text) {
+					t.Errorf("the diff line carries user text %q: %s", text, line)
+				}
+			}
+			if record["procedure"] != "availability.items" || !strings.HasPrefix(record["reason"].(string), "body differs at json.json") {
+				t.Errorf("reason line = %v", record)
+			}
+			detail, ok := record["detail"].(string)
+			if !ok || len(detail) == 0 || len(detail) > 1536 {
+				t.Fatalf("detail = %v, want a JSON string of at most 1536 bytes", record["detail"])
+			}
+			var parsed map[string]any
+			if err := json.Unmarshal([]byte(detail), &parsed); err != nil {
+				t.Fatalf("detail is not JSON: %v", err)
+			}
+			if parsed["kind"] == nil || parsed["path"] == nil {
+				t.Errorf("detail = %v", parsed)
+			}
+			checkReadTiming(t, record)
+		})
 	}
-	record := diffs[0]
-	line, err := json.Marshal(record)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, text := range []string{secret, "SECRET-KEY-VALUE-do-not-log"} {
-		if strings.Contains(string(line), text) {
-			t.Errorf("the diff line carries user text %q: %s", text, line)
-		}
-	}
-	if record["procedure"] != "availability.items" || !strings.HasPrefix(record["reason"].(string), "body differs at json.json") {
-		t.Errorf("reason line = %v", record)
-	}
-	detail, ok := record["detail"].(string)
-	if !ok || len(detail) == 0 || len(detail) > 1536 {
-		t.Fatalf("detail = %v, want a JSON string of at most 1536 bytes", record["detail"])
-	}
-	var parsed map[string]any
-	if err := json.Unmarshal([]byte(detail), &parsed); err != nil {
-		t.Fatalf("detail is not JSON: %v", err)
-	}
-	if parsed["kind"] == nil || parsed["path"] == nil {
-		t.Errorf("detail = %v", parsed)
-	}
+}
+
+// checkReadTiming asserts the timing attributes of a body-diff line.
+func checkReadTiming(t *testing.T, record map[string]any) {
+	t.Helper()
 	for _, name := range []string{"typescript.read_start", "go.read_start"} {
 		text, ok := record[name].(string)
 		if !ok {
