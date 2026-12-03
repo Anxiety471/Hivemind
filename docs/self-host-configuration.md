@@ -143,6 +143,8 @@ callbacks.
 | `PRIVACY_POLICY_URL`   | Rakazo's policy | The privacy policy linked from the AI data-sharing notice. Set it on the API.                                                                                                                               |
 | `WAKE_SENDER_REQUIRED` | off             | `1` refuses a wake whose payload names a bot but carries no sender token: a doorbell key proves which bot was rung, not which one rang it. Turn it on once every bot has a sender token. Set it on the API. |
 
+Each active bot has one sender token, minted by the host. `pnpm --filter @rakazo/api wake:sender list` shows which active bots have one. `pnpm --filter @rakazo/api wake:sender mint-all` mints the missing ones and leaves existing tokens alone, so rerunning it is safe; `--rotate` replaces every token. The output carries only the secret id and a sha256 prefix, never the token.
+
 ## Chat history retention
 
 Rakazo keeps chat history until someone clears the chat or deletes the bot. To delete it
