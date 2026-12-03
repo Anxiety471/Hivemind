@@ -114,17 +114,22 @@ func safeID(key []byte, id string) string {
 	return "~" + keyedHash(key, id)
 }
 
-// rowID is the id of a list element that is an object with a string id, or "" for any other.
+// rowIDFields are the fields a list element's identity is read from, in order: most rows carry
+// id, the activity rows runs.list returns carry runId.
+var rowIDFields = []string{"id", "runId"}
+
+// rowID is the id of a list element that is an object with a string id field, or "" for any other.
 func rowID(key []byte, element any) string {
 	object, ok := element.(map[string]any)
 	if !ok {
 		return ""
 	}
-	id, ok := object["id"].(string)
-	if !ok {
-		return ""
+	for _, field := range rowIDFields {
+		if id, ok := object[field].(string); ok {
+			return safeID(key, id)
+		}
 	}
-	return safeID(key, id)
+	return ""
 }
 
 // DiffDetail is the privacy-safe account of the first place two bodies differ. Every field is

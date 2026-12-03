@@ -121,6 +121,23 @@ func TestRowDiffShowsDifferentRowsAtTheSameIndex(t *testing.T) {
 	}
 }
 
+// runs.list rows are RunActivityRow: their identity is runId, not id.
+func TestRunActivityRowsAreIdentifiedByRunId(t *testing.T) {
+	_, got, _ := diff(t,
+		fmt.Sprintf(`{"json":{"runs":[{"runId":%q,"botName":"A","updatedAt":"2026-12-02T10:00:00.100Z"},{"runId":%q,"botName":"B","updatedAt":"2026-12-02T10:00:00.000Z"}]}}`, idA, idB),
+		fmt.Sprintf(`{"json":{"runs":[{"runId":%q,"botName":"C","updatedAt":"2026-12-02T10:00:00.200Z"},{"runId":%q,"botName":"A","updatedAt":"2026-12-02T10:00:00.100Z"}]}}`, idC, idA))
+	row := got["row"].(map[string]any)
+	if got["path"] != "json.json.runs[0].botName" || row["ts_id"] != idA || row["go_id"] != idC || row["same"] != false {
+		t.Errorf("detail = %v", got)
+	}
+	_, got, _ = diff(t,
+		fmt.Sprintf(`{"json":{"runs":[{"runId":%q}]}}`, idA),
+		fmt.Sprintf(`{"json":{"runs":[{"runId":%q},{"runId":%q}]}}`, idB, idA))
+	if fmt.Sprint(got["only_go"]) != fmt.Sprint([]any{idB}) || got["only_ts"] != nil {
+		t.Errorf("only lists = %v / %v", got["only_ts"], got["only_go"])
+	}
+}
+
 func TestStringDiffGivesEqualLengthFlagAndKeyedHashes(t *testing.T) {
 	_, got, text := diff(t, `{"json":{"botName":"Alice"}}`, `{"json":{"botName":"Alicf"}}`)
 	if got["kind"] != "string" || got["same_len"] != true {
