@@ -62,13 +62,17 @@ function openChecks(checks: readonly CommitCheck[], label: string) {
   ]);
 }
 
-/** Reads the checks a message link names, through the Space's own read. */
+/**
+ * Reads the checks a message link names, through the Space's own read. The app has no
+ * QueryClientProvider, so the client is passed explicitly: without it the hook throws while the
+ * chat renders and takes the whole screen down.
+ */
 function useCommitChecks(target: CommitCheckTarget): readonly CommitCheck[] | undefined {
   const input =
     target.kind === "commit"
       ? { commits: [{ repository: target.repository, sha: target.sha }], pullRequests: [] }
       : { commits: [], pullRequests: [{ repository: target.repository, number: target.number }] };
-  const { data } = useQuery(rpcQuery("commitChecks/list", input));
+  const { data } = useQuery(rpcQuery("commitChecks/list", input), queryClient);
   if (!data) return undefined;
   return target.kind === "commit" ? data.commits[0]?.checks : data.pullRequests[0]?.checks;
 }
