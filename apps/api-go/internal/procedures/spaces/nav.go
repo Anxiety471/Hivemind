@@ -83,10 +83,29 @@ func List(
 	return navigation, nil
 }
 
-// Load is spaceNavigationDto (spaces.ts:345), the navigation the app bootstrap also carries. It
-// reads across Spaces, so it runs as system in one transaction and limits every query to the
-// member's own memberships; the answer is parsed as SpaceNavigationSchema before it is returned.
+// Load is Read followed by Validate: spaces.list's whole answer.
 func Load(
+	ctx context.Context,
+	database *db.DB,
+	deployment *shared.Deployment,
+	actor db.Actor,
+) (Navigation, *orpc.Error) {
+	navigation, failure := Read(ctx, database, deployment, actor)
+	if failure != nil {
+		return Navigation{}, failure
+	}
+	if failure := Validate(navigation, actor); failure != nil {
+		return Navigation{}, failure
+	}
+	return navigation, nil
+}
+
+// Read is spaceNavigationDto (spaces.ts:345), the navigation the app bootstrap also carries,
+// before the router's parse. It reads across Spaces, so it runs as system in one transaction and
+// limits every query to the member's own memberships. A failure here is a thrown error (a bot
+// without its thread, a stored value a mapper refuses); a row SpaceNavigationSchema refuses is for
+// Validate, which a caller composing several reads runs after all of them (see bootstrap).
+func Read(
 	ctx context.Context,
 	database *db.DB,
 	deployment *shared.Deployment,
@@ -99,10 +118,12 @@ func Load(
 	if err != nil {
 		return Navigation{}, shared.Failure(err)
 	}
-	if failure := validateNavigation(navigation, actor); failure != nil {
-		return Navigation{}, failure
-	}
 	return navigation, nil
+}
+
+// Validate is the router's parse of a Read navigation (SpaceNavigationSchema).
+func Validate(navigation Navigation, actor db.Actor) *orpc.Error {
+	return validateNavigation(navigation, actor)
 }
 
 func navigate(

@@ -247,9 +247,6 @@ func SpaceBotRows(
 			RunErrorID:     rosterRunErrorID(latest, active),
 			UpdatedAt:      shared.ISO(updatedAt),
 		}
-		if failure := validateSpaceBot(bot); failure != nil {
-			return nil, failure
-		}
 		bots = append(bots, bot)
 	}
 	return bots, nil
