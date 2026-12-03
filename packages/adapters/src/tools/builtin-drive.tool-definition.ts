@@ -170,7 +170,7 @@ export const driveTools: ConnectorTool[] = [
   {
     name: "drive_update",
     description:
-      "Rename a Space Drive file or folder, or update a file’s searchable description and slug.",
+      "Rename a Space Drive file or folder, or update a file's searchable description and slug.",
     inputSchema: {
       type: "object",
       properties: {

@@ -561,15 +561,19 @@ describe("driveTools", () => {
 
   it("renames a Space Drive folder through drive_update and keeps description and slug for files", async () => {
     const publishSpaceChange = vi.fn().mockResolvedValue(undefined);
-    const updateFolder = vi.fn().mockResolvedValue({ id: "folder-1" });
-    const folderRow = { id: "folder-1", name: "Old label", parentId: null };
+    const renameFolder = vi
+      .fn()
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 0 });
+    const folderRow = { id: "folder-1" };
     const fileFolder = {
       findFirst: vi
         .fn()
         .mockResolvedValueOnce(folderRow)
         .mockResolvedValueOnce(folderRow)
+        .mockResolvedValueOnce(folderRow)
         .mockResolvedValueOnce(null),
-      update: updateFolder,
+      updateMany: renameFolder,
     };
     const prisma = {
       artifact: { findFirst: vi.fn().mockResolvedValue(null), updateMany: vi.fn() },
@@ -601,18 +605,28 @@ describe("driveTools", () => {
       folderId: "folder-1",
       name: "Superseded v29.1 (withdrawn 3 Dec 2026)",
     });
-    expect(updateFolder).toHaveBeenCalledWith({
-      where: { id: "folder-1" },
-      data: expect.objectContaining({ name: "Superseded v29.1 (withdrawn 3 Dec 2026)" }),
+    expect(fileFolder.findFirst).toHaveBeenCalledWith({
+      where: { id: "folder-1", spaceId: "space-1", trashedAt: null },
+      select: { id: true },
+    });
+    expect(renameFolder).toHaveBeenCalledWith({
+      where: { id: "folder-1", spaceId: "space-1", trashedAt: null },
+      data: { name: "Superseded v29.1 (withdrawn 3 Dec 2026)" },
     });
     expect(publishSpaceChange).toHaveBeenCalledWith("space-1", "files");
 
-    const refused = (await driveTools.drive_update!(
+    const mixed = (await driveTools.drive_update!(
       ctx,
-      makeCall("drive_update", { file_id: "folder-1", description: "files only" }),
+      makeCall("drive_update", { file_id: "folder-1", name: "New", description: "files only" }),
     )) as { error: string };
-    expect(refused.error).toBe("description and slug apply to files only");
-    expect(updateFolder).toHaveBeenCalledTimes(1);
+    expect(mixed.error).toBe("description and slug apply to files only");
+    expect(renameFolder).toHaveBeenCalledTimes(1);
+
+    const trashed = (await driveTools.drive_update!(
+      ctx,
+      makeCall("drive_update", { file_id: "folder-1", name: "New" }),
+    )) as { error: string };
+    expect(trashed.error).toBe("File not found in Space Drive");
 
     const missing = (await driveTools.drive_update!(
       ctx,

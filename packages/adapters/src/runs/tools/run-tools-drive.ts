@@ -858,20 +858,21 @@ export const driveTools: Record<string, ToolHandler> = {
       },
     });
     if (!row) {
-      // A folder id is not an artifact: resolve it in file_folders and rename it there (#810).
+      // A folder id is not an artifact: resolve it in file_folders and rename it there.
       const folder = await deps.prisma.fileFolder.findFirst({
         where: { id: fileId, spaceId: run.spaceId, trashedAt: null },
-        select: { id: true, name: true, parentId: true },
+        select: { id: true },
       });
       if (!folder) return call.finish({ error: "File not found in Space Drive" });
-      if (nextName === undefined) {
+      if (nextDescription !== undefined || nextSlug !== undefined || nextName === undefined) {
         return call.finish({ error: "description and slug apply to files only" });
       }
       try {
-        await deps.prisma.fileFolder.update({
-          where: { id: folder.id },
-          data: { name: nextName, updatedAt: new Date() },
+        const renamed = await deps.prisma.fileFolder.updateMany({
+          where: { id: folder.id, spaceId: run.spaceId, trashedAt: null },
+          data: { name: nextName },
         });
+        if (renamed.count === 0) return call.finish({ error: "File not found in Space Drive" });
       } catch (error) {
         if (isUniqueViolation(error)) {
           return call.finish({ error: "A folder with that name already exists here" });
