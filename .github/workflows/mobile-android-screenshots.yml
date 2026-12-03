@@ -33,6 +33,8 @@ jobs:
       CI: "1"
       DATABASE_URL: postgres://rakazo:rakazo@127.0.0.1:5433/rakazo
       EXPO_PUBLIC_API_URL: http://10.0.2.2:3110
+      HAS_S3: ${{ secrets.S3_ACCESS_KEY_ID != '' && secrets.S3_SECRET_ACCESS_KEY != '' }}
+      S3_HALF: ${{ (secrets.S3_ACCESS_KEY_ID != '' || secrets.S3_SECRET_ACCESS_KEY != '') && (secrets.S3_ACCESS_KEY_ID == '' || secrets.S3_SECRET_ACCESS_KEY == '') }}
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -140,7 +142,18 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash .github/scripts/capture-mobile-android-screenshots.sh
 
+      - name: Skip the screenshot gallery without S3 credentials
+        if: ${{ env.HAS_S3 != 'true' && env.S3_HALF != 'true' }}
+        run: echo "::warning::Neither S3_ACCESS_KEY_ID nor S3_SECRET_ACCESS_KEY is set; skipping the screenshot gallery. Screenshots are in the run's artifact."
+
+      - name: Fail when S3 is half-configured
+        if: ${{ env.S3_HALF == 'true' }}
+        run: |
+          echo "::error::Only one of S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY is set; refusing to skip a half-configured publish."
+          exit 1
+
       - name: Publish screenshot gallery
+        if: ${{ env.HAS_S3 == 'true' }}
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
