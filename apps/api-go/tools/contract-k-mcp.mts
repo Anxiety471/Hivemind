@@ -759,15 +759,24 @@ export function laneKCases(system: System): Case[] {
       "with-cards",
       { id: "__s-ks1__" },
       async (seeded) => {
+        // At most one card per thread that closeServerCards PAINTS (any status but dismissed), and
+        // threads created in the order their cards are. Both TypeScript (findMany, no orderBy) and
+        // Go (a join, no ORDER BY) take the cards in whatever order the planner returns them, and
+        // two painted cards of one thread take thread-event seq 0 and 1 in that order, so the pair
+        // (km1, km2) in ONE thread swapped seqs between the two sides in one full pass in 5,700.
+        // The cards' createdAt were already distinct (seedTime) and play no part: neither query
+        // orders by it. The dismissed card is never painted, so it may share a thread.
         await bot(seeded, "kb1");
         await bot(seeded, "kb2");
+        await bot(seeded, "kb3");
         await thread(seeded, "kt1", "kb1");
         await thread(seeded, "kt2", "kb2");
+        await thread(seeded, "kt3", "kb3");
         await server(seeded, "ks1");
         await msg(seeded, "km1", "kt1", "ks1", "pending", 1);
-        await msg(seeded, "km2", "kt1", "ks1", "connected", 2);
-        await msg(seeded, "km3", "kt2", "ks1", "dismissed", 1);
-        await msg(seeded, "km4", "kt2", "ks1", "pending", 2);
+        await msg(seeded, "km2", "kt2", "ks1", "connected", 1);
+        await msg(seeded, "km3", "kt3", "ks1", "dismissed", 1);
+        await msg(seeded, "km4", "kt3", "ks1", "pending", 2);
       },
     ),
     remove(

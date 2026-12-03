@@ -280,6 +280,161 @@ func TestShadowComparesEveryRequest(t *testing.T) {
 	}
 }
 
+// typescriptUnauthorizedWith answers the same 401 as typescriptUnauthorized but lets the test change
+// the decoded body, so Go's answer differs in exactly the place the test chose.
+func typescriptUnauthorizedWith(t *testing.T, change func(envelope map[string]any)) http.Handler {
+	t.Helper()
+	body, _ := orpc.ErrorBody(orpc.Unauthorized())
+	var envelope map[string]any
+	if err := json.Unmarshal(body, &envelope); err != nil {
+		t.Fatalf("decode the 401 body: %v", err)
+	}
+	change(envelope)
+	changed, err := json.Marshal(envelope)
+	if err != nil {
+		t.Fatalf("encode: %v", err)
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		recorder := httptest.NewRecorder()
+		typescriptUnauthorized(t).ServeHTTP(recorder, r)
+		for name, values := range recorder.Header() {
+			w.Header()[name] = values
+		}
+		w.WriteHeader(recorder.Code)
+		_, _ = w.Write(changed)
+	})
+}
+
+// TestShadowBodyDiffLogsDetailAndTimingButNoUserText is the diff-detail contract: a body diff's
+// log line carries a bounded detail and the timing of the two reads, and none of the user text
+// the bodies hold, in any shape: an identifier-shaped value, an identifier-shaped key, a number, a
+// cuid- or UUID-shaped string, a timestamp-shaped string.
+func TestShadowBodyDiffLogsDetailAndTimingButNoUserText(t *testing.T) {
+	secrets := []string{
+		"SECRET_VALUE_alpha", "SECRET_KEY_charlie", "5550123987", "cdeltadeltadeltadeltadelta",
+		"deadbeef-dead-beef-dead-beefdeadbeef", "2031-04-05T06:07:08Z", "SECRET-USER-TEXT-do-not-log",
+	}
+	for _, c := range []struct {
+		name   string
+		change func(envelope map[string]any)
+	}{
+		{"a string value", func(envelope map[string]any) {
+			envelope["json"].(map[string]any)["message"] = "SECRET_VALUE_alpha"
+		}},
+		{"a hyphenated string value", func(envelope map[string]any) {
+			envelope["json"].(map[string]any)["message"] = "SECRET-USER-TEXT-do-not-log"
+		}},
+		{"a cuid-shaped string value", func(envelope map[string]any) {
+			envelope["json"].(map[string]any)["message"] = "cdeltadeltadeltadeltadelta"
+		}},
+		{"a uuid-shaped string value", func(envelope map[string]any) {
+			envelope["json"].(map[string]any)["message"] = "deadbeef-dead-beef-dead-beefdeadbeef"
+		}},
+		{"a timestamp-shaped string value", func(envelope map[string]any) {
+			envelope["json"].(map[string]any)["message"] = "2031-04-05T06:07:08Z"
+		}},
+		{"an extra identifier-shaped key with a number", func(envelope map[string]any) {
+			envelope["json"].(map[string]any)["SECRET_KEY_charlie"] = 5550123987
+		}},
+		{"a number where Go has a string", func(envelope map[string]any) {
+			envelope["json"].(map[string]any)["message"] = 5550123987
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			logs := &shadowLogs{}
+			server, _ := shadowGateway(t, logs, typescriptUnauthorizedWith(t, c.change))
+			shadowPost(t, server.Client(), server.URL)
+			logs.waitForComparisons(t, 1, 5*time.Second)
+			deadline := time.Now().Add(5 * time.Second)
+			for len(logs.matching("go.wire.diff")) == 0 && time.Now().Before(deadline) {
+				time.Sleep(5 * time.Millisecond)
+			}
+			diffs := logs.matching("go.wire.diff")
+			if len(diffs) != 1 {
+				t.Fatalf("go.wire.diff lines = %d, want 1 (logs: %v)", len(diffs), logs.snapshot())
+			}
+			record := diffs[0]
+			line, err := json.Marshal(record)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, text := range secrets {
+				if strings.Contains(string(line), text) {
+					t.Errorf("the diff line carries user text %q: %s", text, line)
+				}
+			}
+			if record["procedure"] != "availability.items" || !strings.HasPrefix(record["reason"].(string), "body differs at json.json") {
+				t.Errorf("reason line = %v", record)
+			}
+			detail, ok := record["detail"].(string)
+			if !ok || len(detail) == 0 || len(detail) > 1536 {
+				t.Fatalf("detail = %v, want a JSON string of at most 1536 bytes", record["detail"])
+			}
+			var parsed map[string]any
+			if err := json.Unmarshal([]byte(detail), &parsed); err != nil {
+				t.Fatalf("detail is not JSON: %v", err)
+			}
+			if parsed["kind"] == nil || parsed["path"] == nil {
+				t.Errorf("detail = %v", parsed)
+			}
+			checkReadTiming(t, record)
+		})
+	}
+}
+
+// checkReadTiming asserts the timing attributes of a body-diff line.
+func checkReadTiming(t *testing.T, record map[string]any) {
+	t.Helper()
+	for _, name := range []string{"typescript.read_start", "go.read_start"} {
+		text, ok := record[name].(string)
+		if !ok {
+			t.Fatalf("%s missing: %v", name, record)
+		}
+		if _, err := time.Parse("2006-01-02T15:04:05.000Z", text); err != nil {
+			t.Errorf("%s = %q: %v", name, text, err)
+		}
+	}
+	gap, _ := record["read_gap_ms"].(float64)
+	span, _ := record["read_span_ms"].(float64)
+	if _, ok := record["read_gap_ms"].(float64); !ok || gap < 0 || gap > 5000 || span < gap {
+		t.Errorf("read_gap_ms = %v read_span_ms = %v: the Go read begins after TypeScript's answer and ends after it begins", record["read_gap_ms"], record["read_span_ms"])
+	}
+	for _, name := range []string{"typescript.read_ms", "go.read_ms"} {
+		if value, ok := record[name].(float64); !ok || value < 0 {
+			t.Errorf("%s = %v", name, record[name])
+		}
+	}
+}
+
+// TestShadowHeaderDiffCarriesNoBodyDetail: only a body diff has a detail; a header diff keeps the
+// plain reason line.
+func TestShadowHeaderDiffCarriesNoBodyDetail(t *testing.T) {
+	logs := &shadowLogs{}
+	upstream := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		recorder := httptest.NewRecorder()
+		typescriptUnauthorized(t).ServeHTTP(recorder, r)
+		for name, values := range recorder.Header() {
+			w.Header()[name] = values
+		}
+		w.Header().Set("Cache-Control", "max-age=60")
+		w.WriteHeader(recorder.Code)
+		_, _ = w.Write(recorder.Body.Bytes())
+	})
+	server, _ := shadowGateway(t, logs, upstream)
+	shadowPost(t, server.Client(), server.URL)
+	deadline := time.Now().Add(5 * time.Second)
+	for len(logs.matching("go.wire.diff")) == 0 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	diffs := logs.matching("go.wire.diff")
+	if len(diffs) != 1 {
+		t.Fatalf("go.wire.diff lines = %d, want 1", len(diffs))
+	}
+	if diffs[0]["reason"] != "header Cache-Control differs" || diffs[0]["detail"] != nil {
+		t.Errorf("header diff line = %v", diffs[0])
+	}
+}
+
 // TestShadowSkipsComparisonWhenClientLeaves keeps §48's intent: a client that goes away before
 // TypeScript answers gets no comparison, and the request is recorded as 499, not as an upstream
 // failure its own cancellation caused.
