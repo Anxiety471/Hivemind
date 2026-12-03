@@ -437,16 +437,46 @@ func primaryActiveRun(statuses []string) string {
 	return statuses[0]
 }
 
+// ValidateGroups is z.array(GroupSchema).parse over a list: SpaceNavigation's current groups and
+// groups.list's answer go through it just as the archived list's do.
+func ValidateGroups(groups []Group) *orpc.Error {
+	for _, group := range groups {
+		if failure := validateGroup(group); failure != nil {
+			return failure
+		}
+	}
+	return nil
+}
+
+// ValidateSpaceGroups is z.array(SpaceGroupSchema).parse over the groups a Space entry lists
+// (packages/contracts/src/spaces/space.ts:38): GroupSchema's fields without the thread and the
+// archive time.
+func ValidateSpaceGroups(groups []SpaceGroup) *orpc.Error {
+	for _, group := range groups {
+		if failure := validateGroupFields(group.ID, group.SpaceID, group.SectionID, group.Members); failure != nil {
+			return failure
+		}
+	}
+	return nil
+}
+
 // validateGroup is GroupSchema's parse of the mapped row: the ids must be nonempty, and a
 // stored value outside the schema answers the router's output failure.
 func validateGroup(group Group) *orpc.Error {
-	if group.ID == "" || group.SpaceID == "" || group.ThreadID == "" {
+	if group.ThreadID == "" {
 		return shared.OutputInvalid()
 	}
-	if group.SectionID != nil && *group.SectionID == "" {
+	return validateGroupFields(group.ID, group.SpaceID, group.SectionID, group.Members)
+}
+
+func validateGroupFields(id, spaceID string, sectionID *string, members []GroupMember) *orpc.Error {
+	if id == "" || spaceID == "" {
 		return shared.OutputInvalid()
 	}
-	for _, member := range group.Members {
+	if sectionID != nil && *sectionID == "" {
+		return shared.OutputInvalid()
+	}
+	for _, member := range members {
 		if member.BotID == "" {
 			return shared.OutputInvalid()
 		}

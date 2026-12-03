@@ -255,9 +255,23 @@ func SpaceBotRows(
 	return bots, nil
 }
 
-// validateSpaceBot is the router's parse of SpaceBotSchema: ids must be nonempty.
+// ValidateSpaceBots is z.array(SpaceBotSchema).parse over the bots a Space entry lists.
+func ValidateSpaceBots(bots []SpaceBot) *orpc.Error {
+	for _, bot := range bots {
+		if failure := validateSpaceBot(bot); failure != nil {
+			return failure
+		}
+	}
+	return nil
+}
+
+// validateSpaceBot is the router's parse of SpaceBotSchema (packages/contracts/src/spaces/
+// space.ts:15): ids must be nonempty and the avatar set one of the two it names.
 func validateSpaceBot(bot SpaceBot) *orpc.Error {
 	if bot.ID == "" || bot.SpaceID == "" {
+		return shared.OutputInvalid()
+	}
+	if bot.AvatarSet != "organic" && bot.AvatarSet != "rakazo" {
 		return shared.OutputInvalid()
 	}
 	for _, id := range []*string{bot.SectionID, bot.ParentBotID, bot.RunErrorID} {

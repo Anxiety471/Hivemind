@@ -70,13 +70,34 @@ func ListForSpaces(ctx context.Context, tx pgx.Tx, spaceIDs []string) ([]Section
 			&section.SpaceID); err != nil {
 			return nil, err
 		}
-		// The router parses the output: a section's position is a nonnegative count.
-		if section.Position < 0 {
-			return nil, shared.OutputInvalid()
+		// The router parses the output (BotSectionSchema): an id is a nonempty string and a
+		// position a nonnegative integer.
+		if failure := validateSection(section.Section); failure != nil {
+			return nil, failure
 		}
 		section.CreatedAt = createdAt.UTC().Format(isoMillis)
 		section.UpdatedAt = updatedAt.UTC().Format(isoMillis)
 		sections = append(sections, section)
 	}
 	return sections, rows.Err()
+}
+
+// validateSection is BotSectionSchema's parse of a mapped row (packages/contracts/src/bots/
+// bot.ts:110): `id: Id` is a nonempty string, `position` a nonnegative integer.
+func validateSection(section Section) *orpc.Error {
+	if section.ID == "" || section.Position < 0 {
+		return shared.OutputInvalid()
+	}
+	return nil
+}
+
+// ValidateSections is z.array(BotSectionSchema).parse over a list: botSections.list's answer, and
+// the sections inside SpaceNavigation and the app bootstrap.
+func ValidateSections(sections []Section) *orpc.Error {
+	for _, section := range sections {
+		if failure := validateSection(section); failure != nil {
+			return failure
+		}
+	}
+	return nil
 }
