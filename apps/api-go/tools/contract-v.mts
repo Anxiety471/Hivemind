@@ -365,6 +365,51 @@ export function laneVCases(system: System): Case[] {
     ["instruction-history-empty-id", { row: { a1: { instructionHistory: [{ id: "", instructions: "x", reason: "r", createdAt: "2026-01-01T00:00:00.000Z" }] } } }],
   ] as Array<[string, RosterOverride]>)
     boot(`refused-${label}`, { over, input: {} });
+  // ---- two faults at once: a throw beats a refusal ----------------------------------------------
+  // TypeScript parses the answer only after the handler has returned, so an error a piece throws
+  // (mapBot's IsolationError or ZodError, a group without its thread) beats a row the output schema
+  // refuses (an empty id), whichever piece each sits in; Go reads every piece unparsed and keeps the
+  // first refusal until all are read. Each pair is asked of bootstrap and of spaces.list, which
+  // cannot see the archived pieces' faults and must answer the refusal alone.
+  const history = [{ id: "", instructions: "x", reason: "r", createdAt: "2026-01-01T00:00:00.000Z" }];
+  const refusals: Array<[string, RosterOverride]> = [
+    ["section", { id: { sec0: "" } }],
+    ["other-bot", { id: { b2: "" } }],
+  ];
+  const throws: Array<[string, RosterOverride]> = [
+    ["archived-bot-no-thread", { skip: ["tar"] }],
+    ["archived-bot-bad-history", { row: { ar: { instructionHistory: history } } }],
+    ["archived-group-no-thread", { skip: ["tag"] }],
+    ["current-bot-bad-history", { row: { a2: { instructionHistory: history } } }],
+    ["active-bot-no-thread", { skip: ["ta1"] }],
+  ];
+  const merge = (a: RosterOverride, b: RosterOverride): RosterOverride => ({
+    id: { ...a.id, ...b.id },
+    row: { ...a.row, ...b.row },
+    skip: [...(a.skip ?? []), ...(b.skip ?? [])],
+  });
+  const both = (name: string, over: RosterOverride) => {
+    boot(`prec-${name}`, { over });
+    const testCase: Case = {
+      name: `v-prec-${name}-spaces`,
+      procedure: "spaces.list",
+      input: {},
+      seed: async (seeded) => {
+        await system.deploymentSettings.deleteMany({});
+        await roster(system, over)(seeded);
+      },
+    };
+    cases.push(testCase);
+  };
+  for (const [refusal, refused] of refusals)
+    for (const [thrown, throwing] of throws) both(`${refusal}-then-${thrown}`, merge(refused, throwing));
+  for (const [thrown, throwing] of throws) both(`only-${thrown}`, throwing);
+  both("two-throws-archived-bot-and-group", merge({ skip: ["tar"] }, { skip: ["tag"] }));
+  // The first open bot has the empty id: resolveThreadTarget takes `input.botId` as absent and throws
+  // the isolation error, before the refusal for the id itself can be answered.
+  both("first-bot-empty-id", { id: { a1: "" } });
+  both("requested-bot-empty-id-elsewhere", { id: { a2: "" } });
+
   boot("refused-requested-bot-section-empty-id", { over: { id: { sec0: "" } }, input: { botId: bot("b1") } });
   boot("refused-instruction-history-on-other-bot", {
     over: { row: { a2: { instructionHistory: { id: "i1" } } } },

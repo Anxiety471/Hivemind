@@ -67,8 +67,8 @@ export function roster(system: System, over: RosterOverride = {}) {
       ["b1", 1, {}],
       ["b2", 1, {}],
     ];
-    // Lists order by (pinned, position, createdAt): distinct creation times keep a tie from being a
-    // coin flip between the two sides' query plans.
+    // Lists order by (pinned, position, createdAt), the archived lists and groups by updatedAt
+    // (no tiebreak): distinct times keep a tie from being a coin flip between the two sides' plans.
     for (const [index, [key, space, extra]] of bots.entries()) {
       if (make(key))
         await system.bot.create({
@@ -79,7 +79,7 @@ export function roster(system: System, over: RosterOverride = {}) {
             name: `Bot ${key}`,
             color: "blue",
             createdAt: new Date(OLD.getTime() + index * 1000),
-            updatedAt: OLD,
+            updatedAt: new Date(OLD.getTime() + index * 1000),
             ...extra,
           }),
         });
@@ -112,7 +112,7 @@ export function roster(system: System, over: RosterOverride = {}) {
           userId,
           name: `Group ${key}`,
           createdAt: new Date(OLD.getTime() + index * 1000),
-          updatedAt: OLD,
+          updatedAt: new Date(OLD.getTime() + index * 1000),
           ...extra,
         }),
       });
@@ -318,6 +318,8 @@ export function navCases(system: System): Case[] {
   broken("group-member-avatar-unknown", { row: { a2: { avatarSet: "future-set" } } }, groupsView);
   broken("group-too-few-members", { skip: ["a2"] }, [...groupsView, "groups.listArchived"]);
   broken("other-group-empty-id", { id: { g1: "" } }, ["spaces.list"]);
+  // SpaceGroupSchema has no thread: an entry's group needs a thread row but not a nonempty thread id.
+  broken("other-group-empty-thread-id", { id: { tg1: "" } }, ["spaces.list"]);
   broken("other-group-missing-thread", { skip: ["tg1"] }, ["spaces.list"]);
   broken("other-group-section-empty", { id: { sec1: "" }, row: { g1: { sectionId: "" } } }, ["spaces.list"]);
   broken("other-group-member-empty-bot-id", { id: { b2: "" } }, ["spaces.list"]);
