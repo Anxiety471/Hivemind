@@ -4,7 +4,8 @@
 //   mint <botId>... [--rotate]  mint those bots' sender tokens (--rotate replaces existing ones)
 //   mint-all [--rotate]         the same for every active bot
 // This script never prints the token: only the secret id and a sha256 prefix. A bot's runs receive
-// the token as WAKE_SENDER_TOKEN, and the database row holds only the ciphertext.
+// the token as WAKE_SENDER_TOKEN. The database row holds only the ciphertext, or with a remote
+// secret store a reference to its entry.
 import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
 import {
@@ -48,8 +49,9 @@ await unwrapEnvFromKeyManager();
 const env = loadEnv();
 const { prisma, pool } = createDb(env.databaseUrl, { keyProvider: contentKeyProviderFromEnv() });
 const secrets = createSecretStore(env.encryptionKey, process.env);
-// Minting through the wrapper records and deletes the remote entries of replaced rows; the raw
-// client stays for the read-only queries.
+// Minting through the wrapper deletes the remote store entry of a replaced or failed row
+// best-effort: a failure is logged, not retried, as in content-encryption. The raw client stays
+// for the read-only queries.
 const secretPrisma = withSecretPersistence(prisma, secrets);
 
 const write = (line: string) => process.stdout.write(`${line}\n`);
