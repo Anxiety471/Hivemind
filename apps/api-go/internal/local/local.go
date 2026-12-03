@@ -14,7 +14,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -597,69 +596,36 @@ func (s *Server) log(r *http.Request, procedure string, status int, started time
 
 // Compare reports whether two responses are wire-equivalent. Volatile headers
 // (request id, traceparent, date, set-cookie) are ignored; the JSON body is
-// compared structurally.
+// compared structurally. The reason names the first difference; an object key that is not a plain
+// identifier appears in it as a keyed hash, never as the key.
 func Compare(ts, goResp Snapshot) (bool, string) {
+	equal, reason, _ := CompareDetailed(ts, goResp)
+	return equal, reason
+}
+
+// CompareDetailed is Compare plus, for a body difference, the privacy-safe detail of where the
+// two bodies differ (see diffdetail.go). The detail is nil for any other difference.
+func CompareDetailed(ts, goResp Snapshot) (bool, string, *DiffDetail) {
 	if ts.Status != goResp.Status {
-		return false, fmt.Sprintf("status %d != %d", ts.Status, goResp.Status)
+		return false, fmt.Sprintf("status %d != %d", ts.Status, goResp.Status), nil
 	}
 	for _, name := range []string{"Content-Type", "Cache-Control", "X-Rakazo-Build", "Access-Control-Allow-Origin", "Access-Control-Allow-Credentials", "Access-Control-Expose-Headers", "Vary"} {
 		if ts.Header.Get(name) != goResp.Header.Get(name) {
-			return false, fmt.Sprintf("header %s differs", name)
+			return false, fmt.Sprintf("header %s differs", name), nil
 		}
 	}
 	var left, right any
 	if err := json.Unmarshal(ts.Body, &left); err != nil {
-		return false, "typescript body is not JSON"
+		return false, "typescript body is not JSON", nil
 	}
 	if err := json.Unmarshal(goResp.Body, &right); err != nil {
-		return false, "go body is not JSON"
+		return false, "go body is not JSON", nil
 	}
-	if path := firstDifference(left, right, "json"); path != "" {
-		return false, "body differs at " + path
+	w := &walker{key: diffKey}
+	if path := w.firstDifference(left, right, "json", "", nil); path != "" {
+		return false, "body differs at " + path, w.detail
 	}
-	return true, ""
-}
-
-func firstDifference(left, right any, path string) string {
-	switch leftValue := left.(type) {
-	case map[string]any:
-		rightValue, ok := right.(map[string]any)
-		if !ok {
-			return path
-		}
-		if len(leftValue) != len(rightValue) {
-			return path + " (key count)"
-		}
-		for key, value := range leftValue {
-			other, ok := rightValue[key]
-			if !ok {
-				return path + "." + key + " (missing)"
-			}
-			if difference := firstDifference(value, other, path+"."+key); difference != "" {
-				return difference
-			}
-		}
-		return ""
-	case []any:
-		rightValue, ok := right.([]any)
-		if !ok {
-			return path
-		}
-		if len(leftValue) != len(rightValue) {
-			return path + " (length)"
-		}
-		for index := range leftValue {
-			if difference := firstDifference(leftValue[index], rightValue[index], path+"["+strconv.Itoa(index)+"]"); difference != "" {
-				return difference
-			}
-		}
-		return ""
-	default:
-		if left != right {
-			return path
-		}
-		return ""
-	}
+	return true, "", nil
 }
 
 // statusWriter keeps the streaming capabilities while recording the status.
