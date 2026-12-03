@@ -60,18 +60,22 @@ export default function ShareRoute() {
   const open = (bot: Pick<MobileBot, "id" | "name">) => {
     // Removal must preserve the share for thread.tsx to claim it.
     if (!getIncomingShare()) return;
-    leave(() =>
+    leave(() => {
+      // The router ignores a partial RESET (it only warns), so the share would never open the chat:
+      // send the whole stack state, keeping the inbox route so it does not remount.
+      const state = navigation.getState();
+      if (!state) return;
+      const home = state.routes.find((route) => route.name === "index") ?? { name: "index" };
       navigation.dispatch({
         type: "RESET",
         payload: {
+          ...state,
+          stale: false,
           index: 1,
-          routes: [
-            { name: "index" },
-            { name: "thread", params: { botId: bot.id, name: bot.name } },
-          ],
+          routes: [home, { name: "thread", params: { botId: bot.id, name: bot.name } }],
         },
-      }),
-    );
+      });
+    });
   };
   const preview = share ? sharePreview(share) : null;
 
