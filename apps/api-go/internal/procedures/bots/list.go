@@ -113,6 +113,12 @@ func ListArchivedBots(ctx context.Context, database *db.DB, deployment shared.De
 	return validatedBots(bots)
 }
 
+// ArchivedRows is ListArchivedBots before the router's parse (see groups.ListRows): the app
+// bootstrap validates it with ValidateRows after its other reads.
+func ArchivedRows(ctx context.Context, database *db.DB, deployment shared.Deployment, actor db.Actor) ([]Bot, *orpc.Error) {
+	return listBots(ctx, database, deployment, actor, true)
+}
+
 // GetBot implements bots.get: the same list, found by id; a bot it does not hold is the
 // isolation error (apps/api/src/routes/bots.ts:345).
 func GetBot(ctx context.Context, database *db.DB, deployment shared.Deployment, actor db.Actor, raw orpc.Input) (any, *orpc.Error) {

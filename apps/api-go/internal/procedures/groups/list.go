@@ -104,11 +104,16 @@ func listGroups(ctx context.Context, database *db.DB, deployment shared.Deployme
 	if failure != nil {
 		return nil, failure
 	}
+	if failure := ValidateGroups(groups); failure != nil {
+		return nil, failure
+	}
 	return groups, nil
 }
 
-// ListRows is repos.listGroups as validated Group rows: the Space's open groups, or the
-// archived list when `archived` is set.
+// ListRows is repos.listGroups: the Space's open groups, or the archived list when `archived` is
+// set. The rows are read, not parsed: the router parses an answer only after the whole handler has
+// run, so a caller that composes several reads (the app bootstrap) validates with ValidateGroups
+// once they have all been read, and a thrown error in any of them wins over an invalid row.
 func ListRows(ctx context.Context, database *db.DB, deployment shared.Deployment, actor db.Actor, archived bool) ([]Group, *orpc.Error) {
 	groups := []Group{}
 	err := database.Tenant(ctx, actor, func(tx pgx.Tx) error {
@@ -325,9 +330,6 @@ func groupRows(
 				archivedAt := shared.ISO(*row.ArchivedAt)
 				group.ArchivedAt = &archivedAt
 			}
-			if failure := validateGroup(group); failure != nil {
-				return nil, failure
-			}
 			groups = append(groups, group)
 		}
 	}
@@ -437,16 +439,46 @@ func primaryActiveRun(statuses []string) string {
 	return statuses[0]
 }
 
+// ValidateGroups is z.array(GroupSchema).parse over a list: SpaceNavigation's current groups and
+// groups.list's answer go through it just as the archived list's do.
+func ValidateGroups(groups []Group) *orpc.Error {
+	for _, group := range groups {
+		if failure := validateGroup(group); failure != nil {
+			return failure
+		}
+	}
+	return nil
+}
+
+// ValidateSpaceGroups is z.array(SpaceGroupSchema).parse over the groups a Space entry lists
+// (packages/contracts/src/spaces/space.ts:38): GroupSchema's fields without the thread and the
+// archive time.
+func ValidateSpaceGroups(groups []SpaceGroup) *orpc.Error {
+	for _, group := range groups {
+		if failure := validateGroupFields(group.ID, group.SpaceID, group.SectionID, group.Members); failure != nil {
+			return failure
+		}
+	}
+	return nil
+}
+
 // validateGroup is GroupSchema's parse of the mapped row: the ids must be nonempty, and a
 // stored value outside the schema answers the router's output failure.
 func validateGroup(group Group) *orpc.Error {
-	if group.ID == "" || group.SpaceID == "" || group.ThreadID == "" {
+	if group.ThreadID == "" {
 		return shared.OutputInvalid()
 	}
-	if group.SectionID != nil && *group.SectionID == "" {
+	return validateGroupFields(group.ID, group.SpaceID, group.SectionID, group.Members)
+}
+
+func validateGroupFields(id, spaceID string, sectionID *string, members []GroupMember) *orpc.Error {
+	if id == "" || spaceID == "" {
 		return shared.OutputInvalid()
 	}
-	for _, member := range group.Members {
+	if sectionID != nil && *sectionID == "" {
+		return shared.OutputInvalid()
+	}
+	for _, member := range members {
 		if member.BotID == "" {
 			return shared.OutputInvalid()
 		}

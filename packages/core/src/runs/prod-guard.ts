@@ -90,6 +90,17 @@ const DOCKER_VALUE_FLAGS = new Set([
   "--progress",
   "--parallel",
 ]);
+/** exec's own options that take a value and come before the container. */
+const DOCKER_EXEC_VALUE_FLAGS = new Set([
+  "-e",
+  "--env",
+  "-u",
+  "--user",
+  "-w",
+  "--workdir",
+  "--detach-keys",
+  "--index",
+]);
 const PACKAGE_MANAGERS = new Set(["apt", "apt-get", "snap"]);
 const PACKAGE_CHANGES = new Set(["install", "remove", "purge"]);
 const DPKG_CHANGE_FLAGS = new Set(["-i", "-r", "-P", "--install", "--remove", "--purge"]);
@@ -251,7 +262,7 @@ function inspectText(text: string, depth: number, scan: Scan, startDir: string |
     if (head.startsWith("/etc/init.d/") && SERVICE_CHANGES.has(args[0] ?? ""))
       flag(scan.out, "service");
     if (name === "nginx" && args.some(isNginxSignal)) flag(scan.out, "nginx-signal");
-    if (name === "docker" || name === "docker-compose") inspectDocker(name, args, scan.out);
+    if (name === "docker" || name === "docker-compose") inspectDocker(name, args, depth, scan);
     if (PACKAGE_MANAGERS.has(name) && PACKAGE_CHANGES.has(positionals(args)[0] ?? "")) {
       flag(scan.out, "package-manager");
     }
@@ -275,12 +286,50 @@ function isNginxSignal(arg: string, index: number, args: string[]): boolean {
   return /^-s/.test(arg) && NGINX_SIGNALS.has(arg.slice(2));
 }
 
-function inspectDocker(name: string, args: string[], out: ShellInspection): void {
+function inspectDocker(name: string, args: string[], depth: number, scan: Scan): void {
   const operands = positionals(args, DOCKER_VALUE_FLAGS);
   const [first = "", second = ""] = name === "docker" ? operands : ["compose", operands[0] ?? ""];
-  if (DOCKER_CHANGES.has(first)) flag(out, "docker");
-  if (first === "container" && DOCKER_CHANGES.has(second)) flag(out, "docker");
-  if (first === "compose" && COMPOSE_CHANGES.has(second)) flag(out, "docker");
+  if (DOCKER_CHANGES.has(first)) flag(scan.out, "docker");
+  if (first === "container" && DOCKER_CHANGES.has(second)) flag(scan.out, "docker");
+  if (first === "compose" && COMPOSE_CHANGES.has(second)) flag(scan.out, "docker");
+  const payload = dockerExecCommand(name, args);
+  if (payload.length > 0) inspectText(shellText(payload), depth + 1, scan, undefined);
+}
+
+/**
+ * The command an exec runs in its container: the words after exec, its options and the container or
+ * compose service. Empty for every other docker command. The command after the container is taken
+ * verbatim, so a shell's own -c is not read as the docker global -c.
+ */
+function dockerExecCommand(name: string, args: string[]): string[] {
+  const words = afterOptions(args, DOCKER_VALUE_FLAGS);
+  const sub = name === "docker" && (words[0] === "container" || words[0] === "compose") ? 1 : 0;
+  const verb = afterOptions(words.slice(sub), DOCKER_VALUE_FLAGS);
+  if (verb[0] !== "exec") return [];
+  return afterOptions(verb.slice(1), DOCKER_EXEC_VALUE_FLAGS).slice(1);
+}
+
+/** The words from the first non-option on, skipping the value of each option in `valueFlags`. */
+function afterOptions(args: string[], valueFlags: ReadonlySet<string>): string[] {
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index] ?? "";
+    if (arg === "--") return args.slice(index + 1);
+    if (!arg.startsWith("-")) return args.slice(index);
+    if (valueFlags.has(arg)) index += 1;
+  }
+  return [];
+}
+
+/** Shell text for words a tokenizer split, re-quoting each so a -c payload stays one word. */
+function shellText(words: string[]): string {
+  const quoted = words.map((word) =>
+    /^[A-Za-z0-9_@%+=:,./-]+$/.test(word) ? word : quoteWord(word),
+  );
+  return quoted.join(" ");
+}
+
+function quoteWord(word: string): string {
+  return `'${word.replace(/'/g, "'\\''")}'`;
 }
 
 /** A shell or interpreter runs its `-c` payload, or the script file it is given. */
@@ -307,6 +356,17 @@ function afterHost(args: string[]): string[] {
     if (SSH_VALUE_FLAGS.has(arg)) index += 1;
   }
   return [];
+}
+
+/** Whether ssh's flags say it runs no remote command, which leaves its stdin unused. */
+function sshRunsNoCommand(args: string[]): boolean {
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index] ?? "";
+    if (!arg.startsWith("-")) return false;
+    if (SSH_VALUE_FLAGS.has(arg)) index += 1;
+    else if (/^-[A-Za-z]+$/.test(arg) && arg.includes("N")) return true;
+  }
+  return false;
 }
 
 /** Arguments that are not options, skipping the value of each option in `valueFlags`. */
@@ -775,15 +835,18 @@ function remoteWords(remote: string[]): string[] {
 }
 
 /**
- * Whether a command runs shell text from its stdin: a shell with no -c text and no script, or ssh
- * with no remote command (its stdin is the remote shell's input).
+ * Whether a command runs shell text from its stdin: a shell with no -c text and no script, ssh with
+ * no remote command (its stdin is the remote shell's input), or a docker exec of such a shell.
  */
 function runsStdin(words: string[]): boolean {
   const [head = "", ...args] = unwrapCommand(words);
-  if (commandName(head) === "ssh") {
+  const name = commandName(head);
+  if (name === "ssh") {
     const remote = afterHost(args);
-    return remote.length === 0 || shellRunsStdin(remoteWords(remote));
+    return remote.length > 0 ? shellRunsStdin(remoteWords(remote)) : !sshRunsNoCommand(args);
   }
+  if (name === "docker" || name === "docker-compose")
+    return shellRunsStdin(dockerExecCommand(name, args));
   return shellRunsStdin(words);
 }
 
