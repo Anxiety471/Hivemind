@@ -716,6 +716,7 @@ async function renderTakingControl(
     leaseId: "lease-1",
     expiresAt: "",
   }),
+  readScreen: () => Promise<{ url: string | null }> = async () => ({ url: null }),
 ) {
   const held = {
     botId: "bot-1",
@@ -726,13 +727,15 @@ async function renderTakingControl(
   } as never;
   const release = vi.fn(async () => ({ ok: true }));
   const heartbeat = vi.fn(async () => ({ ok: true }));
+  const boot = vi.fn(async () => held);
+  const screen = vi.fn(readScreen);
   const rpc = {
     computer: {
       release,
       heartbeat,
-      boot: vi.fn(async () => held),
+      boot,
       takeover: vi.fn(takeover),
-      screenUrl: vi.fn(async () => ({ url: null })),
+      screenUrl: screen,
     },
   } as never;
   const bot = { id: "bot-1" } as never;
@@ -769,11 +772,43 @@ async function renderTakingControl(
     release,
     heartbeat,
     held,
+    boot,
+    screen,
+    showRunning: () => state.commitComputer(held),
     takeControl: () => controls.openComputer("bot-1", true),
     openView: () => controls.openComputer("bot-1", false),
     handBack: (reason?: "done" | "skipped") => controls.releaseComputer(reason),
   };
 }
+
+it("opens a running computer whose screen is on the way without booting it again", async () => {
+  const { openView, boot, screen, showRunning } = await renderTakingControl(
+    undefined,
+    async () => ({
+      url: "https://screen.example.test/",
+    }),
+  );
+  await act(async () => showRunning());
+  let opened = false;
+  await act(async () => {
+    opened = await openView();
+  });
+  expect(opened).toBe(true);
+  expect(screen).toHaveBeenCalledWith({ botId: "bot-1", preview: false });
+  expect(boot).not.toHaveBeenCalled();
+});
+
+it("boots a running computer whose screen cannot be read", async () => {
+  const { openView, boot, screen, showRunning } = await renderTakingControl();
+  await act(async () => showRunning());
+  let opened = false;
+  await act(async () => {
+    opened = await openView();
+  });
+  expect(opened).toBe(true);
+  expect(screen).toHaveBeenCalledWith({ botId: "bot-1", preview: false });
+  expect(boot).toHaveBeenCalledWith({ botId: "bot-1" });
+});
 
 it("takes control when a view-only boot is already in progress", async () => {
   const takeover = vi.fn(async () => ({ leaseId: "lease-1", expiresAt: "" }));
