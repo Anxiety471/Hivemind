@@ -103,13 +103,14 @@ func main() {
 	}
 
 	handler := gateway.New(gateway.Options{
-		Upstream:     target,
-		Routes:       store,
-		Logger:       logger,
-		Local:        localServer,
-		TaskDetector: taskDetector,
-		TaskQueue:    taskQueue,
-		Drive:        driveHandler,
+		Upstream:       target,
+		Routes:         store,
+		Logger:         logger,
+		Local:          localServer,
+		TaskDetector:   taskDetector,
+		TaskQueue:      taskQueue,
+		Drive:          driveHandler,
+		TrustedOrigins: config.TrustedOrigins(os.Getenv),
 	})
 	server := &http.Server{
 		Addr:              *listen,
@@ -269,7 +270,7 @@ func setupLocal(buildIDFile string, wantsVault bool, logger *slog.Logger) (*loca
 	))
 	driveHTTP := drive.NewHTTPHandler(driveSvc, sessions, drive.HTTPConfig{
 		WebOrigin:      deployment.WebOrigin,
-		TrustedOrigins: deployment.TrustedOrigins,
+		TrustedOrigins: config.TrustedOrigins(os.Getenv),
 		ClientIP:       deployment.ClientIP,
 		ClientIPHeader: deployment.ClientIPHeader,
 		Logger:         logger,
@@ -351,7 +352,7 @@ func setupLocal(buildIDFile string, wantsVault bool, logger *slog.Logger) (*loca
 		ClientIP:       deployment.ClientIP,
 		ClientIPHeader: deployment.ClientIPHeader,
 		WebOrigin:      deployment.WebOrigin,
-		TrustedOrigins: deployment.TrustedOrigins,
+		TrustedOrigins: config.TrustedOrigins(os.Getenv),
 		Logger:         logger,
 		Effects:        effectsRunner,
 	})

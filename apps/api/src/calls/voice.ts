@@ -48,8 +48,15 @@ import {
 import { getLogger } from "@rakazo/logging";
 import { markExpectedFailure } from "@rakazo/logging/hono";
 import type { Context, Hono } from "hono";
+import type { TrustedOriginEnv } from "../auth/trusted-origins.js";
 import { clientErrorStatus } from "../client-error-status.js";
+import { crossSiteCookieRequest } from "../http/cross-site-request.js";
 import { readBoundedBody } from "../http/http-body.js";
+
+/** A caller that passes no deployment env trusts no page origins: a cookie request with an
+ * Origin is refused, which is safer than trusting one it was not told about. */
+const NO_TRUSTED_PAGES: TrustedOriginEnv = { webOrigin: "", apiUrl: "", authUrl: "" };
+
 import type { SpeechSummarizer } from "./speech-summary.js";
 
 export interface VoiceDeps {
@@ -740,7 +747,15 @@ export function mountVoiceHttpRoutes(
   app: Hono,
   deps: VoiceDeps,
   authenticate: (c: Context) => Promise<Actor | null>,
+  env: TrustedOriginEnv = NO_TRUSTED_PAGES,
 ) {
+  app.use("/api/voice/*", async (c, next) => {
+    if (crossSiteCookieRequest(c.req.raw, env)) {
+      return c.json({ error: "Request origin is not allowed." }, 403);
+    }
+    return next();
+  });
+
   app.post("/api/voice/speak", async (c) => {
     const actor = await authenticate(c);
     if (!actor) return c.json({ error: "Unauthorized" }, 401);

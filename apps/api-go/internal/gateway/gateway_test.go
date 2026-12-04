@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -507,5 +508,66 @@ func TestDriveHTTPAndDefaultFilesRPCRouting(t *testing.T) {
 	_ = getResp.Body.Close()
 	if !strings.Contains(string(getBody), `"from":"upstream"`) || goGetCalled {
 		t.Fatalf("expected explicit proxy override on files.get, status=%d body=%s", getResp.StatusCode, string(getBody))
+	}
+}
+
+func TestRPCRefusesCookieRequestFromUntrustedOrigin(t *testing.T) {
+	var hits atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"json":{"ok":true}}`))
+	}))
+	t.Cleanup(upstream.Close)
+
+	target, err := url.Parse(upstream.URL)
+	if err != nil {
+		t.Fatalf("parse upstream: %v", err)
+	}
+	store := routes.NewStore("")
+	if err := store.Load(); err != nil {
+		t.Fatalf("load routes: %v", err)
+	}
+	gatewayURL := httptest.NewServer(New(Options{
+		Upstream:       target,
+		Routes:         store,
+		Logger:         discardLogger(),
+		TrustedOrigins: []string{"https://app.example.test"},
+	})).URL
+
+	send := func(headers map[string]string) int {
+		t.Helper()
+		request, err := http.NewRequest(http.MethodPost, gatewayURL+"/rpc/me", strings.NewReader(`{}`))
+		if err != nil {
+			t.Fatalf("build request: %v", err)
+		}
+		for key, value := range headers {
+			request.Header.Set(key, value)
+		}
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatalf("send request: %v", err)
+		}
+		response.Body.Close()
+		return response.StatusCode
+	}
+
+	cases := []struct {
+		name    string
+		headers map[string]string
+		want    int
+	}{
+		{"untrusted page with a cookie", map[string]string{"Cookie": "session=1", "Origin": "https://www.example.test"}, http.StatusForbidden},
+		{"trusted page with a cookie", map[string]string{"Cookie": "session=1", "Origin": "https://app.example.test"}, http.StatusOK},
+		{"bearer request from an untrusted page", map[string]string{"Cookie": "session=1", "Origin": "https://www.example.test", "Authorization": "Bearer token"}, http.StatusOK},
+		{"cookieless request from an untrusted page", map[string]string{"Origin": "https://www.example.test"}, http.StatusOK},
+		{"cookie request with no origin", map[string]string{"Cookie": "session=1"}, http.StatusOK},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			if got := send(test.headers); got != test.want {
+				t.Fatalf("status = %d, want %d", got, test.want)
+			}
+		})
 	}
 }
