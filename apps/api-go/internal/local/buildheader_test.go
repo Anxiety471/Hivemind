@@ -69,10 +69,48 @@ func TestEveryOtherHeaderStaysExact(t *testing.T) {
 // TestBuildHeaderValuesAreNeverEchoedUnlessBuildIDs: only a 14-digit id is logged; anything else
 // some layer put in the header is replaced.
 func TestBuildHeaderValuesAreNeverEchoedUnlessBuildIDs(t *testing.T) {
-	for _, value := range []string{"SECRET_VALUE_alpha", "2026120319045", "202612031904567", "2026-12-03 19:04", "20261203190456\n", strings.Repeat("9", 400)} {
+	// "SECRET_VALUE_a1" is 15 characters; the 14-character non-digit shapes are the ones a length-only
+	// check would let through.
+	for _, value := range []string{"SECRET_VALUE_alpha", "SECRET_VALUE_a", "SECRET_VALUE_a1", "2026120319045", "2026120319045x", "x2026120319045", "20261203190456", "202612031904567", "2026-12-03 19:04", "20261203190456\n", strings.Repeat("9", 400)} {
+		if value == "20261203190456" {
+			continue // a real id: covered above
+		}
 		tsBuild, goBuild, differs := BuildHeaderDiff(withBuild(`{}`, value), withBuild(`{}`, "20261204090000"))
 		if !differs || tsBuild != "[not a build id]" || goBuild != "20261204090000" {
 			t.Errorf("%q: %q %q %v", value, tsBuild, goBuild, differs)
+		}
+	}
+}
+
+// TestDifferentNonIDValuesStillDiffer: the decision is on the raw header values, not on what is
+// logged. Two different junk values both log as "[not a build id]", and must still be reported as
+// a difference (not silently match).
+func TestDifferentNonIDValuesStillDiffer(t *testing.T) {
+	for _, pair := range [][2]string{{"SECRET_VALUE_a1", "SECRET_VALUE_b2"}, {"junk", "other junk"}, {"junk", ""}, {"2026120319045x", "2026120319045y"}} {
+		tsBuild, goBuild, differs := BuildHeaderDiff(withBuild(`{}`, pair[0]), withBuild(`{}`, pair[1]))
+		if !differs {
+			t.Errorf("%q vs %q reported as equal (logged %q %q)", pair[0], pair[1], tsBuild, goBuild)
+		}
+	}
+	if _, _, differs := BuildHeaderDiff(withBuild(`{}`, "SECRET_VALUE_a1"), withBuild(`{}`, "SECRET_VALUE_a1")); differs {
+		t.Error("identical junk values reported as different")
+	}
+}
+
+// TestHeaderOrderIsContentTypeFirst: when two compared headers differ the first in the documented
+// order is the reason, and Vary is last.
+func TestHeaderOrderIsContentTypeFirst(t *testing.T) {
+	order := []string{"Content-Type", "Cache-Control", "Access-Control-Allow-Origin", "Access-Control-Allow-Credentials", "Access-Control-Expose-Headers", "Vary"}
+	for i := 0; i < len(order); i++ {
+		for j := i + 1; j < len(order); j++ {
+			ts, goResp := withBuild(`{"json":1}`, "20261203190456"), withBuild(`{"json":1}`, "20261203190456")
+			for _, name := range []string{order[i], order[j]} {
+				ts.Header.Set(name, "a")
+				goResp.Header.Set(name, "b")
+			}
+			if _, reason, _ := CompareDetailed(ts, goResp); reason != "header "+order[i]+" differs" {
+				t.Errorf("%s and %s differ: reason %q, want the first", order[i], order[j], reason)
+			}
 		}
 	}
 }

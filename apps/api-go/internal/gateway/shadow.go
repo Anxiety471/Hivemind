@@ -131,7 +131,10 @@ func (g *Gateway) shadow(w http.ResponseWriter, r *http.Request, procedure strin
 		// a body or header divergence, nor be mistaken for one.
 		tsBuild, goBuild, buildDiffers := local.BuildHeaderDiff(typescript, snapshot)
 		if buildDiffers {
-			g.logger.Error("go.wire.diff",
+			// WARN, not ERROR: a stale build id is a deployment fact (a process read the build-id
+			// file before a web build rewrote it), not a correctness failure, and the ERROR-level
+			// watch on go.wire.diff must stay a watch for divergences.
+			g.logger.Warn("go.wire.diff",
 				"procedure", procedure,
 				"reason", local.BuildHeaderReason,
 				"typescript.status", typescript.Status,
