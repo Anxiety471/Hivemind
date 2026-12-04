@@ -72,6 +72,22 @@ describe("lintCodeModeScript", () => {
     expect(findings[0]!.message).toContain("codemode.search");
   });
 
+  it("tells scripts calling direct-only tools to call them directly instead", () => {
+    const findings = lintCodeModeScript('await codemode.ask_user({ question: "Pick one" });', {
+      tools: ["demo_search", "search", "describe"],
+      directOnlyTools: ["ask_user"],
+      commandPrefix: "cmd.",
+    });
+    expect(findings).toEqual([
+      {
+        rule: "no-unknown-tool",
+        line: 1,
+        message:
+          "ask_user cannot be called from code_mode; call ask_user directly as a tool instead.",
+      },
+    ]);
+  });
+
   it("ignores strings, comments, regexes, property access, typeof, local shadows, and try blocks", () => {
     const clean = [
       '// import fs from "node:fs"; fetch("https://example.com");',

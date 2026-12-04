@@ -4,6 +4,7 @@ import type { Bot, Routine } from "@rakazo/contracts";
 import {
   activeBotId,
   captureScreenshot,
+  chooseAppearance,
   chooseOption,
   completeOnboarding,
   openBotPanel,
@@ -416,6 +417,8 @@ test("change-trigger screenshot walkthrough", { tag: "@nightly" }, async ({ page
   const stamp = Date.now();
   await signup(page, `routine-walkthrough-${stamp}@rakazo.test`, "password12", "Routine Watch");
   await completeOnboarding(page);
+  // Warm is the default and ignores the OS scheme; choose System for the light screenshots below.
+  await chooseAppearance(page, "system");
   const botId = activeBotId(page);
 
   await openBotPanel(page);

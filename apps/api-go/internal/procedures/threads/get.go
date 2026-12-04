@@ -34,6 +34,17 @@ const (
 	runTurnCheckpointKind = "runtime_checkpoint"
 )
 
+// answeredByUser selects a run a person has answered in this chat. A peer or background run stays
+// off the transcript until then; once answered the chat shows it working until it ends.
+const answeredByUser = `EXISTS (SELECT 1 FROM messages m WHERE m."runId" = r.id AND m.role = 'user' AND m."authorUserId" IS NOT NULL)`
+
+// quietWhileWorking reports a peer or background run at work: the chat shows it working, never its
+// steps.
+func quietWhileWorking(run runRow) bool {
+	return (run.Trigger == peerTrigger || run.Trigger == backgroundTrigger) &&
+		run.Status != "waiting_input" && run.Status != "waiting_takeover"
+}
+
 var (
 	activeRunStatusList = []string{"queued", "leased", "running", "waiting_input", "waiting_takeover"}
 	activeRunStatuses   = map[string]bool{"queued": true, "leased": true, "running": true, "waiting_input": true, "waiting_takeover": true}
@@ -54,14 +65,38 @@ func Get(ctx context.Context, database *db.DB, deployment shared.Deployment, act
 	if failure != nil {
 		return nil, failure
 	}
+	return snapshotOf(ctx, database, deployment, actor, in.BotID, in.GroupID, true)
+}
+
+// GetOpenBot is the thread snapshot the app bootstrap takes of the bot it opens: resolveThreadTarget
+// without includeArchived (routes/spaces.ts:318), so a bot archived since the navigation was read
+// is NOT_FOUND, not a snapshot. The id is not parsed again: the bootstrap holds a stored one. An empty
+// id is the falsy `input.botId` of resolveThreadTarget, which goes on to the (absent) group id and
+// throws the isolation error. snapshotOf would look a group with the id "" up instead, and find one
+// when a corrupt row has it, so the empty id is refused here.
+func GetOpenBot(ctx context.Context, database *db.DB, deployment shared.Deployment, actor db.Actor, botID string) (any, *orpc.Error) {
+	if botID == "" {
+		return nil, shared.Failure(errIsolation)
+	}
+	return snapshotOf(ctx, database, deployment, actor, botID, "", false)
+}
+
+func snapshotOf(
+	ctx context.Context,
+	database *db.DB,
+	deployment shared.Deployment,
+	actor db.Actor,
+	botID, groupID string,
+	includeArchived bool,
+) (any, *orpc.Error) {
 	var result map[string]any
 	err := locked(ctx, database, actor, func(ctx context.Context, tx pgx.Tx) error {
 		snapshot := snapshotReader{ctx: ctx, tx: tx, ring: deployment.Content, viewer: actor.UserID}
 		var err error
-		if in.BotID != "" {
-			result, err = snapshot.bot(actor, in.BotID)
+		if botID != "" {
+			result, err = snapshot.bot(actor, botID, includeArchived)
 		} else {
-			result, err = snapshot.group(actor, in.GroupID)
+			result, err = snapshot.group(actor, groupID)
 		}
 		return err
 	})
@@ -91,22 +126,22 @@ type botTarget struct {
 	ID, Name, SpaceID, ThreadID, ComputerID string
 }
 
-// bot is resolveThreadTarget with includeArchived, then the bot variant of threadSnapshot.
-func (s snapshotReader) bot(actor db.Actor, botID string) (map[string]any, error) {
-	target, err := s.chatBot(actor, botID)
+// bot is resolveThreadTarget (with includeArchived as asked), then the bot variant of threadSnapshot.
+func (s snapshotReader) bot(actor db.Actor, botID string, includeArchived bool) (map[string]any, error) {
+	target, err := s.chatBot(actor, botID, includeArchived)
 	if err != nil {
 		return nil, err
 	}
 	return s.botSnapshot(target)
 }
 
-// chatBot looks a chat bot up by id, archived or not, and needs its thread to exist.
-func (s snapshotReader) chatBot(actor db.Actor, botID string) (botTarget, error) {
+// chatBot looks a chat bot up by id (an archived one only when asked) and needs its thread to exist.
+func (s snapshotReader) chatBot(actor db.Actor, botID string, includeArchived bool) (botTarget, error) {
 	var target botTarget
 	var threadID, computerID *string
 	err := s.tx.QueryRow(s.ctx, `SELECT b.id, b.name, b."spaceId", b."computerId", t.id
 		FROM bots b LEFT JOIN threads t ON t."botId" = b.id
-		WHERE b.id = $1 AND b."spaceId" = $2`, botID, actor.SpaceID).Scan(&target.ID, &target.Name, &target.SpaceID, &computerID, &threadID)
+		WHERE b.id = $1 AND b."spaceId" = $2 AND ($3 OR b."archivedAt" IS NULL)`, botID, actor.SpaceID, includeArchived).Scan(&target.ID, &target.Name, &target.SpaceID, &computerID, &threadID)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && threadID == nil) {
 		return botTarget{}, errIsolation
 	}
@@ -134,7 +169,7 @@ func (s snapshotReader) botSnapshot(target botTarget) (map[string]any, error) {
 		return nil, err
 	}
 	activeRuns, err := s.runs(`r."botId" = $1 AND r.status = ANY($2)
-		AND (r.trigger <> $3 OR r.status IN ('waiting_input', 'waiting_takeover'))
+		AND (r.trigger <> $3 OR r.status IN ('waiting_input', 'waiting_takeover') OR `+answeredByUser+`)
 		AND (r."threadId" = $4 OR (`+startedHelpers("$4")+` AND r.status = 'waiting_input'))
 		ORDER BY r."createdAt" DESC, r.id DESC`, target.ID, activeRunStatusList, backgroundTrigger, target.ThreadID)
 	if err != nil {
@@ -179,7 +214,7 @@ func (s snapshotReader) botSnapshot(target botTarget) (map[string]any, error) {
 	}
 	var live []runRow
 	for _, run := range activeRuns {
-		if run.Trigger != peerTrigger {
+		if run.Trigger != peerTrigger && !quietWhileWorking(run) {
 			live = append(live, run)
 		}
 	}
@@ -274,7 +309,7 @@ func (s snapshotReader) group(actor db.Actor, groupID string) (map[string]any, e
 		return nil, err
 	}
 	activeRuns, err := s.runs(`(r."threadId" = $1 OR (`+startedHelpers("$1")+` AND r.status = 'waiting_input'))
-		AND r.status = ANY($2) AND (r.trigger NOT IN ($3, $4) OR r.status IN ('waiting_input', 'waiting_takeover'))
+		AND r.status = ANY($2) AND (r.trigger NOT IN ($3, $4) OR r.status IN ('waiting_input', 'waiting_takeover') OR `+answeredByUser+`)
 		ORDER BY r."createdAt" DESC`, *threadID, activeRunStatusList, peerTrigger, backgroundTrigger)
 	if err != nil {
 		return nil, err
@@ -292,7 +327,8 @@ func (s snapshotReader) group(actor db.Actor, groupID string) (map[string]any, e
 	if err != nil {
 		return nil, err
 	}
-	messages, err := s.withLive(*threadID, page.messages, activeRuns, activeRuns)
+	live := slices.DeleteFunc(slices.Clone(activeRuns), quietWhileWorking)
+	messages, err := s.withLive(*threadID, page.messages, live, activeRuns)
 	if err != nil {
 		return nil, err
 	}

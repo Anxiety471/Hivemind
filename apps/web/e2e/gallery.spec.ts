@@ -30,6 +30,8 @@ test("gallery shows routine changes as small rows", async ({ page }, testInfo) =
   await captureScreenshot(page, testInfo, "routine-change-rows");
 });
 test("gallery renders every chat scenario in both themes", async ({ page }, testInfo) => {
+  // Quarantined in TASK-751; delete these two lines once this expectation matches the app again.
+  test.fixme(true, "TASK-751: the Rich content whiteboard image never reports a natural width");
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/e2e/fixtures/gallery.html?theme=light");

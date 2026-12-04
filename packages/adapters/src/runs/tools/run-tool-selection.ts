@@ -257,11 +257,13 @@ export function selectBuiltinToolsForRun(options: {
 
 /**
  * The tools one code_mode script may not call: itself, a tool that returns an image (a script
- * cannot show one), a tool that starts work of its own (a helper, a takeover), and the tools that
+ * cannot show one), a tool that starts work of its own (a helper, a takeover), runtime-handled
+ * pause tools (ask_user, request_takeover) that cannot pause inside a script, and the tools that
  * act on the person's own computer, which each deserve a visible step of their own.
  */
 const CODE_MODE_EXCLUDED_TOOLS: Readonly<Record<string, true>> = {
   [CODE_MODE]: true,
+  ask_user: true,
   run_subagent: true,
   request_takeover: true,
   user_computer_shell: true,

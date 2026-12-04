@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import {
   captureScreenshot,
+  chooseAppearance,
   chooseOption,
   completeOnboarding,
   createNamedBot,
@@ -50,6 +51,8 @@ test("sidebar Working and Recent surface active and terminal runs", async ({ pag
   const stamp = Date.now();
   await signup(page, `activity-${stamp}@rakazo.test`, "password12", "Activity");
   await completeOnboarding(page);
+  // Warm is the default and ignores the OS scheme; choose System to test that switch.
+  await chooseAppearance(page, "system");
 
   const aside = page.locator("aside").first();
   const activityToggle = page.getByRole("button", { name: "Activity", exact: true });

@@ -6,7 +6,7 @@ import { fileContentUrl, uploadFormFields, uploadMobileFile } from "./file-uploa
 
 const state = vi.hoisted(() => ({
   rpc: vi.fn(),
-  fetch: vi.fn(),
+  upload: vi.fn(),
   base64: vi.fn(async (_uri: string) => "aGk="),
   fileSize: 4,
   noteServerReachable: vi.fn(),
@@ -23,7 +23,9 @@ vi.mock("../api/api", () => ({
   rpc: state.rpc,
 }));
 vi.mock("../api/session", () => ({ currentSessionGeneration: () => 1 }));
-vi.mock("../api/server-headers", () => ({ fetchServer: state.fetch }));
+vi.mock("../api/server-headers", () => ({
+  serverHeadersForUrl: () => ({ "x-server-key": "key-1" }),
+}));
 vi.mock("expo-file-system", () => {
   class Directory {
     uri: string;
@@ -46,19 +48,27 @@ vi.mock("expo-file-system", () => {
     base64() {
       return state.base64(this.uri);
     }
+    upload(url: string, options: unknown) {
+      return state.upload(this.uri, url, options);
+    }
     override create() {}
     writeSync() {}
     override delete() {}
   }
-  return { Directory, File, Paths: { cache: { uri: "file:///cache" } } };
+  return {
+    Directory,
+    File,
+    Paths: { cache: { uri: "file:///cache" } },
+    UploadType: { BINARY_CONTENT: 0, MULTIPART: 1 },
+  };
 });
 
-class OrderedFormData {
-  entries: Array<[string, unknown]> = [];
-  append(name: string, value: unknown) {
-    this.entries.push([name, value]);
-  }
-}
+/** What the native upload answers: the status, the raw body and the headers. */
+const answer = (status: number, body: unknown, headers: Record<string, string> = {}) => ({
+  status,
+  body: JSON.stringify(body),
+  headers,
+});
 
 const driveFile: DriveFile = {
   id: "file-1",
@@ -83,11 +93,10 @@ const driveFile: DriveFile = {
 
 beforeEach(() => {
   state.rpc.mockReset();
-  state.fetch.mockReset();
+  state.upload.mockReset();
   state.base64.mockReset().mockResolvedValue("aGk=");
   state.fileSize = 4;
   state.noteServerReachable.mockReset();
-  vi.stubGlobal("FormData", OrderedFormData);
 });
 
 describe("mobile Drive upload", () => {
@@ -114,8 +123,8 @@ describe("mobile Drive upload", () => {
     ]);
   });
 
-  it("streams the file part last and accepts the plain Drive file answer", async () => {
-    state.fetch.mockResolvedValue({ status: 201, ok: true, json: async () => driveFile });
+  it("streams the file natively as a multipart part and accepts the Drive file answer", async () => {
+    state.upload.mockResolvedValue(answer(201, driveFile));
     await expect(
       uploadMobileFile({
         uri: "file:///cache/notes.txt",
@@ -126,23 +135,32 @@ describe("mobile Drive upload", () => {
         clientNonce: "nonce-1",
       }),
     ).resolves.toMatchObject({ id: "file-1" });
-    const [, init] = state.fetch.mock.calls[0]!;
-    const form = init.body as OrderedFormData;
-    expect(form.entries.at(-1)?.[0]).toBe("file");
-    expect(form.entries.slice(0, -1).map(([name]) => name)).toEqual([
-      "folderId",
-      "botId",
-      "groupId",
-      "source",
-      "name",
-      "description",
-      "mimeType",
-      "clientNonce",
-    ]);
+    expect(state.upload).toHaveBeenCalledWith(
+      "file:///cache/notes.txt",
+      "https://api.example.test/api/v1/files",
+      expect.objectContaining({
+        uploadType: 1,
+        fieldName: "file",
+        mimeType: "text/plain",
+        headers: {
+          origin: "rakazo://",
+          authorization: "Bearer token-a",
+          "x-rakazo-space-id": "space-1",
+          "x-server-key": "key-1",
+        },
+        parameters: expect.objectContaining({
+          botId: "bot-1",
+          source: "chat",
+          name: "notes.txt",
+          mimeType: "text/plain",
+          clientNonce: "nonce-1",
+        }),
+      }),
+    );
   });
 
   it("falls back to the chat attachment RPC when the server has no Drive endpoint", async () => {
-    state.fetch.mockResolvedValue({ status: 404, ok: false, json: async () => ({}) });
+    state.upload.mockResolvedValue(answer(404, {}));
     state.rpc.mockResolvedValue({
       id: "artifact-1",
       botId: "bot-1",
@@ -178,7 +196,7 @@ describe("mobile Drive upload", () => {
   });
 
   it("refuses a file past the base64 fallback's limit instead of reading it", async () => {
-    state.fetch.mockResolvedValue({ status: 404, ok: false, json: async () => ({}) });
+    state.upload.mockResolvedValue(answer(404, {}));
     state.fileSize = 11 * 1024 * 1024;
     await expect(
       uploadMobileFile({
@@ -193,12 +211,9 @@ describe("mobile Drive upload", () => {
   });
 
   it("reports a gateway failure with the wait it asked for", async () => {
-    state.fetch.mockResolvedValue({
-      status: 503,
-      ok: false,
-      headers: { get: (name: string) => (name === "retry-after" ? "2" : null) },
-      json: async () => ({ message: "Server is restarting" }),
-    });
+    state.upload.mockResolvedValue(
+      answer(503, { message: "Server is restarting" }, { "retry-after": "2" }),
+    );
     await expect(
       uploadMobileFile({
         uri: "file:///cache/notes.txt",
@@ -214,7 +229,7 @@ describe("mobile Drive upload", () => {
   });
 
   it("reports a network failure as unreachable", async () => {
-    state.fetch.mockRejectedValue(new TypeError("Network request failed"));
+    state.upload.mockRejectedValue(new TypeError("Network request failed"));
     await expect(
       uploadMobileFile({
         uri: "file:///cache/notes.txt",
@@ -226,7 +241,7 @@ describe("mobile Drive upload", () => {
   });
 
   it("reports a stored file as the server answering again", async () => {
-    state.fetch.mockResolvedValue({ status: 201, ok: true, json: async () => driveFile });
+    state.upload.mockResolvedValue(answer(201, driveFile));
     await uploadMobileFile({
       uri: "file:///cache/notes.txt",
       name: "notes.txt",

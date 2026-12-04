@@ -277,6 +277,7 @@ export {
   vaultItemsNotUnderKeys,
   vaultItemsUnderOlderKeys,
 } from "./secrets/vault/vault-values.js";
+export { WAKE_SENDER_KIND_PREFIX } from "./secrets/wake-identity.js";
 export * from "./secrets/wake-sender-mint.js";
 export * from "./secrets/wrapped-env.js";
 export * from "./storage/artifact-store-factory.js";

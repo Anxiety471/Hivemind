@@ -1,2 +1,2 @@
-/** The credential-store key both sides use for the contract run. Test material only. */
-export const CONTRACT_ENCRYPTION_KEY = "contract-test-encryption-key-0123456789abcdef";
+/** Test material only; the harness runner and the lane fixtures read one constant. */
+export { CONTRACT_ENCRYPTION_KEY } from "../../../packages/adapters/src/contracts/contract-key.js";

@@ -3,6 +3,7 @@ package shared
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -114,6 +115,36 @@ type Deployment struct {
 	Waker TicketWaker
 	// Drive handles Space Drive file operations and streaming storage.
 	Drive *drive.Service
+	// Voice is the deployment configuration the voice catalog reads (VoiceConfig).
+	Voice VoiceConfig
+	// Conditional is what the Lane U conditional constants decline on (ConditionalConfig).
+	Conditional ConditionalConfig
+}
+
+// ConditionalConfig is the deployment state the procedures that answer a constant only while a
+// feature is off read, from the same environment variables the TypeScript API reads: billing
+// (deps.billing), the product analytics client (createProductAnalytics), the Live Activity push
+// key (deps.workActivities) and the payment wallet (deps.paymentWallet). The zero value is a
+// deployment with none of them, the only one these procedures answer.
+type ConditionalConfig struct {
+	BillingConfigured bool
+	AnalyticsActive   bool
+	WorkActivities    bool
+	// PaymentWalletProvider is "link", "emulator" or "none".
+	PaymentWalletProvider string
+}
+
+// VoiceConfig is what decides which voice providers Settings lists, read from the same
+// environment variables the TypeScript API reads per call: MCP_ALLOW_PRIVATE_ENDPOINT === "true"
+// (env.mcpAllowPrivateEndpoint), RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC === "0"
+// (openAiCompatAllowPublicHosts is its negation), AGENT_RUNTIME === "scripted"
+// (scriptedVoiceEnabled) and the macOS `say` binary (macOsSayAvailable). The zero value is the
+// default deployment.
+type VoiceConfig struct {
+	AllowPrivateEndpoint bool
+	PublicHostsDisabled  bool
+	ScriptedRuntime      bool
+	MacOSSay             bool
 }
 
 // MeConfig is apps/api/src/env.ts as `me` reads it (meDto, routes/shared.ts:34): the
@@ -137,8 +168,14 @@ type MeConfig struct {
 	// cannot confirm, so `me` declines.
 	NavLinks        []NavLink
 	NavLinksUnknown bool
+	// MobileApp is env.mobileApp (the builds this deployment publishes), in TypeScript's key
+	// order; MobileAppUnknown marks a link this port cannot confirm, so `me` declines.
+	MobileApp        MobileApp
+	MobileAppUnknown bool
 	// DriveURL is env.driveUrl: where the Files menu item opens, when a Drive app runs.
-	DriveURL string
+	// DriveURLUnknown marks a DRIVE_URL entry this port cannot place, so `me` declines.
+	DriveURL        string
+	DriveURLUnknown bool
 	// AppURL is the web origin, sent only with DriveURL so the Drive app can link back.
 	AppURL string
 	// ComputerSettingsEnabled is COMPUTER_SETTINGS_ENABLED === "true".
@@ -153,16 +190,48 @@ type MeConfig struct {
 	McpStdioEnabled bool
 	// AdminEmails is env.adminEmails (RAKAZO_ADMIN_EMAILS, lowercased).
 	AdminEmails []string
-	// MaxUploadBytes and MaxAttachmentsPerMessage are env.maxUploadSizeBytes and
-	// env.maxAttachmentsPerMessage; AttachmentsUnknown marks an invalid
-	// MAX_ATTACHMENTS_PER_MESSAGE, which stops the TypeScript server.
+	// MaxUploadBytes, MaxFileUploadBytes and MaxAttachmentsPerMessage are env.maxUploadSizeBytes,
+	// env.maxFileUploadSizeBytes and env.maxAttachmentsPerMessage; AttachmentsUnknown and
+	// UploadsUnknown mark an invalid value, which stops the TypeScript server.
 	MaxUploadBytes           int64
+	MaxFileUploadBytes       int64
 	MaxAttachmentsPerMessage int
 	AttachmentsUnknown       bool
+	UploadsUnknown           bool
 	// BillingConfigured is Boolean(deps.billing): Stripe's secrets or the emulator.
 	BillingConfigured bool
 	// PaymentWalletProvider is resolvePaymentWalletProvider: "link", "emulator" or "none".
 	PaymentWalletProvider string
+}
+
+// MobileLink is one platform's entry of `me.mobileApp`.
+type MobileLink struct {
+	Platform string
+	Target   string
+}
+
+// MobileApp is `me.mobileApp`: a JSON object whose keys come out in the order TypeScript built it
+// ({...external, android} puts a stored APK's Android entry after an iOS-only link).
+type MobileApp []MobileLink
+
+// MarshalJSON writes the links as an object, `{}` when there are none.
+func (links MobileApp) MarshalJSON() ([]byte, error) {
+	out := []byte{'{'}
+	for index, link := range links {
+		if index > 0 {
+			out = append(out, ',')
+		}
+		key, err := json.Marshal(link.Platform)
+		if err != nil {
+			return nil, err
+		}
+		value, err := json.Marshal(link.Target)
+		if err != nil {
+			return nil, err
+		}
+		out = append(append(append(out, key...), ':'), value...)
+	}
+	return append(out, '}'), nil
 }
 
 // NavLink is NavLinkSchema, as `me` returns env.navLinks.

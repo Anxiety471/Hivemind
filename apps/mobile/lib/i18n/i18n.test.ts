@@ -48,6 +48,18 @@ describe("mobile i18n", () => {
     expect(t("Not a real {thing}", { thing: "string" })).toBe("Not a real string");
   });
 
+  it("fills placeholders of a string the catalogs do not list yet in a release build", async () => {
+    // Release builds start Lingui without its message compiler.
+    const { i18n } = await import("@lingui/core");
+    i18n.setMessagesCompiler(undefined as never);
+    const { resetI18nForTests } = await import("./i18n");
+    const t = await translator();
+    resetI18nForTests("en");
+    expect(t('Created routine "{name}" not in any catalog', { name: "Weekly review" })).toBe(
+      'Created routine "Weekly review" not in any catalog',
+    );
+  });
+
   it.each([
     ["zh-CN", "账户", "要删除 Scout 吗？"],
     ["zh-TW", "帳號", "要刪除 Scout 嗎？"],

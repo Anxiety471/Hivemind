@@ -294,6 +294,8 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
   // A bot waiting on the user (an ask card, a computer takeover) can still be stopped, but its
   // card is the state: no typing dots under it.
   const workingGroupBots = activeGroupBots.filter((bot) => isRunWorking(bot.status));
+  // Work that can be stopped, including a bot waiting on the user.
+  const running = inGroup ? activeGroupBots.length > 0 : isActiveStatus(currentBotStatus);
 
   const speakFinishedReplyRef = useAutoSpeakReply({
     botId,
@@ -688,6 +690,9 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
               attachActions={attachments.attachActions}
               attachFrom={attachments.attachFrom}
               send={composer.send}
+              running={running}
+              stopping={composer.stopping}
+              onStop={composer.stop}
               startVoiceCall={startVoiceCall}
               onSlashAction={composer.runSlashAction}
               onEmptied={composer.composerEmptied}

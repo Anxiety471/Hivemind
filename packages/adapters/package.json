@@ -5,6 +5,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./contracts/contract-key.js": "./src/contracts/contract-key.ts",
+    "./contracts/contract-r.js": "./src/contracts/contract-r.ts",
+    "./contracts/harness-types.js": "./src/contracts/harness-types.ts",
+    "./contracts/q-corpus.js": "./src/contracts/q-corpus.ts",
     "./agent-desktop-host-screen": "./src/computers/screens/agent-desktop-host-screen.ts",
     "./cua-host-screen": "./src/computers/screens/cua-host-screen.ts",
     "./host-computer-server": "./src/computers/host/host-computer-server.ts",

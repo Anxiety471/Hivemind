@@ -50,7 +50,8 @@ func resolveModelDefaults(getenv func(string) string) modelDefaults {
 	keyEnv := deploymentKeyEnv[provider]
 	key := ""
 	if keyEnv != "" {
-		key = jstext.Trim(getenv(keyEnv))
+		// env[deployment.keyEnv] is read as given: a key of only spaces is still a key.
+		key = getenv(keyEnv)
 	}
 	model := explicitModel
 	if model == "" {

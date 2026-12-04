@@ -3,7 +3,6 @@ package modelcredentials
 import (
 	"context"
 	"errors"
-	"net/url"
 	"os"
 	"sort"
 	"strings"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/openaicompat"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/spacesettings"
@@ -732,7 +732,7 @@ type compatibleEndpointPreset struct {
 
 // endpointName is compatibleEndpointPreset's match over the hosted services.
 func endpointName(baseURL string) string {
-	normalized, ok := normalizeBaseURL(baseURL)
+	normalized, ok := openaicompat.NormalizeBaseURL(baseURL)
 	if !ok {
 		return ""
 	}
@@ -742,51 +742,6 @@ func endpointName(baseURL string) string {
 		}
 	}
 	return ""
-}
-
-func normalizeBaseURL(raw string) (string, bool) {
-	trimmed := jstext.Trim(raw)
-	parsed, err := url.Parse(trimmed)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.User != nil {
-		return "", false
-	}
-	path := strings.TrimRight(parsed.Path, "/")
-	if !hasVersionSegment(path) {
-		if path == "" {
-			path = "/v1"
-		} else {
-			path += "/v1"
-		}
-	}
-	return parsed.Scheme + "://" + parsed.Host + path, true
-}
-
-// hasVersionSegment is /^v\d+[a-z]*$/ over path segments.
-func hasVersionSegment(path string) bool {
-	for _, segment := range strings.Split(path, "/") {
-		if len(segment) < 2 || segment[0] != 'v' {
-			continue
-		}
-		digits := 0
-		for digits+1 < len(segment) && segment[1+digits] >= '0' && segment[1+digits] <= '9' {
-			digits++
-		}
-		if digits == 0 {
-			continue
-		}
-		rest := segment[1+digits:]
-		letters := true
-		for _, character := range rest {
-			if character < 'a' || character > 'z' {
-				letters = false
-				break
-			}
-		}
-		if letters {
-			return true
-		}
-	}
-	return false
 }
 
 // operatorVisionModels is openAiCompatibleVisionModelIds.

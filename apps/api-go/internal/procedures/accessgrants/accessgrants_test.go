@@ -12,7 +12,7 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/tsoracle"
 )
 
-const tool = "apps/api-go/tools/accessgrants-fixture.mts"
+const tool = "packages/adapters/src/contracts/accessgrants-fixture.ts"
 
 // TestFixturesAreCurrent regenerates the email grammar and the input corpus from TypeScript and
 // requires the committed bytes to match.

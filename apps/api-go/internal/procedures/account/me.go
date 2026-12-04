@@ -2,11 +2,13 @@
 // shared.ts). bootstrap reuses Me as well.
 //
 // me is a deployment-aware read: most of its fields come straight from rows, but the
-// model defaults, computer host, Labs, menu links, admin list and billing flags come from
-// the process environment. This port answers only what its own configuration can
-// reproduce exactly and declines the request when the TypeScript answer depends on
-// something it cannot see (pi-ai's host-credential table, the billing adapter's funding
-// read, an unverifiable RAKAZO_NAV_LINKS path).
+// model defaults, computer host, Labs, menu links, mobile app links, admin list and upload
+// limits come from the process environment, which is this unit's, not the TypeScript API's.
+// This port answers only what its own configuration can reproduce exactly and declines the
+// request (local.ErrDecline, before anything is written) when the TypeScript answer depends on
+// something it cannot see: pi-ai's host-credential table, an unconfirmable RAKAZO_NAV_LINKS,
+// MOBILE_APP_*, DRIVE_URL or upload variable, the billing adapter (funding read, access grants),
+// a stored email zod's `.email()` refuses, or an account row that is gone.
 package account
 
 import (
@@ -30,14 +32,16 @@ import (
 // schema makes optional are always sent, as meDto sends them.
 type MeView struct {
 	MaxUploadSizeBytes       int64            `json:"maxUploadSizeBytes"`
+	MaxFileUploadSizeBytes   int64            `json:"maxFileUploadSizeBytes"`
+	DriveURL                 string           `json:"driveUrl,omitempty"`
+	AppURL                   string           `json:"appUrl,omitempty"`
 	MaxAttachmentsPerMessage int              `json:"maxAttachmentsPerMessage"`
 	Labs                     []string         `json:"labs"`
 	LabsAvailable            []string         `json:"labsAvailable"`
 	TicketBoardEnabled       bool             `json:"ticketBoardEnabled"`
 	PhoneCallsEnabled        bool             `json:"phoneCallsEnabled"`
 	NavLinks                 []shared.NavLink `json:"navLinks"`
-	DriveURL                 string           `json:"driveUrl,omitempty"`
-	AppURL                   string           `json:"appUrl,omitempty"`
+	MobileApp                shared.MobileApp `json:"mobileApp"`
 	UserID                   string           `json:"userId"`
 	Email                    string           `json:"email"`
 	Name                     string           `json:"name"`
@@ -77,7 +81,6 @@ type userRow struct {
 	locale        *string
 	botAvatarSet  string
 	labs          []string
-	signupSurvey  bool
 }
 
 type deploymentRow struct {
@@ -88,8 +91,23 @@ type deploymentRow struct {
 	computerProviderCipher *string
 }
 
+// declines reports whether this deployment's own configuration cannot reproduce the TypeScript
+// answer for any account: an environment value TypeScript reads in a way this process does not
+// carry (the *Unknown flags the gateway logs at start-up), or a billing deployment, whose `me`
+// reads the billing adapter (status applies access grants, hostedModelCredits reads funding).
+func declines(config *shared.MeConfig) bool {
+	return config.DeploymentModelHostCredentialsUnknown || config.NavLinksUnknown ||
+		config.AttachmentsUnknown || config.UploadsUnknown || config.MobileAppUnknown ||
+		config.DriveURLUnknown || config.BillingConfigured
+}
+
+// Declines reports whether every `me` on this deployment is handed to TypeScript, so a caller that
+// embeds it (the app bootstrap) can decide before it reads anything.
+func Declines(deployment *shared.Deployment) bool { return declines(&deployment.Me) }
+
 // Me implements `me`. It declines (local.ErrDecline) when its configuration cannot
-// reproduce the TypeScript answer exactly; see the package comment.
+// reproduce the TypeScript answer exactly; see the package comment. Every decline is a return
+// value of a read: nothing has been written when it is taken.
 func Me(
 	ctx context.Context,
 	database *db.DB,
@@ -97,7 +115,7 @@ func Me(
 	actor db.Actor,
 ) (any, *orpc.Error) {
 	config := &deployment.Me
-	if config.DeploymentModelHostCredentialsUnknown || config.NavLinksUnknown || config.AttachmentsUnknown {
+	if declines(config) {
 		return nil, local.ErrDecline
 	}
 	var row userRow
@@ -106,11 +124,10 @@ func Me(
 	var main *models.RoleChoice
 	err := database.Tenant(ctx, actor, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `SELECT u.email, u.name, u."emailVerified", u.timezone, u.locale,
-				u."botAvatarSet", u.labs,
-				EXISTS (SELECT 1 FROM signup_surveys s WHERE s."userId" = u.id)
+				u."botAvatarSet", u.labs
 			FROM "user" u WHERE u.id = $1`, actor.UserID).
 			Scan(&row.email, &row.name, &row.emailVerified, &row.timezone, &row.locale,
-				&row.botAvatarSet, &row.labs, &row.signupSurvey); err != nil {
+				&row.botAvatarSet, &row.labs); err != nil {
 			return err
 		}
 		loaded, err := readDeploymentSettings(ctx, tx)
@@ -146,15 +163,12 @@ func Me(
 		}
 		return nil
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		// findUniqueOrThrow on an account that is gone: TypeScript's failure, not ours.
+		return nil, local.ErrDecline
+	}
 	if err != nil {
 		return nil, shared.Failure(err)
-	}
-
-	// A billing deployment's answer for a member with no connected main model depends on
-	// the billing adapter's funding read (hasHostedModelCredits and status), which this
-	// port does not carry.
-	if config.BillingConfigured && main == nil {
-		return nil, local.ErrDecline
 	}
 
 	resolvedLabs := labs.Resolve(row.labs, config.DeploymentLabs)
@@ -165,14 +179,16 @@ func Me(
 
 	me := MeView{
 		MaxUploadSizeBytes:       config.MaxUploadBytes,
+		MaxFileUploadSizeBytes:   config.MaxFileUploadBytes,
+		DriveURL:                 config.DriveURL,
+		AppURL:                   config.AppURL,
 		MaxAttachmentsPerMessage: config.MaxAttachmentsPerMessage,
 		Labs:                     resolvedLabs,
 		LabsAvailable:            labs.Available(config.DeploymentLabs),
 		TicketBoardEnabled:       labs.Has(resolvedLabs, "board"),
 		PhoneCallsEnabled:        deployment.PhoneCallsEnabled,
 		NavLinks:                 config.NavLinks,
-		DriveURL:                 config.DriveURL,
-		AppURL:                   config.AppURL,
+		MobileApp:                config.MobileApp,
 		UserID:                   actor.UserID,
 		Email:                    row.email,
 		Name:                     row.name,
@@ -193,15 +209,21 @@ func Me(
 		BotAvatarSet:             resolveAvatarSet(row.botAvatarSet),
 		Timezone:                 row.timezone,
 		Locale:                   row.locale,
-		BillingEnabled:           config.BillingConfigured,
-		NeedsSignupSurvey:        config.BillingConfigured && !row.signupSurvey,
-		PaymentWalletProvider:    paymentWallet(config.PaymentWalletProvider),
+		// A billing deployment declines above, so billing is off here: billingEnabled is
+		// Boolean(deps.billing) and the survey is only asked of billing deployments.
+		BillingEnabled:        false,
+		NeedsSignupSurvey:     false,
+		PaymentWalletProvider: paymentWallet(config.PaymentWalletProvider),
 	}
 	if me.NavLinks == nil {
 		me.NavLinks = []shared.NavLink{}
 	}
-	if failure := validateMe(me); failure != nil {
-		return nil, failure
+	if me.MobileApp == nil {
+		me.MobileApp = shared.MobileApp{}
+	}
+	if !emailPattern.MatchString(me.Email) || me.UserID == "" || me.SpaceID == "" {
+		// The TypeScript router fails its output parse; its failure is the answer.
+		return nil, local.ErrDecline
 	}
 	return me, nil
 }
@@ -263,7 +285,7 @@ func hostCredentials(main *models.RoleChoice, settings *deploymentRow, config *s
 // deployment-model.ts:16): the provider definition's hostCredentials.source, else "host".
 func hostCredentialSource(provider string) string {
 	switch provider {
-	case "google":
+	case "google-vertex":
 		return "Google Cloud"
 	case "amazon-bedrock":
 		return "AWS IAM"
@@ -345,15 +367,6 @@ func resolveAvatarSet(value string) string {
 	return "organic"
 }
 
-// emailPattern is MeSchema's z.string().email() for the values a deployment stores: an
-// address with a dot in the domain, no whitespace. A stored address outside it makes the
-// TypeScript router answer the output failure.
-var emailPattern = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
-
-// validateMe is the router's parse of MeSchema for the stored values meDto echoes.
-func validateMe(me MeView) *orpc.Error {
-	if me.UserID == "" || me.SpaceID == "" || !emailPattern.MatchString(me.Email) {
-		return shared.OutputInvalid()
-	}
-	return nil
-}
+// emailPattern is zod's `.email()` (zod 4.6.7 regexes.email), which MeSchema applies to the
+// stored address on the way out.
+var emailPattern = regexp.MustCompile(`^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$`)

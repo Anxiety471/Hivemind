@@ -14,5 +14,11 @@ else
   docker save -o "$CACHE_TAR" "$IMAGE"
 fi
 
+# A slug collision can make a cache hit hold another prefix's tag; pull this job's image rather
+# than failing on a tag no layer has.
+if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+  docker pull "$IMAGE"
+fi
+
 # Testcontainers prefixes postgres without the library/ namespace used by docker run.
 docker tag "$IMAGE" "${PREFIX}postgres:18-alpine"

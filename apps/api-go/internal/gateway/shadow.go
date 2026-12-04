@@ -62,10 +62,12 @@ func (g *Gateway) shadow(w http.ResponseWriter, r *http.Request, procedure strin
 	typescriptRequest := r.Clone(r.Context())
 	typescriptRequest.Body = io.NopCloser(bytes.NewReader(body))
 	recorder := &shadowRecorder{ResponseRecorder: httptest.NewRecorder()}
+	typescriptStarted := time.Now()
 	g.proxy.ServeHTTP(recorder, typescriptRequest)
 	result := recorder.Result()
 	typescriptBody, _ := io.ReadAll(result.Body)
 	result.Body.Close()
+	typescriptFinished := time.Now()
 
 	// TypeScript has answered, so the request context can only be done if the client went away
 	// while it was answering. That decision belongs here, synchronously: net/http cancels the
@@ -111,7 +113,9 @@ func (g *Gateway) shadow(w http.ResponseWriter, r *http.Request, procedure strin
 		// so a snapshot that hangs is recorded as 499 and skipped rather than compared.
 		ctx, cancel := context.WithTimeout(goRequest.Context(), 30*time.Second)
 		defer cancel()
+		goStarted := time.Now()
 		snapshot := g.local.Snapshot(ctx, goRequest, procedure)
+		goFinished := time.Now()
 		if snapshot.Declined {
 			// The Go procedure handed this request back, so there is nothing to compare.
 			g.logger.Debug("go.decline", "procedure", procedure)
@@ -122,17 +126,41 @@ func (g *Gateway) shadow(w http.ResponseWriter, r *http.Request, procedure strin
 			g.logger.Debug("go.shadow.skipped", "procedure", procedure, "reason", "shadow deadline")
 			return
 		}
-		if equal, reason := local.Compare(typescript, snapshot); !equal {
-			g.logger.Error("go.wire.diff",
+		if equal, reason, detail := local.CompareDetailed(typescript, snapshot); !equal {
+			attributes := []any{
 				"procedure", procedure,
 				"reason", reason,
 				"typescript.status", typescript.Status,
 				"go.status", snapshot.Status,
-			)
+			}
+			if detail != nil {
+				// A body diff: where the bodies differ (privacy-safe, bounded) and how far apart
+				// the two reads were, which is what tells a write between them from a divergence.
+				attributes = append(attributes, "detail", detail.String())
+				attributes = append(attributes, readTiming(typescriptStarted, typescriptFinished, goStarted, goFinished)...)
+			}
+			g.logger.Error("go.wire.diff", attributes...)
 			return
 		}
 		g.logger.Debug("go.wire.match", "procedure", procedure)
 	}()
+}
+
+// readTiming is the log attributes that place the two reads of a shadow comparison against each
+// other. The TypeScript read is the upstream call, the Go read is the snapshot; the Go read starts
+// after TypeScript has answered, so a row written inside [typescript.read_start, go.read_end] can
+// explain a diff and one written outside it cannot. read_gap_ms is how long after TypeScript's
+// answer Go began, read_span_ms the whole window.
+func readTiming(typescriptStart, typescriptEnd, goStart, goEnd time.Time) []any {
+	const layout = "2006-01-02T15:04:05.000Z"
+	return []any{
+		"typescript.read_start", typescriptStart.UTC().Format(layout),
+		"typescript.read_ms", typescriptEnd.Sub(typescriptStart).Milliseconds(),
+		"go.read_start", goStart.UTC().Format(layout),
+		"go.read_ms", goEnd.Sub(goStart).Milliseconds(),
+		"read_gap_ms", goStart.Sub(typescriptEnd).Milliseconds(),
+		"read_span_ms", goEnd.Sub(typescriptStart).Milliseconds(),
+	}
 }
 
 // serveOrDecline answers a procedure that may decline: the Go answer is recorded first, and a

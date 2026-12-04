@@ -24,6 +24,7 @@
       "!**/testdata",
       "!**/apps/api-go/tools",
       "!**/apps/api-go/**/computer_kinds.json",
+      "!**/apps/api-go/**/shadow_schema.json",
       "!**/*.astro",
       "!**/apps/www/.astro",
       "!**/apps/www/.vercel",
@@ -140,6 +141,12 @@
     {
       // Manual TypeScript-vs-Go harnesses that read untyped JSON responses and raw SQL rows.
       "includes": ["apps/api-go/tools/**"],
+      "linter": { "rules": { "suspicious": { "noExplicitAny": "off" } } }
+    },
+    {
+      // The same manual harness, relocated: the lane R fixtures live beside the adapters they
+      // exercise and still read untyped JSON and the TypeScript system object by design.
+      "includes": ["packages/adapters/src/contracts/**"],
       "linter": { "rules": { "suspicious": { "noExplicitAny": "off" } } }
     },
     {

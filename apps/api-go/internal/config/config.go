@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/url"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -99,6 +100,8 @@ type Config struct {
 	// Messaging is the deps.messaging snapshot messaging.status reports: the platforms this
 	// unit's environment mounts, their addresses, and whether open signup is on.
 	Messaging MessagingConfig
+	// Voice is what voice.catalog reads from the environment (loadVoiceEnv).
+	Voice VoiceEnv
 }
 
 // Load reads the environment. Only a build that serves procedures needs the
@@ -184,6 +187,7 @@ func Load() (Config, error) {
 	config.ApprovalModel = defaults.approvalModel
 	config.ApprovalModelConfigured = defaults.approvalConfigured
 	config.MeEnv = loadMeEnv(os.LookupEnv)
+	config.Voice = loadVoiceEnv(os.LookupEnv, runtime.GOOS, executable)
 	messaging, err := MessagingStatus(environment(os.Environ()), config.DefaultModelConfigured)
 	if err != nil {
 		return Config{}, err
