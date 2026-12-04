@@ -126,6 +126,20 @@ func (g *Gateway) shadow(w http.ResponseWriter, r *http.Request, procedure strin
 			g.logger.Debug("go.shadow.skipped", "procedure", procedure, "reason", "shadow deadline")
 			return
 		}
+		// A build-id mismatch is its own record, whatever else differs, and the rest of the
+		// comparison runs as if the headers agreed: a stale build id on either side must not hide
+		// a body or header divergence, nor be mistaken for one.
+		tsBuild, goBuild, buildDiffers := local.BuildHeaderDiff(typescript, snapshot)
+		if buildDiffers {
+			g.logger.Error("go.wire.diff",
+				"procedure", procedure,
+				"reason", local.BuildHeaderReason,
+				"typescript.status", typescript.Status,
+				"go.status", snapshot.Status,
+				"typescript.build", tsBuild,
+				"go.build", goBuild,
+			)
+		}
 		if equal, reason, detail := local.CompareDetailed(typescript, snapshot); !equal {
 			attributes := []any{
 				"procedure", procedure,
@@ -142,7 +156,9 @@ func (g *Gateway) shadow(w http.ResponseWriter, r *http.Request, procedure strin
 			g.logger.Error("go.wire.diff", attributes...)
 			return
 		}
-		g.logger.Debug("go.wire.match", "procedure", procedure)
+		if !buildDiffers {
+			g.logger.Debug("go.wire.match", "procedure", procedure)
+		}
 	}()
 }
 
