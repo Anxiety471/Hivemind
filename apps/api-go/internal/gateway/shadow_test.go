@@ -197,6 +197,11 @@ func typescriptUnauthorized(t *testing.T) http.Handler {
 // shadowPost sends one shadow request and checks the caller got the TypeScript answer.
 func shadowPost(t *testing.T, client *http.Client, base string) {
 	t.Helper()
+	shadowPostExpecting(t, client, base, http.StatusUnauthorized)
+}
+
+func shadowPostExpecting(t *testing.T, client *http.Client, base string, want int) {
+	t.Helper()
 	request, err := http.NewRequest(http.MethodPost, base+"/rpc/availability/items", strings.NewReader(`{"json":{}}`))
 	if err != nil {
 		t.Fatalf("new request: %v", err)
@@ -209,8 +214,8 @@ func shadowPost(t *testing.T, client *http.Client, base string) {
 	}
 	body, _ := io.ReadAll(response.Body)
 	response.Body.Close()
-	if response.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("status = %d body = %s, want the TypeScript 401", response.StatusCode, body)
+	if response.StatusCode != want {
+		t.Fatalf("status = %d body = %s, want the TypeScript %d", response.StatusCode, body, want)
 	}
 }
 
@@ -453,6 +458,19 @@ func staleBuild(next http.Handler, build string, change func(http.Header)) http.
 	})
 }
 
+// withStatus serves the wrapped answer with another status code (its body and headers kept).
+func withStatus(next http.Handler, code int) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		recorder := httptest.NewRecorder()
+		next.ServeHTTP(recorder, r)
+		for name, values := range recorder.Header() {
+			w.Header()[name] = values
+		}
+		w.WriteHeader(code)
+		_, _ = w.Write(recorder.Body.Bytes())
+	})
+}
+
 func waitForDiffs(t *testing.T, logs *shadowLogs, want int) []map[string]any {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
@@ -472,6 +490,7 @@ func TestShadowBuildHeaderMismatchIsItsOwnReason(t *testing.T) {
 		name        string
 		change      func(envelope map[string]any)
 		headers     func(http.Header)
+		status      int
 		wantReasons []string
 		wantDetail  bool
 	}{
@@ -491,6 +510,11 @@ func TestShadowBuildHeaderMismatchIsItsOwnReason(t *testing.T) {
 			headers:     func(h http.Header) { h.Set("Vary", "Cookie") },
 			wantReasons: []string{"build header differs", "header Vary differs"},
 		},
+		{
+			name:        "the build and the status differ: the build record is still emitted",
+			status:      http.StatusInternalServerError,
+			wantReasons: []string{"build header differs", "status 500 != 401"},
+		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			logs := &shadowLogs{}
@@ -498,8 +522,16 @@ func TestShadowBuildHeaderMismatchIsItsOwnReason(t *testing.T) {
 			if change == nil {
 				change = func(map[string]any) {}
 			}
-			server, _ := shadowGateway(t, logs, staleBuild(typescriptUnauthorizedWith(t, change), stale, c.headers))
-			shadowPost(t, server.Client(), server.URL)
+			upstream := typescriptUnauthorizedWith(t, change)
+			if c.status != 0 {
+				upstream = withStatus(upstream, c.status)
+			}
+			server, _ := shadowGateway(t, logs, staleBuild(upstream, stale, c.headers))
+			want := http.StatusUnauthorized
+			if c.status != 0 {
+				want = c.status
+			}
+			shadowPostExpecting(t, server.Client(), server.URL, want)
 			logs.waitForComparisons(t, 1, 5*time.Second)
 			diffs := waitForDiffs(t, logs, len(c.wantReasons))
 			if len(diffs) != len(c.wantReasons) {
@@ -517,6 +549,16 @@ func TestShadowBuildHeaderMismatchIsItsOwnReason(t *testing.T) {
 			build := reasons["build header differs"]
 			if build == nil {
 				return
+			}
+			// The build record is a deployment fact: WARN. Every other diff stays ERROR.
+			for reason, record := range reasons {
+				want := "ERROR"
+				if reason == "build header differs" {
+					want = "WARN"
+				}
+				if record["level"] != want {
+					t.Errorf("go.wire.diff %q logged at %v, want %s", reason, record["level"], want)
+				}
 			}
 			if build["typescript.build"] != stale || build["go.build"] != shadowBuildID || build["detail"] != nil {
 				t.Errorf("build record = %v", build)
