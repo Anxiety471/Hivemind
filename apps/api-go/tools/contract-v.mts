@@ -388,10 +388,10 @@ export function laneVCases(system: System): Case[] {
     row: { ...a.row, ...b.row },
     skip: [...(a.skip ?? []), ...(b.skip ?? [])],
   });
-  const both = (name: string, over: RosterOverride) => {
-    boot(`prec-${name}`, { over });
+  const both = (name: string, over: RosterOverride, prefix = "prec", input: Boot["input"] = {}) => {
+    boot(`${prefix}-${name}`, { over, input });
     const testCase: Case = {
-      name: `v-prec-${name}-spaces`,
+      name: `v-${prefix}-${name}-spaces`,
       procedure: "spaces.list",
       input: {},
       seed: async (seeded) => {
@@ -404,11 +404,31 @@ export function laneVCases(system: System): Case[] {
   for (const [refusal, refused] of refusals)
     for (const [thrown, throwing] of throws) both(`${refusal}-then-${thrown}`, merge(refused, throwing));
   for (const [thrown, throwing] of throws) both(`only-${thrown}`, throwing);
-  both("two-throws-archived-bot-and-group", merge({ skip: ["tar"] }, { skip: ["tag"] }));
+  // Two thrown errors in different pieces are NOT a case: TypeScript starts those reads together and
+  // answers whichever rejects first ("Bot is missing its thread" or "Group is missing its thread"
+  // under load), where Go answers the first in its own order (design §68.4).
   // The first open bot has the empty id: resolveThreadTarget takes `input.botId` as absent and throws
   // the isolation error, before the refusal for the id itself can be answered.
   both("first-bot-empty-id", { id: { a1: "" } });
   both("requested-bot-empty-id-elsewhere", { id: { a2: "" } });
+  // An open bot with an empty id AND an open group with an empty id: the bot lookup takes the empty id
+  // as absent, finds no group id either, and throws the isolation error; it must not find the group
+  // whose stored id is "" (threads.GetOpenBot's guard).
+  both("active-bot-empty-id-with-empty-id-group", { id: { a1: "", g0: "" } });
+  both("active-bot-empty-id-with-empty-id-group-no-refusal", { id: { g0: "" } });
+
+  // ---- no open bot: the refusal alone is still the answer ---------------------------------------
+  // Every open bot is archived, so bootstrap has no thread or routines to read and must answer the
+  // first refusal it kept (and a throw still beats it).
+  const noOpen: RosterOverride = { row: { a1: { archivedAt: OLD }, a2: { archivedAt: OLD } } };
+  const noOpenWith = (extra: RosterOverride) => merge(noOpen, extra);
+  both("baseline", noOpen, "no-open");
+  both("refused-section", noOpenWith({ id: { sec0: "" } }), "no-open");
+  both("refused-archived-bot", noOpenWith({ id: { ar: "" } }), "no-open");
+  both("refused-other-bot", noOpenWith({ id: { b2: "" } }), "no-open");
+  both("refused-archived-group", noOpenWith({ id: { ag: "" } }), "no-open");
+  both("archived-bot-no-thread-refused-section", noOpenWith(merge({ id: { sec0: "" } }, { skip: ["tar"] })), "no-open");
+  both("requested-other-refused-section", noOpenWith({ id: { sec0: "" } }), "no-open", { botId: bot("b1") });
 
   boot("refused-requested-bot-section-empty-id", { over: { id: { sec0: "" } }, input: { botId: bot("b1") } });
   boot("refused-instruction-history-on-other-bot", {

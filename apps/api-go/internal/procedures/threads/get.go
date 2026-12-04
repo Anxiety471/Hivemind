@@ -71,9 +71,13 @@ func Get(ctx context.Context, database *db.DB, deployment shared.Deployment, act
 // GetOpenBot is the thread snapshot the app bootstrap takes of the bot it opens: resolveThreadTarget
 // without includeArchived (routes/spaces.ts:318), so a bot archived since the navigation was read
 // is NOT_FOUND, not a snapshot. The id is not parsed again: the bootstrap holds a stored one. An empty
-// id is the falsy `input.botId` of resolveThreadTarget, which goes on to the (absent) group and throws
-// the isolation error; snapshotOf does the same, an empty bot id being a group lookup of "".
+// id is the falsy `input.botId` of resolveThreadTarget, which goes on to the (absent) group id and
+// throws the isolation error. snapshotOf would look a group with the id "" up instead, and find one
+// when a corrupt row has it, so the empty id is refused here.
 func GetOpenBot(ctx context.Context, database *db.DB, deployment shared.Deployment, actor db.Actor, botID string) (any, *orpc.Error) {
+	if botID == "" {
+		return nil, shared.Failure(errIsolation)
+	}
 	return snapshotOf(ctx, database, deployment, actor, botID, "", false)
 }
 
