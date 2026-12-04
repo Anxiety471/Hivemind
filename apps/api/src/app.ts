@@ -165,7 +165,7 @@ import { sendReferralEmails } from "./email/referral-email.js";
 import type { AppEnv } from "./env.js";
 import { loadEnv, withEnvOverrides } from "./env.js";
 import { mountAppAssociation, nativePasskeys } from "./http/app-association.js";
-import { clientBuildMiddleware, readDeployedWebBuild } from "./http/client-build.js";
+import { clientBuildMiddleware, createWebBuildReader } from "./http/client-build.js";
 import {
   clientIpMiddleware,
   createClientIpResolver,
@@ -1134,7 +1134,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
   app.use(
     "/rpc/*",
     clientBuildMiddleware({
-      webBuild: readDeployedWebBuild(),
+      webBuild: createWebBuildReader(),
       minimums: env.minimumClientBuilds ?? {},
     }),
   );

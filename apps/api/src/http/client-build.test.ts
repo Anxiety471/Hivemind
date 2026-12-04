@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -9,11 +9,16 @@ import {
 } from "@rakazo/contracts";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
-import { clientBuildMiddleware, readDeployedWebBuild } from "./client-build.js";
+import {
+  clientBuildMiddleware,
+  createWebBuildReader,
+  WEB_BUILD_POLL_MS,
+  WEB_BUILD_SETTLE_MS,
+} from "./client-build.js";
 
 function app(webBuild: string | undefined, minimums = {}) {
   const hono = new Hono();
-  hono.use("/rpc/*", clientBuildMiddleware({ webBuild, minimums }));
+  hono.use("/rpc/*", clientBuildMiddleware({ webBuild: () => webBuild, minimums }));
   hono.post("/rpc/me", (c) => c.json({ json: { ok: true } }));
   return hono;
 }
@@ -52,14 +57,153 @@ describe("client build handshake", () => {
     expect((await call(hono, "mobile/20200101000000")).status).toBe(200);
     expect((await call(hono)).status).toBe(200);
   });
+  it("names the build the reader holds when each request arrives, also on the 426", async () => {
+    let build: string | undefined = "20261022093015";
+    const hono = new Hono();
+    hono.use(
+      "/rpc/*",
+      clientBuildMiddleware({ webBuild: () => build, minimums: { web: "20261022000000" } }),
+    );
+    hono.post("/rpc/me", (c) => c.json({ json: { ok: true } }));
+    const serve = async (client?: string) =>
+      (await call(hono, client)).headers.get(SERVER_BUILD_HEADER);
+    expect(await serve()).toBe("20261022093015");
+    build = "20261205101112";
+    expect(await serve()).toBe("20261205101112");
+    expect(await serve("web/20200101000000")).toBe("20261205101112");
+    build = undefined;
+    expect(await serve()).toBeNull();
+    expect(await serve("web/20200101000000")).toBeNull();
+  });
+});
 
-  it("reads the web build id written beside the web assets", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "rk-build-"));
-    const file = path.join(dir, "build-id");
-    writeFileSync(file, "20261022093015\n");
-    expect(readDeployedWebBuild(pathToFileURL(file))).toBe("20261022093015");
-    writeFileSync(file, "not-a-build");
-    expect(readDeployedWebBuild(pathToFileURL(file))).toBeUndefined();
-    expect(readDeployedWebBuild(pathToFileURL(path.join(dir, "missing")))).toBeUndefined();
+const OLD = "20261203190456";
+const NEW = "20261205101112";
+const T0 = Date.UTC(2026, 11, 5, 12, 0, 0);
+
+/** A build-id file in a temp dir, a clock to move, and a reader on them. */
+function follow(initial: string | null, age = 3_600_000) {
+  const dir = mkdtempSync(path.join(tmpdir(), "rk-build-"));
+  const file = path.join(dir, "build-id");
+  const clock = { at: T0 };
+  const write = (body: string, ageMs: number, target = file) => {
+    writeFileSync(target, body);
+    const stamp = new Date(clock.at - ageMs);
+    utimesSync(target, stamp, stamp);
+  };
+  if (initial !== null) write(initial, age);
+  const reader = (extra: Parameters<typeof createWebBuildReader>[1] = {}) =>
+    createWebBuildReader(pathToFileURL(file), { now: () => clock.at, ...extra });
+  /** Moves past the poll interval and reads. */
+  const poll = (read: () => string | undefined) => {
+    clock.at += WEB_BUILD_POLL_MS;
+    return read();
+  };
+  return { dir, file, clock, write, reader, poll };
+}
+
+describe("the web build id follows its file", () => {
+  it("adopts the file at start whatever its age, and stays quiet without one", () => {
+    const fresh = follow(`${OLD}\n`, 1_000); // written a second ago: a deploy builds, then restarts
+    expect(fresh.reader()()).toBe(OLD);
+    expect(follow(null).reader()()).toBeUndefined();
+    expect(follow("not-a-build").reader()()).toBeUndefined();
+    expect(follow("").reader()()).toBeUndefined();
+  });
+
+  it("adopts a new id only once the file has settled", () => {
+    const f = follow(`${OLD}\n`);
+    const read = f.reader();
+    f.write(`${NEW}\n`, 1_000); // the build is still writing its assets
+    expect(f.poll(read)).toBe(OLD);
+    // The file is now 2s old. Move to where the next poll finds it 1ms short of the settle time.
+    f.clock.at += WEB_BUILD_SETTLE_MS - 2_000 - WEB_BUILD_POLL_MS - 1;
+    expect(f.poll(read)).toBe(OLD);
+    expect(f.poll(read)).toBe(NEW); // a second later it is past it
+    expect(f.poll(read)).toBe(NEW);
+  });
+
+  it("looks at the file at most once per poll interval", () => {
+    const f = follow(`${OLD}\n`);
+    const read = f.reader();
+    f.write(`${NEW}\n`, 7_200_000);
+    expect(read()).toBe(OLD);
+    f.clock.at += WEB_BUILD_POLL_MS - 1;
+    expect(read()).toBe(OLD);
+    f.clock.at += 1;
+    expect(read()).toBe(NEW);
+  });
+
+  it("keeps the last good id across an empty, torn, malformed or missing file, then recovers", () => {
+    const f = follow(`${OLD}\n`);
+    const read = f.reader();
+    const bodies = ["", "\n", "2026120", "20261205101", "not-a-build", `${NEW}garbage`];
+    bodies.forEach((body, i) => {
+      f.write(body, 3_600_000 + (i + 1) * 60_000);
+      expect(f.poll(read)).toBe(OLD);
+    });
+    rmSync(f.file);
+    expect(f.poll(read)).toBe(OLD);
+    f.write(`${NEW}\n`, 7_200_000); // bad content was never recorded as seen
+    expect(f.poll(read)).toBe(NEW);
+  });
+
+  it("keeps the last good id while the file cannot be read", () => {
+    const f = follow(`${OLD}\n`);
+    const read = f.reader();
+    f.write(`${NEW}\n`, 7_200_000);
+    chmodSync(f.file, 0o000); // stat works, read fails
+    try {
+      expect(f.poll(read)).toBe(OLD);
+    } finally {
+      chmodSync(f.file, 0o644);
+    }
+    expect(f.poll(read)).toBe(NEW);
+  });
+
+  it("picks up a file that appears after start", () => {
+    const f = follow(null);
+    const read = f.reader();
+    expect(read()).toBeUndefined();
+    f.write(`${OLD}\n`, 3_600_000);
+    expect(f.poll(read)).toBe(OLD);
+  });
+
+  it("does not adopt a file that changes while it is being read", () => {
+    const f = follow(`${OLD}\n`);
+    let duringRead: (() => void) | undefined;
+    const read = f.reader({ afterRead: () => duringRead?.() });
+    f.write(`${NEW}\n`, 7_200_000);
+    duringRead = () => {
+      duringRead = undefined;
+      f.write("2026", 10_800_000); // the writer is mid-way through the next version
+    };
+    expect(f.poll(read)).toBe(OLD);
+    f.write(`${NEW}\n`, 14_400_000);
+    expect(f.poll(read)).toBe(NEW);
+  });
+
+  it("sees a file replaced by rename even with the same mtime and size", () => {
+    const f = follow(`${OLD}\n`);
+    const read = f.reader();
+    const staged = `${f.file}.next`;
+    f.write(`${NEW}\n`, 3_600_000, staged); // same age as the first file, same length
+    renameSync(staged, f.file);
+    expect(f.poll(read)).toBe(NEW);
+  });
+
+  it("keeps each reader's state apart", () => {
+    const a = follow(`${OLD}\n`);
+    const b = follow(`${NEW}\n`);
+    const readA = a.reader();
+    const readB = b.reader();
+    expect(readA()).toBe(OLD);
+    expect(readB()).toBe(NEW);
+    a.write(`${NEW}\n`, 7_200_000);
+    expect(a.poll(readA)).toBe(NEW);
+    expect(b.poll(readB)).toBe(NEW);
+    b.write(`${OLD}\n`, 7_200_000);
+    expect(b.poll(readB)).toBe(OLD);
+    expect(a.poll(readA)).toBe(NEW);
   });
 });
