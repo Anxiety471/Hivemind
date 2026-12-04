@@ -1,5 +1,7 @@
-// Package computer ports computer.updates (routes/computer.ts). Every other computer
-// procedure controls a sandbox or starts jobs and stays on the TypeScript API.
+// Package computer ports the computer procedures that need no sandbox: computer.updates,
+// computer.commands, the two dismissals, and the idle answers of computer.preview and
+// computer.homeVersions (reads.go; routes/computer.ts). Every other computer procedure controls a
+// sandbox or starts jobs and stays on the TypeScript API.
 package computer
 
 import (

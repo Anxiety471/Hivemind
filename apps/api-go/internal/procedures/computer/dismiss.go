@@ -108,13 +108,18 @@ func diskUsedPercent(used, free *int64) (int64, bool) {
 
 // parseID is z.object({ key: Id }): one non-empty string field, unknown keys dropped.
 func parseID(raw orpc.Input, key string) (string, *orpc.Error) {
-	object, issues := validate.Decode(raw.Raw, nil)
+	value, issues := idInput(raw, key)
 	if issues != nil {
 		return "", validate.Fail(issues)
 	}
-	value, problems := validate.String(validate.Path{key}, object.Field(key), validate.StringRules{Min: 1})
-	if problems != nil {
-		return "", validate.Fail(problems)
-	}
 	return value, nil
+}
+
+// idInput is parseID's zod issue list.
+func idInput(raw orpc.Input, key string) (string, []validate.Issue) {
+	object, issues := validate.Decode(raw.Raw, nil)
+	if issues != nil {
+		return "", issues
+	}
+	return validate.String(validate.Path{key}, object.Field(key), validate.StringRules{Min: 1})
 }

@@ -438,6 +438,30 @@ func All(database *db.DB, deployment shared.Deployment) []local.Procedure {
 			},
 		},
 		{
+			Name:       "computer.preview",
+			ReadOnly:   true,
+			MayDecline: true,
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return computer.Preview(ctx, database, actor, input)
+			},
+		},
+		{
+			Name:       "computer.homeVersions",
+			ReadOnly:   true,
+			MayDecline: true,
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return computer.HomeVersions(ctx, database, deployment.Services, actor, input)
+			},
+		},
+		{
+			Name:       "connections.catalog",
+			ReadOnly:   true,
+			MayDecline: true,
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return connections.Catalog(ctx, database, deployment.Services, actor, input)
+			},
+		},
+		{
 			Name:     "mcp.assignments.all",
 			ReadOnly: true,
 			Serve: func(ctx context.Context, actor db.Actor, _ orpc.Input) (any, *orpc.Error) {

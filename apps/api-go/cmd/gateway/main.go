@@ -313,6 +313,11 @@ func setupLocal(buildIDFile string, wantsVault bool, logger *slog.Logger) (*loca
 			WorkActivities:        deployment.MeEnv.WorkActivities,
 			PaymentWalletProvider: deployment.MeEnv.PaymentWalletProvider,
 		},
+		Services: shared.ServicesConfig{
+			ObjectStorageConfigured: deployment.Services.ObjectStorageConfigured,
+			ComposioConfigured:      deployment.Services.ComposioConfigured,
+			PipedreamConfigured:     deployment.Services.PipedreamConfigured,
+		},
 		Voice: shared.VoiceConfig{
 			AllowPrivateEndpoint: deployment.Voice.AllowPrivateEndpoint,
 			PublicHostsDisabled:  deployment.Voice.PublicHostsDisabled,
