@@ -420,7 +420,8 @@ test.describe("touch message actions", () => {
     });
     await page.getByRole("button", { name: /Day-to-day work/ }).click();
     const botText = page.getByText(/Got it\./);
-    await expect(botText).toBeVisible({ timeout: 20_000 });
+    // The sidebar preview repeats the bot words, so assert on the first match and let the row filter scope it.
+    await expect(botText.first()).toBeVisible({ timeout: 20_000 });
     const row = page
       .getByTestId("transcript")
       .locator("[data-message-id]")

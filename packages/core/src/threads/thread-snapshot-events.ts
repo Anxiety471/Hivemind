@@ -116,19 +116,23 @@ function reduce(prev: LiveThreadSnapshot, event: ThreadSnapshotEvent): LiveThrea
     return { ...prev, cursor, messages: [], olderCursor: null, run: null, activeRuns: [] };
   }
   if (event.type === "run.started") {
-    // Background runs (ticket work) stay invisible in the transcript; the server
-    // already filters their events and snapshots, this guards a late arrival.
-    if (isBackgroundRunTrigger(typeof payload.trigger === "string" ? payload.trigger : undefined)) {
+    const runId = event.runId;
+    const previousRun = runId
+      ? (prev.activeRuns?.find((candidate) => candidate.id === runId) ??
+        (prev.run?.id === runId ? prev.run : undefined))
+      : undefined;
+    // Background (ticket) runs stay off the transcript. Their start only matters for a run the chat
+    // already shows: one paused on the user that the user's answer set working again.
+    if (
+      isBackgroundRunTrigger(typeof payload.trigger === "string" ? payload.trigger : undefined) &&
+      !previousRun
+    ) {
       return advanced();
     }
     const members = updateMemberStatus(prev.members, event.botId, "running");
-    if (!event.runId) {
+    if (!runId) {
       return members === prev.members ? advanced() : { ...prev, cursor, members };
     }
-    const runId = event.runId;
-    const previousRun =
-      prev.activeRuns?.find((candidate) => candidate.id === runId) ??
-      (prev.run?.id === runId ? prev.run : undefined);
     const run = runFromStartedEvent(event, runId, previousRun);
     if (!run.userId && prev.run?.id === run.id) run.userId = prev.run.userId;
     // Paused cards remain answerable when new work starts in any thread.

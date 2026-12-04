@@ -8,6 +8,7 @@ package modelcredentials
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/wtf8"
 	"regexp"
 	"sort"
@@ -90,7 +91,7 @@ func (e errorString) Error() string { return string(e) }
 
 // parseModelSecret is parseModelSecret (model-secret.ts:132-236).
 func parseModelSecret(plaintext string) (secret, error) {
-	trimmed := trimJS(plaintext)
+	trimmed := jstext.Trim(plaintext)
 	if !strings.HasPrefix(trimmed, "{") {
 		return secret{Kind: "api_key", Key: plaintext}, nil
 	}
@@ -103,10 +104,10 @@ func parseModelSecret(plaintext string) (secret, error) {
 	switch parsed["kind"] {
 	case "openai_compatible":
 		baseURL, isString := parsed["baseUrl"].(string)
-		if !isString || trimJS(baseURL) == "" {
+		if !isString || jstext.Trim(baseURL) == "" {
 			return secret{}, errCorruptSecret
 		}
-		parsedSecret := secret{Kind: "openai_compatible", BaseURL: trimJS(baseURL)}
+		parsedSecret := secret{Kind: "openai_compatible", BaseURL: jstext.Trim(baseURL)}
 		if raw, present := parsed["apiProtocol"]; present && raw != nil {
 			value, ok := raw.(string)
 			if !ok || !apiProtocols[value] {
@@ -199,7 +200,7 @@ func routingID(value any) *string {
 	if !ok {
 		return nil
 	}
-	trimmed := trimJS(text)
+	trimmed := jstext.Trim(text)
 	if trimmed == "" {
 		return nil
 	}
@@ -229,7 +230,7 @@ func parsedModelIDs(value any) []string {
 	}
 	ids := make([]string, 0, len(items))
 	for _, item := range items {
-		if text, ok := item.(string); ok && trimJS(text) != "" {
+		if text, ok := item.(string); ok && jstext.Trim(text) != "" {
 			ids = append(ids, text)
 		}
 	}
@@ -287,7 +288,7 @@ func parsedModels(value any) map[string]modelSettings {
 	models := map[string]modelSettings{}
 	for id, raw := range record {
 		settings, ok := parseModelSettings(raw)
-		if trimJS(id) != "" && ok {
+		if jstext.Trim(id) != "" && ok {
 			models[id] = settings
 		}
 	}
@@ -360,7 +361,7 @@ func parseHeaders(value any) (map[string]string, []string, bool) {
 		if !headerNamePattern.MatchString(rawName) || utf16Len(rawName) > 256 {
 			return nil, nil, false
 		}
-		name := trimJS(rawName)
+		name := jstext.Trim(rawName)
 		lower := strings.ToLower(name)
 		if reservedHeaders[lower] || strings.HasPrefix(lower, "proxy-") || strings.HasPrefix(lower, "sec-") {
 			return nil, nil, false
@@ -447,19 +448,8 @@ func contains(values []string, value string) bool {
 	return false
 }
 
-func trimJS(value string) string {
-	return strings.TrimFunc(value, func(r rune) bool {
-		switch r {
-		case '\u0009', '\u000A', '\u000B', '\u000C', '\u000D', '\u0020', '\u00A0',
-			'\u1680', '\u2028', '\u2029', '\u202F', '\u205F', '\u3000', '\uFEFF':
-			return true
-		}
-		return r >= '\u2000' && r <= '\u200A'
-	})
-}
-
 func usableModelID(value string) (string, bool) {
-	trimmed := trimJS(value)
+	trimmed := jstext.Trim(value)
 	return trimmed, trimmed != ""
 }
 

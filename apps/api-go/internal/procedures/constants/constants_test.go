@@ -12,7 +12,7 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
 )
 
-const tool = "apps/api-go/tools/constants-fixture.mts"
+const tool = "packages/adapters/src/contracts/constants-fixture.ts"
 
 // TestConstantsFixtureIsCurrent regenerates both fixtures from TypeScript and requires the
 // committed bytes to match: a new MCP preset, a reworded memory-provider form, a security event

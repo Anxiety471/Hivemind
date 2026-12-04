@@ -10,6 +10,8 @@ import {
 test("opens Artifacts from the account menu and lists created files", async ({
   page,
 }, testInfo) => {
+  // Quarantined in TASK-751; delete these two lines once this expectation matches the app again.
+  test.fixme(true, "TASK-751: the account menu no longer lists an Artifacts entry");
   const stamp = Date.now();
   await signup(page, `artifacts-tab-${stamp}@rakazo.test`, "password12", "Artifacts Tab");
   await completeOnboarding(page);

@@ -25,6 +25,7 @@ import (
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/effects"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/local"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/agentsecrets"
@@ -341,7 +342,7 @@ func AgentPut(ctx context.Context, database *db.DB, deployment shared.Deployment
 	if err != nil {
 		return nil, answered(err)
 	}
-	itemName := casesLower(name)
+	itemName := jstext.Lower(name)
 	if existing != "" {
 		itemName = existing
 	}

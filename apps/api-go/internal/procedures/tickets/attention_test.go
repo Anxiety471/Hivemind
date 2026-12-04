@@ -5,13 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/Anxiety471/Hivemind/apps/api-go/internal/tsunions"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/tsoracle"
 )
 
 type attentionCase struct {
@@ -74,23 +72,7 @@ func TestTicketDTOEmitsAttentionTriageNull(t *testing.T) {
 // TestAttentionOracleIsCurrent regenerates the oracle from the TypeScript sources and requires it
 // to be byte-identical; CI installs the workspace, a local Go-only run skips.
 func TestAttentionOracleIsCurrent(t *testing.T) {
-	root, err := tsunions.Root()
-	if err != nil {
-		t.Fatal(err)
-	}
-	tsx := filepath.Join(root, "node_modules", ".bin", "tsx")
-	if _, err := os.Stat(tsx); err != nil {
-		if os.Getenv("CI") == "true" {
-			t.Fatalf("tsx is missing at %s under CI: the workflow must install the workspace (%v)", tsx, err)
-		}
-		t.Skip("tsx is not installed; run pnpm install to check the TypeScript oracle")
-	}
-	cmd := exec.Command(tsx, "apps/api-go/tools/attention-fixture.mts")
-	cmd.Dir = root
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("regenerate oracle: %v", err)
-	}
+	out := tsoracle.Generate(t, "apps/api-go/tools/attention-fixture.mts")
 	want, err := os.ReadFile("testdata/attention-oracle.json")
 	if err != nil {
 		t.Fatal(err)

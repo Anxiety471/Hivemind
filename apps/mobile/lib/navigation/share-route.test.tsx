@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
   reset: vi.fn(),
   prevented: new Set<string>() as ReadonlySet<string>,
   listener: undefined as undefined | ((event: { data: { action: NavigationAction } }) => void),
+  navigation: { routes: [{ name: "index" }] },
   reportBlocked: undefined as undefined | ((action: NavigationAction) => void),
 }));
 // Dispatch reads the committed prevention registry, as the navigation reducer does.
@@ -35,6 +36,7 @@ const router = {
 };
 const navigation = {
   dispatch,
+  getState: () => state.navigation,
   addListener: (_type: string, listener: typeof state.listener) => {
     state.listener = listener;
     return () => {
@@ -168,6 +170,7 @@ describe("share route", () => {
       payload: {
         index: 1,
         routes: [{ name: "index" }, { name: "thread", params: { botId: "example", name: "Bot" } }],
+        stale: false,
       },
     });
   });

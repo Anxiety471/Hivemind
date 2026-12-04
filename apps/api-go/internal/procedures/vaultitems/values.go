@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/agentsecrets"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/whatwgurl"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/wtf8"
@@ -66,11 +67,11 @@ func decodeLoginPreview(plaintext string) (username string, hasUsername, otp boo
 			return "", false, false, false
 		}
 		label, isString := field["label"].(string)
-		label = trimJS(label)
+		label = jstext.Trim(label)
 		if !isString || utf16Len(label) < 1 || utf16Len(label) > loginFieldLabelMax {
 			return "", false, false, false
 		}
-		key := strings.ToLower(label)
+		key := jstext.Lower(label)
 		if labels[key] {
 			return "", false, false, false
 		}
@@ -81,7 +82,7 @@ func decodeLoginPreview(plaintext string) (username string, hasUsername, otp boo
 			return "", false, false, false
 		}
 		if !hidden {
-			value = trimJS(value)
+			value = jstext.Trim(value)
 			if value == "" {
 				return "", false, false, false
 			}
@@ -96,7 +97,7 @@ func decodeLoginPreview(plaintext string) (username string, hasUsername, otp boo
 			if !isText {
 				return "", false, false, false
 			}
-			text = trimJS(text)
+			text = jstext.Trim(text)
 			if len(text) > authenticatorKeyMaxLen {
 				return "", false, false, false
 			}
@@ -120,21 +121,21 @@ func decodeLoginPreview(plaintext string) (username string, hasUsername, otp boo
 func ValidAuthenticatorKey(text string) bool { return validAuthenticatorKey(text) }
 
 func validAuthenticatorKey(text string) bool {
-	trimmed := trimJS(text)
+	trimmed := jstext.Trim(text)
 	secret := trimmed
-	if strings.HasPrefix(strings.ToLower(trimmed), "otpauth:") {
+	if strings.HasPrefix(jstext.Lower(trimmed), "otpauth:") {
 		parsed, err := url.Parse(trimmed)
-		if err != nil || strings.ToLower(parsed.Host) != "totp" {
+		if err != nil || jstext.Lower(parsed.Host) != "totp" {
 			return false
 		}
 		params := map[string]string{}
 		for key, values := range parsed.Query() {
 			if len(values) > 0 {
-				params[strings.ToLower(key)] = values[0]
+				params[jstext.Lower(key)] = values[0]
 			}
 		}
 		secret = params["secret"]
-		algorithm := strings.ToLower(params["algorithm"])
+		algorithm := jstext.Lower(params["algorithm"])
 		if algorithm == "" {
 			algorithm = "sha1"
 		}
@@ -204,10 +205,10 @@ func decodeCardPreview(plaintext string) (map[string]any, bool) {
 	}
 	if rawCVC, present := record["cvc"]; present && rawCVC != nil {
 		cvc, isCVC := rawCVC.(string)
-		if !isCVC || len(trimJS(cvc)) > 4 {
+		if !isCVC || len(jstext.Trim(cvc)) > 4 {
 			return nil, false
 		}
-		if trimmed := trimJS(cvc); trimmed != "" && !regexp.MustCompile(`^\d{3,4}$`).MatchString(trimmed) {
+		if trimmed := jstext.Trim(cvc); trimmed != "" && !regexp.MustCompile(`^\d{3,4}$`).MatchString(trimmed) {
 			return nil, false
 		}
 	}
@@ -280,7 +281,7 @@ func optionalText(record map[string]any, key string, maximum int) (string, bool)
 	if !isString {
 		return "", false
 	}
-	text = trimJS(text)
+	text = jstext.Trim(text)
 	if utf16Len(text) > maximum {
 		return "", false
 	}
@@ -499,17 +500,6 @@ func titleFor(rowTitle, origin, name string, preview *Preview) string {
 		return strings.TrimPrefix(parsed.Host, "www.")
 	}
 	return name
-}
-
-func trimJS(value string) string {
-	return strings.TrimFunc(value, func(r rune) bool {
-		switch r {
-		case '\u0009', '\u000A', '\u000B', '\u000C', '\u000D', '\u0020', '\u00A0',
-			'\u1680', '\u2028', '\u2029', '\u202F', '\u205F', '\u3000', '\uFEFF':
-			return true
-		}
-		return r >= '\u2000' && r <= '\u200A'
-	})
 }
 
 func utf16Len(value string) int { return len(wtf8.Units(value)) }

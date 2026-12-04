@@ -17,22 +17,39 @@ func TestDeploymentFlagsLogBooleansAndACountOnly(t *testing.T) {
 	deployment.Messaging.Installs = false
 	deployment.MeEnv.AdminEmails = []string{"admin@secret.example", "second@secret.example"}
 
+	deployment.Voice.PublicHostsDisabled = true
+	deployment.Voice.ScriptedRuntime = true
+	deployment.MeEnv.MobileAppUnknown = true
+	deployment.MeEnv.MobileApp = []config.MobileLink{{Platform: "ios", Target: "https://apps.example/secret"}}
+	deployment.MeEnv.DriveURL = "https://drive.secret.example"
+	deployment.MeEnv.WorkActivities = true
+	deployment.MeEnv.PaymentWalletProvider = "link"
+
 	var out bytes.Buffer
 	logDeploymentFlags(slog.New(slog.NewJSONHandler(&out, nil)), deployment)
 
-	if strings.Contains(out.String(), "secret.example") || strings.Contains(out.String(), "admin@") {
+	if strings.Contains(out.String(), "secret.example") || strings.Contains(out.String(), "admin@") ||
+		strings.Contains(out.String(), "drive.secret") || strings.Contains(out.String(), "apps.example") {
 		t.Fatalf("an admin address reached the log: %s", out.String())
 	}
 	var line map[string]any
 	if err := json.Unmarshal(out.Bytes(), &line); err != nil {
 		t.Fatal(err)
 	}
-	if line["billingConfigured"] != true || line["slackInstalls"] != false || line["adminListCount"] != float64(2) {
+	if line["billingConfigured"] != true || line["slackInstalls"] != false || line["adminListCount"] != float64(2) ||
+		line["voiceScripted"] != true || line["voicePrivateEndpoints"] != false || line["voicePublicHosts"] != false || line["voiceMacOS"] != false ||
+		line["meMobileAppUnknown"] != true || line["meNavLinksUnknown"] != false || line["meMobileLinks"] != float64(1) ||
+		line["meDriveURLSet"] != true || line["workActivities"] != true || line["analyticsActive"] != false ||
+		line["paymentWalletProvider"] != "link" {
 		t.Fatalf("line = %v", line)
 	}
 	for key := range line {
 		switch key {
-		case "time", "level", "msg", "billingConfigured", "slackInstalls", "adminListCount":
+		case "time", "level", "msg", "billingConfigured", "slackInstalls", "adminListCount",
+			"voiceScripted", "voicePrivateEndpoints", "voicePublicHosts", "voiceMacOS",
+			"meNavLinksUnknown", "meAttachmentsUnknown", "meUploadsUnknown", "meMobileAppUnknown",
+			"meDriveURLUnknown", "meHostCredentialsUnknown", "meMobileLinks", "meDriveURLSet",
+			"analyticsActive", "workActivities", "paymentWalletProvider":
 		default:
 			t.Errorf("unexpected field %q", key)
 		}

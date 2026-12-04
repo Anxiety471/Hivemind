@@ -3,7 +3,6 @@ package config
 import (
 	"encoding/json"
 	"errors"
-	"net/netip"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -28,8 +27,11 @@ type NavLink struct {
 type meEnv struct {
 	NavLinks        []NavLink
 	NavLinksUnknown bool
-	// DriveURL is env.driveUrl: the origin of the Drive app, from DRIVE_URL.
+	// DriveURL is env.driveUrl: the origin of the Drive app, from DRIVE_URL
+	// (parseExtraAuthOrigins(...)[0]). DriveURLUnknown marks an entry this port cannot place
+	// (an http host it cannot prove loopback), so `me` declines.
 	DriveURL                 string
+	DriveURLUnknown          bool
 	ComputerSettingsEnabled  bool
 	DesktopHostChoiceEnabled bool
 	// SandboxProvider is resolveSandboxProvider (packages/adapters/src/computers/sandbox/
@@ -45,6 +47,23 @@ type meEnv struct {
 	// side serves no `me` then and declines to it.
 	MaxAttachmentsPerMessage int
 	AttachmentsUnknown       bool
+	// MaxUploadBytes and MaxFileUploadBytes are attachmentMaxBytes(env) and
+	// fileUploadMaxBytes(env), exactly as uploadSizeFromEnv and fileUploadSizeFromEnv read them
+	// (the file limit has no ceiling when MAX_FILE_UPLOAD_SIZE_MB is unset). UploadsUnknown marks
+	// a value TypeScript refuses to start on.
+	MaxUploadBytes     int64
+	MaxFileUploadBytes int64
+	UploadsUnknown     bool
+	// MobileApp is env.mobileApp in the key order TypeScript builds it; MobileAppUnknown marks a
+	// link this port cannot confirm TypeScript accepts.
+	MobileApp        []MobileLink
+	MobileAppUnknown bool
+	// AnalyticsActive is true when ANALYTICS_PROVIDER names anything but "none" (or nothing):
+	// createProductAnalytics may then return a client, so analytics.screen declines.
+	AnalyticsActive bool
+	// WorkActivities is true when any APNS_VOIP_* key variable is set: apnsVoipConfig then
+	// returns a config (or refuses to start) and `deps.workActivities` exists.
+	WorkActivities bool
 	// AdminEmails is env.adminEmails: RAKAZO_ADMIN_EMAILS, lowercased.
 	AdminEmails []string
 	// BillingConfigured is Boolean(env.billing): Stripe's secrets, or the emulator outside
@@ -75,8 +94,13 @@ func loadMeEnv(lookup func(string) (string, bool)) meEnv {
 		env.AgentRuntime = "pi"
 	}
 	env.NavLinks, env.NavLinksUnknown = parseNavLinks(lookupValue(lookup, "RAKAZO_NAV_LINKS"))
-	env.DriveURL = driveURL(lookupValue(lookup, "DRIVE_URL"))
+	env.DriveURL, env.DriveURLUnknown = driveURL(lookupValue(lookup, "DRIVE_URL"))
 	env.MaxAttachmentsPerMessage, env.AttachmentsUnknown = attachmentCount(lookupValue(lookup, "MAX_ATTACHMENTS_PER_MESSAGE"))
+	env.MaxUploadBytes, env.MaxFileUploadBytes, env.UploadsUnknown = uploadLimits(
+		lookupValue(lookup, "MAX_UPLOAD_SIZE_MB"), lookupValue(lookup, "MAX_FILE_UPLOAD_SIZE_MB"))
+	env.MobileApp, env.MobileAppUnknown = mobileAppLinks(lookup)
+	env.AnalyticsActive = analyticsActive(lookupValue(lookup, "ANALYTICS_PROVIDER"))
+	env.WorkActivities = workActivities(lookup)
 	return env
 }
 
@@ -111,7 +135,7 @@ func splitCommaList(value string) []string {
 func lowerAll(values []string) []string {
 	lowered := make([]string, len(values))
 	for index, value := range values {
-		lowered[index] = jstext.Lower(value)
+		lowered[index] = jstext.Lower(jstext.Trim(value))
 	}
 	return lowered
 }
@@ -159,7 +183,7 @@ func billingConfigured(lookup func(string) (string, bool)) bool {
 // resolvePaymentWalletProvider is resolvePaymentWalletProvider (packages/adapters/src/
 // payments/payment-wallet-factory.ts:7).
 func resolvePaymentWalletProvider(raw string) string {
-	switch strings.ToLower(jstext.Trim(raw)) {
+	switch jstext.Lower(jstext.Trim(raw)) {
 	case "link":
 		return "link"
 	case "emulator":
@@ -220,7 +244,6 @@ func resolveSandboxProvider(lookup func(string) (string, bool)) string {
 
 var navLinkID = regexp.MustCompile(`^[a-z0-9-]{1,32}$`)
 var reservedNavPrefixes = []string{"/app", "/api", "/rpc", "/novnc", "/health"}
-var navPathWhitespace = regexp.MustCompile(`[\t\n\v\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}\\]`)
 
 // parseNavLinks is parseNavLinks (packages/contracts/src/clients/nav-links.ts:34):
 // a JSON array of at most 10 strict links with distinct ids. The second result is true
@@ -287,10 +310,7 @@ func simpleNavPath(path string) bool {
 	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") || len(path) > 400 {
 		return false
 	}
-	if navPathWhitespace.MatchString(path) {
-		return false
-	}
-	if strings.ContainsAny(path, "?#%\\") {
+	if strings.ContainsFunc(path, jstext.IsSpace) || strings.ContainsAny(path, "?#%\\") {
 		return false
 	}
 	for _, segment := range strings.Split(path, "/") {
@@ -314,25 +334,3 @@ func simpleNavPath(path string) bool {
 // errMeEnv is unused by Load; kept here so a caller that wants to refuse startup can
 // tell an unknown menu-link configuration apart.
 var errMeEnv = errors.New("unsupported navigation link configuration")
-
-// driveURL is parseExtraAuthOrigins' acceptance for DRIVE_URL: a bare https origin, or http on a
-// private or loopback host. Anything else is ignored, as the TypeScript side does.
-func driveURL(value string) string {
-	parsed, err := url.Parse(jstext.Trim(value))
-	if err != nil || parsed.Host == "" || (parsed.Path != "" && parsed.Path != "/") ||
-		parsed.RawQuery != "" || parsed.Fragment != "" || parsed.User != nil {
-		return ""
-	}
-	switch parsed.Scheme {
-	case "https":
-	case "http":
-		host := parsed.Hostname()
-		addr, addrErr := netip.ParseAddr(host)
-		if host != "localhost" && (addrErr != nil || !(addr.IsPrivate() || addr.IsLoopback())) {
-			return ""
-		}
-	default:
-		return ""
-	}
-	return parsed.Scheme + "://" + parsed.Host
-}

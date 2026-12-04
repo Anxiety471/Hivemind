@@ -86,6 +86,7 @@ export function useThreadSend({
   const [quoteTarget, setQuoteTarget] = useState<MobileMessage | null>(null);
   const replyPage = useRef<{ id: string; title: string } | null>(null);
   const preparingSend = useRef(false);
+  const [stopping, setStopping] = useState(false);
 
   useEffect(() => {
     setPendingAttachments((current) => attachmentsForThread(current, threadKey));
@@ -339,6 +340,30 @@ export function useThreadSend({
     }
   }
 
+  /** Stops the bot's work in this chat; the refresh shows it idle. */
+  async function stop() {
+    if (readOnly || stopping) return;
+    const targetBotId = botId;
+    const targetGroupId = groupId;
+    if (!targetBotId && !targetGroupId) return;
+    setStopping(true);
+    try {
+      await rpc(
+        "threads/stop",
+        targetGroupId ? { groupId: targetGroupId } : { botId: targetBotId! },
+      );
+    } catch (err) {
+      if (isCurrentTarget(targetBotId, targetGroupId)) {
+        Alert.alert(t`Could not stop`, errorText(err, t`Try again.`));
+      }
+      return;
+    } finally {
+      setStopping(false);
+    }
+    // Live events catch up a failed refresh.
+    if (isCurrentTarget(targetBotId, targetGroupId)) await refresh().catch(() => undefined);
+  }
+
   return {
     composerRef,
     replyTarget,
@@ -353,6 +378,8 @@ export function useThreadSend({
     retry,
     answer,
     react,
+    stop,
+    stopping,
     runSlashAction,
   };
 }

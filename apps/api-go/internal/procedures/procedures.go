@@ -9,6 +9,7 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/effects"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/local"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/orpc"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/account"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/agentsecrets"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/agentskills"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/approvalrules"
@@ -16,6 +17,7 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/auditevents"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/availability"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/boards"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/bootstrap"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/bots"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/botsections"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/capabilities"
@@ -71,6 +73,27 @@ func All(database *db.DB, deployment shared.Deployment) []local.Procedure {
 			Public:   true,
 			Serve: func(_ context.Context, _ db.Actor, _ orpc.Input) (any, *orpc.Error) {
 				return HealthResult{OK: true, Version: "0.1.0"}, nil
+			},
+		},
+		{
+			// `me` is read on every page load. It declines (account.Me) when the answer depends on
+			// something this process cannot see, so a decline must precede every side effect.
+			Name:       "me",
+			ReadOnly:   true,
+			MayDecline: true,
+			Serve: func(ctx context.Context, actor db.Actor, _ orpc.Input) (any, *orpc.Error) {
+				return account.Me(ctx, database, &deployment, actor)
+			},
+		},
+		{
+			// `bootstrap` is the app's first read: `me`, the Space navigation, the archived lists, and the
+			// thread and routines of the bot being opened. It is declined whole, before any read, when
+			// `me` cannot be answered exactly (bootstrap.Bootstrap).
+			Name:       "bootstrap",
+			ReadOnly:   true,
+			MayDecline: true,
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return bootstrap.Bootstrap(ctx, database, &deployment, actor, input)
 			},
 		},
 		{
@@ -1106,6 +1129,9 @@ func All(database *db.DB, deployment shared.Deployment) []local.Procedure {
 	}
 	procedures = append(procedures, drivefiles.Procedures(deployment.Drive)...)
 	procedures = append(procedures, leftovers(database, deployment)...)
+	procedures = append(procedures, voiceProcedures(database, deployment)...)
+	procedures = append(procedures, commitChecksProcedures(database)...)
+	procedures = append(procedures, conditional(database, deployment)...)
 	return append(procedures, membership(database, deployment, audit)...)
 }
 
@@ -1134,6 +1160,10 @@ func VaultProcedures() []string {
 		"mcp.servers.remove",
 		"mcp.oauth.disconnect",
 		"models.credentials",
+		"voice.credentials",
+		"voice.voices",
+		"me",
+		"bootstrap",
 		"notifications.registerPush",
 		"notifications.registerCallPush",
 		"memory.disconnectProvider",

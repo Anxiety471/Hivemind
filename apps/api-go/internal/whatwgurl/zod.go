@@ -2,7 +2,8 @@ package whatwgurl
 
 import (
 	"strings"
-	"unicode/utf8"
+
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 )
 
 // ZodURLAccepts is `z.string().url().safeParse(value).success` for zod 4.6.7,
@@ -16,7 +17,7 @@ import (
 // do not. No `.url()` call site in this tree passes hostname, protocol or
 // normalize options.
 func ZodURLAccepts(value string) bool {
-	return CanParse(TrimJS(value))
+	return CanParse(jstext.Trim(value))
 }
 
 // ZodURLValue is what a successful `z.string().url()` parse stores: the
@@ -26,35 +27,11 @@ func ZodURLAccepts(value string) bool {
 // value is otherwise the string the caller sent. ok is false when the schema
 // rejects it.
 func ZodURLValue(value string) (string, bool) {
-	trimmed := TrimJS(value)
+	trimmed := jstext.Trim(value)
 	if !CanParse(trimmed) {
 		return "", false
 	}
 	return StripTabNewline(trimmed), true
-}
-
-// TrimJS is String.prototype.trim: leading and trailing ECMAScript white space
-// and line terminators, in the spec's set. It differs from strings.TrimSpace,
-// which uses Unicode's White_Space property: JavaScript trims U+FEFF (BOM)
-// but not U+0085 (NEL), and trims U+180E neither, like Unicode 15.
-func TrimJS(value string) string {
-	start := 0
-	for start < len(value) {
-		r, size := utf8.DecodeRuneInString(value[start:])
-		if !isJSWhitespace(r) {
-			break
-		}
-		start += size
-	}
-	end := len(value)
-	for end > start {
-		r, size := utf8.DecodeLastRuneInString(value[start:end])
-		if !isJSWhitespace(r) {
-			break
-		}
-		end -= size
-	}
-	return value[start:end]
 }
 
 // StripTabNewline removes every ASCII tab, line feed and carriage return, as
@@ -71,19 +48,4 @@ func StripTabNewline(value string) string {
 		}
 	}
 	return out.String()
-}
-
-// isJSWhitespace is the WhiteSpace and LineTerminator set of ECMA-262 §12.2:
-// TAB, LF, VT, FF, CR, SP, NBSP, OGHAM SPACE MARK, U+2000..U+200A, LS, PS,
-// NARROW NBSP, MEDIUM MATHEMATICAL SPACE, IDEOGRAPHIC SPACE and BOM.
-func isJSWhitespace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ',
-		'\u00a0', '\u1680',
-		'\u2000', '\u2001', '\u2002', '\u2003', '\u2004', '\u2005',
-		'\u2006', '\u2007', '\u2008', '\u2009', '\u200a',
-		'\u2028', '\u2029', '\u202f', '\u205f', '\u3000', '\ufeff':
-		return true
-	}
-	return false
 }

@@ -41,6 +41,7 @@ import { purgeClearedThreadMemory } from "../threads/thread-memory.js";
 import {
   isBackgroundRun,
   isPeerRun,
+  isRunAnsweredByUser,
   loadMessagePage,
   shouldForwardBackgroundThreadEvent,
   shouldForwardPeerThreadEvent,
@@ -213,10 +214,18 @@ export function threadsRoutes(ctx: RouterContext) {
             };
             continue;
           }
-          if (await isPeerRun(deps.prisma, event.runId, peerRunCache)) {
-            if (!shouldForwardPeerThreadEvent(event)) continue;
-          } else if (await isBackgroundRun(deps.prisma, event.runId, backgroundRunCache)) {
-            if (!shouldForwardBackgroundThreadEvent(event)) continue;
+          const peer = await isPeerRun(deps.prisma, event.runId, peerRunCache);
+          if (peer || (await isBackgroundRun(deps.prisma, event.runId, backgroundRunCache))) {
+            if (event.type === "run.started") {
+              // A start shows only once a person answered the run here.
+              if (!event.runId || !(await isRunAnsweredByUser(deps.prisma, event.runId))) continue;
+            } else if (
+              !(peer
+                ? shouldForwardPeerThreadEvent(event)
+                : shouldForwardBackgroundThreadEvent(event))
+            ) {
+              continue;
+            }
           }
           yield event;
         }

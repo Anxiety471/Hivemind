@@ -262,6 +262,9 @@ const props: Omit<ComponentProps<typeof ThreadComposer>, "ref"> = {
   attachActions: [],
   attachFrom: vi.fn(),
   send: vi.fn(async () => {}),
+  running: false,
+  stopping: false,
+  onStop: vi.fn(async () => {}),
   startVoiceCall: vi.fn(async () => {}),
   onSlashAction: vi.fn(),
 };
@@ -1291,6 +1294,17 @@ describe("thread composer isolation", () => {
     expect(container.querySelector('[data-testid="slash-picker"]')).toBeNull();
     press("Call");
     expect(props.startVoiceCall).toHaveBeenCalledOnce();
+  });
+
+  it("stops a working bot from an empty draft and still sends a typed steer", () => {
+    render({ running: true });
+    expect(container.querySelector(labelled("Call"))).toBeNull();
+    press("Stop");
+    expect(props.onStop).toHaveBeenCalledOnce();
+    type("Use the newer checklist");
+    expect(container.querySelector(labelled("Stop"))).toBeNull();
+    press("Send");
+    expect(props.send).toHaveBeenCalledOnce();
   });
 
   describe("# work-item references", () => {

@@ -2,6 +2,7 @@ package pages
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -54,6 +55,44 @@ func TestInfiniteNumberIssueCarriesReceived(t *testing.T) {
 		}
 		if !strings.Contains(string(body), `"received":"`+name+`"`) {
 			t.Errorf("%s: %s lacks received %s", raw, body, name)
+		}
+	}
+}
+
+// A "length" that overflows a double is Infinity, so a string field given {"length":1e400} passes
+// the minimum and fails only a maximum, exactly as zod's ToNumber reads it.
+func TestLengthObjectOverflowReadsInfinity(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		parse func(orpc.Input) *orpc.Error
+		raw   string
+		want  string
+	}{
+		{"list botId", func(in orpc.Input) *orpc.Error { _, e := parseList(in); return e }, `{"botId":{"length":1e400}}`,
+			`[{"code":"invalid_type","expected":"string","message":"Invalid input: expected string, received object","path":["botId"]}]`},
+		{"list query keeps only too_big", func(in orpc.Input) *orpc.Error { _, e := parseList(in); return e }, `{"query":{"length":1e400}}`,
+			`[{"code":"invalid_type","expected":"string","message":"Invalid input: expected string, received object","path":["query"]},{"code":"too_big","inclusive":true,"maximum":200,"message":"Too big: expected unknown to be <=200","origin":"unknown","path":["query"]}]`},
+		{"get pageId", func(in orpc.Input) *orpc.Error { _, e := parseGet(in); return e }, `{"pageId":{"length":1e400}}`,
+			`[{"code":"invalid_type","expected":"string","message":"Invalid input: expected string, received object","path":["pageId"]}]`},
+	} {
+		failure := test.parse(orpc.Input{Raw: json.RawMessage(test.raw)})
+		if failure == nil {
+			t.Errorf("%s: accepted", test.name)
+			continue
+		}
+		body, err := orpc.Marshal(failure.Data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got, want any
+		if err := json.Unmarshal(body, &got); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal([]byte(`{"issues":`+test.want+`}`), &want); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: %s", test.name, body)
 		}
 	}
 }

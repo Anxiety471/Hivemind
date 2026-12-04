@@ -268,6 +268,21 @@ export async function openUserSettings(
   return settings;
 }
 
+/**
+ * Store an appearance and reload, so a spec starts from a known theme. Warm is the default and
+ * fixes the scheme, so a spec that checks the OS or light scheme has to choose it first.
+ */
+export async function chooseAppearance(
+  page: Page,
+  appearance: "system" | "light" | "warm" | "dark" | "tokyo-night",
+) {
+  await page.evaluate(
+    (value) => window.localStorage.setItem("rakazo.uiAppearance", value),
+    appearance,
+  );
+  await page.reload();
+}
+
 /** The connection page for a provider, titled "Connect X" until it is connected and "X" after. */
 export function modelConnectionDialog(page: Page, provider: string) {
   const name = provider.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

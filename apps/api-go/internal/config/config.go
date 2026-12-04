@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/url"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -99,6 +100,8 @@ type Config struct {
 	// Messaging is the deps.messaging snapshot messaging.status reports: the platforms this
 	// unit's environment mounts, their addresses, and whether open signup is on.
 	Messaging MessagingConfig
+	// Voice is what voice.catalog reads from the environment (loadVoiceEnv).
+	Voice VoiceEnv
 }
 
 // Load reads the environment. Only a build that serves procedures needs the
@@ -129,7 +132,7 @@ func Load() (Config, error) {
 	}
 	config.ExtraOrigins = splitList(os.Getenv("RAKAZO_EXTRA_AUTH_ORIGINS"))
 	config.SignupAllowlist = splitList(os.Getenv("SIGNUP_ALLOWLIST"))
-	config.CookieDomain = strings.TrimPrefix(strings.ToLower(jstext.Trim(os.Getenv("COOKIE_DOMAIN"))), ".")
+	config.CookieDomain = strings.TrimPrefix(jstext.Lower(jstext.Trim(os.Getenv("COOKIE_DOMAIN"))), ".")
 	config.OIDCBypass = os.Getenv("OIDC_ALLOW_SIGNUP_BYPASS") == "true" && jstext.Trim(os.Getenv("OIDC_ISSUER")) != ""
 	config.MaxUploadBytes = uploadBytes(os.Getenv("MAX_UPLOAD_SIZE_MB"))
 	config.MaxFileUploadBytes = fileUploadBytes(os.Getenv("MAX_FILE_UPLOAD_SIZE_MB"), config.MaxUploadBytes)
@@ -143,7 +146,7 @@ func Load() (Config, error) {
 	}
 	config.ObjectStorage = objectStorage
 	config.EmailDelivery = emailDelivery(os.Getenv)
-	config.InboundEmailDomain = strings.ToLower(jstext.Trim(os.Getenv("INBOUND_EMAIL_DOMAIN")))
+	config.InboundEmailDomain = jstext.Lower(jstext.Trim(os.Getenv("INBOUND_EMAIL_DOMAIN")))
 	config.MaxComputersPerUser = jstext.Trim(os.Getenv("SANDBOX_MAX_COMPUTERS_PER_USER"))
 
 	// A process that serves content reads these before listening: an unsupported key provider or
@@ -184,6 +187,7 @@ func Load() (Config, error) {
 	config.ApprovalModel = defaults.approvalModel
 	config.ApprovalModelConfigured = defaults.approvalConfigured
 	config.MeEnv = loadMeEnv(os.LookupEnv)
+	config.Voice = loadVoiceEnv(os.LookupEnv, runtime.GOOS, executable)
 	messaging, err := MessagingStatus(environment(os.Environ()), config.DefaultModelConfigured)
 	if err != nil {
 		return Config{}, err
@@ -208,7 +212,7 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	config.ClientIP = resolver
-	config.ClientIPHeader = strings.ToLower(jstext.Trim(os.Getenv("CLIENT_IP_HEADER")))
+	config.ClientIPHeader = jstext.Lower(jstext.Trim(os.Getenv("CLIENT_IP_HEADER")))
 	if config.ClientIPHeader == "" {
 		config.ClientIPHeader = "x-forwarded-for"
 	}
@@ -250,7 +254,7 @@ func keyProviderName(getenv func(string) string) (string, error) {
 // contentEncryptionEnabled is resolveContentEncryption (packages/core/src/node/secrets-guard.ts:35-41):
 // CONTENT_ENCRYPTION "on"/"off"; unset means on outside a development secret setup.
 func contentEncryptionEnabled(getenv func(string) string) (bool, error) {
-	switch strings.ToLower(jstext.Trim(getenv("CONTENT_ENCRYPTION"))) {
+	switch jstext.Lower(jstext.Trim(getenv("CONTENT_ENCRYPTION"))) {
 	case "on":
 		return true, nil
 	case "off":
@@ -357,7 +361,7 @@ func objectStorageFromEnv(getenv func(string) string) (*ObjectStorageConfig, err
 	if bucket == "" {
 		return nil, nil
 	}
-	protocol := strings.ToLower(jstext.Trim(getenv("OBJECT_STORAGE_PROTOCOL")))
+	protocol := jstext.Lower(jstext.Trim(getenv("OBJECT_STORAGE_PROTOCOL")))
 	if protocol == "" {
 		protocol = "s3"
 	}
@@ -376,7 +380,7 @@ func objectStorageFromEnv(getenv func(string) string) (*ObjectStorageConfig, err
 			return nil, fmt.Errorf("OBJECT_STORAGE_ENDPOINT must be an http(s) URL")
 		}
 	}
-	pathStyleRaw := strings.ToLower(jstext.Trim(getenv("OBJECT_STORAGE_PATH_STYLE")))
+	pathStyleRaw := jstext.Lower(jstext.Trim(getenv("OBJECT_STORAGE_PATH_STYLE")))
 	if pathStyleRaw != "" && pathStyleRaw != "true" && pathStyleRaw != "false" {
 		return nil, fmt.Errorf(`OBJECT_STORAGE_PATH_STYLE must be "true" or "false"`)
 	}

@@ -12,16 +12,12 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/vaultitems"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/whatwgurl"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/wtf8"
-	"golang.org/x/text/cases"
-	"golang.org/x/text/language"
 )
-
-// casesLower is String.prototype.toLowerCase (the Unicode default full lowercase mapping).
-var casesLower = cases.Lower(language.Und).String
 
 const (
 	loginFieldLimit   = 8 // LOGIN_FIELD_LIMIT
@@ -214,7 +210,7 @@ func decodeLogin(plaintext string) (loginValue, error) {
 			fieldIssue = true
 			continue
 		}
-		key := casesLower(label)
+		key := jstext.Lower(label)
 		if labels[key] {
 			fieldIssue = true
 			continue
@@ -478,12 +474,7 @@ func stripCardNumber(text string) string {
 	var out strings.Builder
 	out.Grow(len(text))
 	for _, r := range text {
-		switch r {
-		case '-', '\t', '\n', '\v', '\f', '\r', ' ', '\u00a0', '\u1680', '\u2028', '\u2029',
-			'\u202f', '\u205f', '\u3000', '\ufeff':
-			continue
-		}
-		if r >= 0x2000 && r <= 0x200a {
+		if r == '-' || jstext.IsSpace(r) {
 			continue
 		}
 		out.WriteRune(r)

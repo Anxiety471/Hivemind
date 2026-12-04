@@ -8,7 +8,7 @@
  * what oRPC puts under `data.issues` — the standard-schema issue list the schema returns, which
  * for zod 4 are `result.error.issues` verbatim — or `[]` when the input parses.
  */
-import { appContract } from "../../../packages/contracts/src/rpc/app-contract.ts";
+import { appContract } from "@rakazo/contracts/rpc/app-contract.js";
 
 export const ABSENT = Symbol("absent");
 
@@ -81,7 +81,8 @@ export function objectCorpus(
   raws.add(encode(base));
   const fields = Object.keys(pools);
   for (const field of fields) {
-    for (const value of pools[field]) raws.add(encode({ ...base, [field]: value }));
+    const pool = pools[field] ?? [];
+    for (const value of pool) raws.add(encode({ ...base, [field]: value }));
   }
   const next = lcg(options.seed ?? 7);
   for (let index = 0; index < (options.pairs ?? 120); index += 1) {
@@ -89,7 +90,9 @@ export function objectCorpus(
     const count = 2 + Math.floor(next() * 3);
     for (let step = 0; step < count; step += 1) {
       const field = fields[Math.floor(next() * fields.length)];
+      if (field === undefined) continue;
       const pool = pools[field];
+      if (pool === undefined) continue;
       mutated[field] = pool[Math.floor(next() * pool.length)];
     }
     raws.add(encode(mutated));
@@ -97,7 +100,9 @@ export function objectCorpus(
   raws.add(encode({ ...base, unknownKey: 1 }));
   raws.add(encode(Object.fromEntries(fields.map((field) => [field, ABSENT]))));
   for (const extra of options.extra ?? []) raws.add(extra);
-  return [...raws].map((raw) => ({ raw, ...issuesFor(schema, raw) })).map(({ raw, issues }) => ({ raw, issues }));
+  return [...raws]
+    .map((raw) => ({ raw, ...issuesFor(schema, raw) }))
+    .map(({ raw, issues }) => ({ raw, issues }));
 }
 
 /** Strings straddling a length bound, for `.max(n)` / `.min(n)` probes. */
@@ -105,4 +110,19 @@ export function lengthProbes(bound: number): string[] {
   return ["x".repeat(bound - 1), "x".repeat(bound), "x".repeat(bound + 1)];
 }
 
-export const SCALARS: unknown[] = [null, true, false, 0, 1, -1, 1.5, "", "a", [], ["a"], [1], {}, { a: 1 }];
+export const SCALARS: unknown[] = [
+  null,
+  true,
+  false,
+  0,
+  1,
+  -1,
+  1.5,
+  "",
+  "a",
+  [],
+  ["a"],
+  [1],
+  {},
+  { a: 1 },
+];

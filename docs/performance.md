@@ -70,7 +70,18 @@ pnpm perf:web-chat --label=local --sizes=100 --samples=5
 pnpm perf:web-chat check .context/performance/web-chat-local.json
 ```
 
-`check` holds the medians of the largest thread size to fixed lines (one frame, 16 ms, for input
-work; 100 ms for opening and switching) and exits non-zero when one is over. The nightly
-verification workflow runs both on a GitHub-hosted Ubuntu runner, writes the table to the job
-summary, and keeps the JSON report as an artifact. Desktop and mobile are not on the scorecard yet.
+`check` holds the medians of the largest thread size to one fixed line per metric and exits
+non-zero when one is over: first paint 1500 ms, cold open 2500 ms, opening another chat 180 ms,
+cached switch 90 ms, another Space 280 ms, typing 16 ms per key, resize 45 ms per step, idle CPU 2%
+and JS heap 60 MiB.
+
+The lines are regression tripwires, not targets. The chat, switch and resize lines are at least
+1.25x the worst of the seven nightly runs measured on three runner CPU models on 2 Dec 2026; typing,
+first paint, cold open, idle and heap keep wider headroom. The slowest CPU model measured about 1.5x
+the fastest, so on the fastest runners a regression has to reach about 1.8x before a line trips. The
+resize line is total main-thread TaskDuration over twelve viewport steps divided by twelve, so it
+includes protocol overhead rather than a single frame.
+
+The nightly verification workflow runs both on a GitHub-hosted Ubuntu runner, writes the table to
+the job summary, and keeps the JSON report as an artifact. Desktop and mobile are not on the
+scorecard yet.

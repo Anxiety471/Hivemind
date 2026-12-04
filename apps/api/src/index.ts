@@ -6,23 +6,38 @@ import { stopOnShutdownSignals } from "@rakazo/core/node/shutdown-signals";
 loadRootEnv();
 await unwrapEnvFromKeyManager();
 
-import { serve } from "@hono/node-server";
+import { createAdaptorServer } from "@hono/node-server";
 import { SERVICE_NAMES } from "@rakazo/logging";
 import { createRootLogger } from "@rakazo/logging/axiom";
 import { watchEventLoopStalls } from "@rakazo/logging/event-loop";
 import { createApp } from "./app.js";
 import { loadEnv } from "./env.js";
 import { RUN_DRAIN_SIGNAL, trackConnections } from "./http/drain.js";
+import { takeInheritedListener } from "./http/inherited-listener.js";
 
 const logger = await createRootLogger(SERVICE_NAMES.api);
 const stopStallWatch = watchEventLoopStalls("api.event_loop_stalled");
 
 try {
   const env = loadEnv();
+  // A socket unit can own the listening socket, so a restart never refuses a connection: the
+  // kernel queues it until the new process takes the socket over. Read it before createApp; the
+  // variables are cleared so nothing started later sees them, and the descriptor is close-on-exec
+  // once Node listens on it.
+  const inherited = takeInheritedListener();
   const { app, stop, handleUpgrade } = await createApp({ ...env, logger });
-  const server = serve({ fetch: app.fetch, port: env.port, hostname: env.apiHost }, () => {
-    logger.info("api listening", { "http.host": env.apiHost, "http.port": env.port });
-  });
+  // hostname is not a bind address here: it is the default Host for a request that sends none.
+  const server = createAdaptorServer({ fetch: app.fetch, hostname: env.apiHost }) as Server;
+  const listening = () => {
+    const address = server.address();
+    const where =
+      typeof address === "string"
+        ? { "http.socket": address }
+        : { "http.host": address?.address ?? env.apiHost, "http.port": address?.port ?? env.port };
+    logger.info("api listening", { ...where, "http.socket_activation": inherited !== undefined });
+  };
+  if (inherited) server.listen({ fd: inherited.fd }, listening);
+  else server.listen(env.port, env.apiHost, listening);
   // Desktop apps hold an outbound socket so bots can reach the user's own computer.
   if (handleUpgrade) server.on("upgrade", handleUpgrade);
 

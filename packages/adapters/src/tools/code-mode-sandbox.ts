@@ -42,6 +42,8 @@ export interface CodeModeRunOptions {
   code: string;
   /** Names installed as `codemode.<name>`. Anything else is not a value in the isolate. */
   tools: readonly string[];
+  /** Offered run tools that cannot run inside `code_mode` and must be called directly. */
+  directOnlyTools?: readonly string[];
   call: (name: string, args: Record<string, unknown>) => Promise<unknown>;
   signal?: AbortSignal;
   timeoutMs?: number;
@@ -176,6 +178,7 @@ export async function runCodeModeScript(options: CodeModeRunOptions): Promise<Co
   const findings = lintCodeModeScript(options.code, {
     mode: options.mode,
     tools: options.tools,
+    directOnlyTools: options.directOnlyTools,
     commandPrefix: options.commandPrefix,
   });
   if (findings.length > 0) {
@@ -281,6 +284,7 @@ export async function runCodeModeScript(options: CodeModeRunOptions): Promise<Co
     setReturn.dispose();
 
     const allowed = new Set(options.tools);
+    const directOnly = new Set(options.directOnlyTools ?? []);
     const commandPrefix = options.commandPrefix;
     const canRunConcurrently = options.canRunConcurrently;
     let inFlight = 0;
@@ -366,9 +370,16 @@ export async function runCodeModeScript(options: CodeModeRunOptions): Promise<Co
       if (!allowed.has(name) && !(commandPrefix && name.startsWith(commandPrefix))) {
         queueMicrotask(() =>
           fail(
-            Object.assign(new Error(`${name} is not a tool this run offers`), {
-              name: "ToolUnavailable",
-            }),
+            Object.assign(
+              new Error(
+                directOnly.has(name)
+                  ? `${name} cannot be called from code_mode; call ${name} directly as a tool instead.`
+                  : `${name} is not a tool this run offers`,
+              ),
+              {
+                name: "ToolUnavailable",
+              },
+            ),
           ),
         );
         return deferred.handle;

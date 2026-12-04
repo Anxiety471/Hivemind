@@ -2,7 +2,8 @@ package events
 
 import (
 	"errors"
-	"unicode"
+
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 )
 
 // responseBlockKinds is RESPONSE_BLOCK_KINDS: blocks that count as reply
@@ -96,30 +97,5 @@ func isActivityEvent(input Input) (bool, error) {
 	return true, nil
 }
 
-// jsTrimmedEmpty is `value.trim().length === 0` with ECMAScript's whitespace
-// set: WhiteSpace (including U+FEFF) and LineTerminators, but not U+0085,
-// which unicode.IsSpace would also trim.
-func jsTrimmedEmpty(value string) bool {
-	for _, char := range value {
-		if !isECMAScriptSpace(char) {
-			return false
-		}
-	}
-	return true
-}
-
-func isECMAScriptSpace(char rune) bool {
-	switch char {
-	case '\t', '\n', '\v', '\f', '\r', ' ',
-		0x00A0, // no-break space
-		0x1680, // ogham space mark
-		0x2028, // line separator
-		0x2029, // paragraph separator
-		0x202F, // narrow no-break space
-		0x205F, // medium mathematical space
-		0x3000, // ideographic space
-		0xFEFF: // zero width no-break space
-		return true
-	}
-	return char >= 0x2000 && char <= 0x200A && unicode.Is(unicode.Zs, char)
-}
+// jsTrimmedEmpty is `value.trim().length === 0` with ECMAScript's whitespace set.
+func jsTrimmedEmpty(value string) bool { return jstext.Trim(value) == "" }

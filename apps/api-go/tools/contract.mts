@@ -19,6 +19,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { isDeepStrictEqual } from "node:util";
 import { spendingPeriodStart } from "../../../packages/core/src/billing/spending.js";
 import { asSystem, contentEncryptionOf, sealArtifact } from "../../../packages/db/src/index.js";
 import { createApp } from "../../api/src/app.js";
@@ -45,7 +46,12 @@ import {
   Q_LEFTOVERS_ROUTES,
   Q_LEFTOVERS_WRITES,
 } from "./contract-q-leftovers.mts";
+import { laneRVoiceCases, R_VOICE_ROUTES } from "../../../packages/adapters/src/contracts/contract-r.js";
+import { laneTCommitChecksCases, T_COMMIT_CHECKS_ROUTES } from "./contract-t.mts";
+import { laneUCases, U_ROUTES } from "./contract-u.mts";
+import { laneVCases, V_ROUTES } from "./contract-v.mts";
 import { zodReceivedCases } from "./contract-q-zod.mts";
+import { ticketZodCases } from "./contract-tkzod.mts";
 import { oStreamErrorCases } from "./contract-o-wired.mts";
 import { laneLReviewCases } from "./contract-l-review.mts";
 import { membershipCases, membershipReset, membershipState } from "./contract-membership.mts";
@@ -105,8 +111,23 @@ const EMAIL_ON = process.env.CONTRACT_EMAIL === "1";
 const BILLING_ON = process.env.CONTRACT_BILLING === "1";
 // biome-ignore lint/suspicious/noUndeclaredEnvVars: manual harness, not a turbo task
 const SLACK_ON = process.env.CONTRACT_SLACK === "1";
+// CONTRACT_ME_ENV=1 runs only the cases flagged `meEnv`, on a deployment that is not the scripted/fake
+// one every other case runs on: the pi runtime, the docker computer provider, stdio MCP, a desktop
+// stack token and a deployment model key. `me` reports what that configuration derives (needsModel,
+// mcpStdioEnabled, canChooseHostComputer, computerHost, sandboxProvider), which the scripted/fake
+// default always answers the same way. Both sides read these variables.
+// biome-ignore lint/suspicious/noUndeclaredEnvVars: manual harness, not a turbo task
+const ME_ENV_ON = process.env.CONTRACT_ME_ENV === "1";
 if (BILLING_ON) {
   process.env.BILLING_EMULATOR = "true";
+}
+if (ME_ENV_ON) {
+  process.env.SANDBOX_SUPERVISOR_TOKEN = "supervisor-token-0123456789abcdef0123456789";
+  process.env.MCP_STDIO_ENABLED = "true";
+  process.env.MCP_STDIO_ALLOWED_COMMANDS = "npx";
+  process.env.RAKAZO_DESKTOP_STACK_TOKEN = "desktop-stack-token-0123456789abcdef";
+  process.env.PI_DEFAULT_PROVIDER = "anthropic";
+  process.env.ANTHROPIC_API_KEY = "sk-ant-contract-key";
 }
 if (SLACK_ON) {
   process.env.SLACK_CLIENT_ID = "contract-slack-client";
@@ -142,127 +163,9 @@ process.env.PHONE_CALL_RING_SECONDS = "45";
 process.env.AUDIT_EVENT_RETENTION_DAYS = "10000";
 
 
-export type Seeded = {
-  userId: string;
-  orgId: string;
-  spaces: [string, string, string];
-  skillId: string;
-  skillName: string;
-  serverId: string;
-  serverSlug: string;
-  installId: string;
-  sessionToken: string;
-  cookie: string;
-  activeSpace?: number;
-  /** Send a space header that names no membership, as a stale browser tab would. */
-  staleSpace?: boolean;
-};
+import type { Case, Seeded, SideOutcome } from "../../../packages/adapters/src/contracts/harness-types.js";
 
-/** The parts of one side's result that a retry predicate may inspect. */
-export type SideOutcome = { status: number; body?: any };
-
-export type Case = {
-  name: string;
-  procedure: string;
-  input: unknown;
-  /** Extra fixture state for this case. */
-  seed?: (seeded: Seeded) => Promise<void>;
-  /** Send the request without a session cookie. */
-  anonymous?: boolean;
-  /**
-   * A plain HTTP route rather than an /rpc procedure (`procedure` is `files.upload`, `input` an
-   * UploadInput): the Go side answers it without any route entry and never logs a served_by line,
-   * so the case proves it was not proxied with `declines: false` instead.
-   */
-  http?: boolean;
-  /**
-   * Send `x-rakazo-space-id` naming a space the user is not a member of. The TypeScript /rpc
-   * middleware resolves membership through actorFromMembership, which turns the IsolationError
-   * into a null actor (apps/api/src/app.ts:1339-1347), so the request still dispatches; this
-   * flag pins that a public procedure answers as it does without the header.
-   */
-  staleSpace?: boolean;
-  /** Call repeatedly, feeding each nextCursor back in, and compare every page. */
-  paginate?: boolean;
-  /** Active Space for the call: an index into the case's three Spaces (default 0). */
-  space?: 0 | 1 | 2;
-  /** Reads TypeScript makes afterwards, as the web app does; they must read the same state either way. */
-  after?: Array<{ procedure: string; input: unknown }>;
-  /** The API sets no order on the list (Prisma's findMany without orderBy): compare it by id. */
-  unordered?: boolean;
-  /**
-   * A string result whose concatenated parts have no order either (memory.exportMarkdown joins
-   * rows with no ORDER BY): compare the parts as a set, split at the `\n\n# ` boundary.
-   */
-  unorderedSections?: boolean;
-  /** Runs only with CONTRACT_EMAIL=1 (email delivery configured on both sides); otherwise only without it. */
-  email?: boolean;
-  /** Runs only with CONTRACT_BILLING=1 (the billing emulator on both sides, so model credits are on). */
-  billing?: boolean;
-  /** Runs only with CONTRACT_SLACK=1 (Slack workspace installs configured on both sides). */
-  slack?: boolean;
-  /** Signs the seeded user in as CONTRACT_ADMIN_EMAIL, for admin-only procedures. */
-  admin?: boolean;
-  /**
-   * Pause between the two sides' windows so a TypeScript background job's Space changes (the
-   * in-process wakeup queue may finish a restored routine seconds after the response; the Go
-   * side only enqueues its job and nothing executes it here) land in neither window.
-   */
-  gapMs?: number;
-  /**
-   * Wait this long after each side's response before the quiet-loop snapshot, for a case whose
-   * asynchronous effects legitimately publish late on both sides (the routine-resume restore
-   * cases). Gives each side's roster/Space publishes time to land in its own window instead of
-   * racing the next side's capture.
-   */
-  settleMs?: number;
-  /**
-   * Re-run this case (both sides, fresh seeds) when the comparison mismatches, up to this many
-   * extra attempts. Only for a state one side answers nondeterministically; `retryReason` must
-   * name that nondeterminism, `retryWhen` must name the exact failure signature, and the runner
-   * prints every retry as `RETRY <name>`.
-   */
-  retries?: number;
-  /** Why this case may be retried. Required whenever `retries` is set. */
-  retryReason?: string;
-  /**
-   * The only failure this case may re-run on, called with the failed comparison (always an
-   * AssertionError), the TypeScript result and the Go result. A comparison the predicate rejects,
-   * and any check or transport error, fails on the first attempt — so a deterministic regression
-   * cannot be absorbed by a lucky counterpart that happens to match once.
-   */
-  retryWhen?: (error: AssertionError, ts: SideOutcome, go: SideOutcome) => boolean;
-  /**
-   * Skip the realtime-signal comparison: a procedure that creates a board or ticket with a
-   * database-generated id publishes a frame whose payload necessarily names different ids on
-   * the two sides, while the response body is comparable through normalize().
-   */
-  ignoreSignals?: boolean;
-  /**
-   * The ticket write leaves a Needs-you candidate. TypeScript triages it in this process and its
-   * triage publishes one more board change after the verdict; Go only queues the worker's
-   * ticket.needs-you-triage job and nothing here runs it, so that one trailing board signal has no
-   * Go counterpart. Every other signal must still match, and the verdict itself is compared by the
-   * lane's job-row cases (contract-tk-needsyou.mts).
-   */
-  triageSignal?: boolean;
-  /**
-   * For a procedure that may decline: true when Go must hand the request to TypeScript (the upstream
-   * bridge sees it), false when Go must answer it itself. Unset skips the check.
-   */
-  declines?: boolean;
-  /** Compare the secret-store-change announcements each side published during the call. */
-  secretAnnouncements?: boolean;
-  /** Run this many identical calls concurrently; results are compared as a sorted list of status/body. */
-  concurrent?: number;
-  /** Extra evidence checked immediately after each side's request, before the next seed resets rows. */
-  check?: (context: {
-    seeded: Seeded;
-    result: { status: number; headers: unknown; body: any; notifications?: unknown[] };
-    side: "ts" | "go";
-    gatewayLog: string;
-  }) => void | Promise<void>;
-};
+export type { Case, Seeded, SideOutcome };
 
 function cookieFor(token: string) {
   const signature = createHmac("sha256", SECRET).update(token).digest("base64");
@@ -275,6 +178,12 @@ const dataDir = await mkdtemp(join(tmpdir(), "rakazo-contract-"));
 const OPERATOR_INSTRUCTIONS_FILE = join(dataDir, "operator-instructions.md");
 // biome-ignore lint/suspicious/noUndeclaredEnvVars: manual harness, not a turbo task
 process.env.RAKAZO_RUN_INSTRUCTIONS_FILE = OPERATOR_INSTRUCTIONS_FILE;
+// `me` reports what the configuration derives (needsModel under the scripted runtime, the fake
+// sandbox provider), and the Go child reads the same variables the TypeScript app's loadEnv does.
+const CONTRACT_AGENT_RUNTIME = ME_ENV_ON ? "pi" : "scripted";
+const CONTRACT_SANDBOX_PROVIDER = ME_ENV_ON ? "docker" : "fake";
+process.env.AGENT_RUNTIME = CONTRACT_AGENT_RUNTIME;
+process.env.SANDBOX_PROVIDER = CONTRACT_SANDBOX_PROVIDER;
 const handles = await createApp({
   databaseUrl: DATABASE_URL,
   dataDir,
@@ -285,11 +194,11 @@ const handles = await createApp({
   authUrl: WEB_ORIGIN,
   nodeEnv: "test",
   signupsEnabled: "true",
-  agentRuntime: "scripted",
+  agentRuntime: CONTRACT_AGENT_RUNTIME,
   adminEmails: [CONTRACT_ADMIN_EMAIL],
   // The same inbound-email configuration the Go child gets through the environment.
   inboundEmail: { domain: INBOUND_EMAIL_DOMAIN, secret: INBOUND_EMAIL_SECRET },
-  sandboxProvider: "fake",
+  sandboxProvider: CONTRACT_SANDBOX_PROVIDER,
   wakeupDriver: "memory",
   ...(EMAIL_ON ? { email: CONTRACT_EMAIL } : {}),
 } as never);
@@ -397,6 +306,10 @@ await writeFile(
       "approvalRules.list": { mode: "go", readOnly: true },
       "approvalRules.set": { mode: "go" },
       ...Q_LEFTOVERS_ROUTES,
+      ...R_VOICE_ROUTES,
+      ...T_COMMIT_CHECKS_ROUTES,
+      ...U_ROUTES,
+      ...V_ROUTES,
       "approvalRules.remove": { mode: "go" },
       "spaceSettings.overrides": { mode: "go", readOnly: true },
       "connections.list": { mode: "go", readOnly: true },
@@ -907,7 +820,12 @@ const cases: Case[] = [
   ...laneMSecretCases(system),
   ...lanePSettingsCases(system),
   ...laneQLeftoversCases(system, { seedSettings, adminEmail: CONTRACT_ADMIN_EMAIL }),
+  ...laneRVoiceCases(system),
+  ...laneTCommitChecksCases(system),
+  ...laneUCases(system),
+  ...laneVCases(system),
   ...zodReceivedCases(system),
+  ...ticketZodCases(system),
   ...laneMReviewCases(system),
   ...laneLReviewCases(system),
   ...laneNDriveCases(system, dataDir, sealArtifactBlob),
@@ -4343,12 +4261,49 @@ function seedComputerUpdates(
     await update("up8", "cp4", "b5", "update", "queued", "preparing", 8);
     await update("up9", "cpx", "bx", "update", "queued", "preparing", 9);
     await update("up10", "cp1", "nobot", "update", "failed", "preparing", 10);
-    if (config.badAction) await update("up11", "cp2", "b3", "reinstall", "queued", "preparing", 11);
-    if (config.badStage) await update("up12", "cp2", "b3", "update", "queued", "rebooting", 12);
+    // The bad rows are seeded `failed`, which the list still includes: the API's job reconciler
+    // runs every `queued` update (up1, up6, up8, up9, up11...) to `completed` on its 30 s tick, and
+    // a drained bad row would turn the call's 500 into a 200 on whichever side the tick reached
+    // first. Nothing selects a `failed` row, and the call fails on it whatever else the list holds.
+    if (config.badAction) await update("up11", "cp2", "b3", "reinstall", "failed", "preparing", 11);
+    if (config.badStage) await update("up12", "cp2", "b3", "update", "failed", "rebooting", 12);
   };
 }
 
+/**
+ * The seeded updates that are `queued` (up1, up6, up8, up9). The TypeScript API's job reconciler
+ * republishes every queued computer update on a 30 s tick (job-reconciler.ts:19,542;
+ * computer-update.ts:680-724) and the job runs it, so a tick between the two sides' seeds changes
+ * these rows (running, completed or failed) for one side only. computer.updates is a read: it
+ * does not touch them, and the two sides cannot be seeded at one instant.
+ */
+/**
+ * The reconciler's signature, and nothing else: both sides answered 200 with a list, and the
+ * two lists are identical once the queued seeds are removed from each. A difference in any other
+ * row, in their order, in a status or a field, or a non-200, is not this and fails first time. A
+ * Go defect in how a queued row is shown reproduces on the rerun, which has no retry left.
+ */
+function onlyReconciledRowsDiffer(_error: unknown, ts: SideOutcome, go: SideOutcome): boolean {
+  const reconciled = /-up(1|6|8|9)$/;
+  if (ts.status !== 200 || go.status !== 200) return false;
+  const rest = (side: SideOutcome): unknown[] | undefined => {
+    const list = side.body?.json;
+    if (!Array.isArray(list)) return undefined;
+    return list.filter((row) => !(typeof row?.id === "string" && reconciled.test(row.id)));
+  };
+  const tsRest = rest(ts);
+  const goRest = rest(go);
+  return tsRest !== undefined && goRest !== undefined && isDeepStrictEqual(tsRest, goRest);
+}
+
 function computerUpdateCases(): Case[] {
+  // Inside the function: the case list is built before this module's later consts initialise.
+  const RECONCILER_RETRY: Partial<Case> = {
+    retries: 1,
+    retryReason:
+      "The TypeScript API's job reconciler runs every queued computer update on a 30 s tick (job-reconciler.ts:542, computer-update.ts:680-724) and completes it, so a tick between the TypeScript call and the Go call (a second seed and the call, about a second) leaves the queued seeded rows (up1, up6, up8, up9) listed on one side only.",
+    retryWhen: onlyReconciledRowsDiffer,
+  };
   const updates = (name: string, extra: Partial<Case> = {}): Case => ({
     name: `cu-updates-${name}`,
     procedure: "computer.updates",
@@ -4357,13 +4312,13 @@ function computerUpdateCases(): Case[] {
     ...extra,
   });
   return [
-    updates("default"),
+    updates("default", RECONCILER_RETRY),
     updates("none", { seed: seedComputerUpdates({ none: true }) }),
-    updates("space-two-header", { space: 1 }),
-    updates("space-three-header", { space: 2 }),
+    updates("space-two-header", { space: 1, ...RECONCILER_RETRY }),
+    updates("space-three-header", { space: 2, ...RECONCILER_RETRY }),
     updates("unknown-action-fails-the-call", { seed: seedComputerUpdates({ badAction: true }) }),
     updates("unknown-stage-fails-the-call", { seed: seedComputerUpdates({ badStage: true }) }),
-    updates("junk-input-is-ignored", { input: { anything: 1 } }),
+    updates("junk-input-is-ignored", { input: { anything: 1 }, ...RECONCILER_RETRY }),
     updates("anonymous", { anonymous: true }),
   ];
 }
@@ -9171,6 +9126,7 @@ for (let position = 0; position < cases.length; position += 1) {
   if (process.env.CASE_FILTER && !new RegExp(process.env.CASE_FILTER).test(testCase.name)) continue;
   if (
     Boolean(testCase.email) !== EMAIL_ON ||
+    Boolean(testCase.meEnv) !== ME_ENV_ON ||
     Boolean(testCase.billing) !== BILLING_ON ||
     Boolean(testCase.slack) !== SLACK_ON
   )

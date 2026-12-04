@@ -3,7 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { BrowserProvider, SandboxProvider } from "@rakazo/adapter-kit";
 import type { ComputerCommand } from "@rakazo/contracts";
 import { COMPUTER_COMMAND_OUTPUT_MAX_CHARS } from "@rakazo/contracts";
-import { redactSecrets } from "@rakazo/core";
+import { redactSecrets, shellCommandText } from "@rakazo/core";
 import {
   boundedSandboxCommandTimeoutMs,
   MAX_SANDBOX_COMMAND_TIMEOUT_MS,
@@ -218,14 +218,30 @@ async function countPayment(ctx: RunContext, call: ToolCall): Promise<string | u
 /**
  * The reply token the wake that started this run carried, read from the message it answers. Only
  * a message in the run's own thread counts, so a run never reads another thread's token.
+ *
+ * A wake that arrives while the bot is busy is read later as steering, and the continuation's
+ * source is the last held message, which can be a later message with no token of its own. The
+ * wake delivery the run took still carries one, so the newest of those is used before giving up.
  */
 async function wakeReplyTokenOf(prisma: PrismaClient, run: Run): Promise<string | undefined> {
-  if (!run.sourceMessageId) return undefined;
-  const message = await prisma.message.findFirst({
-    where: { id: run.sourceMessageId, threadId: run.threadId },
-    select: { wakeReplyToken: true },
+  if (run.sourceMessageId) {
+    const message = await prisma.message.findFirst({
+      where: { id: run.sourceMessageId, threadId: run.threadId },
+      select: { wakeReplyToken: true },
+    });
+    if (message?.wakeReplyToken) return message.wakeReplyToken;
+  }
+  const taken = await prisma.steeringMessage.findMany({
+    where: { runId: run.id, message: { threadId: run.threadId } },
+    select: { message: { select: { seq: true, wakeReplyToken: true } } },
   });
-  return message?.wakeReplyToken ?? undefined;
+  let newest: { seq: number; token: string } | undefined;
+  for (const row of taken) {
+    const token = row.message.wakeReplyToken;
+    const seq = row.message.seq;
+    if (token && (!newest || seq > newest.seq)) newest = { seq, token };
+  }
+  return newest?.token;
 }
 
 /** Stop counting the call's payment: its press clearly never happened. */
@@ -538,7 +554,7 @@ export const computerTools: ToolHandlers = {
   async shell(ctx, call) {
     const { deps, run, runId, bot, context } = ctx;
     const { name, args, executionId, observer } = call;
-    const command = String(args.command ?? args.cmd ?? "");
+    const command = shellCommandText(args);
     const refusal = protectedComputerLifecycleRefusal(command);
     if (desktopGuardApplies(ctx.computer) && refusal) {
       return call.finish({ error: desktopProtectionGuardMessage(refusal, command) });

@@ -101,6 +101,10 @@ type ThreadComposerProps = {
   attachActions: MenuAction[];
   attachFrom: (source: string) => void;
   send: () => Promise<void>;
+  /** The bot is working (or waiting on the user) in this chat, so it can be stopped. */
+  running: boolean;
+  stopping: boolean;
+  onStop: () => Promise<void>;
   startVoiceCall: () => Promise<void>;
   onSlashAction: (action: SlashActionId) => void;
   /** The composer holds no text: the last of it was deleted or sent. */
@@ -124,6 +128,9 @@ export function ThreadComposer({
   attachActions,
   attachFrom,
   send,
+  running,
+  stopping,
+  onStop,
   startVoiceCall,
   onSlashAction,
   onEmptied,
@@ -871,8 +878,26 @@ export function ThreadComposer({
               </GlassSurface>
             </Pressable>
           )}
-          {/* No call while dictation still owns the microphone or its words are on the way. */}
-          {!canSend && botId && !onCall && dictation.status === "idle" ? (
+          {/* An empty draft stops the bot's work; typed text still goes in as a steer. */}
+          {!canSend && running && dictation.status === "idle" ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t`Stop`}
+              disabled={stopping}
+              hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+              onPress={() => void onStop()}
+              style={{ marginBottom: pillInset, opacity: stopping ? 0.5 : 1 }}
+            >
+              <GlassSurface
+                tint={tokens.foreground}
+                style={composerPillStyle}
+                fallbackStyle={{ backgroundColor: tokens.foreground }}
+              >
+                <NativeSymbol ios="stop.fill" android="stop" size={13} color={tokens.background} />
+              </GlassSurface>
+            </Pressable>
+          ) : /* No call while dictation still owns the microphone or its words are on the way. */
+          !canSend && botId && !onCall && dictation.status === "idle" ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t`Call`}

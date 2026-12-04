@@ -553,19 +553,36 @@ func insertRoleRow(ctx context.Context, tx pgx.Tx, actor db.Actor, target, role 
 	return err
 }
 
-// AppliedPrimary is appliedModelRole(...).primary: the member's own choice for a purpose as
-// it applies in the Space — the Space's copy when it overrides the setting, else the
-// account's. `me` resolves the main model from it.
+// AppliedPrimary is appliedModelRole(...).primary as `me` reads it (meDto's `setup.main`): the
+// member's own choice for a purpose as it applies in the Space — the Space's copy when it
+// overrides the setting, else the account's — with the stored provider and model exactly as saved.
+// roles.get answers the trimmed, schema-checked row (storedChoice); meDto answers the stored one,
+// so a padded or blank row is sent as it is and never refused.
 func AppliedPrimary(ctx context.Context, tx pgx.Tx, actor db.Actor, role string) (*RoleChoice, error) {
 	target, err := spacesettings.Target(ctx, tx, actor, "models", "")
 	if err != nil {
 		return nil, err
 	}
-	view, err := readRole(ctx, tx, actor, target, role)
-	if err != nil {
+	query := `SELECT provider, "modelId", "credentialId" FROM user_model_role_choices
+		WHERE "userId" = $1 AND role = $2 AND "position" = 0`
+	args := []any{actor.UserID, role}
+	if target == "space" {
+		query = `SELECT provider, "modelId", "credentialId" FROM space_model_role_choices
+			WHERE "userId" = $1 AND "spaceId" = $2 AND role = $3 AND "position" = 0`
+		args = []any{actor.UserID, actor.SpaceID, role}
+	}
+	var choice RoleChoice
+	var credentialID *string
+	if err := tx.QueryRow(ctx, query, args...).Scan(&choice.Provider, &choice.ModelID, &credentialID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
 		return nil, err
 	}
-	return view.Primary, nil
+	if credentialID != nil && *credentialID != "" {
+		choice.CredentialID = credentialID
+	}
+	return &choice, nil
 }
 
 // deploymentPrimary is deploymentModelRole over the deployment's settings and environment:

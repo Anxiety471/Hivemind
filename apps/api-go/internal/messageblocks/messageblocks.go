@@ -7,9 +7,7 @@ import (
 	"slices"
 	"strconv"
 
-	"golang.org/x/text/cases"
-	"golang.org/x/text/language"
-
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/jstext"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/wtf8"
 )
@@ -21,9 +19,6 @@ import (
 //
 // Every MessageBlock variant, including the nested credential, oneTimeCode and
 // import_setup schemas, is decided here (see secrets.go and importsetup.go).
-
-// JSLower is String.prototype.toLowerCase (the Unicode default mapping, not strings.ToLower).
-var JSLower = cases.Lower(language.Und)
 
 // parser is one zod schema: the cleaned value and whether the input satisfied it.
 type parser func(any) (any, bool)
@@ -249,7 +244,7 @@ func loginFieldLabels(value any) (any, bool) {
 	}
 	seen := map[string]bool{}
 	for _, label := range labels {
-		key := JSLower.String(label.(string))
+		key := jstext.Lower(label.(string))
 		if seen[key] {
 			return nil, false
 		}

@@ -166,7 +166,9 @@ async function follow(controller: AbortController) {
         }
         for (const call of incoming) update(call, call.incomingCall);
       }, controller.signal);
-      retry = 250;
+      // A stream that ends before its first snapshot, as when the server has calls off, backs off
+      // instead of reconnecting every few hundred milliseconds forever.
+      if (opened) retry = 250;
       failure = undefined;
     } catch (error) {
       if (controller.signal.aborted || !isRetryableError(error)) return;

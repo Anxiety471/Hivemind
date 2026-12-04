@@ -1078,4 +1078,28 @@ describe("code_mode improvements", () => {
     expect(JSON.parse(result.output)).toEqual(["Interrogate", "Rakazo"]);
     expect(result.skills).toEqual(["Interrogate", "Rakazo"]);
   });
+
+  it("refuses direct-only runtime tools like ask_user inside code_mode without hitting connectors", async () => {
+    const execute = vi.fn(async function* () {
+      yield { type: "result", data: {} };
+    });
+    const { ctx } = context(execute);
+    ctx.tools.offered.push({
+      name: "ask_user",
+      description: "Ask the user to choose.",
+      inputSchema: { type: "object" },
+    } as never);
+    const result = (await applyTool(
+      ctx as never,
+      "code_mode",
+      {
+        code: 'await codemode.ask_user({ question: "Proceed?", options: ["Yes", "No"] });',
+      },
+      "outer-1",
+    )) as { error?: string };
+    expect(result.error).toContain(
+      "ask_user cannot be called from code_mode; call ask_user directly as a tool instead.",
+    );
+    expect(execute).not.toHaveBeenCalled();
+  });
 });

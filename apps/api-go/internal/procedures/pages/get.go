@@ -5,7 +5,6 @@ package pages
 // only the share controls need it, and an unreadable token hides the link rather than the page.
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -36,74 +35,32 @@ type GetInput struct {
 // link: z.boolean().optional() }), reporting issues in schema order then unrecognized keys.
 func parseGet(input orpc.Input) (GetInput, *orpc.Error) {
 	var parsed GetInput
-	if len(input.Raw) == 0 {
-		return parsed, invalid(typeIssue("object", "undefined"))
+	object, issues := validate.Decode(input.Raw, nil)
+	if issues != nil {
+		return parsed, validate.Fail(issues)
 	}
-	keys, values, err := decodeObject(input.Raw)
-	if err != nil {
-		return parsed, orpc.BadRequest("Malformed request.")
-	}
-	if values == nil {
-		var any any
-		dec := json.NewDecoder(bytes.NewReader(input.Raw))
-		dec.UseNumber()
-		_ = dec.Decode(&any)
-		return parsed, invalid(typeIssue("object", validate.JSType(any)))
-	}
-	var issues []map[string]any
-	if raw, ok := values["pageId"]; ok {
-		text, found := stringValue(raw, "pageId", 1, 0)
-		if found == nil && !wtf8.ZodMinPass(text, 1) {
-			found = []map[string]any{tooSmallString("pageId", 1)}
-		}
-		if found != nil {
-			issues = append(issues, found...)
-		} else {
-			parsed.PageID = text
-		}
-	} else {
-		issues = append(issues, typeIssue("string", "undefined", "pageId"))
-	}
-	if raw, ok := values["version"]; ok {
-		version, found := versionIssues("version", raw)
-		if len(found) > 0 {
-			issues = append(issues, found...)
+	pageID, problems := validate.String(validate.Path{"pageId"}, object.Field("pageId"), validate.StringRules{Min: 1})
+	issues = append(issues, problems...)
+	parsed.PageID = pageID
+	if v := object.Field("version"); v != validate.Undefined {
+		version, problems := versionIssues("version", v)
+		if len(problems) > 0 {
+			issues = append(issues, problems...)
 		} else {
 			parsed.Version, parsed.HasVersion = version, true
 		}
 	}
-	if raw, ok := values["link"]; ok {
-		flag, isBool := raw.(bool)
-		if !isBool {
-			issues = append(issues, typeIssue("boolean", validate.JSType(raw), "link"))
+	if v := object.Field("link"); v != validate.Undefined {
+		flag, problems := validate.Boolean(validate.Path{"link"}, v)
+		if problems != nil {
+			issues = append(issues, problems...)
 		} else {
 			parsed.Link, parsed.HasLink = flag, true
 		}
 	}
-	var unknown []string
-	for _, key := range keys {
-		switch key {
-		case "pageId", "version", "link":
-		default:
-			unknown = append(unknown, key)
-		}
-	}
-	if len(unknown) > 0 {
-		quoted := make([]string, len(unknown))
-		for index, key := range unknown {
-			quoted[index] = `"` + key + `"`
-		}
-		label := "key"
-		if len(unknown) > 1 {
-			label = "keys"
-		}
-		issues = append(issues, map[string]any{
-			"code": "unrecognized_keys", "keys": unknown, "path": []string{},
-			"message": "Unrecognized " + label + ": " + strings.Join(quoted, ", "),
-		})
-	}
-	if len(issues) > 0 {
-		return GetInput{}, invalid(issues...)
+	issues = append(issues, object.Unrecognized(nil, "pageId", "version", "link")...)
+	if issues != nil {
+		return GetInput{}, validate.Fail(issues)
 	}
 	return parsed, nil
 }

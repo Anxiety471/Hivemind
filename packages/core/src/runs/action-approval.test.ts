@@ -30,6 +30,15 @@ import {
   toolResultTaintsRun,
   watchToolRefusal,
 } from "./action-approval.js";
+import type { ShellGuardOptions } from "./prod-guard.js";
+import {
+  DEFAULT_PROTECTED_ROOTS,
+  dataRootsToIgnore,
+  inspectShellCommand,
+  prodGuardClass,
+  shellCommandText,
+  shellScriptMatches,
+} from "./prod-guard.js";
 
 describe("toolRequiresApproval", () => {
   it.each([
@@ -1105,5 +1114,377 @@ describe("approvalRuleEffectChoices", () => {
       "deny",
     ]);
     expect(approvalRuleEffectChoices(rule("category", "email"))).toEqual([]);
+  });
+});
+
+describe("prodGuardClass", () => {
+  it.each([
+    ["systemctl show x"],
+    ["systemctl is-active x"],
+    ["systemctl status x"],
+    ["journalctl -u x"],
+    ['grep "systemctl restart" f'],
+    ["sed -n 1,5p f"],
+    ["cat /etc/nginx/sites-enabled/x"],
+    ["cp /etc/nginx/x /tmp/"],
+    ["bun build --outfile=/tmp/x"],
+    ["echo hi > /tmp/x"],
+    ["echo hi 2>&1 > /tmp/x"],
+    ["cp a /optimized/x"],
+    ["ssh h 'systemctl status nginx'"],
+  ])("lets %s through", (command) => {
+    expect(prodGuardClass(command)).toBeUndefined();
+  });
+
+  it.each([
+    ["sudo -n systemctl restart x", "systemctl"],
+    ["/usr/bin/systemctl restart x", "systemctl"],
+    ["systemctl --no-block reload-or-restart rakazo-api", "systemctl"],
+    ["sudo -u root systemctl stop x", "systemctl"],
+    ["systemctl restart rakazo-api --no-block", "systemctl"],
+    ["ssh h 'sudo systemctl reload nginx'", "systemctl"],
+    ["ssh -i key h sudo systemctl enable x", "systemctl"],
+    ["true && systemctl start x", "systemctl"],
+    ["false || sudo systemctl stop x; echo done", "systemctl"],
+    ["echo $(systemctl restart x)", "systemctl"],
+    ["bash -c 'systemctl kill x'", "systemctl"],
+    ["timeout 5 systemctl restart x", "systemctl"],
+    ["nginx -s reload", "nginx-signal"],
+    ["docker restart app", "docker"],
+    ["docker compose -f docker-compose.yml up -d", "docker"],
+    ["docker-compose down", "docker"],
+    ["apt-get install -y curl", "package-manager"],
+    ["sudo dpkg -P foo", "package-manager"],
+    ["snap remove core", "package-manager"],
+    ["sudo -n cp -a /etc/nginx/sites-enabled/x /etc/nginx/sites-enabled/y", "protected-write"],
+    ["sed -i s/a/b/ /etc/nginx/x", "protected-write"],
+    ["sed --in-place s/a/b/ /var/www/x", "protected-write"],
+    ["echo x > /etc/motd", "protected-write"],
+    ["echo x 2>/etc/motd", "protected-write"],
+    ["tee -a /var/www/index.html", "protected-write"],
+    ["install -m 644 a /opt/app/a", "protected-write"],
+    ["mv a /var/lib/rakazo-api/a", "protected-write"],
+    ["cp x /etc/../etc/y", "protected-write"],
+    ["cp x /opt", "protected-write"],
+    ["cp -t /etc x", "protected-write"],
+  ])("guards %s as %s", (command, guardClass) => {
+    expect(prodGuardClass(command)).toBe(guardClass);
+  });
+
+  it("reports the scripts a command runs, through sudo and wrappers", () => {
+    expect(inspectShellCommand("sudo -n bash build.sh").scripts).toEqual(["build.sh"]);
+    expect(inspectShellCommand("python3 ./deploy.py --x").scripts).toEqual(["./deploy.py"]);
+    expect(inspectShellCommand("bash build.sh")).toEqual({ scripts: ["build.sh"] });
+  });
+
+  it("matches a script path against a written path by its trailing segments", () => {
+    expect(shellScriptMatches("build.sh", "build.sh")).toBe(true);
+    expect(shellScriptMatches("./build.sh", "build.sh")).toBe(true);
+    expect(shellScriptMatches("build.sh", "/srv/run/build.sh")).toBe(true);
+    expect(shellScriptMatches("/tmp/a.sh", "a.sh")).toBe(true);
+    expect(shellScriptMatches("build.sh", "rebuild.sh")).toBe(false);
+  });
+});
+
+// The live checkout is passed in by the caller; these tests use a fake root.
+const LIVE_ROOTS = { protectedRoots: [...DEFAULT_PROTECTED_ROOTS, "/srv/app"] };
+
+describe("prodGuardClass: review regressions", () => {
+  it.each([
+    // Item 2: a backslash-newline joins the lines, LF and CRLF alike.
+    ["sudo \\\n  systemctl restart x", "systemctl"],
+    ["sudo \\\r\n  systemctl restart x", "systemctl"],
+    ["cp a \\\n/etc/x", "protected-write"],
+    // Item 3: a comment runs to the end of the line; a guarded command on the next line still counts.
+    ["echo hi # systemctl restart x\nsystemctl restart y", "systemctl"],
+    ["echo a#b > /etc/motd", "protected-write"],
+    // Item 4: docker and compose verbs and global value flags.
+    ["docker compose --env-file .env up -d", "docker"],
+    ["docker compose --profile web --project-directory /srv/app restart", "docker"],
+    ["docker-compose --env-file x stop", "docker"],
+    ["docker container restart app", "docker"],
+    ["docker kill app", "docker"],
+    ["docker compose kill", "docker"],
+    ["docker compose rm -f", "docker"],
+    // Item 5: service <name> <verb>, and init scripts.
+    ["service nginx restart", "service"],
+    ["sudo service rakazo-api stop", "service"],
+    ["/etc/init.d/nginx reload", "service"],
+    // Item 6: nginx stop, quit and joined -s forms.
+    ["nginx -s stop", "nginx-signal"],
+    ["nginx -s quit", "nginx-signal"],
+    ["nginx -sreload", "nginx-signal"],
+    // Item 7: the systemctl verbs added to the state-changing set.
+    ["systemctl force-reload x", "systemctl"],
+    ["systemctl try-reload-or-restart x", "systemctl"],
+    ["systemctl reload-or-try-restart x", "systemctl"],
+    ["systemctl unmask x", "systemctl"],
+    ["systemctl reenable x", "systemctl"],
+    ["systemctl isolate rescue.target", "systemctl"],
+    ["systemctl reboot", "systemctl"],
+    ["systemctl poweroff", "systemctl"],
+    ["systemctl halt", "systemctl"],
+    ["systemctl set-property x CPUWeight=1", "systemctl"],
+    // Item 11: more writing commands and the cd tracking.
+    ["rm -rf /etc/nginx/x", "protected-write"],
+    ["rm /tmp/a /var/www/b", "protected-write"],
+    ["chmod 600 /etc/x", "protected-write"],
+    ["chown root /etc/x", "protected-write"],
+    ["truncate -s 0 /etc/x", "protected-write"],
+    ["ln -sf /tmp/src /etc/x", "protected-write"],
+    ["dd if=/dev/zero of=/etc/x", "protected-write"],
+    ["rsync -a build/ /var/www/site/", "protected-write"],
+    ["cd /etc && cp a nginx/x", "protected-write"],
+    ["cd /etc; rm nginx/x", "protected-write"],
+    ["cd /etc && echo x > motd", "protected-write"],
+    ["cd /etc && chmod 644 nginx/x", "protected-write"],
+  ])("classifies %j as %s", (command, guardClass) => {
+    expect(prodGuardClass(command)).toBe(guardClass);
+  });
+
+  it.each([
+    // Item 3: a # inside a word is literal, and a comment is not a guard hit on its own.
+    ["echo hi # > /etc/motd"],
+    ["echo hi # cp a /etc/x"],
+    // Item 4 and 6: harmless compose, service and nginx verbs.
+    ["docker compose ps"],
+    ["docker container ls"],
+    ["service nginx status"],
+    ["nginx -t"],
+    // Item 11: absolute destinations decide on their own, and relative ones after a harmless cd.
+    ["cd /tmp && cp a b"],
+    ["cd /etc && cp a /tmp/x"],
+    ["cd /etc && chmod 644 /tmp/x"],
+    ["cd /tmp && chmod 644 x"],
+    ["cd ~ && cp a etc/x"],
+    ["rm /tmp/x"],
+    ["ln -s /etc/x /tmp/y"],
+    ["dd if=/dev/zero of=/tmp/x"],
+    ["rsync -a src/ /tmp/out/"],
+    ["truncate -s 0 /tmp/x"],
+  ])("lets %j through", (command) => {
+    expect(prodGuardClass(command)).toBeUndefined();
+  });
+
+  it.each([
+    ["echo x >> /srv/app/a.txt", "protected-write"],
+    ["cp a /srv/app", "protected-write"],
+    ["cd /srv/app && cp a b", "protected-write"],
+    ["cp a /srv/app-old/x", undefined],
+    ["cd /srv/app && cp a /tmp/x", undefined],
+  ])("guards the checkout root the caller passes: %j", (command, guardClass) => {
+    expect(prodGuardClass(command, LIVE_ROOTS)).toBe(guardClass);
+  });
+
+  it("guards a checkout root only when the caller passes it", () => {
+    expect(prodGuardClass("echo x >> /srv/app/a.txt")).toBeUndefined();
+  });
+
+  it("classifies the text the shell handler runs, cmd included", () => {
+    expect(shellCommandText({ command: "ls" })).toBe("ls");
+    expect(shellCommandText({ cmd: "systemctl restart x" })).toBe("systemctl restart x");
+    expect(shellCommandText({ command: ["systemctl restart x"] })).toBe("systemctl restart x");
+    expect(shellCommandText({})).toBe("");
+  });
+});
+
+// Review round 4 (Grok at 6dc3ddfa): the command builtin hid the command it runs, and eval
+// runs its words as shell text. Both are classified now; -v/-V only prints, so it is not.
+describe("prodGuardClass: the command builtin and eval (E)", () => {
+  it.each([
+    ["command systemctl restart x", "systemctl"],
+    ["command -p systemctl restart x", "systemctl"],
+    ["command -- systemctl restart x", "systemctl"],
+    ["command docker restart app", "docker"],
+    ["command nginx -s reload", "nginx-signal"],
+    ["command apt-get install -y foo", "package-manager"],
+    ["env X=1 command systemctl stop nginx", "systemctl"],
+    ["sudo command systemctl restart x", "systemctl"],
+    ["bash -c 'command systemctl stop nginx'", "systemctl"],
+    ["eval 'systemctl restart x'", "systemctl"],
+    ["eval systemctl restart x", "systemctl"],
+    ['eval "docker stop app"', "docker"],
+  ])("classifies %j as %s", (command, guardClass) => {
+    expect(prodGuardClass(command)).toBe(guardClass);
+  });
+
+  it.each([
+    ["command -v systemctl"],
+    ["command -V systemctl"],
+    ["command -pv systemctl"],
+    ["command"],
+  ])("does not classify %j", (command) => {
+    expect(prodGuardClass(command)).toBeUndefined();
+  });
+});
+
+// Review round 5 (Grok at 88c7ffa): an arithmetic shift is not a heredoc, and a heredoc body fed
+// to ssh or to a shell through a pipe is shell text.
+describe("prodGuardClass: arithmetic and heredoc input (F)", () => {
+  it.each([
+    ["echo $((1 << 2))\nsystemctl restart x", "systemctl"],
+    ["echo $((1 << 2))", undefined],
+    ["(( x = 1 << 2 ))\nsystemctl restart x", "systemctl"],
+    ['echo "$(( 1 << 2 ))"\nsystemctl restart x', "systemctl"],
+    ["ssh host <<EOF\nsystemctl restart x\nEOF", "systemctl"],
+    ["ssh host bash -s <<EOF\nsystemctl restart x\nEOF", "systemctl"],
+    ["cat <<EOF | bash\nsystemctl restart x\nEOF", "systemctl"],
+    ["cat <<EOF | cat\nsystemctl restart x\nEOF", undefined],
+    ["ssh host cat <<EOF\nsystemctl restart x\nEOF", undefined],
+  ])("classifies %j as %s", (command, guardClass) => {
+    expect(prodGuardClass(command)).toBe(guardClass);
+  });
+});
+
+// Review round 6: a body piped into ssh is the remote shell's input too, and a pipe chain keeps
+// carrying it until something that does not run it reads it. A quoted remote command splits.
+describe("prodGuardClass: heredoc into ssh through a pipe (G)", () => {
+  it.each([
+    ["cat <<EOF | ssh host\nsystemctl restart x\nEOF", "systemctl"],
+    ["cat <<EOF | ssh host bash\nsystemctl restart x\nEOF", "systemctl"],
+    ['cat <<EOF | ssh host "bash -s"\nsystemctl restart x\nEOF', "systemctl"],
+    ["cat <<EOF | tee /tmp/s.sh | bash\nsystemctl restart x\nEOF", "systemctl"],
+    ["ssh host 'bash -s' <<EOF\nsystemctl restart x\nEOF", "systemctl"],
+    ["cat <<EOF | ssh host cat\nsystemctl restart x\nEOF", undefined],
+    ["cat <<EOF | tee /tmp/s.sh\nsystemctl restart x\nEOF", undefined],
+  ])("classifies %j as %s", (command, guardClass) => {
+    expect(prodGuardClass(command)).toBe(guardClass);
+  });
+});
+
+// Review round 7: an exec runs its payload inside the container, and ssh -N runs no remote command.
+describe("prodGuardClass: docker exec and ssh -N (H)", () => {
+  it.each([
+    ["docker exec app systemctl restart x", "systemctl"],
+    ["docker exec -e FOO=1 app systemctl restart x", "systemctl"],
+    ["docker container exec app systemctl restart x", "systemctl"],
+    ["docker compose exec app systemctl restart x", "systemctl"],
+    ["docker compose -f docker-compose.yml exec app systemctl restart x", "systemctl"],
+    ["docker exec app sh -c 'systemctl restart x'", "systemctl"],
+    ["docker exec -i app sh <<EOF\nsystemctl restart x\nEOF", "systemctl"],
+    ["docker exec -i app bash -s <<EOF\nsystemctl restart x\nEOF", "systemctl"],
+    ["docker exec -i app cat <<EOF\nsystemctl restart x\nEOF", undefined],
+    ["docker exec app echo hi", undefined],
+    ["ssh -N host <<EOF\nsystemctl restart x\nEOF", undefined],
+    ["ssh -fN host <<EOF\nsystemctl restart x\nEOF", undefined],
+    ["ssh -o BatchMode=yes host <<EOF\nsystemctl restart x\nEOF", "systemctl"],
+  ])("classifies %j as %s", (command, guardClass) => {
+    expect(prodGuardClass(command)).toBe(guardClass);
+  });
+});
+
+describe("dataRootsToIgnore", () => {
+  it("keeps only a data root strictly inside a protected root", () => {
+    expect(
+      dataRootsToIgnore(["/etc", "/srv/app"], ["/", "/etc", "/srv/app", "/srv/app/data", "/var"]),
+    ).toEqual(["/srv/app/data"]);
+  });
+
+  it("drops a relative data root, which would resolve against the server cwd", () => {
+    expect(dataRootsToIgnore(["/etc"], [".", "data"])).toEqual([]);
+  });
+});
+
+// Review round 3. The live checkout and its data folder are fake roots here.
+const CHECKOUT = { protectedRoots: [...DEFAULT_PROTECTED_ROOTS, "/srv/app"] };
+const WITH_DATA: ShellGuardOptions = { ...CHECKOUT, ignoredRoots: ["/srv/app/data"] };
+
+describe("prodGuardClass: data folder inside the checkout (A)", () => {
+  it.each([
+    ["echo x > /srv/app/data/homes/bot/notes.txt", undefined],
+    ["cp a /srv/app/data", undefined],
+    ["cp a /srv/app/apps/x", "protected-write"],
+    ["echo x > /srv/app/data-old/x", "protected-write"],
+  ])("%j with the data folder ignored gives %s", (command, guardClass) => {
+    expect(prodGuardClass(command, WITH_DATA)).toBe(guardClass);
+  });
+
+  it("still protects the data folder when it is not ignored", () => {
+    expect(prodGuardClass("echo x > /srv/app/data/homes/bot/notes.txt", CHECKOUT)).toBe(
+      "protected-write",
+    );
+  });
+});
+
+describe("prodGuardClass: heredocs (B)", () => {
+  it.each([
+    // The apostrophe in the body must not open a quote over the next command.
+    [
+      "cat > /tmp/notes.md <<'EOF'\nDon't forget\nEOF\nsudo systemctl restart rakazo-api",
+      "systemctl",
+    ],
+    ["cat <<EOF > /tmp/n\ndon't\nEOF", undefined],
+    ["cat <<EOF\nsystemctl restart x\nEOF", undefined],
+    ["bash <<'EOF'\nsystemctl restart x\nEOF", "systemctl"],
+    ["sudo bash -s <<EOF\nsystemctl restart x\nEOF", "systemctl"],
+    ["bash <<\\EOF\nsystemctl restart x\nEOF", "systemctl"],
+    ["bash <<-'EOF'\n\tsystemctl restart x\n\tEOF", "systemctl"],
+    ["cat <<-EOF\n\tdon't\n\tEOF\nsystemctl restart x", "systemctl"],
+    ['bash <<< "systemctl restart x"', "systemctl"],
+    ['cat <<< "systemctl restart x"', undefined],
+    ["cat <<EOF | cat\nno body here\nEOF", undefined],
+  ])("classifies %j as %s", (command, guardClass) => {
+    expect(prodGuardClass(command)).toBe(guardClass);
+  });
+
+  it("does not read a heredoc operator inside quotes", () => {
+    expect(prodGuardClass("echo '<<EOF' && systemctl restart x")).toBe("systemctl");
+  });
+});
+
+describe("prodGuardClass: command substitution in double quotes (C)", () => {
+  it.each([
+    ['echo "$(systemctl restart x)"', "systemctl"],
+    ['echo "`systemctl restart x`"', "systemctl"],
+    ["echo $(systemctl restart x)", "systemctl"],
+    ["echo `systemctl restart x`", "systemctl"],
+    ['echo "$(echo $(systemctl restart x))"', "systemctl"],
+    ["echo '$(systemctl restart x)'", undefined],
+    ["echo '`systemctl restart x`'", undefined],
+  ])("classifies %j as %s", (command, guardClass) => {
+    expect(prodGuardClass(command)).toBe(guardClass);
+  });
+});
+
+describe("prodGuardClass: the starting directory of a native shell (D)", () => {
+  it("resolves a relative write against the starting directory", () => {
+    expect(prodGuardClass("echo x > a", { ...CHECKOUT, cwd: "/srv/app" })).toBe("protected-write");
+  });
+
+  it("does not resolve a relative write without a starting directory", () => {
+    expect(prodGuardClass("echo x > a", CHECKOUT)).toBeUndefined();
+  });
+
+  it("keeps a cd made in the command ahead of the starting directory", () => {
+    expect(
+      prodGuardClass("cd /tmp && echo x > a", { ...CHECKOUT, cwd: "/srv/app" }),
+    ).toBeUndefined();
+  });
+});
+
+describe("prodGuardClass: small parser fixes", () => {
+  it.each([
+    // pushd sets the directory like cd; popd leaves it unknown.
+    ["pushd /etc && cp a nginx/x", "protected-write"],
+    ["pushd /etc && popd && cp a nginx/x", undefined],
+    // >| clobbers a file.
+    ["echo x >| /etc/motd", "protected-write"],
+    // Attached target-directory forms.
+    ["cp a --target-directory=/etc", "protected-write"],
+    ["cp -t/etc a", "protected-write"],
+    ["mv a --target-directory=/etc", "protected-write"],
+    ["install -t/etc a", "protected-write"],
+    ["ln -s /tmp/x -t/etc", "protected-write"],
+    // With -t the named directory is the destination, so /etc/x here is only a source.
+    ["cp -t/tmp a /etc/x", undefined],
+    // sed --in-place with a suffix.
+    ["sed --in-place=.bak s/a/b/ /etc/x", "protected-write"],
+    ["sed --in-place=.bak s/a/b/ /tmp/x", undefined],
+    // chmod with a symbolic mode that starts with "-".
+    ["chmod -x /etc/x", "protected-write"],
+    ["chmod -x /tmp/x", undefined],
+    ["chmod -R -x /etc/x", "protected-write"],
+  ])("classifies %j as %s", (command, guardClass) => {
+    expect(prodGuardClass(command)).toBe(guardClass);
   });
 });

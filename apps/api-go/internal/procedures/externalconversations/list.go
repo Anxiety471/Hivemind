@@ -232,9 +232,6 @@ func ListForSpaces(
 		if conversation.AutomatedSenders == nil {
 			conversation.AutomatedSenders = []AutomatedSender{}
 		}
-		if failure := validateConversation(conversation); failure != nil {
-			return nil, failure
-		}
 		conversations = append(conversations, conversation)
 	}
 	return conversations, nil
@@ -270,6 +267,17 @@ func storedPoliciesJSON(stored string) (json.RawMessage, *orpc.Error) {
 		return nil, orpc.Internal()
 	}
 	return json.RawMessage(policiesJSON(entries, false)), nil
+}
+
+// ValidateConversations is z.array(ExternalConversationSchema).parse over a list: the chats of
+// SpaceNavigation's current Space and of each Space entry.
+func ValidateConversations(conversations []Conversation) *orpc.Error {
+	for _, conversation := range conversations {
+		if failure := validateConversation(conversation); failure != nil {
+			return failure
+		}
+	}
+	return nil
 }
 
 // validateConversation is the router's parse of ExternalConversationSchema.

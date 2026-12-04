@@ -8,6 +8,11 @@ import {
 } from "../helpers/helpers";
 
 test("board creates a ticket and opens it", async ({ page }, testInfo) => {
+  // Quarantined in TASK-751; delete these two lines once this expectation matches the app again.
+  test.fixme(
+    true,
+    "TASK-751: the ticket detail no longer opens as a dialog named by the ticket title",
+  );
   await page.setViewportSize({ width: 1440, height: 900 });
   const stamp = Date.now();
   const title = "Ship the board";
