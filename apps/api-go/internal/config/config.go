@@ -102,6 +102,8 @@ type Config struct {
 	Messaging MessagingConfig
 	// Voice is what voice.catalog reads from the environment (loadVoiceEnv).
 	Voice VoiceEnv
+	// Services is which optional outside services the environment configures (loadServicesEnv).
+	Services ServicesEnv
 }
 
 // Load reads the environment. Only a build that serves procedures needs the
@@ -188,6 +190,7 @@ func Load() (Config, error) {
 	config.ApprovalModelConfigured = defaults.approvalConfigured
 	config.MeEnv = loadMeEnv(os.LookupEnv)
 	config.Voice = loadVoiceEnv(os.LookupEnv, runtime.GOOS, executable)
+	config.Services = loadServicesEnv(os.LookupEnv)
 	messaging, err := MessagingStatus(environment(os.Environ()), config.DefaultModelConfigured)
 	if err != nil {
 		return Config{}, err

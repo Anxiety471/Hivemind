@@ -1,0 +1,4288 @@
+{
+ "base": {
+  "DATABASE_URL": "postgres://rakazo:rakazo@127.0.0.1:5/rakazo",
+  "BETTER_AUTH_SECRET": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "ENCRYPTION_KEY": "contract-test-encryption-key-0123456789abcdef",
+  "WEB_ORIGIN": "http://127.0.0.1:5173",
+  "SANDBOX_SUPERVISOR_TOKEN": "ssssssssssssssssssssssssssssssssssssssss",
+  "SCREEN_PROXY_SECRET": "pppppppppppppppppppppppppppppppppppppppp",
+  "NODE_ENV": "test"
+ },
+ "cases": [
+  {
+   "name": "base",
+   "env": {},
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket#\"\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": ""
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket-nokeys#\"\"",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": ""
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket#\" \"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket-nokeys#\" \"",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket#\"\\t\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "\t"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket-nokeys#\"\\t\"",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": "\t"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket#\"\\n\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "\n"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket-nokeys#\"\\n\"",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": "\n"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket#\"\\r\\n\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "\r\n"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket-nokeys#\"\\r\\n\"",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": "\r\n"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket#\" \"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket-nokeys#\" \"",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket#\" \"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket-nokeys#\" \"",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket#\" \"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket-nokeys#\" \"",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket#\"﻿\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "﻿"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket-nokeys#\"﻿\"",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": "﻿"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket#\"　\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "　"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket-nokeys#\"　\"",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": "　"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket#\"​\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "​"
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket-nokeys#\"​\"",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": "​"
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_ACCESS_KEY_ID and OBJECT_STORAGE_SECRET_ACCESS_KEY are required with OBJECT_STORAGE_BUCKET",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket#\"\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": ""
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket-nokeys#\"\"",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": ""
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_ACCESS_KEY_ID and OBJECT_STORAGE_SECRET_ACCESS_KEY are required with OBJECT_STORAGE_BUCKET",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket#\"᠎\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "᠎"
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket-nokeys#\"᠎\"",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": "᠎"
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_ACCESS_KEY_ID and OBJECT_STORAGE_SECRET_ACCESS_KEY are required with OBJECT_STORAGE_BUCKET",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket#\"b\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b"
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket-nokeys#\"b\"",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": "b"
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_ACCESS_KEY_ID and OBJECT_STORAGE_SECRET_ACCESS_KEY are required with OBJECT_STORAGE_BUCKET",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket#\" b \"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": " b "
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket-nokeys#\" b \"",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": " b "
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_ACCESS_KEY_ID and OBJECT_STORAGE_SECRET_ACCESS_KEY are required with OBJECT_STORAGE_BUCKET",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket#\"\\tb\\n\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "\tb\n"
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket-nokeys#\"\\tb\\n\"",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": "\tb\n"
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_ACCESS_KEY_ID and OBJECT_STORAGE_SECRET_ACCESS_KEY are required with OBJECT_STORAGE_BUCKET",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket#\"​b\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "​b"
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket-nokeys#\"​b\"",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": "​b"
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_ACCESS_KEY_ID and OBJECT_STORAGE_SECRET_ACCESS_KEY are required with OBJECT_STORAGE_BUCKET",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket#\" b\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": " b"
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket-nokeys#\" b\"",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": " b"
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_ACCESS_KEY_ID and OBJECT_STORAGE_SECRET_ACCESS_KEY are required with OBJECT_STORAGE_BUCKET",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket#\"my-bucket\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "my-bucket"
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket-nokeys#\"my-bucket\"",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": "my-bucket"
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_ACCESS_KEY_ID and OBJECT_STORAGE_SECRET_ACCESS_KEY are required with OBJECT_STORAGE_BUCKET",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket#\"0\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "0"
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket-nokeys#\"0\"",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": "0"
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_ACCESS_KEY_ID and OBJECT_STORAGE_SECRET_ACCESS_KEY are required with OBJECT_STORAGE_BUCKET",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket#\"false\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "false"
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket-nokeys#\"false\"",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": "false"
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_ACCESS_KEY_ID and OBJECT_STORAGE_SECRET_ACCESS_KEY are required with OBJECT_STORAGE_BUCKET",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket#\"a b\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "a b"
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket-nokeys#\"a b\"",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": "a b"
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_ACCESS_KEY_ID and OBJECT_STORAGE_SECRET_ACCESS_KEY are required with OBJECT_STORAGE_BUCKET",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket#\"\\u0000\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "\u0000"
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "bucket-nokeys#\"\\u0000\"",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": "\u0000"
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_ACCESS_KEY_ID and OBJECT_STORAGE_SECRET_ACCESS_KEY are required with OBJECT_STORAGE_BUCKET",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "protocol#undefined-bucket",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b"
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "protocol#undefined-nobucket",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "protocol#\"\"-bucket",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_PROTOCOL": ""
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "protocol#\"\"-nobucket",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_PROTOCOL": ""
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "protocol#\" \"-bucket",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_PROTOCOL": " "
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "protocol#\" \"-nobucket",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_PROTOCOL": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "protocol#\"s3\"-bucket",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_PROTOCOL": "s3"
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "protocol#\"s3\"-nobucket",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_PROTOCOL": "s3"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "protocol#\"S3\"-bucket",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_PROTOCOL": "S3"
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "protocol#\"S3\"-nobucket",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_PROTOCOL": "S3"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "protocol#\" s3 \"-bucket",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_PROTOCOL": " s3 "
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "protocol#\" s3 \"-nobucket",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_PROTOCOL": " s3 "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "protocol#\"azure-blob\"-bucket",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_PROTOCOL": "azure-blob"
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "protocol#\"azure-blob\"-nobucket",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_PROTOCOL": "azure-blob"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "protocol#\"AZURE-BLOB\"-bucket",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_PROTOCOL": "AZURE-BLOB"
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "protocol#\"AZURE-BLOB\"-nobucket",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_PROTOCOL": "AZURE-BLOB"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "protocol#\" Azure-Blob \"-bucket",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_PROTOCOL": " Azure-Blob "
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "protocol#\" Azure-Blob \"-nobucket",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_PROTOCOL": " Azure-Blob "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "protocol#\"gcs\"-bucket",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_PROTOCOL": "gcs"
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_PROTOCOL must be \"s3\" or \"azure-blob\"",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "protocol#\"gcs\"-nobucket",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_PROTOCOL": "gcs"
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_PROTOCOL must be \"s3\" or \"azure-blob\"",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "protocol#\"s3x\"-bucket",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_PROTOCOL": "s3x"
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_PROTOCOL must be \"s3\" or \"azure-blob\"",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "protocol#\"s3x\"-nobucket",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_PROTOCOL": "s3x"
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_PROTOCOL must be \"s3\" or \"azure-blob\"",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "protocol#\" s3\"-bucket",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_PROTOCOL": " s3"
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "protocol#\" s3\"-nobucket",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_PROTOCOL": " s3"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "creds#[\"\",\"contract-secret-access-key\"]",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key"
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_ACCESS_KEY_ID and OBJECT_STORAGE_SECRET_ACCESS_KEY are required with OBJECT_STORAGE_BUCKET",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "creds#[\"AKIA-contract-access\",\"\"]",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": ""
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_ACCESS_KEY_ID and OBJECT_STORAGE_SECRET_ACCESS_KEY are required with OBJECT_STORAGE_BUCKET",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "creds#[\" \",\" \"]",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_ACCESS_KEY_ID": " ",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": " "
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_ACCESS_KEY_ID and OBJECT_STORAGE_SECRET_ACCESS_KEY are required with OBJECT_STORAGE_BUCKET",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "creds#[\"AKIA-contract-access\",\" \"]",
+   "env": {
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": " "
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_ACCESS_KEY_ID and OBJECT_STORAGE_SECRET_ACCESS_KEY are required with OBJECT_STORAGE_BUCKET",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "endpoint#\"\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_ENDPOINT": ""
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "endpoint#\" \"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_ENDPOINT": " "
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "endpoint#\"http://127.0.0.1:9000\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_ENDPOINT": "http://127.0.0.1:9000"
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "endpoint#\"https://s3.example.test\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_ENDPOINT": "https://s3.example.test"
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "endpoint#\"ftp://x.test\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_ENDPOINT": "ftp://x.test"
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_ENDPOINT must be an http(s) URL",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "endpoint#\"minio:9000\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_ENDPOINT": "minio:9000"
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_ENDPOINT must be an http(s) URL",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "endpoint#\"HTTP://x\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_ENDPOINT": "HTTP://x"
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_ENDPOINT must be an http(s) URL",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pathstyle#\"\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_PATH_STYLE": ""
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pathstyle#\"true\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_PATH_STYLE": "true"
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pathstyle#\"TRUE\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_PATH_STYLE": "TRUE"
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pathstyle#\" false \"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_PATH_STYLE": " false "
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pathstyle#\"yes\"",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b",
+    "OBJECT_STORAGE_PATH_STYLE": "yes"
+   },
+   "boots": true,
+   "objectStorage": null,
+   "objectStorageError": "OBJECT_STORAGE_PATH_STYLE must be \"true\" or \"false\"",
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "composio#undefined",
+   "env": {},
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "composio#\"\"",
+   "env": {
+    "COMPOSIO_API_KEY": ""
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "composio#\" \"",
+   "env": {
+    "COMPOSIO_API_KEY": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": true,
+   "pipedream": false
+  },
+  {
+   "name": "composio#\"\\t\"",
+   "env": {
+    "COMPOSIO_API_KEY": "\t"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": true,
+   "pipedream": false
+  },
+  {
+   "name": "composio#\"\\n\"",
+   "env": {
+    "COMPOSIO_API_KEY": "\n"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": true,
+   "pipedream": false
+  },
+  {
+   "name": "composio#\"\\r\\n\"",
+   "env": {
+    "COMPOSIO_API_KEY": "\r\n"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": true,
+   "pipedream": false
+  },
+  {
+   "name": "composio#\" \"",
+   "env": {
+    "COMPOSIO_API_KEY": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": true,
+   "pipedream": false
+  },
+  {
+   "name": "composio#\" \"",
+   "env": {
+    "COMPOSIO_API_KEY": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": true,
+   "pipedream": false
+  },
+  {
+   "name": "composio#\" \"",
+   "env": {
+    "COMPOSIO_API_KEY": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": true,
+   "pipedream": false
+  },
+  {
+   "name": "composio#\"﻿\"",
+   "env": {
+    "COMPOSIO_API_KEY": "﻿"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": true,
+   "pipedream": false
+  },
+  {
+   "name": "composio#\"　\"",
+   "env": {
+    "COMPOSIO_API_KEY": "　"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": true,
+   "pipedream": false
+  },
+  {
+   "name": "composio#\"​\"",
+   "env": {
+    "COMPOSIO_API_KEY": "​"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": true,
+   "pipedream": false
+  },
+  {
+   "name": "composio#\"\"",
+   "env": {
+    "COMPOSIO_API_KEY": ""
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": true,
+   "pipedream": false
+  },
+  {
+   "name": "composio#\"᠎\"",
+   "env": {
+    "COMPOSIO_API_KEY": "᠎"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": true,
+   "pipedream": false
+  },
+  {
+   "name": "composio#\"k\"",
+   "env": {
+    "COMPOSIO_API_KEY": "k"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": true,
+   "pipedream": false
+  },
+  {
+   "name": "composio#\" k \"",
+   "env": {
+    "COMPOSIO_API_KEY": " k "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": true,
+   "pipedream": false
+  },
+  {
+   "name": "composio#\"0\"",
+   "env": {
+    "COMPOSIO_API_KEY": "0"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": true,
+   "pipedream": false
+  },
+  {
+   "name": "composio#\"false\"",
+   "env": {
+    "COMPOSIO_API_KEY": "false"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": true,
+   "pipedream": false
+  },
+  {
+   "name": "composio#\"ak_live\"",
+   "env": {
+    "COMPOSIO_API_KEY": "ak_live"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": true,
+   "pipedream": false
+  },
+  {
+   "name": "composio#\"​\"",
+   "env": {
+    "COMPOSIO_API_KEY": "​"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": true,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-unset-unset",
+   "env": {},
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-unset-space",
+   "env": {
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-unset-set",
+   "env": {
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-unset-padded",
+   "env": {
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-empty-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": ""
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-empty-space",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": "",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-empty-set",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": "",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-empty-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": "",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-space-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-space-space",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-space-set",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-space-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-tab-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": "\t"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-tab-space",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": "\t",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-tab-set",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": "\t",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-tab-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": "\t",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-nbsp-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-nbsp-space",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-nbsp-set",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-nbsp-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-zwsp-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": "​"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-zwsp-space",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": "​",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-zwsp-set",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": "​",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-zwsp-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": "​",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-set-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-set-space",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": "v",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-set-set",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": "v",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-set-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": "v",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-padded-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-padded-space",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": " v ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-padded-set",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": " v ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#unset-padded-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_SECRET": " v ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-unset-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": ""
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-unset-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-unset-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-unset-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-empty-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": ""
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-empty-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": "",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-empty-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": "",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-empty-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": "",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-space-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-space-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-space-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-space-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-tab-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": "\t"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-tab-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": "\t",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-tab-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": "\t",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-tab-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": "\t",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-nbsp-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-nbsp-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-nbsp-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-nbsp-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-zwsp-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": "​"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-zwsp-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": "​",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-zwsp-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": "​",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-zwsp-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": "​",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-set-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-set-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": "v",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-set-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": "v",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-set-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": "v",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-padded-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-padded-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": " v ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-padded-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": " v ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#empty-padded-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "",
+    "PIPEDREAM_CLIENT_SECRET": " v ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-unset-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-unset-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-unset-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-unset-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-empty-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": ""
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-empty-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-empty-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-empty-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-space-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-space-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-space-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-space-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-tab-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "\t"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-tab-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "\t",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-tab-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "\t",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-tab-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "\t",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-nbsp-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-nbsp-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-nbsp-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-nbsp-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-zwsp-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "​"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-zwsp-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "​",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-zwsp-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "​",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-zwsp-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "​",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-set-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-set-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "v",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-set-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "v",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-set-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "v",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-padded-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-padded-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": " v ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-padded-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": " v ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#space-padded-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": " v ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-unset-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-unset-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-unset-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-unset-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-empty-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": ""
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-empty-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": "",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-empty-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": "",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-empty-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": "",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-space-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-space-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-space-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-space-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-tab-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": "\t"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-tab-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": "\t",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-tab-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": "\t",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-tab-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": "\t",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-nbsp-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-nbsp-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-nbsp-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-nbsp-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-zwsp-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": "​"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-zwsp-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": "​",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-zwsp-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": "​",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-zwsp-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": "​",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-set-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-set-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": "v",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-set-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": "v",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-set-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": "v",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-padded-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-padded-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": " v ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-padded-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": " v ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#tab-padded-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "\t",
+    "PIPEDREAM_CLIENT_SECRET": " v ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-unset-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-unset-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-unset-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-unset-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-empty-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": ""
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-empty-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-empty-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-empty-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-space-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-space-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-space-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-space-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-tab-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "\t"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-tab-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "\t",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-tab-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "\t",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-tab-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "\t",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-nbsp-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-nbsp-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-nbsp-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-nbsp-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-zwsp-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "​"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-zwsp-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "​",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-zwsp-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "​",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-zwsp-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "​",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-set-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-set-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "v",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-set-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "v",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-set-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": "v",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-padded-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-padded-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": " v ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-padded-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": " v ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#nbsp-padded-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " ",
+    "PIPEDREAM_CLIENT_SECRET": " v ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-unset-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-unset-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-unset-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-unset-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-empty-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": ""
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-empty-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": "",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-empty-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": "",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-empty-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": "",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-space-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-space-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-space-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-space-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-tab-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": "\t"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-tab-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": "\t",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-tab-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": "\t",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-tab-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": "\t",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-nbsp-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-nbsp-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-nbsp-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-nbsp-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-zwsp-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": "​"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-zwsp-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": "​",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-zwsp-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": "​",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": true
+  },
+  {
+   "name": "pipedream#zwsp-zwsp-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": "​",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": true
+  },
+  {
+   "name": "pipedream#zwsp-set-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-set-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": "v",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-set-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": "v",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": true
+  },
+  {
+   "name": "pipedream#zwsp-set-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": "v",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": true
+  },
+  {
+   "name": "pipedream#zwsp-padded-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-padded-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": " v ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#zwsp-padded-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": " v ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": true
+  },
+  {
+   "name": "pipedream#zwsp-padded-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "​",
+    "PIPEDREAM_CLIENT_SECRET": " v ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": true
+  },
+  {
+   "name": "pipedream#set-unset-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-unset-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-unset-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-unset-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-empty-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": ""
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-empty-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": "",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-empty-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": "",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-empty-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": "",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-space-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-space-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-space-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-space-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-tab-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": "\t"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-tab-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": "\t",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-tab-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": "\t",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-tab-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": "\t",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-nbsp-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-nbsp-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-nbsp-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-nbsp-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-zwsp-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": "​"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-zwsp-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": "​",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-zwsp-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": "​",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": true
+  },
+  {
+   "name": "pipedream#set-zwsp-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": "​",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": true
+  },
+  {
+   "name": "pipedream#set-set-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-set-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": "v",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-set-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": "v",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": true
+  },
+  {
+   "name": "pipedream#set-set-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": "v",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": true
+  },
+  {
+   "name": "pipedream#set-padded-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-padded-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": " v ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#set-padded-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": " v ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": true
+  },
+  {
+   "name": "pipedream#set-padded-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "v",
+    "PIPEDREAM_CLIENT_SECRET": " v ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": true
+  },
+  {
+   "name": "pipedream#padded-unset-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-unset-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-unset-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-unset-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-empty-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": ""
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-empty-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": "",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-empty-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": "",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-empty-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": "",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-space-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-space-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-space-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-space-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-tab-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": "\t"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-tab-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": "\t",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-tab-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": "\t",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-tab-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": "\t",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-nbsp-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-nbsp-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-nbsp-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-nbsp-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": " ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-zwsp-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": "​"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-zwsp-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": "​",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-zwsp-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": "​",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": true
+  },
+  {
+   "name": "pipedream#padded-zwsp-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": "​",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": true
+  },
+  {
+   "name": "pipedream#padded-set-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-set-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": "v",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-set-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": "v",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": true
+  },
+  {
+   "name": "pipedream#padded-set-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": "v",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": true
+  },
+  {
+   "name": "pipedream#padded-padded-unset",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-padded-space",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": " v ",
+    "PIPEDREAM_PROJECT_ID": " "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": false
+  },
+  {
+   "name": "pipedream#padded-padded-set",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": " v ",
+    "PIPEDREAM_PROJECT_ID": "v"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": true
+  },
+  {
+   "name": "pipedream#padded-padded-padded",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": " v ",
+    "PIPEDREAM_CLIENT_SECRET": " v ",
+    "PIPEDREAM_PROJECT_ID": " v "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": true
+  },
+  {
+   "name": "pipedream-environment#undefined",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "i",
+    "PIPEDREAM_CLIENT_SECRET": "s",
+    "PIPEDREAM_PROJECT_ID": "p"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": true
+  },
+  {
+   "name": "pipedream-environment#\"\"",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "i",
+    "PIPEDREAM_CLIENT_SECRET": "s",
+    "PIPEDREAM_PROJECT_ID": "p",
+    "PIPEDREAM_ENVIRONMENT": ""
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": true
+  },
+  {
+   "name": "pipedream-environment#\"production\"",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "i",
+    "PIPEDREAM_CLIENT_SECRET": "s",
+    "PIPEDREAM_PROJECT_ID": "p",
+    "PIPEDREAM_ENVIRONMENT": "production"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": true
+  },
+  {
+   "name": "pipedream-environment#\"development\"",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "i",
+    "PIPEDREAM_CLIENT_SECRET": "s",
+    "PIPEDREAM_PROJECT_ID": "p",
+    "PIPEDREAM_ENVIRONMENT": "development"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": true
+  },
+  {
+   "name": "pipedream-environment#\" production \"",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "i",
+    "PIPEDREAM_CLIENT_SECRET": "s",
+    "PIPEDREAM_PROJECT_ID": "p",
+    "PIPEDREAM_ENVIRONMENT": " production "
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": true
+  },
+  {
+   "name": "pipedream-environment#\"staging\"",
+   "env": {
+    "PIPEDREAM_CLIENT_ID": "i",
+    "PIPEDREAM_CLIENT_SECRET": "s",
+    "PIPEDREAM_PROJECT_ID": "p",
+    "PIPEDREAM_ENVIRONMENT": "staging"
+   },
+   "boots": true,
+   "objectStorage": false,
+   "composio": false,
+   "pipedream": true
+  },
+  {
+   "name": "all-services",
+   "env": {
+    "OBJECT_STORAGE_ACCESS_KEY_ID": "AKIA-contract-access",
+    "OBJECT_STORAGE_SECRET_ACCESS_KEY": "contract-secret-access-key",
+    "OBJECT_STORAGE_BUCKET": "b",
+    "COMPOSIO_API_KEY": "k",
+    "PIPEDREAM_CLIENT_ID": "i",
+    "PIPEDREAM_CLIENT_SECRET": "s",
+    "PIPEDREAM_PROJECT_ID": "p"
+   },
+   "boots": true,
+   "objectStorage": true,
+   "composio": true,
+   "pipedream": true
+  }
+ ]
+}
