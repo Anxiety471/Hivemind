@@ -4,26 +4,15 @@ name: api-go
 # block schemas) by reading packages/contracts, packages/core and apps/api, so this runs for any
 # change either side can make: a contract edit that Go mirrors is exactly the drift the guards
 # exist to catch. `push` watches the deployed branch, not `main`.
+#
+# No paths filter on the triggers: a workflow filtered out by paths creates no check at all, and a
+# required check that is never created leaves the branch "Expected" forever. The filter lives in
+# Changed paths instead, so Vet and test skips a revision that cannot affect Go while Go checks
+# reports on every pull request and every push.
 on:
   push:
     branches: [hivemind-main]
-    paths:
-      - apps/api-go/**
-      - apps/api/src/**
-      - packages/contracts/**
-      - packages/core/**
-      - packages/db/**
-      - packages/adapters/**
-      - .github/workflows/api-go.yml
   pull_request:
-    paths:
-      - apps/api-go/**
-      - apps/api/src/**
-      - packages/contracts/**
-      - packages/core/**
-      - packages/db/**
-      - packages/adapters/**
-      - .github/workflows/api-go.yml
   workflow_dispatch:
 
 permissions:
@@ -35,8 +24,38 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Prints whether this revision can affect the Go API, as a step output. The gate below reads
+  # `!= 'false'`, so a dispatch and a failed classification run the suite.
+  changes:
+    name: Changed paths
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      go: ${{ steps.paths.outputs.go }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          # For a pull request the merge commit's first parent is the base, so this diff is exactly
+          # what the pull request adds; on a push it is the commit's parent.
+          fetch-depth: 2
+          filter: blob:none
+          sparse-checkout: .github
+      - id: paths
+        run: |
+          go=false
+          while IFS= read -r file; do
+            case "$file" in
+              apps/api-go/* | apps/api/src/* | packages/contracts/* | packages/core/* | packages/db/* | packages/adapters/* | .github/workflows/api-go.yml) go=true ;;
+            esac
+          done <<<"$(git diff --no-renames --name-only HEAD^1 HEAD)"
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+
   test:
     name: Vet and test
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.go != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -58,3 +77,14 @@ jobs:
         working-directory: apps/api-go
       - run: go test ./...
         working-directory: apps/api-go
+
+  # The required check, under one stable name: Vet and test is skipped when the revision cannot
+  # affect Go, and a job that never runs reports nothing a required check can see. This one always
+  # runs and turns that skip into a reported success, while still failing on a failed suite.
+  go:
+    name: Go checks
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.test.result }}" = success || test "${{ needs.test.result }}" = skipped
