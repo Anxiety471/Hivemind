@@ -1,0 +1,4002 @@
+{
+ "source": "apps/api-go/tools/w-fixture.mts",
+ "preview": [
+  {
+   "computer": false,
+   "state": null,
+   "providerRef": null,
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": false,
+   "state": null,
+   "providerRef": null,
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "running",
+   "providerRef": null,
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "running",
+   "providerRef": null,
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "running",
+   "providerRef": "",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "running",
+   "providerRef": "",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "running",
+   "providerRef": " ",
+   "runId": null,
+   "answer": "consulted",
+   "touched": [
+    "sandbox.observe"
+   ]
+  },
+  {
+   "computer": true,
+   "state": "running",
+   "providerRef": " ",
+   "runId": "run-1",
+   "answer": "consulted",
+   "touched": [
+    "prisma.run"
+   ]
+  },
+  {
+   "computer": true,
+   "state": "running",
+   "providerRef": "0",
+   "runId": null,
+   "answer": "consulted",
+   "touched": [
+    "sandbox.observe"
+   ]
+  },
+  {
+   "computer": true,
+   "state": "running",
+   "providerRef": "0",
+   "runId": "run-1",
+   "answer": "consulted",
+   "touched": [
+    "prisma.run"
+   ]
+  },
+  {
+   "computer": true,
+   "state": "running",
+   "providerRef": "ref-1",
+   "runId": null,
+   "answer": "consulted",
+   "touched": [
+    "sandbox.observe"
+   ]
+  },
+  {
+   "computer": true,
+   "state": "running",
+   "providerRef": "ref-1",
+   "runId": "run-1",
+   "answer": "consulted",
+   "touched": [
+    "prisma.run"
+   ]
+  },
+  {
+   "computer": true,
+   "state": "running",
+   "providerRef": "false",
+   "runId": null,
+   "answer": "consulted",
+   "touched": [
+    "sandbox.observe"
+   ]
+  },
+  {
+   "computer": true,
+   "state": "running",
+   "providerRef": "false",
+   "runId": "run-1",
+   "answer": "consulted",
+   "touched": [
+    "prisma.run"
+   ]
+  },
+  {
+   "computer": true,
+   "state": "stopped",
+   "providerRef": null,
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "stopped",
+   "providerRef": null,
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "stopped",
+   "providerRef": "",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "stopped",
+   "providerRef": "",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "stopped",
+   "providerRef": " ",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "stopped",
+   "providerRef": " ",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "stopped",
+   "providerRef": "0",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "stopped",
+   "providerRef": "0",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "stopped",
+   "providerRef": "ref-1",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "stopped",
+   "providerRef": "ref-1",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "stopped",
+   "providerRef": "false",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "stopped",
+   "providerRef": "false",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "booting",
+   "providerRef": null,
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "booting",
+   "providerRef": null,
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "booting",
+   "providerRef": "",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "booting",
+   "providerRef": "",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "booting",
+   "providerRef": " ",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "booting",
+   "providerRef": " ",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "booting",
+   "providerRef": "0",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "booting",
+   "providerRef": "0",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "booting",
+   "providerRef": "ref-1",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "booting",
+   "providerRef": "ref-1",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "booting",
+   "providerRef": "false",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "booting",
+   "providerRef": "false",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "error",
+   "providerRef": null,
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "error",
+   "providerRef": null,
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "error",
+   "providerRef": "",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "error",
+   "providerRef": "",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "error",
+   "providerRef": " ",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "error",
+   "providerRef": " ",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "error",
+   "providerRef": "0",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "error",
+   "providerRef": "0",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "error",
+   "providerRef": "ref-1",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "error",
+   "providerRef": "ref-1",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "error",
+   "providerRef": "false",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "error",
+   "providerRef": "false",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "",
+   "providerRef": null,
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "",
+   "providerRef": null,
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "",
+   "providerRef": "",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "",
+   "providerRef": "",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "",
+   "providerRef": " ",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "",
+   "providerRef": " ",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "",
+   "providerRef": "0",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "",
+   "providerRef": "0",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "",
+   "providerRef": "ref-1",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "",
+   "providerRef": "ref-1",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "",
+   "providerRef": "false",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "",
+   "providerRef": "false",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "RUNNING",
+   "providerRef": null,
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "RUNNING",
+   "providerRef": null,
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "RUNNING",
+   "providerRef": "",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "RUNNING",
+   "providerRef": "",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "RUNNING",
+   "providerRef": " ",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "RUNNING",
+   "providerRef": " ",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "RUNNING",
+   "providerRef": "0",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "RUNNING",
+   "providerRef": "0",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "RUNNING",
+   "providerRef": "ref-1",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "RUNNING",
+   "providerRef": "ref-1",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "RUNNING",
+   "providerRef": "false",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "RUNNING",
+   "providerRef": "false",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": " running",
+   "providerRef": null,
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": " running",
+   "providerRef": null,
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": " running",
+   "providerRef": "",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": " running",
+   "providerRef": "",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": " running",
+   "providerRef": " ",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": " running",
+   "providerRef": " ",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": " running",
+   "providerRef": "0",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": " running",
+   "providerRef": "0",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": " running",
+   "providerRef": "ref-1",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": " running",
+   "providerRef": "ref-1",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": " running",
+   "providerRef": "false",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": " running",
+   "providerRef": "false",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "running ",
+   "providerRef": null,
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "running ",
+   "providerRef": null,
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "running ",
+   "providerRef": "",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "running ",
+   "providerRef": "",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "running ",
+   "providerRef": " ",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "running ",
+   "providerRef": " ",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "running ",
+   "providerRef": "0",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "running ",
+   "providerRef": "0",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "running ",
+   "providerRef": "ref-1",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "running ",
+   "providerRef": "ref-1",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "running ",
+   "providerRef": "false",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "running ",
+   "providerRef": "false",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "sleeping",
+   "providerRef": null,
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "sleeping",
+   "providerRef": null,
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "sleeping",
+   "providerRef": "",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "sleeping",
+   "providerRef": "",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "sleeping",
+   "providerRef": " ",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "sleeping",
+   "providerRef": " ",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "sleeping",
+   "providerRef": "0",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "sleeping",
+   "providerRef": "0",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "sleeping",
+   "providerRef": "ref-1",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "sleeping",
+   "providerRef": "ref-1",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "sleeping",
+   "providerRef": "false",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "sleeping",
+   "providerRef": "false",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "stopping",
+   "providerRef": null,
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "stopping",
+   "providerRef": null,
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "stopping",
+   "providerRef": "",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "stopping",
+   "providerRef": "",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "stopping",
+   "providerRef": " ",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "stopping",
+   "providerRef": " ",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "stopping",
+   "providerRef": "0",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "stopping",
+   "providerRef": "0",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "stopping",
+   "providerRef": "ref-1",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "stopping",
+   "providerRef": "ref-1",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "stopping",
+   "providerRef": "false",
+   "runId": null,
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  },
+  {
+   "computer": true,
+   "state": "stopping",
+   "providerRef": "false",
+   "runId": "run-1",
+   "answer": "returned",
+   "output": {
+    "image": null
+   },
+   "touched": []
+  }
+ ],
+ "homeVersions": [
+  {
+   "kind": "fake",
+   "computer": false,
+   "store": "local",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "fake",
+   "computer": false,
+   "store": "object",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "fake",
+   "computer": true,
+   "store": "local",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "fake",
+   "computer": true,
+   "store": "object",
+   "answer": "consulted",
+   "touched": [
+    "home.earlierVersions"
+   ]
+  },
+  {
+   "kind": "docker",
+   "computer": false,
+   "store": "local",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "docker",
+   "computer": false,
+   "store": "object",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "docker",
+   "computer": true,
+   "store": "local",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "docker",
+   "computer": true,
+   "store": "object",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "desktop",
+   "computer": false,
+   "store": "local",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "desktop",
+   "computer": false,
+   "store": "object",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "desktop",
+   "computer": true,
+   "store": "local",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "desktop",
+   "computer": true,
+   "store": "object",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "e2b",
+   "computer": false,
+   "store": "local",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "e2b",
+   "computer": false,
+   "store": "object",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "e2b",
+   "computer": true,
+   "store": "local",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "e2b",
+   "computer": true,
+   "store": "object",
+   "answer": "consulted",
+   "touched": [
+    "home.earlierVersions"
+   ]
+  },
+  {
+   "kind": "daytona",
+   "computer": false,
+   "store": "local",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "daytona",
+   "computer": false,
+   "store": "object",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "daytona",
+   "computer": true,
+   "store": "local",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "daytona",
+   "computer": true,
+   "store": "object",
+   "answer": "consulted",
+   "touched": [
+    "home.earlierVersions"
+   ]
+  },
+  {
+   "kind": "boat",
+   "computer": false,
+   "store": "local",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "boat",
+   "computer": false,
+   "store": "object",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "boat",
+   "computer": true,
+   "store": "local",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "boat",
+   "computer": true,
+   "store": "object",
+   "answer": "consulted",
+   "touched": [
+    "home.earlierVersions"
+   ]
+  },
+  {
+   "kind": "createos",
+   "computer": false,
+   "store": "local",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "createos",
+   "computer": false,
+   "store": "object",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "createos",
+   "computer": true,
+   "store": "local",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "createos",
+   "computer": true,
+   "store": "object",
+   "answer": "consulted",
+   "touched": [
+    "home.earlierVersions"
+   ]
+  },
+  {
+   "kind": "boxd",
+   "computer": false,
+   "store": "local",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "boxd",
+   "computer": false,
+   "store": "object",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "boxd",
+   "computer": true,
+   "store": "local",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "boxd",
+   "computer": true,
+   "store": "object",
+   "answer": "consulted",
+   "touched": [
+    "home.earlierVersions"
+   ]
+  },
+  {
+   "kind": "nope",
+   "computer": false,
+   "store": "local",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "nope",
+   "computer": false,
+   "store": "object",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "nope",
+   "computer": true,
+   "store": "local",
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  {
+   "kind": "nope",
+   "computer": true,
+   "store": "object",
+   "answer": "consulted",
+   "touched": [
+    "home.earlierVersions"
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "procedure": "computer.preview",
+   "entries": [
+    {
+     "raw": null,
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received undefined"
+      }
+     ]
+    },
+    {
+     "raw": "null",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received null"
+      }
+     ]
+    },
+    {
+     "raw": "0",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received number"
+      }
+     ]
+    },
+    {
+     "raw": "1",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received number"
+      }
+     ]
+    },
+    {
+     "raw": "\"\"",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received string"
+      }
+     ]
+    },
+    {
+     "raw": "\"x\"",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received string"
+      }
+     ]
+    },
+    {
+     "raw": "true",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "false",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "[]",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received array"
+      }
+     ]
+    },
+    {
+     "raw": "[\"x\"]",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received undefined"
+      }
+     ]
+    },
+    {
+     "raw": "{\"length\":1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received undefined"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"b1\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":null}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":true}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":false}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":0}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":-1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":1.5}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"\"}",
+     "issues": [
+      {
+       "origin": "string",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "botId"
+       ],
+       "message": "Too small: expected string to have >=1 characters"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"a\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":[]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "origin": "array",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "botId"
+       ],
+       "message": "Too small: expected array to have >=1 items"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":[\"a\"]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":[1]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":{}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":{\"a\":1}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"  \"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"bot-2\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"😀\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"\\ud800\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"x\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"xx\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"runId\":null}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"runId\":true}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"runId\":false}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"runId\":0}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"runId\":1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"runId\":-1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"runId\":1.5}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"runId\":\"\"}",
+     "issues": [
+      {
+       "origin": "string",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "runId"
+       ],
+       "message": "Too small: expected string to have >=1 characters"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"runId\":\"a\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"runId\":[]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "origin": "array",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "runId"
+       ],
+       "message": "Too small: expected array to have >=1 items"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"runId\":[\"a\"]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"runId\":[1]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"runId\":{}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"runId\":{\"a\":1}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"runId\":\"b1\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"runId\":\"  \"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"runId\":\"bot-2\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"runId\":\"😀\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"runId\":\"\\ud800\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"runId\":\"x\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"runId\":\"xx\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":[1],\"runId\":false}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"\",\"runId\":\"😀\"}",
+     "issues": [
+      {
+       "origin": "string",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "botId"
+       ],
+       "message": "Too small: expected string to have >=1 characters"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"bot-2\",\"runId\":\"\\ud800\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"\",\"runId\":[]}",
+     "issues": [
+      {
+       "origin": "string",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "botId"
+       ],
+       "message": "Too small: expected string to have >=1 characters"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "origin": "array",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "runId"
+       ],
+       "message": "Too small: expected array to have >=1 items"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"x\",\"runId\":true}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":{\"a\":1},\"runId\":-1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":null,\"runId\":[]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received null"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "origin": "array",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "runId"
+       ],
+       "message": "Too small: expected array to have >=1 items"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"x\",\"runId\":\"😀\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":{\"a\":1},\"runId\":[]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "origin": "array",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "runId"
+       ],
+       "message": "Too small: expected array to have >=1 items"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":[],\"runId\":[]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "origin": "array",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "botId"
+       ],
+       "message": "Too small: expected array to have >=1 items"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "origin": "array",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "runId"
+       ],
+       "message": "Too small: expected array to have >=1 items"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":[1],\"runId\":1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"  \",\"runId\":false}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"xx\",\"runId\":-1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"\\ud800\",\"runId\":\"\\ud800\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":[\"a\"],\"runId\":false}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"x\",\"runId\":1.5}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":0,\"runId\":\"  \"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":0,\"runId\":1.5}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"\",\"runId\":\"xx\"}",
+     "issues": [
+      {
+       "origin": "string",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "botId"
+       ],
+       "message": "Too small: expected string to have >=1 characters"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":1,\"runId\":\"😀\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":[\"a\"],\"runId\":\"a\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"  \",\"runId\":\"\\ud800\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":[\"a\"],\"runId\":\"b1\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":false,\"runId\":{\"a\":1}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":[1],\"runId\":[1]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":{},\"runId\":1.5}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"\",\"runId\":\"\\ud800\"}",
+     "issues": [
+      {
+       "origin": "string",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "botId"
+       ],
+       "message": "Too small: expected string to have >=1 characters"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":1.5,\"runId\":{\"a\":1}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"\",\"runId\":null}",
+     "issues": [
+      {
+       "origin": "string",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "botId"
+       ],
+       "message": "Too small: expected string to have >=1 characters"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"\",\"runId\":-1}",
+     "issues": [
+      {
+       "origin": "string",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "botId"
+       ],
+       "message": "Too small: expected string to have >=1 characters"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"runId\":{\"a\":1}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received undefined"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":[],\"runId\":\"\\ud800\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "origin": "array",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "botId"
+       ],
+       "message": "Too small: expected array to have >=1 items"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":1,\"runId\":[\"a\"]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"x\",\"runId\":1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"😀\",\"runId\":[]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "origin": "array",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "runId"
+       ],
+       "message": "Too small: expected array to have >=1 items"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":true,\"runId\":[]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "origin": "array",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "runId"
+       ],
+       "message": "Too small: expected array to have >=1 items"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":-1,\"runId\":1.5}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"\\ud800\",\"runId\":{\"a\":1}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":null,\"runId\":0}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received null"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":1.5,\"runId\":true}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":0,\"runId\":[\"a\"]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"\",\"runId\":true}",
+     "issues": [
+      {
+       "origin": "string",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "botId"
+       ],
+       "message": "Too small: expected string to have >=1 characters"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"runId\":\"\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received undefined"
+      },
+      {
+       "origin": "string",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "runId"
+       ],
+       "message": "Too small: expected string to have >=1 characters"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":false,\"runId\":[1]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":{\"a\":1},\"runId\":null}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":0,\"runId\":\"b1\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":0,\"runId\":\"x\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"😀\",\"runId\":\"bot-2\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":0,\"runId\":0}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":null,\"runId\":-1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received null"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"\",\"runId\":\"  \"}",
+     "issues": [
+      {
+       "origin": "string",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "botId"
+       ],
+       "message": "Too small: expected string to have >=1 characters"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":[],\"runId\":\"😀\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "origin": "array",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "botId"
+       ],
+       "message": "Too small: expected array to have >=1 items"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"bot-2\",\"runId\":{}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":true,\"runId\":\"xx\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"x\",\"runId\":\"\"}",
+     "issues": [
+      {
+       "origin": "string",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "runId"
+       ],
+       "message": "Too small: expected string to have >=1 characters"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":[1],\"runId\":\"bot-2\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"a\",\"runId\":\"x\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"xx\",\"runId\":1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"xx\",\"runId\":[\"a\"]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":true,\"runId\":\"\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      },
+      {
+       "origin": "string",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "runId"
+       ],
+       "message": "Too small: expected string to have >=1 characters"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":0,\"runId\":\"😀\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":0,\"runId\":-1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":1.5,\"runId\":\"  \"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"  \",\"runId\":\"b1\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"\\ud800\",\"runId\":\"x\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":-1,\"runId\":\"  \"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"x\",\"runId\":null}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":-1,\"runId\":{}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"bot-2\",\"runId\":\"\"}",
+     "issues": [
+      {
+       "origin": "string",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "runId"
+       ],
+       "message": "Too small: expected string to have >=1 characters"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":[],\"runId\":1.5}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "origin": "array",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "botId"
+       ],
+       "message": "Too small: expected array to have >=1 items"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"😀\",\"runId\":-1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":[],\"runId\":[\"a\"]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "origin": "array",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "botId"
+       ],
+       "message": "Too small: expected array to have >=1 items"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":false,\"runId\":0}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":[\"a\"],\"runId\":{\"a\":1}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":-1,\"runId\":false}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"a\",\"runId\":1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":-1,\"runId\":\"\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "origin": "string",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "runId"
+       ],
+       "message": "Too small: expected string to have >=1 characters"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":null,\"runId\":true}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received null"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "runId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"\\ud800\",\"runId\":\"bot-2\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"unknownKey\":1}",
+     "issues": []
+    },
+    {
+     "raw": "{\"runId\":\"r1\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received undefined"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"botId\":\"\"}",
+     "issues": [
+      {
+       "origin": "string",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "botId"
+       ],
+       "message": "Too small: expected string to have >=1 characters"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"runId\":\"r1\",\"extra\":true}",
+     "issues": []
+    }
+   ]
+  },
+  {
+   "procedure": "computer.homeVersions",
+   "entries": [
+    {
+     "raw": null,
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received undefined"
+      }
+     ]
+    },
+    {
+     "raw": "null",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received null"
+      }
+     ]
+    },
+    {
+     "raw": "0",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received number"
+      }
+     ]
+    },
+    {
+     "raw": "1",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received number"
+      }
+     ]
+    },
+    {
+     "raw": "\"\"",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received string"
+      }
+     ]
+    },
+    {
+     "raw": "\"x\"",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received string"
+      }
+     ]
+    },
+    {
+     "raw": "true",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "false",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "[]",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received array"
+      }
+     ]
+    },
+    {
+     "raw": "[\"x\"]",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received undefined"
+      }
+     ]
+    },
+    {
+     "raw": "{\"length\":1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received undefined"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"b1\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":null}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":true}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":false}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":0}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":-1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":1.5}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"\"}",
+     "issues": [
+      {
+       "origin": "string",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "botId"
+       ],
+       "message": "Too small: expected string to have >=1 characters"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"a\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":[]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "origin": "array",
+       "code": "too_small",
+       "minimum": 1,
+       "inclusive": true,
+       "path": [
+        "botId"
+       ],
+       "message": "Too small: expected array to have >=1 items"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":[\"a\"]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":[1]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":{}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":{\"a\":1}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"botId\":\"  \"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"bot-2\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"😀\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"\\ud800\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"x\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"xx\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"unknownKey\":1}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"extra\":1}",
+     "issues": []
+    },
+    {
+     "raw": "{\"botId\":\"b1\",\"botId\":null}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "botId"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

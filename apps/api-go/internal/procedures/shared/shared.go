@@ -119,6 +119,18 @@ type Deployment struct {
 	Voice VoiceConfig
 	// Conditional is what the Lane U conditional constants decline on (ConditionalConfig).
 	Conditional ConditionalConfig
+	// Services is what the Lane W empty answers decline on (ServicesConfig).
+	Services ServicesConfig
+}
+
+// ServicesConfig is which optional outside services the deployment has (config.ServicesEnv): the
+// procedures that answer an empty list only while a service is absent decline to TypeScript when
+// one is present, because its answer then comes from the service. The zero value is a deployment
+// with none of them, the only one those procedures answer.
+type ServicesConfig struct {
+	ObjectStorageConfigured bool
+	ComposioConfigured      bool
+	PipedreamConfigured     bool
 }
 
 // ConditionalConfig is the deployment state the procedures that answer a constant only while a

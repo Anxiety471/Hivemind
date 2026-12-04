@@ -1,6 +1,7 @@
-// Package connections ports connections.list and connections.rename
-// (routes/connections.ts). begin, complete, catalog, revoke and tools stay on the
-// TypeScript API: they run connector adapters and touch the connection's secret.
+// Package connections ports connections.list and connections.rename, and connections.catalog while
+// no integration provider is configured (catalog.go; routes/connections.ts). begin, complete,
+// revoke and tools stay on the TypeScript API: they run connector adapters and touch the
+// connection's secret.
 package connections
 
 import (

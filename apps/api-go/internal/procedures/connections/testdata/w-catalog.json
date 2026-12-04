@@ -1,0 +1,2018 @@
+{
+ "source": "apps/api-go/tools/w-fixture.mts",
+ "outcomes": {
+  "none": {
+   "managed": [
+    "composio",
+    "pipedream"
+   ],
+   "reads": [
+    "integrationProviderConfig.findUnique:composio",
+    "integrationProviderConfig.findUnique:composio",
+    "integrationProviderConfig.findUnique:pipedream",
+    "integrationProviderConfig.findUnique:pipedream"
+   ],
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  "noneWithQuery": {
+   "managed": [
+    "composio",
+    "pipedream"
+   ],
+   "reads": [
+    "integrationProviderConfig.findUnique:composio",
+    "integrationProviderConfig.findUnique:composio",
+    "integrationProviderConfig.findUnique:pipedream",
+    "integrationProviderConfig.findUnique:pipedream"
+   ],
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  "noneWithComposio": {
+   "managed": [
+    "composio",
+    "pipedream"
+   ],
+   "reads": [
+    "integrationProviderConfig.findUnique:composio",
+    "integrationProviderConfig.findUnique:composio"
+   ],
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  "nonePipedream": {
+   "managed": [
+    "composio",
+    "pipedream"
+   ],
+   "reads": [
+    "integrationProviderConfig.findUnique:pipedream",
+    "integrationProviderConfig.findUnique:pipedream"
+   ],
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  "noneUnknownConnector": {
+   "managed": [
+    "composio",
+    "pipedream"
+   ],
+   "reads": [],
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  "noneInstalled": {
+   "managed": [
+    "composio",
+    "pipedream"
+   ],
+   "reads": [],
+   "answer": "returned",
+   "output": [],
+   "touched": []
+  },
+  "composioRow": {
+   "managed": [
+    "composio",
+    "pipedream"
+   ],
+   "reads": [
+    "integrationProviderConfig.findUnique:composio",
+    "integrationProviderConfig.findUnique:composio",
+    "integrationProviderConfig.findUnique:pipedream",
+    "integrationProviderConfig.findUnique:pipedream"
+   ],
+   "answer": "returned",
+   "output": [],
+   "touched": [
+    "secrets.load",
+    "secrets.load"
+   ]
+  },
+  "pipedreamRow": {
+   "managed": [
+    "composio",
+    "pipedream"
+   ],
+   "reads": [
+    "integrationProviderConfig.findUnique:pipedream",
+    "integrationProviderConfig.findUnique:pipedream"
+   ],
+   "answer": "returned",
+   "output": [],
+   "touched": [
+    "secrets.load",
+    "secrets.load"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "procedure": "connections.catalog",
+   "entries": [
+    {
+     "raw": null,
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received undefined"
+      }
+     ]
+    },
+    {
+     "raw": "null",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received null"
+      }
+     ]
+    },
+    {
+     "raw": "0",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received number"
+      }
+     ]
+    },
+    {
+     "raw": "1",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received number"
+      }
+     ]
+    },
+    {
+     "raw": "\"\"",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received string"
+      }
+     ]
+    },
+    {
+     "raw": "\"x\"",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received string"
+      }
+     ]
+    },
+    {
+     "raw": "true",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "false",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "[]",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received array"
+      }
+     ]
+    },
+    {
+     "raw": "[\"x\"]",
+     "issues": [
+      {
+       "expected": "object",
+       "code": "invalid_type",
+       "path": [],
+       "message": "Invalid input: expected object, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{}",
+     "issues": []
+    },
+    {
+     "raw": "{\"length\":1}",
+     "issues": []
+    },
+    {
+     "raw": "{\"query\":null}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":true}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":false}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":0}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":-1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":1.5}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":\"\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"query\":\"a\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"query\":[]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":[\"a\"]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":[1]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":{}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":{\"a\":1}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":\" \"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"query\":\"x\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"query\":\"composio\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"query\":\"pipedream\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"query\":\"installed\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"query\":\"mcp\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"query\":\"default\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"query\":\"😀\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"query\":\"\\ud800\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"query\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"connectorId\":null}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":true}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":false}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":0}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":-1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":1.5}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":\"\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"connectorId\":\"a\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"connectorId\":[]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":[\"a\"]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":[1]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":{}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":{\"a\":1}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":\" \"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"connectorId\":\"x\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"connectorId\":\"composio\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"connectorId\":\"pipedream\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"connectorId\":\"installed\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"connectorId\":\"mcp\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"connectorId\":\"default\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"connectorId\":\"😀\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"connectorId\":\"\\ud800\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"connectorId\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"query\":\"x\",\"connectorId\":[\"a\"]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"query\":[]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":-1,\"query\":null}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received null"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":false,\"query\":\"😀\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":[\"a\"],\"query\":-1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":1.5,\"connectorId\":true}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":1.5,\"connectorId\":1.5}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":1,\"query\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":null,\"connectorId\":[]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received null"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":[\"a\"],\"query\":\"\\ud800\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":\"😀\",\"query\":\"\\ud800\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"connectorId\":\"\\ud800\",\"query\":\"\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"connectorId\":[],\"query\":\"pipedream\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":\"😀\",\"connectorId\":\"mcp\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"connectorId\":\"\",\"query\":[]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":0,\"connectorId\":\" \"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"connectorId\":\"pipedream\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"connectorId\":\"\\ud800\",\"query\":\"\\ud800\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"connectorId\":false,\"query\":\"\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":\"pipedream\",\"query\":\"\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"query\":0,\"connectorId\":\"\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":{},\"query\":\"a\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":[\"a\"],\"connectorId\":1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":\"x\",\"connectorId\":\"composio\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"query\":[1],\"connectorId\":\"installed\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":-1,\"query\":\"\\ud800\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":\"installed\",\"connectorId\":-1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":[],\"query\":\"mcp\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":\"installed\",\"query\":[1]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":\"pipedream\",\"connectorId\":{}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":true,\"query\":\"a\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":true,\"query\":{}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received object"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":false,\"query\":\"x\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":[1],\"query\":\"x\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":\"composio\",\"query\":\"default\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"connectorId\":false,\"query\":true}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":false,\"query\":[\"a\"]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":\"\\ud800\",\"query\":1.5}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":\" \",\"connectorId\":[\"a\"]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":{\"a\":1},\"query\":\"x\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":{\"a\":1},\"connectorId\":0}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received object"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":\"pipedream\",\"connectorId\":[]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":{},\"connectorId\":true}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received object"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":{},\"connectorId\":null}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received object"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":\"composio\",\"query\":\"installed\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"connectorId\":\"\",\"query\":\"installed\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"connectorId\":\"x\",\"query\":false}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":{},\"query\":\"x\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":[1],\"connectorId\":\"a\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":null,\"connectorId\":\"\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"connectorId\":[]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":{\"a\":1},\"query\":\" \"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":0,\"query\":-1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":\"\\ud800\",\"connectorId\":true}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":\"composio\",\"query\":false}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":-1,\"connectorId\":-1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":1.5,\"connectorId\":{\"a\":1}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":\"installed\",\"query\":\"\\ud800\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"query\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"connectorId\":[\"a\"]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":\"pipedream\",\"query\":\"x\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"query\":\"default\",\"connectorId\":false}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":null,\"query\":0}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":-1,\"query\":\"x\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":false,\"query\":\"a\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":true,\"connectorId\":\"😀\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":\"pipedream\",\"query\":null}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":\"installed\",\"query\":{}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":-1,\"query\":[1]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":-1,\"connectorId\":\"\\ud800\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":\" \",\"query\":1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":\"a\",\"connectorId\":\"default\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"query\":\"pipedream\",\"connectorId\":\"default\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"connectorId\":-1,\"query\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":{\"a\":1},\"connectorId\":true}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received object"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":0,\"query\":\"\\ud800\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":{},\"connectorId\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":1,\"query\":\"\\ud800\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":1,\"query\":[\"a\"]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":\"installed\",\"connectorId\":{}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":\"default\",\"connectorId\":0}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":\"default\",\"connectorId\":\"composio\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"query\":false,\"connectorId\":1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":1,\"connectorId\":\"\\ud800\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":null,\"connectorId\":null}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received null"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":\"mcp\",\"query\":\"\\ud800\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"query\":0,\"connectorId\":[]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":true,\"query\":\"default\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received boolean"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":null,\"query\":1.5}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":\"a\",\"connectorId\":{\"a\":1}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":[1],\"query\":\"mcp\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":null,\"query\":{\"a\":1}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received object"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received null"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":\"\",\"connectorId\":\"\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"query\":\"a\",\"connectorId\":[]}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":[],\"connectorId\":\"composio\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received array"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":{\"a\":1},\"query\":{\"a\":1}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received object"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":-1,\"query\":\"\"}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":\"default\",\"connectorId\":-1}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"connectorId\":\"a\",\"query\":\" \"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"connectorId\":\"mcp\",\"query\":\"a\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"connectorId\":\"a\",\"query\":\"\"}",
+     "issues": []
+    },
+    {
+     "raw": "{\"unknownKey\":1}",
+     "issues": []
+    },
+    {
+     "raw": "{\"query\":\"q\",\"connectorId\":\"composio\",\"extra\":true}",
+     "issues": []
+    },
+    {
+     "raw": "{\"query\":1,\"connectorId\":2}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received number"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received number"
+      }
+     ]
+    },
+    {
+     "raw": "{\"query\":[\"a\"],\"connectorId\":{\"length\":1}}",
+     "issues": [
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "query"
+       ],
+       "message": "Invalid input: expected string, received array"
+      },
+      {
+       "expected": "string",
+       "code": "invalid_type",
+       "path": [
+        "connectorId"
+       ],
+       "message": "Invalid input: expected string, received object"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
