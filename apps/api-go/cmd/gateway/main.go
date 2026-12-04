@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/auth"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/buildid"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/config"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/contentcrypto"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
@@ -164,26 +165,6 @@ func main() {
 	}
 }
 
-func readBuildID(path string) string {
-	if path == "" {
-		return ""
-	}
-	body, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
-	value := strings.TrimSpace(string(body))
-	if len(value) != 14 {
-		return ""
-	}
-	for _, char := range value {
-		if char < '0' || char > '9' {
-			return ""
-		}
-	}
-	return value
-}
-
 // setupLocal opens the database and builds the local procedure server. It is
 // called whenever the deployment's secrets are present, even if every route is
 // still proxy, so a SIGHUP cutover can use it without a restart.
@@ -301,6 +282,7 @@ func setupLocal(buildIDFile string, wantsVault bool, logger *slog.Logger) (*loca
 		BumpIdle:     deployment.TaskBumpIdle,
 		BumpCooldown: deployment.TaskBumpCooldown,
 	})
+	webBuild := buildid.New(buildIDFile, buildid.Settle, nil)
 	server := local.New(database, sessions, procedures.All(database, shared.Deployment{
 		WebOrigin:            strings.TrimRight(deployment.WebOrigin, "/"),
 		EmailDelivery:        deployment.EmailDelivery,
@@ -345,7 +327,7 @@ func setupLocal(buildIDFile string, wantsVault bool, logger *slog.Logger) (*loca
 			Installs:   deployment.Messaging.Installs,
 		},
 	}), local.Config{
-		BuildID:        readBuildID(buildIDFile),
+		BuildID:        webBuild.Current(),
 		Minimums:       deployment.Minimums,
 		MaxUploadBytes: deployment.MaxUploadBytes,
 		ClientIP:       deployment.ClientIP,
@@ -355,6 +337,9 @@ func setupLocal(buildIDFile string, wantsVault bool, logger *slog.Logger) (*loca
 		Logger:         logger,
 		Effects:        effectsRunner,
 	})
+	// The web build rewrites the id file after this process starts; follow it so answers keep naming
+	// the build the web server serves.
+	stopBuild := buildid.Follow(webBuild, time.Second, server.SetBuildID, logger)
 	detector := &taskdetect.Service{
 		DB:       database,
 		BoardLab: deployment.BoardLab,
@@ -370,6 +355,7 @@ func setupLocal(buildIDFile string, wantsVault bool, logger *slog.Logger) (*loca
 		driveRoutes.Handle(auth.DriveOpenPath, sessions.DriveOpen(deployment.MeEnv.DriveURL))
 	}
 	return server, driveRoutes, detector, queueSvc, func() {
+		stopBuild()
 		driveSvc.Wait()
 		_ = queueSvc.Close()
 		realtime.Close()

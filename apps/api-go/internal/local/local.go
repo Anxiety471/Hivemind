@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/auth"
@@ -125,6 +126,7 @@ func (t StreamTiming) withDefaults() StreamTiming {
 
 // Config is the per-deployment middleware configuration.
 type Config struct {
+	// BuildID is the web build id the server starts with; SetBuildID replaces it while running.
 	BuildID        string
 	Minimums       map[string]string
 	MaxUploadBytes int64
@@ -155,6 +157,9 @@ type Server struct {
 	clientIP       *effects.ClientIPResolver
 	clientIPHeader string
 	effects        *effects.Runner
+
+	// build is the web build id every answer names; the gateway's build-id follower replaces it.
+	build atomic.Pointer[string]
 }
 
 // New builds the local server.
@@ -182,7 +187,7 @@ func New(database *db.DB, sessions *auth.Service, procedures []Procedure, config
 	if runner == nil {
 		runner = effects.NewRunner(database, config.Logger)
 	}
-	return &Server{
+	server := &Server{
 		db:             database,
 		auth:           sessions,
 		procs:          registry,
@@ -193,7 +198,20 @@ func New(database *db.DB, sessions *auth.Service, procedures []Procedure, config
 		clientIPHeader: header,
 		effects:        runner,
 	}
+	server.SetBuildID(config.BuildID)
+	return server
 }
+
+// BuildID is the web build id named in X-Rakazo-Build; empty means no header.
+func (s *Server) BuildID() string {
+	if build := s.build.Load(); build != nil {
+		return *build
+	}
+	return ""
+}
+
+// SetBuildID replaces the web build id; safe while requests are being served.
+func (s *Server) SetBuildID(id string) { s.build.Store(&id) }
 
 // RequestMaxBytes is rpcRequestMaxBytes (request-body-limit.ts:65): room for base64 expansion,
 // ceil(max/3)*4, plus the JSON envelope, at least 16 MiB.
@@ -310,15 +328,15 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, procedure string)
 		return
 	}
 	if s.updateRequired(r) {
-		if s.config.BuildID != "" {
-			status.Header().Set("x-rakazo-build", s.config.BuildID)
+		if build := s.BuildID(); build != "" {
+			status.Header().Set("x-rakazo-build", build)
 		}
 		s.fail(status, r, procedure, orpc.New("CLIENT_UPDATE_REQUIRED", 426, "Update required"))
 		s.log(r, procedure, status.Status(), started)
 		return
 	}
-	if s.config.BuildID != "" {
-		status.Header().Set("x-rakazo-build", s.config.BuildID)
+	if build := s.BuildID(); build != "" {
+		status.Header().Set("x-rakazo-build", build)
 	}
 
 	handler, known := s.procs[procedure]
