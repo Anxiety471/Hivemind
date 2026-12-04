@@ -326,6 +326,14 @@ export function useComputerControls({
       if (!bootsInFlight.current.has(id)) await refreshComputerFor(id).catch(() => undefined);
       return true;
     }
+    // A running computer is not booted again because its screen has not arrived yet: the panel
+    // starts that read as soon as the state turns running, and opening in that window used to
+    // post a boot the running computer does not need (#791). A screen that cannot be read falls
+    // through, so a computer whose desktop is gone is still booted.
+    if (!takeControl && targetComputer?.state === "running" && !targetScreen) {
+      const screen = await refreshComputerScreen(id).catch(() => null);
+      if (screen) return true;
+    }
     const needsTakeover = takeControl && !userHoldsComputerControl(targetComputer, id);
     try {
       await bootComputer({
