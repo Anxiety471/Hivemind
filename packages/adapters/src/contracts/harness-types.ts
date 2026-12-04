@@ -65,6 +65,12 @@ export type Case = {
   slack?: boolean;
   /** Runs only with CONTRACT_ME_ENV=1 (pi runtime, docker computers, stdio MCP, a deployment model key on both sides). */
   meEnv?: boolean;
+  /**
+   * Runs only with CONTRACT_W_VARIANT set to this (objectStorage, composio or pipedream: the
+   * deployment has that outside service configured on both sides); a case without it runs only
+   * without a variant.
+   */
+  wVariant?: "objectStorage" | "composio" | "pipedream";
   /** Signs the seeded user in as CONTRACT_ADMIN_EMAIL, for admin-only procedures. */
   admin?: boolean;
   /**

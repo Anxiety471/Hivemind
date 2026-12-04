@@ -50,6 +50,7 @@ import { laneRVoiceCases, R_VOICE_ROUTES } from "../../../packages/adapters/src/
 import { laneTCommitChecksCases, T_COMMIT_CHECKS_ROUTES } from "./contract-t.mts";
 import { laneUCases, U_ROUTES } from "./contract-u.mts";
 import { laneVCases, V_ROUTES } from "./contract-v.mts";
+import { laneWCases, laneWState, W_APP_OVERRIDES, W_PROCEDURES, W_ROUTES, W_VARIANT } from "./contract-w.mts";
 import { zodReceivedCases } from "./contract-q-zod.mts";
 import { ticketZodCases } from "./contract-tkzod.mts";
 import { oStreamErrorCases } from "./contract-o-wired.mts";
@@ -201,6 +202,8 @@ const handles = await createApp({
   sandboxProvider: CONTRACT_SANDBOX_PROVIDER,
   wakeupDriver: "memory",
   ...(EMAIL_ON ? { email: CONTRACT_EMAIL } : {}),
+  // CONTRACT_W_VARIANT=composio|pipedream: TypeScript's connector for the provider the environment configures.
+  ...W_APP_OVERRIDES,
 } as never);
 const system = asSystem(handles.prisma);
 
@@ -310,6 +313,7 @@ await writeFile(
       ...T_COMMIT_CHECKS_ROUTES,
       ...U_ROUTES,
       ...V_ROUTES,
+      ...W_ROUTES,
       "approvalRules.remove": { mode: "go" },
       "spaceSettings.overrides": { mode: "go", readOnly: true },
       "connections.list": { mode: "go", readOnly: true },
@@ -824,6 +828,7 @@ const cases: Case[] = [
   ...laneTCommitChecksCases(system),
   ...laneUCases(system),
   ...laneVCases(system),
+  ...laneWCases(system),
   ...zodReceivedCases(system),
   ...ticketZodCases(system),
   ...laneMReviewCases(system),
@@ -9101,6 +9106,7 @@ async function databaseState(seeded: ReturnType<typeof ids>, procedure?: string)
     // ComputerUpdate rows between the two sides' captures, so those volatile rows are not
     // compared for it (the response body and the other tables still are).
     ...(procedure === "computer.updates" ? { laneHComputerUpdates: [] } : {}),
+    ...(procedure && W_PROCEDURES.has(procedure) ? await laneWState(system, seeded) : {}),
   };
 }
 
@@ -9128,7 +9134,8 @@ for (let position = 0; position < cases.length; position += 1) {
     Boolean(testCase.email) !== EMAIL_ON ||
     Boolean(testCase.meEnv) !== ME_ENV_ON ||
     Boolean(testCase.billing) !== BILLING_ON ||
-    Boolean(testCase.slack) !== SLACK_ON
+    Boolean(testCase.slack) !== SLACK_ON ||
+    (testCase.wVariant ?? "") !== W_VARIANT
   )
     continue;
   const mode = testCase.http ? "go" : routeMode(testCase.procedure);
