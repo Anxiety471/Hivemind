@@ -536,5 +536,10 @@ func deploymentFlagFields(deployment config.Config) []any {
 		"analyticsActive", deployment.MeEnv.AnalyticsActive,
 		"workActivities", deployment.MeEnv.WorkActivities,
 		"paymentWalletProvider", deployment.MeEnv.PaymentWalletProvider,
+		// computer.homeVersions and connections.catalog answer their empty list only while these
+		// are false, and decline to TypeScript otherwise (Lane W).
+		"objectStorageConfigured", deployment.Services.ObjectStorageConfigured,
+		"composioConfigured", deployment.Services.ComposioConfigured,
+		"pipedreamConfigured", deployment.Services.PipedreamConfigured,
 	}
 }
