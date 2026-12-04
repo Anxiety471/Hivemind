@@ -594,17 +594,43 @@ func (s *Server) log(r *http.Request, procedure string, status int, started time
 	)
 }
 
+// BuildHeaderReason is the go.wire.diff reason for a response pair whose X-Rakazo-Build headers
+// differ. It is its own reason, logged on its own line, so a stale build id (the web build's
+// build-id file is rewritten after a process read it) is told apart from a real divergence and
+// cannot mask the comparison of everything else.
+const BuildHeaderReason = "build header differs"
+
+// BuildHeaderDiff reports whether the two answers name different web builds, with the two ids as
+// they may be logged. A build id is 14 digits and sent to every client; anything else (a header
+// some other layer set) is reported as "[not a build id]", never echoed.
+func BuildHeaderDiff(ts, goResp Snapshot) (tsBuild, goBuild string, differs bool) {
+	left, right := ts.Header.Get("X-Rakazo-Build"), goResp.Header.Get("X-Rakazo-Build")
+	return buildForLog(left), buildForLog(right), left != right
+}
+
+func buildForLog(value string) string {
+	if value == "" || (len(value) == 14 && digits(value)) {
+		return value
+	}
+	return "[not a build id]"
+}
+
 // CompareDetailed reports whether two responses are wire-equivalent. Volatile headers (request
 // id, traceparent, date, set-cookie) are ignored; the JSON body is compared structurally. The
 // reason names the first difference (a path of at most maxPathBytes, then "..."; an object key that is not a
 // declared property appears as a keyed hash, never as the key). For a body difference the detail
 // says, privacy-safely, where the two bodies differ (see diffdetail.go); it is nil for any other
 // difference and for equal responses.
+//
+// X-Rakazo-Build is deliberately not compared here: BuildHeaderDiff reports it, so that a stale
+// build id on one side neither hides a body or another header's difference (it used to end the
+// comparison at the first differing header) nor is lost. Every other header is compared exactly,
+// in the order below, and the first difference ends the comparison as before.
 func CompareDetailed(ts, goResp Snapshot) (bool, string, *DiffDetail) {
 	if ts.Status != goResp.Status {
 		return false, fmt.Sprintf("status %d != %d", ts.Status, goResp.Status), nil
 	}
-	for _, name := range []string{"Content-Type", "Cache-Control", "X-Rakazo-Build", "Access-Control-Allow-Origin", "Access-Control-Allow-Credentials", "Access-Control-Expose-Headers", "Vary"} {
+	for _, name := range []string{"Content-Type", "Cache-Control", "Access-Control-Allow-Origin", "Access-Control-Allow-Credentials", "Access-Control-Expose-Headers", "Vary"} {
 		if ts.Header.Get(name) != goResp.Header.Get(name) {
 			return false, fmt.Sprintf("header %s differs", name), nil
 		}

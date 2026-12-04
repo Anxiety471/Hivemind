@@ -435,6 +435,125 @@ func TestShadowHeaderDiffCarriesNoBodyDetail(t *testing.T) {
 	}
 }
 
+// staleBuild serves the TypeScript 401 with another X-Rakazo-Build id (the web build's file was
+// rewritten after the TypeScript API read it), then whatever else the case changes.
+func staleBuild(next http.Handler, build string, change func(http.Header)) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		recorder := httptest.NewRecorder()
+		next.ServeHTTP(recorder, r)
+		for name, values := range recorder.Header() {
+			w.Header()[name] = values
+		}
+		w.Header().Set("X-Rakazo-Build", build)
+		if change != nil {
+			change(w.Header())
+		}
+		w.WriteHeader(recorder.Code)
+		_, _ = w.Write(recorder.Body.Bytes())
+	})
+}
+
+func waitForDiffs(t *testing.T, logs *shadowLogs, want int) []map[string]any {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for len(logs.matching("go.wire.diff")) < want && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	// Give a record that should not be there the chance to show up.
+	time.Sleep(50 * time.Millisecond)
+	return logs.matching("go.wire.diff")
+}
+
+// TestShadowBuildHeaderMismatchIsItsOwnReason: a stale build id on the TypeScript side is logged as
+// its own go.wire.diff, with both ids, and never as a header diff that ends the comparison.
+func TestShadowBuildHeaderMismatchIsItsOwnReason(t *testing.T) {
+	const stale = "20261101000000"
+	for _, c := range []struct {
+		name        string
+		change      func(envelope map[string]any)
+		headers     func(http.Header)
+		wantReasons []string
+		wantDetail  bool
+	}{
+		{name: "only the build differs", wantReasons: []string{"build header differs"}},
+		{
+			name:        "the build and the body differ: both are reported, the body with its detail",
+			change:      func(envelope map[string]any) { envelope["json"].(map[string]any)["message"] = "SECRET_VALUE_alpha" },
+			wantReasons: []string{"build header differs", "body differs at json.json.message"}, wantDetail: true,
+		},
+		{
+			name:        "the build and Cache-Control differ: the other header keeps its exact reason",
+			headers:     func(h http.Header) { h.Set("Cache-Control", "max-age=60") },
+			wantReasons: []string{"build header differs", "header Cache-Control differs"},
+		},
+		{
+			name:        "the build and Vary differ: Vary was masked by the build before",
+			headers:     func(h http.Header) { h.Set("Vary", "Cookie") },
+			wantReasons: []string{"build header differs", "header Vary differs"},
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			logs := &shadowLogs{}
+			change := c.change
+			if change == nil {
+				change = func(map[string]any) {}
+			}
+			server, _ := shadowGateway(t, logs, staleBuild(typescriptUnauthorizedWith(t, change), stale, c.headers))
+			shadowPost(t, server.Client(), server.URL)
+			logs.waitForComparisons(t, 1, 5*time.Second)
+			diffs := waitForDiffs(t, logs, len(c.wantReasons))
+			if len(diffs) != len(c.wantReasons) {
+				t.Fatalf("go.wire.diff lines = %d, want %d: %v", len(diffs), len(c.wantReasons), diffs)
+			}
+			reasons := map[string]map[string]any{}
+			for _, record := range diffs {
+				reasons[record["reason"].(string)] = record
+			}
+			for _, want := range c.wantReasons {
+				if reasons[want] == nil {
+					t.Errorf("no go.wire.diff with reason %q in %v", want, diffs)
+				}
+			}
+			build := reasons["build header differs"]
+			if build == nil {
+				return
+			}
+			if build["typescript.build"] != stale || build["go.build"] != shadowBuildID || build["detail"] != nil {
+				t.Errorf("build record = %v", build)
+			}
+			for _, record := range diffs {
+				line, _ := json.Marshal(record)
+				if strings.Contains(string(line), "SECRET_VALUE_alpha") {
+					t.Errorf("user text in %s", line)
+				}
+				if record["reason"] != "build header differs" && record["typescript.build"] != nil {
+					t.Errorf("build attributes on a non-build record: %v", record)
+				}
+				if (record["detail"] != nil) != (c.wantDetail && record["reason"] != "build header differs") {
+					t.Errorf("detail on %v: want %v", record["reason"], c.wantDetail)
+				}
+			}
+			if len(logs.matching("go.wire.match")) != 0 {
+				t.Error("a go.wire.match was logged for a pair whose build differs")
+			}
+		})
+	}
+}
+
+// TestShadowEqualBuildLogsNoBuildRecord: the usual case stays silent at diff level.
+func TestShadowEqualBuildLogsNoBuildRecord(t *testing.T) {
+	logs := &shadowLogs{}
+	server, _ := shadowGateway(t, logs, typescriptUnauthorized(t))
+	shadowPost(t, server.Client(), server.URL)
+	logs.waitForComparisons(t, 1, 5*time.Second)
+	if diffs := waitForDiffs(t, logs, 1); len(diffs) != 0 {
+		t.Errorf("go.wire.diff for equal answers: %v", diffs)
+	}
+	if len(logs.matching("go.wire.match")) != 1 {
+		t.Errorf("go.wire.match lines = %d, want 1", len(logs.matching("go.wire.match")))
+	}
+}
+
 // TestShadowSkipsComparisonWhenClientLeaves keeps §48's intent: a client that goes away before
 // TypeScript answers gets no comparison, and the request is recorded as 499, not as an upstream
 // failure its own cancellation caused.
