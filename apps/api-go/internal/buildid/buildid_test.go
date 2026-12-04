@@ -372,3 +372,27 @@ func TestStopWaitsForAPollInFlight(t *testing.T) {
 	}
 	applied.Wait() // the in-flight poll applied its id before stop returned
 }
+
+// cmd/gateway builds its reader as buildid.New(path, buildid.Settle, nil). mtimeOnly is
+// unexported, so no other package can switch the ctime rule off; this runs that exact
+// construction (real clock, production settle) on a copy that kept an old mtime and shows the
+// settle holds it.
+func TestTheGatewayConstructionSettlesByCtime(t *testing.T) {
+	if Settle != 5*time.Second {
+		t.Fatalf("Settle = %v, want 5s", Settle)
+	}
+	path := filepath.Join(t.TempDir(), "build-id")
+	write(t, path, idOld+"\n", time.Now().Add(-2*time.Hour))
+	reader := New(path, Settle, nil)
+	if reader.mtimeOnly {
+		t.Fatal("the gateway's reader ignores ctime")
+	}
+	staged := path + ".next"
+	write(t, staged, idNew+"\n", time.Now().Add(-time.Hour)) // a copy that kept the build's mtime
+	if err := os.Rename(staged, path); err != nil {
+		t.Fatal(err)
+	}
+	if id, changed := reader.Poll(); changed || id != idOld {
+		t.Fatalf("a just-copied file was adopted on the real clock: %q, %v", id, changed)
+	}
+}
