@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createDb,
+  databasePoolContext,
   installSaturationReport,
   isPoolCheckoutTimeout,
   isTooManyDatabaseConnections,
@@ -166,5 +167,199 @@ describe("installSaturationReport", () => {
       },
       { "db.pool.wait_ms": 10_000 },
     ]);
+  });
+
+  it("attributes a checkout timeout to its pool, same instance, with one warning", async () => {
+    const sink = createTestSink();
+    installLogger(createLogger({ service: "rakazo-api", sinks: [sink], level: "debug" }));
+    let clock = 0;
+    const timeout = new Error("timeout exceeded when trying to connect");
+    const pool = {
+      options: { max: 4 },
+      totalCount: 4,
+      idleCount: 0,
+      waitingCount: 2,
+      connect: () => {
+        clock += 10_000;
+        return Promise.reject(timeout);
+      },
+    } as unknown as Pool;
+    installSaturationReport(pool, "rakazo-worker", () => clock);
+
+    const failure = await pool.connect().then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+
+    expect(failure).toBe(timeout);
+    expect(timeout.message).toBe("timeout exceeded when trying to connect");
+    expect(databasePoolContext(timeout)).toEqual({
+      name: "rakazo-worker",
+      max: 4,
+      total: 4,
+      idle: 0,
+      waiting: 2,
+      waitMs: 10_000,
+    });
+    const warnings = sink.events.filter((event) => event.message === "db.pool.checkout_timeout");
+    expect(warnings).toMatchObject([
+      {
+        level: "warn",
+        "db.pool.name": "rakazo-worker",
+        "db.pool.max": 4,
+        "db.pool.total": 4,
+        "db.pool.idle": 0,
+        "db.pool.waiting": 2,
+        "db.pool.wait_ms": 10_000,
+      },
+    ]);
+  });
+
+  it("attributes a callback checkout timeout the same way", () => {
+    const sink = createTestSink();
+    installLogger(createLogger({ service: "rakazo-api", sinks: [sink], level: "debug" }));
+    let clock = 0;
+    const timeout = new Error("timeout exceeded when trying to connect");
+    const pool = {
+      options: { max: 2 },
+      totalCount: 2,
+      idleCount: 0,
+      waitingCount: 1,
+      connect: (callback?: (err: Error, client: undefined, done: () => void) => void) => {
+        clock += 10_000;
+        callback?.(timeout, undefined, () => undefined);
+      },
+    } as unknown as Pool;
+    installSaturationReport(pool, "rakazo-keys", () => clock);
+
+    let received: unknown;
+    pool.connect((err) => {
+      received = err;
+    });
+
+    expect(received).toBe(timeout);
+    expect(databasePoolContext(timeout)).toMatchObject({
+      name: "rakazo-keys",
+      max: 2,
+      total: 2,
+      idle: 0,
+      waiting: 1,
+      waitMs: 10_000,
+    });
+    const warnings = sink.events.filter((event) => event.message === "db.pool.checkout_timeout");
+    expect(warnings).toMatchObject([{ "db.pool.name": "rakazo-keys", "db.pool.wait_ms": 10_000 }]);
+  });
+
+  it("logs nothing and attaches nothing for a successful checkout or another failure", async () => {
+    const sink = createTestSink();
+    installLogger(createLogger({ service: "rakazo-api", sinks: [sink], level: "debug" }));
+    const other = new Error("connection refused by the server");
+    const outcomes: Array<Error | undefined> = [undefined, other];
+    const pool = {
+      options: { max: 4 },
+      totalCount: 1,
+      idleCount: 0,
+      waitingCount: 0,
+      connect: () => (outcomes.shift() ? Promise.reject(other) : Promise.resolve({} as PoolClient)),
+    } as unknown as Pool;
+    installSaturationReport(pool, "rakazo-api", () => 0);
+
+    const client = await pool.connect();
+    const failure = await pool.connect().then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+
+    expect(client).toEqual({});
+    expect(failure).toBe(other);
+    expect(databasePoolContext(other)).toBeUndefined();
+    expect(sink.events.some((event) => event.message === "db.pool.checkout_timeout")).toBe(false);
+  });
+
+  it.each([
+    ["P2024", "Timed out fetching a new connection from the connection pool."],
+    ["P2039", "Database error. Code: `P2039`."],
+  ])(
+    "finds the context through a driverAdapterError-shaped wrapper (%s)",
+    async (code, message) => {
+      const timeout = new Error("timeout exceeded when trying to connect");
+      const pool = {
+        options: { max: 4 },
+        totalCount: 4,
+        idleCount: 0,
+        waitingCount: 1,
+        connect: () => Promise.reject(timeout),
+      } as unknown as Pool;
+      installSaturationReport(pool, "rakazo-api", () => 0);
+      await pool.connect().catch(() => undefined);
+
+      const wrapped = Object.assign(new Error(message), {
+        code,
+        meta: { driverAdapterError: timeout },
+      });
+      expect(databasePoolContext(wrapped)).toMatchObject({ name: "rakazo-api", max: 4 });
+      const aggregate = new AggregateError([timeout], "connections failed");
+      expect(databasePoolContext(aggregate)).toMatchObject({ name: "rakazo-api", max: 4 });
+      expect(databasePoolContext({ errors: [timeout] })).toMatchObject({ name: "rakazo-api" });
+    },
+  );
+
+  it("throttles the checkout timeout warning to one per interval per pool", async () => {
+    const sink = createTestSink();
+    installLogger(createLogger({ service: "rakazo-api", sinks: [sink], level: "debug" }));
+    let clock = 0;
+    const timeouts: Error[] = [];
+    const pool = {
+      options: { max: 4 },
+      totalCount: 4,
+      idleCount: 0,
+      waitingCount: 2,
+      connect: () => {
+        clock += 1_000;
+        const timeout = new Error("timeout exceeded when trying to connect");
+        timeouts.push(timeout);
+        return Promise.reject(timeout);
+      },
+    } as unknown as Pool;
+    installSaturationReport(pool, "rakazo-api", () => clock);
+    const failTimes = async (count: number) => {
+      for (let i = 0; i < count; i += 1) await pool.connect().catch(() => undefined);
+    };
+    const timeoutWarnings = () =>
+      sink.events.filter((event) => event.message === "db.pool.checkout_timeout");
+
+    await failTimes(5);
+
+    expect(timeoutWarnings()).toMatchObject([
+      { "db.pool.name": "rakazo-api", "db.pool.wait_ms": 1_000 },
+    ]);
+    expect(databasePoolContext(timeouts[4])).toMatchObject({
+      name: "rakazo-api",
+      waitMs: 1_000,
+    });
+
+    clock += 10_000;
+    await failTimes(1);
+
+    expect(timeoutWarnings()).toHaveLength(2);
+    expect(databasePoolContext(timeouts[5])).toMatchObject({ name: "rakazo-api" });
+  });
+
+  it("finds the pool context through a cause chain", async () => {
+    const timeout = new Error("timeout exceeded when trying to connect");
+    const pool = {
+      options: { max: 4 },
+      totalCount: 4,
+      idleCount: 0,
+      waitingCount: 0,
+      connect: () => Promise.reject(timeout),
+    } as unknown as Pool;
+    installSaturationReport(pool, "rakazo-api", () => 0);
+    await pool.connect().catch(() => undefined);
+
+    const wrapped = new Error("job failed", { cause: timeout });
+    expect(databasePoolContext(wrapped)).toMatchObject({ name: "rakazo-api", max: 4 });
+    expect(databasePoolContext(new Error("unrelated"))).toBeUndefined();
+    expect(databasePoolContext(undefined)).toBeUndefined();
   });
 });
