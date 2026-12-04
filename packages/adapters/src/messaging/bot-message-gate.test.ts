@@ -7,6 +7,7 @@ import {
   createBotMessageGate,
   DecisionBotMessageGate,
 } from "./bot-message-gate.js";
+import { BOT_MESSAGE_GATE_RUBRIC_VERSION } from "./bot-message-gate.prompt.js";
 
 const context: AdapterContext = {
   operationId: "gate",
@@ -45,6 +46,7 @@ function input(overrides: Partial<BotMessageGateInput> = {}): BotMessageGateInpu
 
 type SentRequest = {
   state: {
+    rubricVersion: string;
     sender: { name: string; description: string };
     recipient: { name: string; description: string };
     teammates: Array<{ id: string; name: string; description: string }>;
@@ -99,6 +101,46 @@ describe("bot message gate", () => {
     const api = fakeTypesafe({ role_fit: 0.92 });
     const result = await new DecisionBotMessageGate({ fetch: api.fetch }).check(input(), context);
     expect(result).toEqual({ refused: false, gate: { verdict: "on_role", confidence: 0.92 } });
+  });
+
+  it("asks the widened role rubric and stamps its version on the request", async () => {
+    const api = fakeTypesafe();
+    await new DecisionBotMessageGate({ fetch: api.fetch }).check(input(), context);
+    const sent = api.sent();
+    expect(BOT_MESSAGE_GATE_RUBRIC_VERSION).toBe("bot-message-v3");
+    expect(sent.state.rubricVersion).toBe(BOT_MESSAGE_GATE_RUBRIC_VERSION);
+    const { true: onRole, false: offRole } = sent.questions.role_fit!.criteria;
+    expect(onRole).toContain("answers a question the recipient asked");
+    expect(onRole).toContain(
+      "its runs, its routines, the schedule it follows, its tools, its settings, or the memory topics it reads",
+    );
+    expect(onRole).toContain("the only teammate who can do the work");
+    expect(offRole).toContain("none of the on-role clauses");
+  });
+
+  // The three sends the v2 rubric refused in production on 3 and 4 Dec. The gate log keeps ids and
+  // scores, not message text, so these stand in for their cases.
+  const widenedRoleMessages = [
+    // A decision about the recipient's own run loop, which read as another bot's subject.
+    "Your run loop should read the Schedule memory topic each run, so a shift change lands where your next run looks. Please add that step to your own prompt.",
+    // A check only the recipient can run against the live site.
+    "Please open the live site and confirm the admin login page and the roster page still load.",
+    // A reply on the kind of work the recipient already owns.
+    "On the anchors you asked about: the build is live now, so you can link the new release-notes anchors.",
+  ];
+
+  it("delivers messages for the three cases the previous rubric refused", async () => {
+    for (const message of widenedRoleMessages) {
+      const api = fakeTypesafe({ role_fit: 0.83 });
+      const result = await new DecisionBotMessageGate({ fetch: api.fetch }).check(
+        input({ message }),
+        context,
+      );
+      expect(result, message).toEqual({
+        refused: false,
+        gate: { verdict: "on_role", confidence: 0.83 },
+      });
+    }
   });
 
   it("refuses an off-role message and names the teammate whose role fits", async () => {
