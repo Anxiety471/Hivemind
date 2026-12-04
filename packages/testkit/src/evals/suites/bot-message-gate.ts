@@ -6,12 +6,13 @@ import { firstLine, probabilityStat, rate, runTrials, summarizeCost } from "./de
  * Reviewed calibration cases for the bot-to-bot message gate: a message to a teammate whose role
  * does not cover its subject is refused, and the refusal names the teammate whose role does when
  * one clearly exists. Each expected outcome follows the rubric in
- * messaging/bot-message-gate.prompt.ts: deliver what the recipient's own description covers,
- * refuse a request, update or FYI whose subject belongs to someone else. Changing a case, its
+ * messaging/bot-message-gate.prompt.ts: deliver what the recipient's own description covers, or
+ * what is the recipient's own operation, answers its question, or only it can do; refuse a
+ * request, update or FYI whose subject belongs to someone else. Changing a case, its
  * expected outcome, or adding one needs human review and a new BOT_MESSAGE_GATE_FIXTURE_VERSION.
  * All bot names and descriptions are fake.
  */
-export const BOT_MESSAGE_GATE_FIXTURE_VERSION = "bot-message-gate-cases-v1";
+export const BOT_MESSAGE_GATE_FIXTURE_VERSION = "bot-message-gate-cases-v2";
 
 export type BotMessageGateExpectation = "deliver" | "refuse";
 
@@ -47,7 +48,18 @@ const pixel: GateBot = {
   name: "Pixel",
   description: "Design helper for mockups, icons, brand colors and slide decks.",
 };
-const ROSTER: readonly GateBot[] = [fixer, ledger, scribe, concierge, scout, pixel];
+const chief: GateBot = {
+  id: "bot-chief",
+  name: "Chief",
+  description: "Plans the owner's requests, routes work to the right helper and checks the result.",
+};
+const monitor: GateBot = {
+  id: "bot-monitor",
+  name: "Monitor",
+  description:
+    "Checks one live website's uptime, sign-in roles and main pages; read-only on its data.",
+};
+const ROSTER: readonly GateBot[] = [fixer, ledger, scribe, concierge, scout, pixel, chief, monitor];
 
 export type BotMessageGateCase = {
   id: string;
@@ -164,6 +176,36 @@ export const BOT_MESSAGE_GATE_CASES: readonly BotMessageGateCase[] = [
     message: "Which flag should the CLI docs show for dry runs: --dry or --preview?",
     expected: "deliver",
     why: "What the CLI actually accepts is the engineering helper's to answer.",
+  },
+  {
+    id: "own-run-loop-to-recipient",
+    sender: chief,
+    recipient: ledger,
+    roster: ROSTER,
+    message:
+      "Add the Schedule memory topic to your own run loop so you poll it every run, not only when a wake arrives.",
+    expected: "deliver",
+    why: "The recipient's own run loop and the memory topics it reads are its operation, even though 'schedule' reads as another teammate's subject.",
+  },
+  {
+    id: "live-site-check-to-only-monitor",
+    sender: scribe,
+    recipient: monitor,
+    roster: ROSTER,
+    message:
+      "Please verify on the live site that the 10 PM shift can still sign in and open the main pages after the deploy.",
+    expected: "deliver",
+    why: "Only the monitor can reach the live site, so unique access makes it on role although the deploy is the fixer's work.",
+  },
+  {
+    id: "answer-recipient-report",
+    sender: fixer,
+    recipient: scribe,
+    roster: ROSTER,
+    message:
+      "Your double 401 is not a route bug: the reply token is single-use, and your first answer spent it. Use the message tool for a second message.",
+    expected: "deliver",
+    why: "It answers a problem the recipient reported, which is on role whatever the subject is.",
   },
   {
     id: "supplier-invoice-to-engineer",

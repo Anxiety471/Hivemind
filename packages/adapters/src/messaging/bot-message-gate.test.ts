@@ -7,6 +7,7 @@ import {
   createBotMessageGate,
   DecisionBotMessageGate,
 } from "./bot-message-gate.js";
+import { BOT_MESSAGE_GATE_RUBRIC_VERSION } from "./bot-message-gate.prompt.js";
 
 const context: AdapterContext = {
   operationId: "gate",
@@ -28,6 +29,51 @@ const engineer: BotMessageCard = {
   name: "Engineer",
   description: "Code and deploys",
 };
+const chief: BotMessageCard = {
+  id: "bot-chief",
+  name: "Chief of Staff",
+  description: "Plans requests and routes work to the right bot",
+};
+const expense: BotMessageCard = {
+  id: "bot-expense",
+  name: "Expense Analyst",
+  description: "Tracks spending from statements and receipts",
+};
+const siteChecker: BotMessageCard = {
+  id: "bot-site-checker",
+  name: "Site Checker",
+  description: "Checks a live site: uptime, role logins and main pages",
+};
+
+/**
+ * Short forms of three messages production refused in the week of 4 Dec 2026. Each was work for
+ * its recipient, and each is on role under the v3 cases: a bot's own run loop, a check only one
+ * teammate can perform, and an answer to the recipient's own report.
+ */
+const ON_ROLE_AFTER_REFUSAL = [
+  {
+    name: "a bot's own run loop",
+    sender: chief,
+    recipient: expense,
+    message:
+      "Add the Schedule memory topic to your own run loop so you poll it every run, not only when a wake arrives.",
+  },
+  {
+    name: "the only bot that can reach the live site",
+    sender: docs,
+    recipient: siteChecker,
+    message:
+      "Please verify on the live site that the night shift can still sign in and open the main pages after the deploy.",
+  },
+  {
+    name: "an answer to the recipient's own report",
+    sender: engineer,
+    recipient: docs,
+    message:
+      "Your double 401 is not a route bug: the reply token is single-use and your first answer spent it. Use message_bot for a second message.",
+  },
+];
+
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]);
 
@@ -45,13 +91,14 @@ function input(overrides: Partial<BotMessageGateInput> = {}): BotMessageGateInpu
 
 type SentRequest = {
   state: {
+    rubricVersion: string;
     sender: { name: string; description: string };
     recipient: { name: string; description: string };
     teammates: Array<{ id: string; name: string; description: string }>;
     message: { text: string; images?: string[] };
     sender_task?: string;
   };
-  questions: Record<string, { criteria: Record<string, string> }>;
+  questions: Record<string, { instructions: string; criteria: Record<string, string> }>;
   assets?: Record<string, { type: string; format: string; data_base64: string }>;
 };
 
@@ -100,6 +147,40 @@ describe("bot message gate", () => {
     const result = await new DecisionBotMessageGate({ fetch: api.fetch }).check(input(), context);
     expect(result).toEqual({ refused: false, gate: { verdict: "on_role", confidence: 0.92 } });
   });
+
+  it("sends the v3 rubric, with the three on-role cases", async () => {
+    const api = fakeTypesafe();
+    await new DecisionBotMessageGate({ fetch: api.fetch }).check(input(), context);
+    expect(BOT_MESSAGE_GATE_RUBRIC_VERSION).toBe("bot-message-v3");
+    expect(api.sent().state.rubricVersion).toBe("bot-message-v3");
+    const role = api.sent().questions.role_fit!;
+    expect(role.instructions).toContain("answers a question the recipient asked");
+    expect(role.instructions).toContain("the runs and routines it performs");
+    expect(role.instructions).toContain("the only teammate who can do the work");
+    expect(role.criteria.true).toContain("Any of the three on-role cases holds");
+    expect(role.criteria.false).toContain("no part in the work at all");
+    // The wider rubric keeps the owner questions the refusal path needs.
+    expect(Object.keys(api.sent().questions)).toEqual(["role_fit", "owner_exists", "owner"]);
+  });
+
+  it.each(ON_ROLE_AFTER_REFUSAL)(
+    "delivers $name, which the old rubric refused",
+    async ({ sender, recipient, message }) => {
+      const api = fakeTypesafe({ role_fit: 0.9 });
+      const result = await new DecisionBotMessageGate({ fetch: api.fetch }).check(
+        input({
+          sender,
+          recipient,
+          roster: [sender, recipient, potato, docs, crumb, engineer],
+          message,
+        }),
+        context,
+      );
+      expect(result).toEqual({ refused: false, gate: { verdict: "on_role", confidence: 0.9 } });
+      expect(api.sent().state.message.text).toBe(message);
+      expect(api.sent().state.recipient.name).toBe(recipient.name);
+    },
+  );
 
   it("refuses an off-role message and names the teammate whose role fits", async () => {
     const api = fakeTypesafe({

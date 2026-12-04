@@ -14,7 +14,7 @@ import {
 
 describe("bot message gate cases", () => {
   it("are a versioned, reviewed set with unique ids and both outcomes", () => {
-    expect(BOT_MESSAGE_GATE_FIXTURE_VERSION).toBe("bot-message-gate-cases-v1");
+    expect(BOT_MESSAGE_GATE_FIXTURE_VERSION).toBe("bot-message-gate-cases-v2");
     const ids = BOT_MESSAGE_GATE_CASES.map((c) => c.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(BOT_MESSAGE_GATE_CASES.length).toBeGreaterThanOrEqual(16);
