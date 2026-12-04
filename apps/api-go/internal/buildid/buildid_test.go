@@ -33,6 +33,14 @@ func write(t *testing.T, path, body string, modified time.Time) {
 	}
 }
 
+// newAged follows path with the file's age taken from mtime alone, so a test places the settle
+// boundary exactly; the tests of the ctime rule use New directly.
+func newAged(path string, clk *clock) *Reader {
+	reader := New(path, Settle, clk.now)
+	reader.mtimeOnly = true
+	return reader
+}
+
 func fixture(t *testing.T, body string, age time.Duration) (string, *clock) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "build-id")
@@ -81,7 +89,7 @@ func TestStartupAdoptsTheFileWhateverItsAge(t *testing.T) {
 
 func TestANewIDIsAdoptedOnlyOnceTheFileHasSettled(t *testing.T) {
 	path, clk := fixture(t, idOld+"\n", time.Hour)
-	reader := New(path, Settle, clk.now)
+	reader := newAged(path, clk)
 
 	write(t, path, idNew+"\n", clk.t.Add(-time.Second)) // the build is still writing its assets
 	if id, changed := reader.Poll(); changed || id != idOld {
@@ -102,7 +110,7 @@ func TestANewIDIsAdoptedOnlyOnceTheFileHasSettled(t *testing.T) {
 
 func TestAnEmptyTornOrMalformedFileKeepsTheLastGoodID(t *testing.T) {
 	path, clk := fixture(t, idOld+"\n", time.Hour)
-	reader := New(path, Settle, clk.now)
+	reader := newAged(path, clk)
 	for i, body := range []string{"", "\n", "2026120", "20261205101", "not-a-build", idNew + "garbage"} {
 		write(t, path, body, clk.t.Add(-time.Hour-time.Duration(i+1)*time.Minute))
 		if id, changed := reader.Poll(); changed || id != idOld || reader.Current() != idOld {
@@ -118,7 +126,7 @@ func TestAnEmptyTornOrMalformedFileKeepsTheLastGoodID(t *testing.T) {
 
 func TestAMissingFileKeepsTheIDAndAnAppearingFileIsAdopted(t *testing.T) {
 	path, clk := fixture(t, idOld+"\n", time.Hour)
-	reader := New(path, Settle, clk.now)
+	reader := newAged(path, clk)
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +140,7 @@ func TestAMissingFileKeepsTheIDAndAnAppearingFileIsAdopted(t *testing.T) {
 
 	// A process that started with no file picks the first one up.
 	late := filepath.Join(t.TempDir(), "build-id")
-	reader = New(late, Settle, clk.now)
+	reader = newAged(late, clk)
 	if reader.Current() != "" {
 		t.Fatal("an absent file gave an id")
 	}
@@ -146,7 +154,7 @@ func TestAMissingFileKeepsTheIDAndAnAppearingFileIsAdopted(t *testing.T) {
 // and the size are the same as before.
 func TestAReplacedFileIsSeenByItsInode(t *testing.T) {
 	path, clk := fixture(t, idOld+"\n", time.Hour)
-	reader := New(path, Settle, clk.now)
+	reader := newAged(path, clk)
 	stamp := clk.t.Add(-time.Hour)
 	staged := path + ".next"
 	write(t, staged, idNew+"\n", stamp) // same mtime, same size
@@ -161,7 +169,7 @@ func TestAReplacedFileIsSeenByItsInode(t *testing.T) {
 // The same id rewritten (a rebuild of the same second) moves the identity but not the id.
 func TestARewriteOfTheSameIDIsNotAChange(t *testing.T) {
 	path, clk := fixture(t, idOld+"\n", time.Hour)
-	reader := New(path, Settle, clk.now)
+	reader := newAged(path, clk)
 	write(t, path, idOld+"\n", clk.t.Add(-30*time.Minute))
 	if id, changed := reader.Poll(); changed || id != idOld {
 		t.Fatalf("got %q, %v", id, changed)
@@ -172,6 +180,7 @@ func TestFollowAppliesAdoptedIDsUntilStopped(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "build-id")
 	write(t, path, idOld+"\n", time.Now().Add(-time.Hour))
 	reader := New(path, Settle, nil)
+	reader.mtimeOnly = true // the file is stamped an hour old; its ctime is the write just now
 
 	var mu sync.Mutex
 	var applied []string
@@ -202,7 +211,7 @@ func TestFollowAppliesAdoptedIDsUntilStopped(t *testing.T) {
 
 func TestPollAndCurrentAreSafeTogether(t *testing.T) {
 	path, clk := fixture(t, idOld+"\n", time.Hour)
-	reader := New(path, Settle, clk.now)
+	reader := newAged(path, clk)
 	var group sync.WaitGroup
 	for i := 0; i < 4; i++ {
 		group.Add(2)
@@ -229,7 +238,7 @@ func TestPollAndCurrentAreSafeTogether(t *testing.T) {
 // rewritten file is adopted by the poll that finds it unchanged.
 func TestAFileChangedDuringTheReadIsNotAdopted(t *testing.T) {
 	path, clk := fixture(t, idOld+"\n", time.Hour)
-	reader := New(path, Settle, clk.now)
+	reader := newAged(path, clk)
 	write(t, path, idNew+"\n", clk.t.Add(-2*time.Hour))
 	rewritten := false
 	reader.afterRead = func() {
@@ -245,4 +254,121 @@ func TestAFileChangedDuringTheReadIsNotAdopted(t *testing.T) {
 	if id, changed := reader.Poll(); !changed || id != idNew {
 		t.Fatalf("the finished file was not adopted: %q, %v", id, changed)
 	}
+}
+
+// The deploy copies dist with the build's mtimes preserved (cp -p, rsync -a, tar): the new file is
+// an hour old by mtime and written just now by ctime. The settle counts from the write.
+func TestACopyThatKeepsOldMtimesStillSettles(t *testing.T) {
+	for name, install := range map[string]func(t *testing.T, path string, stamp time.Time){
+		"rename over": func(t *testing.T, path string, stamp time.Time) {
+			staged := path + ".next"
+			write(t, staged, idNew+"\n", stamp)
+			if err := os.Rename(staged, path); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"rewrite in place": func(t *testing.T, path string, stamp time.Time) { write(t, path, idNew+"\n", stamp) },
+		"remove and copy": func(t *testing.T, path string, stamp time.Time) {
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+			write(t, path, idNew+"\n", stamp)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "build-id")
+			write(t, path, idOld+"\n", time.Now().Add(-2*time.Hour))
+			clk := &clock{t: time.Now()}
+			reader := New(path, Settle, clk.now) // the real rule: mtime and ctime
+			install(t, path, time.Now().Add(-time.Hour))
+			clk.t = time.Now()
+			if id, changed := reader.Poll(); changed || id != idOld {
+				t.Fatalf("a copy with old mtimes was adopted at once: %q, %v", id, changed)
+			}
+			clk.t = time.Now().Add(Settle - time.Second)
+			if id, changed := reader.Poll(); changed || id != idOld {
+				t.Fatalf("a copy was adopted inside the settle time: %q, %v", id, changed)
+			}
+			clk.t = time.Now().Add(Settle + time.Second)
+			if id, changed := reader.Poll(); !changed || id != idNew {
+				t.Fatalf("a settled copy was not adopted: %q, %v", id, changed)
+			}
+		})
+	}
+}
+
+// A file stamped in the future (a build host with a fast clock) waits until the clock reaches it,
+// plus the settle time. That is the safe direction, and it is bounded by the skew.
+func TestAFutureMtimeWaitsForTheClock(t *testing.T) {
+	path, clk := fixture(t, idOld+"\n", time.Hour)
+	reader := newAged(path, clk)
+	write(t, path, idNew+"\n", clk.t.Add(time.Hour))
+	clk.t = clk.t.Add(time.Second)
+	if id, changed := reader.Poll(); changed || id != idOld {
+		t.Fatalf("a file from the future was adopted: %q, %v", id, changed)
+	}
+	clk.t = clk.t.Add(time.Hour + Settle - 2*time.Second) // 1s short of mtime + settle
+	if id, changed := reader.Poll(); changed || id != idOld {
+		t.Fatalf("adopted before the clock passed mtime + settle: %q, %v", id, changed)
+	}
+	clk.t = clk.t.Add(time.Second)
+	if id, changed := reader.Poll(); !changed || id != idNew {
+		t.Fatalf("not adopted once the clock passed mtime + settle: %q, %v", id, changed)
+	}
+}
+
+func TestAnUnreadableFileKeepsTheIDUntilItCanBeRead(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a mode-000 file")
+	}
+	path, clk := fixture(t, idOld+"\n", time.Hour)
+	reader := newAged(path, clk)
+	write(t, path, idNew+"\n", clk.t.Add(-2*time.Hour))
+	if err := os.Chmod(path, 0); err != nil {
+		t.Fatal(err)
+	}
+	if id, changed := reader.Poll(); changed || id != idOld || reader.Current() != idOld {
+		t.Fatalf("an unreadable file changed the id: %q, %v", id, changed)
+	}
+	if err := os.Chmod(path, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if id, changed := reader.Poll(); !changed || id != idNew {
+		t.Fatalf("the readable file was not adopted: %q, %v", id, changed)
+	}
+}
+
+// stop returns only after a poll that is already reading the file has finished and applied its
+// result, so the caller can tear down what apply feeds.
+func TestStopWaitsForAPollInFlight(t *testing.T) {
+	path, clk := fixture(t, idOld+"\n", time.Hour)
+	reader := newAged(path, clk)
+	write(t, path, idNew+"\n", clk.t.Add(-2*time.Hour))
+	reading, release := make(chan struct{}), make(chan struct{})
+	reader.afterRead = func() {
+		close(reading)
+		<-release
+	}
+	var applied sync.WaitGroup
+	applied.Add(1)
+	stop := Follow(reader, time.Millisecond, func(string) { applied.Done() }, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	select {
+	case <-reading:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the poll never started")
+	}
+	stopped := make(chan struct{})
+	go func() { stop(); close(stopped) }()
+	select {
+	case <-stopped:
+		t.Fatal("stop returned while a poll was in flight")
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(release)
+	select {
+	case <-stopped:
+	case <-time.After(5 * time.Second):
+		t.Fatal("stop did not return after the poll finished")
+	}
+	applied.Wait() // the in-flight poll applied its id before stop returned
 }

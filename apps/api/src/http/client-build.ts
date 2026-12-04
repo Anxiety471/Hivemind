@@ -17,11 +17,12 @@ export const WEB_BUILD_POLL_MS = 1_000;
 
 const DEPLOYED_WEB_BUILD_FILE = new URL("../../web/dist/build-id", import.meta.url);
 
-type FileVersion = { mtimeNs: bigint; ino: bigint; size: bigint };
+/** `ctimeNs` is not part of the identity (a chmod moves it); it only dates the last change. */
+type FileVersion = { mtimeNs: bigint; ctimeNs: bigint; ino: bigint; size: bigint };
 
 const versionOf = (file: URL): FileVersion | undefined => {
   const stat = statSync(file, { bigint: true, throwIfNoEntry: false });
-  return stat && { mtimeNs: stat.mtimeNs, ino: stat.ino, size: stat.size };
+  return stat && { mtimeNs: stat.mtimeNs, ctimeNs: stat.ctimeNs, ino: stat.ino, size: stat.size };
 };
 const sameVersion = (a: FileVersion, b: FileVersion | undefined) =>
   b !== undefined && a.mtimeNs === b.mtimeNs && a.ino === b.ino && a.size === b.size;
@@ -37,7 +38,10 @@ const sameVersion = (a: FileVersion, b: FileVersion | undefined) =>
  * looks at the file at most once per `pollMs`, and
  * - the id the process starts with is adopted whatever the file's age;
  * - a later id is adopted only once the file is `settleMs` old: the build emits it while the
- *   assets the web server serves are still being written;
+ *   assets the web server serves are still being written. Its age counts from the later of its
+ *   mtime and ctime: a deploy that copies `dist` keeps the build's old mtimes (cp -p, rsync -a,
+ *   tar) but cannot keep ctime, which is when the copy landed. A file stamped in the future (a
+ *   skewed build host) waits until the clock reaches it plus `settleMs`, the safe direction;
  * - a change is a different mtime, inode or size (an atomic rename and an in-place rewrite alike);
  * - an empty, torn, malformed or missing file keeps the last good id, and is looked at again.
  * Each reader keeps its own state.
@@ -45,7 +49,12 @@ const sameVersion = (a: FileVersion, b: FileVersion | undefined) =>
 export function createWebBuildReader(
   file: URL = DEPLOYED_WEB_BUILD_FILE,
   options: {
+    /** Wall clock in ms, for the file's age. */
     now?: () => number;
+    /** Monotonic ms for the poll throttle, so a clock step cannot freeze or flood the polling. */
+    monotonic?: () => number;
+    /** Test seam: age from mtime alone, so a test places the settle boundary exactly. */
+    mtimeOnly?: boolean;
     settleMs?: number;
     pollMs?: number;
     /** Test seam: runs between reading the file and checking it again. */
@@ -53,12 +62,13 @@ export function createWebBuildReader(
   } = {},
 ): () => string | undefined {
   const now = options.now ?? Date.now;
+  const monotonic = options.monotonic ?? (() => performance.now());
   const settleMs = options.settleMs ?? WEB_BUILD_SETTLE_MS;
   const pollMs = options.pollMs ?? WEB_BUILD_POLL_MS;
 
   let current: string | undefined;
   let adopted: FileVersion | undefined;
-  let checkedAt = now();
+  let checkedAt = monotonic();
 
   /** The id in the file if it is complete and did not change while it was read. */
   const readStable = (version: FileVersion): string | undefined => {
@@ -79,13 +89,15 @@ export function createWebBuildReader(
   }
 
   return () => {
-    const at = now();
-    if (at - checkedAt < pollMs) return current;
-    checkedAt = at;
+    const tick = monotonic();
+    if (tick - checkedAt < pollMs) return current;
+    checkedAt = tick;
     try {
       const version = versionOf(file);
       if (!version || (adopted && sameVersion(version, adopted))) return current;
-      if (at - Number(version.mtimeNs / 1_000_000n) < settleMs) return current;
+      const changedNs =
+        options.mtimeOnly || version.mtimeNs >= version.ctimeNs ? version.mtimeNs : version.ctimeNs;
+      if (now() - Number(changedNs / 1_000_000n) < settleMs) return current;
       const build = readStable(version);
       if (build) {
         current = build;

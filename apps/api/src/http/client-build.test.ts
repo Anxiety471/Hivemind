@@ -85,7 +85,8 @@ const T0 = Date.UTC(2026, 11, 5, 12, 0, 0);
 function follow(initial: string | null, age = 3_600_000) {
   const dir = mkdtempSync(path.join(tmpdir(), "rk-build-"));
   const file = path.join(dir, "build-id");
-  const clock = { at: T0 };
+  // `at` is the wall clock; `skew` is how far it has been stepped, so `at - skew` is monotonic.
+  const clock = { at: T0, skew: 0 };
   const write = (body: string, ageMs: number, target = file) => {
     writeFileSync(target, body);
     const stamp = new Date(clock.at - ageMs);
@@ -93,7 +94,12 @@ function follow(initial: string | null, age = 3_600_000) {
   };
   if (initial !== null) write(initial, age);
   const reader = (extra: Parameters<typeof createWebBuildReader>[1] = {}) =>
-    createWebBuildReader(pathToFileURL(file), { now: () => clock.at, ...extra });
+    createWebBuildReader(pathToFileURL(file), {
+      now: () => clock.at,
+      monotonic: () => clock.at - clock.skew,
+      mtimeOnly: true,
+      ...extra,
+    });
   /** Moves past the poll interval and reads. */
   const poll = (read: () => string | undefined) => {
     clock.at += WEB_BUILD_POLL_MS;
@@ -205,5 +211,64 @@ describe("the web build id follows its file", () => {
     b.write(`${OLD}\n`, 7_200_000);
     expect(b.poll(readB)).toBe(OLD);
     expect(a.poll(readA)).toBe(NEW);
+  });
+
+  // The deploy copies dist with the build's mtimes preserved (cp -p, rsync -a, tar): the new file
+  // is an hour old by mtime and was written just now by ctime. The settle counts from the write.
+  it.each([
+    [
+      "renamed over",
+      (f: ReturnType<typeof follow>, stamp: Date) => {
+        const staged = `${f.file}.next`;
+        writeFileSync(staged, `${NEW}\n`);
+        utimesSync(staged, stamp, stamp);
+        renameSync(staged, f.file);
+      },
+    ],
+    [
+      "rewritten in place",
+      (f: ReturnType<typeof follow>, stamp: Date) => {
+        writeFileSync(f.file, `${NEW}\n`);
+        utimesSync(f.file, stamp, stamp);
+      },
+    ],
+    [
+      "removed and copied",
+      (f: ReturnType<typeof follow>, stamp: Date) => {
+        rmSync(f.file);
+        writeFileSync(f.file, `${NEW}\n`);
+        utimesSync(f.file, stamp, stamp);
+      },
+    ],
+  ])("settles a copy that keeps old mtimes: %s", (_name, install) => {
+    const f = follow(`${OLD}\n`);
+    let wall = Date.now();
+    const read = f.reader({ mtimeOnly: false, now: () => wall });
+    install(f, new Date(Date.now() - 3_600_000));
+    wall = Date.now();
+    expect(f.poll(read)).toBe(OLD); // old by mtime, just written by ctime
+    wall = Date.now() + WEB_BUILD_SETTLE_MS - 1_000;
+    expect(f.poll(read)).toBe(OLD);
+    wall = Date.now() + WEB_BUILD_SETTLE_MS + 1_000;
+    expect(f.poll(read)).toBe(NEW);
+  });
+
+  it("waits for the clock to reach a file stamped in the future, plus the settle time", () => {
+    const f = follow(`${OLD}\n`);
+    const read = f.reader();
+    f.write(`${NEW}\n`, -3_600_000); // an hour ahead of the clock
+    expect(f.poll(read)).toBe(OLD);
+    f.clock.at += 3_600_000 + WEB_BUILD_SETTLE_MS - 2 * WEB_BUILD_POLL_MS - 1; // 1ms short
+    expect(f.poll(read)).toBe(OLD);
+    expect(f.poll(read)).toBe(NEW);
+  });
+
+  it("keeps polling when the wall clock steps back", () => {
+    const f = follow(`${OLD}\n`);
+    const read = f.reader();
+    f.clock.at -= 3_600_000; // an NTP step or a VM resume
+    f.clock.skew -= 3_600_000;
+    f.write(`${NEW}\n`, 3_600_000); // settled by the stepped clock
+    expect(f.poll(read)).toBe(NEW);
   });
 });

@@ -10,7 +10,11 @@
 //     restarts);
 //   - a later id is adopted only once the file has been unchanged for the settle time: the build
 //     emits it while it is still writing the assets the web server serves, and an id announced
-//     early sends a tab to a half-written dist;
+//     early sends a tab to a half-written dist. The file's age is measured from the later of its
+//     modification and status-change times: a deploy that copies dist keeps the build's old
+//     mtimes (cp -p, rsync -a, tar), but cannot keep ctime, which is when the copy landed. A
+//     file stamped in the future (a skewed build host) therefore waits until the clock reaches it
+//     plus the settle time, which is the safe direction;
 //   - a change is a different modification time, inode or size, so an atomic rename (new inode)
 //     and an in-place rewrite are both seen even when the new id is the same length;
 //   - an unreadable, empty, torn or malformed file never replaces the id: the last good one
@@ -62,6 +66,9 @@ type Reader struct {
 
 	// afterRead, when set (tests only), runs between reading the file and checking it again.
 	afterRead func()
+	// mtimeOnly (tests only) measures the file's age from mtime alone, so a test can place the
+	// settle boundary exactly; production also counts ctime.
+	mtimeOnly bool
 
 	mu      sync.Mutex
 	adopted identity
@@ -93,6 +100,18 @@ func New(path string, settle time.Duration, now func() time.Time) *Reader {
 	return r
 }
 
+// changedAt is when the file last changed: the later of its mtime and ctime.
+func (r *Reader) changedAt(info os.FileInfo) time.Time {
+	changed := info.ModTime()
+	if r.mtimeOnly {
+		return changed
+	}
+	if status := statusChangeOf(info); status.After(changed) {
+		return status
+	}
+	return changed
+}
+
 // Current is the id in force.
 func (r *Reader) Current() string {
 	r.mu.Lock()
@@ -115,7 +134,7 @@ func (r *Reader) Poll() (id string, changed bool) {
 	if r.seen && version == r.adopted {
 		return r.current, false
 	}
-	if r.now().Sub(version.modified) < r.settle {
+	if r.now().Sub(r.changedAt(info)) < r.settle {
 		return r.current, false // still being written, or just written: wait
 	}
 	body, err := os.ReadFile(r.path)

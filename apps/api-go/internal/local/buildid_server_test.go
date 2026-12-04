@@ -70,3 +70,18 @@ func TestSetBuildIDIsSafeWhileServing(t *testing.T) {
 	}
 	group.Wait()
 }
+
+// Config.BuildID is the id the server starts with; SetBuildID replaces it.
+func TestNewStartsWithTheConfiguredBuildID(t *testing.T) {
+	s := buildServer()
+	if got := s.BuildID(); got != "20261117113741" {
+		t.Fatalf("BuildID = %q, want the configured id", got)
+	}
+	if got := post(s, "").Header().Get("X-Rakazo-Build"); got != "20261117113741" {
+		t.Fatalf("header = %q before any SetBuildID", got)
+	}
+	empty := New(nil, auth.New(nil, auth.Config{}), nil, Config{})
+	if got := empty.BuildID(); got != "" {
+		t.Fatalf("BuildID = %q with none configured", got)
+	}
+}
