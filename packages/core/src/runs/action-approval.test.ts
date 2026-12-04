@@ -1352,6 +1352,27 @@ describe("prodGuardClass: heredoc into ssh through a pipe (G)", () => {
   });
 });
 
+// Review round 7: an exec runs its payload inside the container, and ssh -N runs no remote command.
+describe("prodGuardClass: docker exec and ssh -N (H)", () => {
+  it.each([
+    ["docker exec app systemctl restart x", "systemctl"],
+    ["docker exec -e FOO=1 app systemctl restart x", "systemctl"],
+    ["docker container exec app systemctl restart x", "systemctl"],
+    ["docker compose exec app systemctl restart x", "systemctl"],
+    ["docker compose -f docker-compose.yml exec app systemctl restart x", "systemctl"],
+    ["docker exec app sh -c 'systemctl restart x'", "systemctl"],
+    ["docker exec -i app sh <<EOF\nsystemctl restart x\nEOF", "systemctl"],
+    ["docker exec -i app bash -s <<EOF\nsystemctl restart x\nEOF", "systemctl"],
+    ["docker exec -i app cat <<EOF\nsystemctl restart x\nEOF", undefined],
+    ["docker exec app echo hi", undefined],
+    ["ssh -N host <<EOF\nsystemctl restart x\nEOF", undefined],
+    ["ssh -fN host <<EOF\nsystemctl restart x\nEOF", undefined],
+    ["ssh -o BatchMode=yes host <<EOF\nsystemctl restart x\nEOF", "systemctl"],
+  ])("classifies %j as %s", (command, guardClass) => {
+    expect(prodGuardClass(command)).toBe(guardClass);
+  });
+});
+
 describe("dataRootsToIgnore", () => {
   it("keeps only a data root strictly inside a protected root", () => {
     expect(
