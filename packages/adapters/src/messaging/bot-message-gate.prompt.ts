@@ -1,7 +1,7 @@
 import type { DecisionChoiceQuestion, DecisionNoulQuestion } from "@rakazo/adapter-kit";
 
 /** Bumped whenever the questions or criteria change, so logged verdicts stay attributable. */
-export const BOT_MESSAGE_GATE_RUBRIC_VERSION = "bot-message-v2";
+export const BOT_MESSAGE_GATE_RUBRIC_VERSION = "bot-message-v3";
 
 const IMAGES = "Images listed in `message.images`, when present, belong to the message.";
 
@@ -11,9 +11,9 @@ export function botMessageRoleQuestion(): DecisionNoulQuestion {
     type: "noul",
     instructions: `Does \`recipient.description\` cover the subject of \`message.text\`? Judge only against the roles in the state. ${IMAGES}`,
     criteria: {
-      true: "The message asks the recipient for work, a decision, a review or an answer inside its role, or tells it about something its role owns.",
+      true: "The message asks the recipient for work, a decision, a review or an answer inside its role, or tells it about something its role owns. It is on role too when it answers a question the recipient asked, or continues a thread the recipient started; when it concerns the recipient's own operation, meaning its runs, its routines, the schedule it follows, its tools, its settings, or the memory topics it reads; or when the recipient is the only teammate who can do the work, by unique access, tools or role, even when the subject sits in the sender's area.",
       false:
-        "The subject belongs to another teammate's role, or the recipient has no part in it. An update, FYI or request sent to a teammate with no part in the subject is a no.",
+        "Off role only when none of the on-role clauses holds: the subject belongs to another teammate's role, or the recipient has no part in it. An update, FYI or request sent to a teammate with no part in the subject is a no.",
     },
   };
 }
