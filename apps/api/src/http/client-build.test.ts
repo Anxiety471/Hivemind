@@ -1,4 +1,12 @@
-import { chmodSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdtempSync,
+  renameSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -105,7 +113,13 @@ function follow(initial: string | null, age = 3_600_000) {
     clock.at += WEB_BUILD_POLL_MS;
     return read();
   };
-  return { dir, file, clock, write, reader, poll };
+  /** A reader built the way `app.ts` builds one: no `mtimeOnly` (only the clocks are injected). */
+  const production = (extra: Parameters<typeof createWebBuildReader>[1] = {}) =>
+    createWebBuildReader(pathToFileURL(file), {
+      monotonic: () => clock.at - clock.skew,
+      ...extra,
+    });
+  return { dir, file, clock, write, reader, production, poll };
 }
 
 describe("the web build id follows its file", () => {
@@ -243,7 +257,7 @@ describe("the web build id follows its file", () => {
   ])("settles a copy that keeps old mtimes: %s", (_name, install) => {
     const f = follow(`${OLD}\n`);
     let wall = Date.now();
-    const read = f.reader({ mtimeOnly: false, now: () => wall });
+    const read = f.production({ now: () => wall });
     install(f, new Date(Date.now() - 3_600_000));
     wall = Date.now();
     expect(f.poll(read)).toBe(OLD); // old by mtime, just written by ctime
@@ -269,6 +283,87 @@ describe("the web build id follows its file", () => {
     f.clock.at -= 3_600_000; // an NTP step or a VM resume
     f.clock.skew -= 3_600_000;
     f.write(`${NEW}\n`, 3_600_000); // settled by the stepped clock
+    expect(f.poll(read)).toBe(NEW);
+  });
+
+  // The reader app.ts builds is `createWebBuildReader()`: the real clock, the real monotonic
+  // source, a 1 s poll and a 5 s settle, and no way to opt out of ctime. This runs exactly that,
+  // on a real file, and shows the settle is not skipped for a copy that keeps an old mtime.
+  it("the default reader, as app.ts builds it, polls on the real clock and settles by ctime", async () => {
+    const f = follow(`${OLD}\n`);
+    const read = createWebBuildReader(pathToFileURL(f.file));
+    expect(read()).toBe(OLD);
+    f.write(`${NEW}\n`, 3_600_000, `${f.file}.next`);
+    renameSync(`${f.file}.next`, f.file);
+    utimesSync(f.file, new Date(Date.now() - 3_600_000), new Date(Date.now() - 3_600_000));
+    await new Promise((resolve) => setTimeout(resolve, WEB_BUILD_POLL_MS + 100));
+    // Polled (a poll interval has passed on the real monotonic clock), and held: written just now.
+    expect(read()).toBe(OLD);
+  });
+
+  // The production monotonic source: `checkedAt` must start on the same scale as `tick`. Were it
+  // taken from the wall clock, `tick - checkedAt` would be hugely negative and the poll would never
+  // run. Only the poll interval and the settle are shortened; both clocks are the real ones.
+  it("polls with the default monotonic source after a short real wait", async () => {
+    const f = follow(`${OLD}\n`);
+    const read = createWebBuildReader(pathToFileURL(f.file), { pollMs: 20, settleMs: 0 });
+    f.write(`${NEW}\n`, 3_600_000, `${f.file}.next`);
+    renameSync(`${f.file}.next`, f.file);
+    const old = new Date(Date.now() - 3_600_000);
+    utimesSync(f.file, old, old);
+    expect(read()).toBe(OLD); // inside the first poll interval
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(read()).toBe(NEW);
+  });
+
+  it("adopts a file exactly settleMs old, not one millisecond sooner", () => {
+    const f = follow(`${OLD}\n`);
+    const read = f.reader();
+    f.write(`${NEW}\n`, WEB_BUILD_SETTLE_MS - WEB_BUILD_POLL_MS); // 4 s old now, 5 s at the poll
+    f.clock.at -= 1; // the poll finds it 4999 ms old
+    f.clock.skew -= 1;
+    expect(f.poll(read)).toBe(OLD);
+    f.clock.at += 1; // and the next one exactly 5000 ms + the poll interval
+    expect(f.poll(read)).toBe(NEW);
+    const exact = follow(`${OLD}\n`);
+    const readExact = exact.reader();
+    exact.write(`${NEW}\n`, WEB_BUILD_SETTLE_MS - WEB_BUILD_POLL_MS);
+    expect(exact.poll(readExact)).toBe(NEW); // exactly settleMs old at the poll
+  });
+
+  // The age is counted from ctime alone when mtime says "long ago". With the production rule, a
+  // copy that kept an hour-old mtime is dated by the moment it landed, to the millisecond.
+  it("dates a copy with an old mtime by its ctime, to the millisecond", () => {
+    const f = follow(`${OLD}\n`);
+    let wall = Date.now();
+    const read = f.production({ now: () => wall });
+    const staged = `${f.file}.next`;
+    writeFileSync(staged, `${NEW}\n`);
+    utimesSync(staged, new Date(Date.now() - 3_600_000), new Date(Date.now() - 3_600_000));
+    renameSync(staged, f.file);
+    const ctimeMs = Number(statSync(f.file, { bigint: true }).ctimeNs / 1_000_000n);
+    wall = ctimeMs + WEB_BUILD_SETTLE_MS - 1;
+    expect(f.poll(read)).toBe(OLD);
+    wall = ctimeMs + WEB_BUILD_SETTLE_MS;
+    expect(f.poll(read)).toBe(NEW);
+  });
+
+  // The other direction of max(mtime, ctime): mtime ahead of the clock, ctime now. Dating by ctime
+  // alone would adopt it five seconds after the write; the rule waits for the mtime.
+  it("keeps waiting for a future mtime even though its ctime has settled", () => {
+    const f = follow(`${OLD}\n`);
+    let wall = Date.now();
+    const read = f.production({ now: () => wall });
+    const aheadMs = 3_600_000;
+    writeFileSync(f.file, `${NEW}\n`);
+    // A whole second, so utimes (which takes float seconds) stores exactly this mtime.
+    const ahead = new Date(Math.floor((Date.now() + aheadMs) / 1000) * 1000);
+    utimesSync(f.file, ahead, ahead);
+    wall = Date.now() + WEB_BUILD_SETTLE_MS + 1_000; // ctime is 6 s old, mtime is an hour ahead
+    expect(f.poll(read)).toBe(OLD);
+    wall = ahead.getTime() + WEB_BUILD_SETTLE_MS - 1;
+    expect(f.poll(read)).toBe(OLD);
+    wall = ahead.getTime() + WEB_BUILD_SETTLE_MS;
     expect(f.poll(read)).toBe(NEW);
   });
 });
