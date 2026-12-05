@@ -24,7 +24,7 @@ import (
 // catalog then comes from the provider, and the handler may update the member's connections. The
 // connectorId and query take no part in the empty answer.
 func Catalog(ctx context.Context, database *db.DB, services shared.ServicesConfig, actor db.Actor, raw orpc.Input) (any, *orpc.Error) {
-	if services.ComposioConfigured || services.PipedreamConfigured {
+	if !services.ComposioAbsent || !services.PipedreamAbsent {
 		return nil, local.ErrDecline
 	}
 	if issues := catalogInput(raw); issues != nil {

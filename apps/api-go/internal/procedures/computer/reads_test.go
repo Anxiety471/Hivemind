@@ -152,14 +152,17 @@ func TestHomeVersionsConstantMatchesTypeScript(t *testing.T) {
 	}
 }
 
-// With object storage configured the request is declined before its input is read or the
-// database is touched (a nil database would panic).
+// With object storage possibly configured (the zero value, or any config but its absence) the
+// request is declined before its input is read or the database is touched (a nil database would
+// panic).
 func TestHomeVersionsDeclinesWithObjectStorage(t *testing.T) {
-	for _, body := range []string{`{"botId":"b1"}`, `{}`, `null`, ``, `{"botId":""}`} {
-		answer, failure := HomeVersions(context.Background(), nil, shared.ServicesConfig{ObjectStorageConfigured: true},
-			db.Actor{}, orpc.Input{Raw: json.RawMessage(body)})
-		if failure != local.ErrDecline || answer != nil {
-			t.Errorf("%q: (%v, %v)", body, answer, failure)
+	for _, services := range []shared.ServicesConfig{{}, {ComposioAbsent: true, PipedreamAbsent: true}} {
+		for _, body := range []string{`{"botId":"b1"}`, `{}`, `null`, ``, `{"botId":""}`} {
+			answer, failure := HomeVersions(context.Background(), nil, services,
+				db.Actor{}, orpc.Input{Raw: json.RawMessage(body)})
+			if failure != local.ErrDecline || answer != nil {
+				t.Errorf("%+v %q: (%v, %v)", services, body, answer, failure)
+			}
 		}
 	}
 }

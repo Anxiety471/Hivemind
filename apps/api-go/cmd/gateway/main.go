@@ -283,54 +283,15 @@ func setupLocal(buildIDFile string, wantsVault bool, logger *slog.Logger) (*loca
 		BumpCooldown: deployment.TaskBumpCooldown,
 	})
 	webBuild := buildid.New(buildIDFile, buildid.Settle, nil)
-	server := local.New(database, sessions, procedures.All(database, shared.Deployment{
-		WebOrigin:            strings.TrimRight(deployment.WebOrigin, "/"),
-		EmailDelivery:        deployment.EmailDelivery,
-		InboundEmailDomain:   deployment.InboundEmailDomain,
-		MaxComputersPerUser:  deployment.MaxComputersPerUser,
-		Content:              ring,
-		Events:               &events.PGPublisher{Pool: database.Pool},
-		Realtime:             realtime,
-		Signals:              effectsRunner.Signals(),
-		BoardLab:             deployment.BoardLab,
-		PhoneCallsEnabled:    deployment.PhoneCallsEnabled,
-		PhoneCallRingSeconds: deployment.PhoneCallRingSeconds,
-		Audit:                effectsRunner.Recorder(),
-		Waker:                queueSvc,
-		Drive:                driveSvc,
-		Vault:                vault,
-		DefaultModel: deploymentModel(deployment.DefaultModelProvider, deployment.DefaultModel,
-			deployment.DefaultModelConfigured),
-		ApprovalModel: &shared.ModelSelection{
-			Provider: deployment.ApprovalModelProvider,
-			ModelID:  deployment.ApprovalModel,
-		},
-		ApprovalModelConfigured: deployment.ApprovalModelConfigured,
-		Me:                      meConfig(deployment),
-		Conditional: shared.ConditionalConfig{
-			BillingConfigured:     deployment.MeEnv.BillingConfigured,
-			AnalyticsActive:       deployment.MeEnv.AnalyticsActive,
-			WorkActivities:        deployment.MeEnv.WorkActivities,
-			PaymentWalletProvider: deployment.MeEnv.PaymentWalletProvider,
-		},
-		Services: shared.ServicesConfig{
-			ObjectStorageConfigured: deployment.Services.ObjectStorageConfigured,
-			ComposioConfigured:      deployment.Services.ComposioConfigured,
-			PipedreamConfigured:     deployment.Services.PipedreamConfigured,
-		},
-		Voice: shared.VoiceConfig{
-			AllowPrivateEndpoint: deployment.Voice.AllowPrivateEndpoint,
-			PublicHostsDisabled:  deployment.Voice.PublicHostsDisabled,
-			ScriptedRuntime:      deployment.Voice.ScriptedRuntime,
-			MacOSSay:             deployment.Voice.MacOSSay,
-		},
-		Messaging: shared.MessagingConfig{
-			Enabled:    deployment.Messaging.Enabled,
-			Providers:  deployment.Messaging.Providers,
-			Addresses:  deployment.Messaging.Addresses,
-			OpenSignup: deployment.Messaging.OpenSignup,
-			Installs:   deployment.Messaging.Installs,
-		},
+	server := local.New(database, sessions, buildProcedures(database, deployment, shared.Deployment{
+		Content:  ring,
+		Events:   &events.PGPublisher{Pool: database.Pool},
+		Realtime: realtime,
+		Signals:  effectsRunner.Signals(),
+		Audit:    effectsRunner.Recorder(),
+		Waker:    queueSvc,
+		Drive:    driveSvc,
+		Vault:    vault,
 	}), local.Config{
 		BuildID:        webBuild.Current(),
 		Minimums:       deployment.Minimums,
@@ -443,6 +404,66 @@ func deploymentLabs(board, code, codeFirst, doc, data bool) []string {
 		labs = append(labs, "data")
 	}
 	return labs
+}
+
+// buildProcedures registers the procedures the gateway serves: the runtime pieces main builds at
+// startup (the content key ring, the realtime fan-out, the task queue, the vault ...) in `runtime`,
+// with the deployment's configuration laid over them (withConfig). It is the one place main gets its
+// procedures from, and its own function so a test builds the same deployment from a configuration
+// (w_flags_test.go).
+func buildProcedures(database *db.DB, deployment config.Config, runtime shared.Deployment) []local.Procedure {
+	return procedures.All(database, withConfig(runtime, deployment))
+}
+
+// withConfig is `runtime` with every field derived from the configuration filled in.
+func withConfig(runtime shared.Deployment, deployment config.Config) shared.Deployment {
+	runtime.WebOrigin = strings.TrimRight(deployment.WebOrigin, "/")
+	runtime.EmailDelivery = deployment.EmailDelivery
+	runtime.InboundEmailDomain = deployment.InboundEmailDomain
+	runtime.MaxComputersPerUser = deployment.MaxComputersPerUser
+	runtime.BoardLab = deployment.BoardLab
+	runtime.PhoneCallsEnabled = deployment.PhoneCallsEnabled
+	runtime.PhoneCallRingSeconds = deployment.PhoneCallRingSeconds
+	runtime.DefaultModel = deploymentModel(deployment.DefaultModelProvider, deployment.DefaultModel,
+		deployment.DefaultModelConfigured)
+	runtime.ApprovalModel = &shared.ModelSelection{
+		Provider: deployment.ApprovalModelProvider,
+		ModelID:  deployment.ApprovalModel,
+	}
+	runtime.ApprovalModelConfigured = deployment.ApprovalModelConfigured
+	runtime.Me = meConfig(deployment)
+	runtime.Conditional = shared.ConditionalConfig{
+		BillingConfigured:     deployment.MeEnv.BillingConfigured,
+		AnalyticsActive:       deployment.MeEnv.AnalyticsActive,
+		WorkActivities:        deployment.MeEnv.WorkActivities,
+		PaymentWalletProvider: deployment.MeEnv.PaymentWalletProvider,
+	}
+	runtime.Services = servicesConfig(deployment)
+	runtime.Voice = shared.VoiceConfig{
+		AllowPrivateEndpoint: deployment.Voice.AllowPrivateEndpoint,
+		PublicHostsDisabled:  deployment.Voice.PublicHostsDisabled,
+		ScriptedRuntime:      deployment.Voice.ScriptedRuntime,
+		MacOSSay:             deployment.Voice.MacOSSay,
+	}
+	runtime.Messaging = shared.MessagingConfig{
+		Enabled:    deployment.Messaging.Enabled,
+		Providers:  deployment.Messaging.Providers,
+		Addresses:  deployment.Messaging.Addresses,
+		OpenSignup: deployment.Messaging.OpenSignup,
+		Installs:   deployment.Messaging.Installs,
+	}
+	return runtime
+}
+
+// servicesConfig is which outside services the deployment lacks, from config.ServicesEnv's
+// "configured" verdicts: shared.ServicesConfig carries absences, so a service the environment
+// configures is one the procedures decline on.
+func servicesConfig(deployment config.Config) shared.ServicesConfig {
+	return shared.ServicesConfig{
+		ObjectStorageAbsent: !deployment.Services.ObjectStorageConfigured,
+		ComposioAbsent:      !deployment.Services.ComposioConfigured,
+		PipedreamAbsent:     !deployment.Services.PipedreamConfigured,
+	}
 }
 
 // meConfig is the environment `me` answers from: config.Config as shared.MeConfig. It is its own

@@ -80,7 +80,7 @@ func idlePreview(state, providerRef *string) bool {
 // storage configured the answer lists the stored versions, so the request is DECLINED before its
 // input is read.
 func HomeVersions(ctx context.Context, database *db.DB, services shared.ServicesConfig, actor db.Actor, raw orpc.Input) (any, *orpc.Error) {
-	if services.ObjectStorageConfigured {
+	if !services.ObjectStorageAbsent {
 		return nil, local.ErrDecline
 	}
 	botID, issues := idInput(raw, "botId")

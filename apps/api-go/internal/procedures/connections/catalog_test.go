@@ -99,12 +99,14 @@ func TestCatalogConstantMatchesTypeScript(t *testing.T) {
 	}
 }
 
-// A configured provider declines before anything is read (a nil database would panic).
+// A provider that may be configured declines before anything is read (a nil database would
+// panic): the zero value is every service possibly present, and each service alone counts.
 func TestCatalogDeclinesWithEnvironmentCredentials(t *testing.T) {
 	for _, services := range []shared.ServicesConfig{
-		{ComposioConfigured: true},
-		{PipedreamConfigured: true},
-		{ComposioConfigured: true, PipedreamConfigured: true},
+		{},
+		{ComposioAbsent: true},
+		{PipedreamAbsent: true},
+		{ObjectStorageAbsent: true},
 	} {
 		for _, body := range []string{`{}`, `{"query":"x","connectorId":"composio"}`, `null`, ``, `{"query":1}`} {
 			answer, failure := Catalog(context.Background(), nil, services, db.Actor{}, orpc.Input{Raw: json.RawMessage(body)})
