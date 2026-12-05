@@ -226,7 +226,7 @@ async function seedRuns(seeded: Seeded) {
  * drop the row from the list (200). The cases pin the 500 on both sides, and the recent list,
  * whose ids query joins threads, omits the run on both sides.
  */
-function seedInvisibleRelations(kind: "thread" | "task" | "both") {
+function seedInvisibleRelations(kind: "thread" | "task" | "both" | "none") {
   return async (seeded: Seeded) => {
     const { userId, spaces } = seeded;
     const [here, away] = [spaces[0], spaces[1]];
@@ -305,6 +305,142 @@ async function seedInvisibleThread(seeded: Seeded) {
   await run("run-ok", threadHere, "task-ok", "completed", new Date(OLD.getTime() + 2_000));
   await task("task-hidden", here, threadAway, botHere);
   await run("run-hidden", threadAway, "task-hidden", "completed", new Date(OLD.getTime() + 3_000));
+}
+
+/**
+ * A hidden-thread run next to a run the output schema rejects (trigger outside the enum). TypeScript
+ * maps every row before it validates the output, so the corrupt relation wins whichever row sorts
+ * first; the update times put the rejected run ahead of or behind the hidden-thread run.
+ */
+function seedInvalidAndHidden(options: { invalidFirst: boolean; hidden: boolean }) {
+  return async (seeded: Seeded) => {
+    await seedInvisibleRelations(options.hidden ? "thread" : "none")(seeded);
+    const { userId, spaces } = seeded;
+    await system.task.create({
+      data: {
+        id: `${userId}-iv-task-bogus`,
+        spaceId: spaces[0],
+        botId: `${userId}-iv-bot-here`,
+        threadId: `${userId}-iv-thread-here`,
+        userId,
+        prompt: "bogus",
+        status: "completed",
+      },
+    });
+    await system.run.create({
+      data: {
+        id: `${userId}-iv-run-bogus`,
+        spaceId: spaces[0],
+        botId: `${userId}-iv-bot-here`,
+        threadId: `${userId}-iv-thread-here`,
+        taskId: `${userId}-iv-task-bogus`,
+        userId,
+        createdAt: OLD,
+        status: "running",
+        trigger: "bogus",
+        updatedAt: new Date(OLD.getTime() + (options.invalidFirst ? 10_000 : -10_000)),
+      },
+    });
+  };
+}
+
+// Ids that order differently under a byte, a case-insensitive or an accent-aware comparison, so a
+// tie broken by the wrong key (or by no key) shows. Both sides sort them in PostgreSQL, so the
+// expected order is whatever the column's collation says, identically.
+const TIE_IDS = ["Zz", "aa", "a_b", "a-b", "A", "a", "B", "b", "a1", "a10", "a2", "_x", "~y", "\u00c9a", "\u00e9a"];
+
+/** One bot and chat whose runs all share one updatedAt: only the id breaks the tie. */
+async function seedTiedActive(seeded: Seeded) {
+  const { userId, spaces } = seeded;
+  const bot = `${userId}-tie-bot`;
+  const thread = `${userId}-tie-thread`;
+  await system.bot.create({ data: { id: bot, spaceId: spaces[0], userId, name: "Tie", color: "blue", updatedAt: OLD } });
+  await system.thread.create({
+    data: { id: thread, spaceId: spaces[0], userId, botId: bot, nextMessageSeq: 20, nextEventSeq: 20 },
+  });
+  const run = async (id: string, updatedAt: Date) => {
+    await system.task.create({
+      data: { id: `${userId}-tie-task-${id}`, spaceId: spaces[0], botId: bot, threadId: thread, userId, prompt: `Run ${id}`, status: "completed" },
+    });
+    await system.run.create({
+      data: {
+        id: `${userId}-tie-${id}`,
+        spaceId: spaces[0],
+        botId: bot,
+        threadId: thread,
+        taskId: `${userId}-tie-task-${id}`,
+        userId,
+        createdAt: runTime(seeded),
+        status: "running",
+        trigger: "user",
+        updatedAt,
+      },
+    });
+  };
+  const tied = new Date(OLD.getTime() + 5_000);
+  for (const id of TIE_IDS) await run(id, tied);
+  // A newer pair and an older one: the update time still orders before the id does.
+  const newer = new Date(OLD.getTime() + 9_000);
+  await run("m1", newer);
+  await run("m2", newer);
+  await run("old", new Date(OLD.getTime() + 1_000));
+}
+
+/**
+ * Thirty-two chats (one bot and thread each) whose latest finished runs tie on completedAt, split
+ * in two halves that differ on updatedAt, so the LIMIT 20 cut falls inside a tie that the id alone
+ * resolves; one more chat holds two finished runs equal on both times, which DISTINCT ON must
+ * pick between by id.
+ */
+async function seedTiedRecent(seeded: Seeded) {
+  const { userId, spaces } = seeded;
+  const completedAt = new Date(OLD.getTime() + 50_000);
+  const ids = [...TIE_IDS, ...Array.from({ length: 17 }, (_, index) => `n${String(index + 1).padStart(2, "0")}`)];
+  const chat = async (id: string) => {
+    const bot = `${userId}-tr-bot-${id}`;
+    const thread = `${userId}-tr-thread-${id}`;
+    await system.bot.create({ data: { id: bot, spaceId: spaces[0], userId, name: `Chat ${id}`, color: "blue", updatedAt: OLD } });
+    await system.thread.create({
+      data: { id: thread, spaceId: spaces[0], userId, botId: bot, nextMessageSeq: 20, nextEventSeq: 20 },
+    });
+    return { bot, thread };
+  };
+  const run = async (chatIds: { bot: string; thread: string }, runId: string, updatedAt: Date) => {
+    await system.task.create({
+      data: {
+        id: `${userId}-tr-task-${runId}`,
+        spaceId: spaces[0],
+        botId: chatIds.bot,
+        threadId: chatIds.thread,
+        userId,
+        prompt: `Finished ${runId}`,
+        status: "completed",
+      },
+    });
+    await system.run.create({
+      data: {
+        id: `${userId}-tr-${runId}`,
+        spaceId: spaces[0],
+        botId: chatIds.bot,
+        threadId: chatIds.thread,
+        taskId: `${userId}-tr-task-${runId}`,
+        userId,
+        createdAt: runTime(seeded),
+        status: "completed",
+        trigger: "user",
+        completedAt,
+        updatedAt,
+      },
+    });
+  };
+  for (const [index, id] of ids.entries()) {
+    const updatedAt = new Date(OLD.getTime() + (index % 2 === 0 ? 40_000 : 45_000));
+    await run(await chat(id), id, updatedAt);
+  }
+  const both = await chat("pick");
+  const sameTimes = new Date(OLD.getTime() + 41_000);
+  await run(both, "pick-a", sameTimes);
+  await run(both, "pick-b", sameTimes);
 }
 
 /** A bot_message source whose blocks this port does not validate block by block. */
@@ -600,6 +736,21 @@ function runCases(): Case[] {
       { seed: seedInvisibleRelations("thread") },
     ),
     call("thread-in-another-space-recent", { filter: "recent" }, { seed: seedInvisibleThread }),
+    // Error precedence across rows: TypeScript maps all rows, then validates (see seedInvalidAndHidden).
+    call(
+      "invalid-trigger-sorts-before-hidden-thread",
+      { filter: "active" },
+      { seed: seedInvalidAndHidden({ invalidFirst: true, hidden: true }) },
+    ),
+    call(
+      "invalid-trigger-sorts-after-hidden-thread",
+      { filter: "active" },
+      { seed: seedInvalidAndHidden({ invalidFirst: false, hidden: true }) },
+    ),
+    call("invalid-trigger-alone", { filter: "active" }, { seed: seedInvalidAndHidden({ invalidFirst: true, hidden: false }) }),
+    // Ordering among ties: updatedAt (active) and completedAt then updatedAt (recent) tie, so id decides.
+    call("tie-order-active", { filter: "active" }, { seed: seedTiedActive }),
+    call("tie-order-recent", { filter: "recent" }, { seed: seedTiedRecent }),
   ];
 }
 

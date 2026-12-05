@@ -288,6 +288,9 @@ func readRuns(
 		}
 	}
 
+	// TypeScript maps every row first (runs.ts:104-123: a null thread or task is a TypeError that
+	// ends the request) and validates the whole output only afterwards, so a row the output schema
+	// rejects never wins over a corrupt relation in a later row. Map all rows, then validate.
 	result := make([]Row, 0, len(loaded))
 	for _, row := range loaded {
 		if row.ThreadRowID == nil {
@@ -310,7 +313,7 @@ func readRuns(
 		if filter == "recent" && row.CompletedAt != nil {
 			updatedAt = *row.CompletedAt
 		}
-		entry := Row{
+		result = append(result, Row{
 			RunID:                row.ID,
 			BotID:                row.BotID,
 			BotName:              row.BotName,
@@ -323,11 +326,12 @@ func readRuns(
 			PromptSnippet:        snippet,
 			AgentMessage:         message,
 			UpdatedAt:            shared.ISO(updatedAt),
-		}
+		})
+	}
+	for _, entry := range result {
 		if failure := validateRow(entry); failure != nil {
 			return nil, false, failure
 		}
-		result = append(result, entry)
 	}
 	return result, false, nil
 }
