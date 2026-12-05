@@ -4,6 +4,10 @@
 // A bot_message-triggered run's preview is read from its source message's blocks. This
 // port validates the one block shape it needs and declines the request for any other
 // block list, rather than reimplement MessageBlock's whole discriminated union.
+//
+// The row is read with LEFT JOINs so a relation the caller's Space cannot see is still
+// noticed: TypeScript's required `include` leaves such a relation null and its mapper
+// throws, so this port answers 500 the same way instead of silently dropping the row.
 package runs
 
 import (
@@ -190,6 +194,8 @@ type runRow struct {
 	Prompt         *string
 	MessageID      *string
 	Blocks         any
+	// ThreadRowID is the joined thread's id, nil when the thread is not visible to the caller.
+	ThreadRowID *string
 }
 
 // readRuns loads the activity rows and maps them. `declined` reports a request the
@@ -206,10 +212,10 @@ func readRuns(
 ) ([]Row, bool, error) {
 	query := `SELECT r.id, r."botId", r."threadId", r.status, r.trigger, b.name,
 			t."groupId", g.name, b."notifyOnFinish", r."updatedAt", r."completedAt",
-			task.prompt, sm.id, sm.blocks
+			task.prompt, sm.id, sm.blocks, t.id
 		FROM runs r
 		JOIN bots b ON b.id = r."botId" AND b."archivedAt" IS NULL
-		JOIN threads t ON t.id = r."threadId"
+		LEFT JOIN threads t ON t.id = r."threadId"
 		LEFT JOIN chat_groups g ON g.id = t."groupId"
 		LEFT JOIN tasks task ON task.id = r."taskId"
 		LEFT JOIN messages sm ON sm.id = r."sourceMessageId"
@@ -220,10 +226,10 @@ func readRuns(
 	if filter == "recent" {
 		query = `SELECT r.id, r."botId", r."threadId", r.status, r.trigger, b.name,
 				t."groupId", g.name, b."notifyOnFinish", r."updatedAt", r."completedAt",
-				task.prompt, sm.id, sm.blocks
+				task.prompt, sm.id, sm.blocks, t.id
 			FROM runs r
 			JOIN bots b ON b.id = r."botId" AND b."archivedAt" IS NULL
-			JOIN threads t ON t.id = r."threadId"
+			LEFT JOIN threads t ON t.id = r."threadId"
 			LEFT JOIN chat_groups g ON g.id = t."groupId"
 			LEFT JOIN tasks task ON task.id = r."taskId"
 			LEFT JOIN messages sm ON sm.id = r."sourceMessageId"
@@ -242,7 +248,7 @@ func readRuns(
 		var row runRow
 		if err := rows.Scan(&row.ID, &row.BotID, &row.ThreadID, &row.Status, &row.Trigger,
 			&row.BotName, &row.GroupID, &row.GroupName, &row.NotifyOnFinish, &row.UpdatedAt,
-			&row.CompletedAt, &row.Prompt, &row.MessageID, &row.Blocks); err != nil {
+			&row.CompletedAt, &row.Prompt, &row.MessageID, &row.Blocks, &row.ThreadRowID); err != nil {
 			rows.Close()
 			return nil, false, err
 		}
@@ -284,6 +290,13 @@ func readRuns(
 
 	result := make([]Row, 0, len(loaded))
 	for _, row := range loaded {
+		if row.ThreadRowID == nil {
+			// TypeScript includes the thread through a required relation (runs.ts:91-96) and
+			// dereferences row.thread.groupId (runs.ts:108): a thread the caller's Space cannot
+			// see (row-level security hides it) leaves that relation null and the request fails.
+			// The join is LEFT only so the row is still found, exactly as Prisma's include does.
+			return nil, false, orpc.Internal()
+		}
 		if row.Prompt == nil {
 			// TypeScript reads row.task.prompt through a required relation; a run without
 			// its task fails the request.
