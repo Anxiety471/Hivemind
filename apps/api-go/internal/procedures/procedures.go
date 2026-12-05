@@ -15,6 +15,7 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/approvalrules"
 	artifacts "github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/artifactlist"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/auditevents"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/autoreview"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/availability"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/boards"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/bootstrap"
@@ -344,6 +345,14 @@ func All(database *db.DB, deployment shared.Deployment) []local.Procedure {
 			ReadOnly: true,
 			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
 				return approvalrules.List(ctx, database, actor, input)
+			},
+		},
+		{
+			Name:       "autoReview.get",
+			ReadOnly:   true,
+			MayDecline: true,
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return autoreview.Get(ctx, database, deployment.AutoReview, actor, input)
 			},
 		},
 		{
