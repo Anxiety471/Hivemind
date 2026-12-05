@@ -344,6 +344,54 @@ function seedInvalidAndHidden(options: { invalidFirst: boolean; hidden: boolean 
   };
 }
 
+/**
+ * An output-invalid row (trigger outside the enum) listed before a row Go declines (a multi-block
+ * bot message). Go maps every row before it validates, so the decline comes first and TypeScript
+ * answers the request, which is what a TypeScript-only server would do; both must give the same
+ * response. The update times put the invalid run first in the list.
+ */
+async function seedInvalidThenDeclined(seeded: Seeded) {
+  const { userId, spaces } = seeded;
+  const bot = `${userId}-itd-bot`;
+  const thread = `${userId}-itd-thread`;
+  await system.bot.create({ data: { id: bot, spaceId: spaces[0], userId, name: "Mixed", color: "blue", updatedAt: OLD } });
+  await system.thread.create({
+    data: { id: thread, spaceId: spaces[0], userId, botId: bot, nextMessageSeq: 20, nextEventSeq: 20 },
+  });
+  const source = await system.message.create({
+    data: {
+      id: `${userId}-itd-source`,
+      threadId: thread,
+      seq: 1,
+      role: "user",
+      blocks: [
+        { kind: "text", text: "hello" },
+        { kind: "bot_message_received", fromBotId: "x", fromBotName: "Researcher", text: "Hi" },
+      ],
+    },
+  });
+  const run = async (id: string, extra: Record<string, unknown>) => {
+    await system.task.create({
+      data: { id: `${userId}-itd-task-${id}`, spaceId: spaces[0], botId: bot, threadId: thread, userId, prompt: `Run ${id}`, status: "completed" },
+    });
+    await system.run.create({
+      data: {
+        id: `${userId}-itd-${id}`,
+        spaceId: spaces[0],
+        botId: bot,
+        threadId: thread,
+        taskId: `${userId}-itd-task-${id}`,
+        userId,
+        createdAt: OLD,
+        status: "running",
+        ...extra,
+      },
+    });
+  };
+  await run("invalid", { trigger: "bogus", updatedAt: new Date(OLD.getTime() + 2_000) });
+  await run("declined", { trigger: "bot_message", sourceMessageId: source.id, updatedAt: new Date(OLD.getTime() + 1_000) });
+}
+
 // Ids that order differently under a byte, a case-insensitive or an accent-aware comparison, so a
 // tie broken by the wrong key (or by no key) shows. Both sides sort them in PostgreSQL, so the
 // expected order is whatever the column's collation says, identically.
@@ -748,6 +796,8 @@ function runCases(): Case[] {
       { seed: seedInvalidAndHidden({ invalidFirst: false, hidden: true }) },
     ),
     call("invalid-trigger-alone", { filter: "active" }, { seed: seedInvalidAndHidden({ invalidFirst: true, hidden: false }) }),
+    // An invalid row, then a declining one: Go declines (TypeScript answers), it does not fail validation itself.
+    call("invalid-row-then-declined", { filter: "active" }, { seed: seedInvalidThenDeclined, declines: true }),
     // Ordering among ties: updatedAt (active) and completedAt then updatedAt (recent) tie, so id decides.
     call("tie-order-active", { filter: "active" }, { seed: seedTiedActive }),
     call("tie-order-recent", { filter: "recent" }, { seed: seedTiedRecent }),
