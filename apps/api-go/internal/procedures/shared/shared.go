@@ -123,14 +123,16 @@ type Deployment struct {
 	Services ServicesConfig
 }
 
-// ServicesConfig is which optional outside services the deployment has (config.ServicesEnv): the
-// procedures that answer an empty list only while a service is absent decline to TypeScript when
-// one is present, because its answer then comes from the service. The zero value is a deployment
-// with none of them, the only one those procedures answer.
+// ServicesConfig is which optional outside services the deployment is KNOWN to lack
+// (config.ServicesEnv inverted): the procedures that answer an empty list only while a service is
+// absent decline to TypeScript when one may be present, because its answer then comes from the
+// service. The fields are absences so the zero value fails closed: a Deployment built without
+// Services (a constructor that forgot it, a test) is one where every service may be present and
+// those procedures decline, never one that answers `[]`.
 type ServicesConfig struct {
-	ObjectStorageConfigured bool
-	ComposioConfigured      bool
-	PipedreamConfigured     bool
+	ObjectStorageAbsent bool
+	ComposioAbsent      bool
+	PipedreamAbsent     bool
 }
 
 // ConditionalConfig is the deployment state the procedures that answer a constant only while a
