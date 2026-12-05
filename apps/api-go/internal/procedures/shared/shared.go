@@ -121,6 +121,25 @@ type Deployment struct {
 	Conditional ConditionalConfig
 	// Services is what the Lane W empty answers decline on (ServicesConfig).
 	Services ServicesConfig
+	// AutoReview is what autoReview.get reads from the environment (AutoReviewConfig).
+	AutoReview AutoReviewConfig
+}
+
+// AutoReviewConfig is the environment's side of autoReview.get's checkerAvailable
+// (loadAutoReviewSettings, apps/api/src/routes/account.ts:678-733): the Auto Review checker the
+// deployment names (resolveAutoReviewChecker), whether the environment alone can run it
+// (isAutoReviewCheckerConfigured), and the deployment's own model (resolveDeploymentModel), which
+// decides whether hosted model credits can pay for a checker on the same provider. Known is false
+// until the configuration is filled in, and while TypeScript's answer rests on a table this port does
+// not carry (the keyless host credentials of a provider pi-ai knows): the zero value is a
+// deployment autoReview.get declines on, never one it answers.
+type AutoReviewConfig struct {
+	Known                bool
+	CheckerProvider      string
+	CheckerModel         string
+	CheckerConfigured    bool
+	DeploymentProvider   string
+	DeploymentConfigured bool
 }
 
 // ServicesConfig is which optional outside services the deployment is KNOWN to lack

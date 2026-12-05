@@ -71,11 +71,13 @@ func TestRegistryHasTheServedProceduresAndNotTrust(t *testing.T) {
 			t.Errorf("missing %s", name)
 		}
 	}
-	// autoReview.get/set need the Auto Review checker's model.
-	for _, name := range []string{"autoReview.get", "autoReview.set"} {
-		if seen[name] {
-			t.Errorf("%s must not be served locally", name)
-		}
+	// autoReview.get is served (the checker's availability is the environment's configuration and
+	// the member's own rows); autoReview.set writes the preference and records the audit event.
+	if !seen["autoReview.get"] {
+		t.Errorf("missing autoReview.get")
+	}
+	if seen["autoReview.set"] {
+		t.Errorf("autoReview.set must not be served locally")
 	}
 	// The rest of threads read or write encrypted messages and events, or start runs; threads.get,
 	// threads.messages, threads.subscribe and threads.helperSubscribe are served.

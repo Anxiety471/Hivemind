@@ -384,6 +384,20 @@ func deploymentModel(provider, model string, configured bool) *shared.ModelSelec
 	return &shared.ModelSelection{Provider: provider, ModelID: model}
 }
 
+// autoReviewConfig is what autoReview.get reads from the environment: the checker the deployment
+// names, whether the environment alone runs it, and the deployment's own model. It is unknown (the
+// call is declined) while TypeScript's answer rests on pi-ai's table of keyless host credentials.
+func autoReviewConfig(deployment config.Config) shared.AutoReviewConfig {
+	return shared.AutoReviewConfig{
+		Known:                !deployment.DeploymentModelHostCredentialsUnknown,
+		CheckerProvider:      deployment.ApprovalModelProvider,
+		CheckerModel:         deployment.ApprovalModel,
+		CheckerConfigured:    deployment.ApprovalModelConfigured,
+		DeploymentProvider:   deployment.DefaultModelProvider,
+		DeploymentConfigured: deployment.DefaultModelConfigured,
+	}
+}
+
 // deploymentLabs is deploymentLabsFromEnv: LAB_FEATURES this deployment turns on for every
 // account, in the order of packages/contracts/src/labs.ts.
 func deploymentLabs(board, code, codeFirst, doc, data bool) []string {
@@ -439,6 +453,7 @@ func withConfig(runtime shared.Deployment, deployment config.Config) shared.Depl
 		PaymentWalletProvider: deployment.MeEnv.PaymentWalletProvider,
 	}
 	runtime.Services = servicesConfig(deployment)
+	runtime.AutoReview = autoReviewConfig(deployment)
 	runtime.Voice = shared.VoiceConfig{
 		AllowPrivateEndpoint: deployment.Voice.AllowPrivateEndpoint,
 		PublicHostsDisabled:  deployment.Voice.PublicHostsDisabled,

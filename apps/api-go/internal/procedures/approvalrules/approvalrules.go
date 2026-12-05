@@ -41,8 +41,9 @@ func scanRule(row pgx.Row) (Rule, error) {
 	return rule, nil
 }
 
-// parseList mirrors settingsScopeInput.optional().
-func parseList(raw orpc.Input) (string, *orpc.Error) {
+// ParseScopeInput mirrors settingsScopeInput.optional(): the optional `scope` of a call that takes
+// only that (approvalRules.list, autoReview.get).
+func ParseScopeInput(raw orpc.Input) (string, *orpc.Error) {
 	if len(raw.Raw) == 0 {
 		return "", nil
 	}
@@ -60,7 +61,7 @@ func parseList(raw orpc.Input) (string, *orpc.Error) {
 // List implements approvalRules.list: the rules of the copy that applies (or the
 // one asked for), oldest first.
 func List(ctx context.Context, database *db.DB, actor db.Actor, raw orpc.Input) (any, *orpc.Error) {
-	requested, failure := parseList(raw)
+	requested, failure := ParseScopeInput(raw)
 	if failure != nil {
 		return nil, failure
 	}
