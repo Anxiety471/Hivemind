@@ -219,6 +219,94 @@ async function seedRuns(seeded: Seeded) {
   });
 }
 
+/**
+ * Rows a run points at that its own Space cannot see: the thread (and/or task) lives in Space 2
+ * while the run says Space 1. The foreign keys allow it; the app never writes it. TypeScript's
+ * required relation include leaves the hidden row null and its mapper throws (500); Go used to
+ * drop the row from the list (200). The cases pin the 500 on both sides, and the recent list,
+ * whose ids query joins threads, omits the run on both sides.
+ */
+function seedInvisibleRelations(kind: "thread" | "task" | "both") {
+  return async (seeded: Seeded) => {
+    const { userId, spaces } = seeded;
+    const [here, away] = [spaces[0], spaces[1]];
+    const botHere = `${userId}-iv-bot-here`;
+    const botAway = `${userId}-iv-bot-away`;
+    await system.bot.create({
+      data: { id: botHere, spaceId: here, userId, name: "Here", color: "blue", updatedAt: OLD },
+    });
+    await system.bot.create({
+      data: { id: botAway, spaceId: away, userId, name: "Away", color: "blue", updatedAt: OLD },
+    });
+    const threadHere = `${userId}-iv-thread-here`;
+    const threadAway = `${userId}-iv-thread-away`;
+    await system.thread.create({
+      data: { id: threadHere, spaceId: here, userId, botId: botHere, nextMessageSeq: 20, nextEventSeq: 20 },
+    });
+    await system.thread.create({
+      data: { id: threadAway, spaceId: away, userId, botId: botAway, nextMessageSeq: 20, nextEventSeq: 20 },
+    });
+    const task = (id: string, spaceId: string, threadId: string, botId: string) =>
+      system.task.create({
+        data: { id: `${userId}-iv-${id}`, spaceId, botId, threadId, userId, prompt: `Task ${id}`, status: "completed" },
+      });
+    // One run, so the answer can only come from the relation this case hides. The healthy run
+    // proves the list itself still loads (a 200 would return it).
+    const run = (id: string, threadId: string, taskId: string) =>
+      system.run.create({
+        data: {
+          id: `${userId}-iv-${id}`,
+          spaceId: here,
+          botId: botHere,
+          threadId,
+          taskId: `${userId}-iv-${taskId}`,
+          userId,
+          createdAt: OLD,
+          status: "running",
+          trigger: "user",
+          updatedAt: new Date(OLD.getTime() + 1_000),
+        },
+      });
+    await task("task-ok", here, threadHere, botHere);
+    await run("run-ok", threadHere, "task-ok");
+    if (kind === "thread" || kind === "both") {
+      await task("task-thread", here, threadAway, botHere);
+      await run("run-thread", threadAway, "task-thread");
+    }
+    if (kind === "task" || kind === "both") {
+      await task("task-away", away, threadHere, botAway);
+      await run("run-task", threadHere, "task-away");
+    }
+  };
+}
+
+/** Only the thread is in the other Space, so the recent list's ids query can be checked too. */
+async function seedInvisibleThread(seeded: Seeded) {
+  const { userId, spaces } = seeded;
+  const [here, away] = [spaces[0], spaces[1]];
+  const botHere = `${userId}-ivt-bot-here`;
+  const botAway = `${userId}-ivt-bot-away`;
+  await system.bot.create({ data: { id: botHere, spaceId: here, userId, name: "Here", color: "blue", updatedAt: OLD } });
+  await system.bot.create({ data: { id: botAway, spaceId: away, userId, name: "Away", color: "blue", updatedAt: OLD } });
+  const threadHere = `${userId}-ivt-thread-here`;
+  const threadAway = `${userId}-ivt-thread-away`;
+  await system.thread.create({ data: { id: threadHere, spaceId: here, userId, botId: botHere, nextMessageSeq: 20, nextEventSeq: 20 } });
+  await system.thread.create({ data: { id: threadAway, spaceId: away, userId, botId: botAway, nextMessageSeq: 20, nextEventSeq: 20 } });
+  const task = (id: string, spaceId: string, threadId: string, botId: string) =>
+    system.task.create({ data: { id: `${userId}-ivt-${id}`, spaceId, botId, threadId, userId, prompt: "p", status: "completed" } });
+  const run = (id: string, threadId: string, taskId: string, status: string, completedAt?: Date) =>
+    system.run.create({
+      data: {
+        id: `${userId}-ivt-${id}`, spaceId: here, botId: botHere, threadId, taskId: `${userId}-ivt-${taskId}`,
+        userId, createdAt: OLD, status, trigger: "user", completedAt, updatedAt: new Date(OLD.getTime() + 1_000),
+      },
+    });
+  await task("task-ok", here, threadHere, botHere);
+  await run("run-ok", threadHere, "task-ok", "completed", new Date(OLD.getTime() + 2_000));
+  await task("task-hidden", here, threadAway, botHere);
+  await run("run-hidden", threadAway, "task-hidden", "completed", new Date(OLD.getTime() + 3_000));
+}
+
 /** A bot_message source whose blocks this port does not validate block by block. */
 async function seedMulti(seeded: Seeded) {
   await seedRuns(seeded);
@@ -502,6 +590,16 @@ function runCases(): Case[] {
     ),
     // The recent list is terminal runs only, so the peer runs above do not reach it.
     call("recent-ignores-peer", { filter: "recent" }, { seed: seedRuns, declines: false }),
+    // Relations the caller's Space cannot see (see seedInvisibleRelations).
+    call("thread-in-another-space", { filter: "active" }, { seed: seedInvisibleRelations("thread") }),
+    call("task-in-another-space", { filter: "active" }, { seed: seedInvisibleRelations("task") }),
+    call("thread-and-task-in-another-space", { filter: "active" }, { seed: seedInvisibleRelations("both") }),
+    call(
+      "thread-in-another-space-tickets",
+      { filter: "active", includeTickets: true },
+      { seed: seedInvisibleRelations("thread") },
+    ),
+    call("thread-in-another-space-recent", { filter: "recent" }, { seed: seedInvisibleThread }),
   ];
 }
 
