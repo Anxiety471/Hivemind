@@ -51,6 +51,7 @@ import { laneTCommitChecksCases, T_COMMIT_CHECKS_ROUTES } from "./contract-t.mts
 import { laneUCases, U_ROUTES } from "./contract-u.mts";
 import { laneVCases, V_ROUTES } from "./contract-v.mts";
 import { laneWCases, laneWState, W_APP_OVERRIDES, W_PROCEDURES, W_ROUTES, W_VARIANT } from "./contract-w.mts";
+import { laneXCases, laneXState, X_PROCEDURES, X_ROUTES, X_VARIANT } from "./contract-x.mts";
 import { zodReceivedCases } from "./contract-q-zod.mts";
 import { ticketZodCases } from "./contract-tkzod.mts";
 import { oStreamErrorCases } from "./contract-o-wired.mts";
@@ -314,6 +315,7 @@ await writeFile(
       ...U_ROUTES,
       ...V_ROUTES,
       ...W_ROUTES,
+      ...X_ROUTES,
       "approvalRules.remove": { mode: "go" },
       "spaceSettings.overrides": { mode: "go", readOnly: true },
       "connections.list": { mode: "go", readOnly: true },
@@ -829,6 +831,7 @@ const cases: Case[] = [
   ...laneUCases(system),
   ...laneVCases(system),
   ...laneWCases(system),
+  ...laneXCases(system),
   ...zodReceivedCases(system),
   ...ticketZodCases(system),
   ...laneMReviewCases(system),
@@ -9107,6 +9110,7 @@ async function databaseState(seeded: ReturnType<typeof ids>, procedure?: string)
     // compared for it (the response body and the other tables still are).
     ...(procedure === "computer.updates" ? { laneHComputerUpdates: [] } : {}),
     ...(procedure && W_PROCEDURES.has(procedure) ? await laneWState(system, seeded) : {}),
+    ...(procedure && X_PROCEDURES.has(procedure) ? await laneXState(system, seeded) : {}),
   };
 }
 
@@ -9135,7 +9139,8 @@ for (let position = 0; position < cases.length; position += 1) {
     Boolean(testCase.meEnv) !== ME_ENV_ON ||
     Boolean(testCase.billing) !== BILLING_ON ||
     Boolean(testCase.slack) !== SLACK_ON ||
-    (testCase.wVariant ?? "") !== W_VARIANT
+    (testCase.wVariant ?? "") !== W_VARIANT ||
+    (testCase.xVariant ?? "") !== X_VARIANT
   )
     continue;
   const mode = testCase.http ? "go" : routeMode(testCase.procedure);
