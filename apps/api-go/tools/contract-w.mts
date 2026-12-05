@@ -22,7 +22,8 @@
  *
  * Every case starts from the roster below and changes what it is about. Ids in inputs are
  * `__s-w<key>__`: the case's user id and `w<key>` (the harness reads a key as [a-z0-9]+, so a key
- * has no hyphen: an id that did not resolve is a NOT_FOUND, which every case pins by its name).
+ * has no hyphen: an id that did not resolve is a NOT_FOUND, so every case states the status it
+ * expects, as an explicit argument, and the harness pins it).
  */
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -139,8 +140,24 @@ export async function laneWState(system: System, seeded: Seeded) {
 const OLD = new Date(Date.UTC(2020, 0, 1));
 const bot = (key: string) => `__s-w${key}__`;
 
+const OK = 200;
+const INVALID_INPUT = 400;
+const UNAUTHORIZED = 401;
+const NOT_FOUND = 404;
+
 export function laneWCases(system: System): Case[] {
   const cases: Case[] = [];
+  // Every case states the status it expects (the constants above), and the pin is checked on both
+  // sides before the case's own check: a bot id that never resolved is a NOT_FOUND on both sides, and
+  // must not pass as the idle answer a case is about.
+  const push = (status: number, testCase: Case) =>
+    cases.push({
+      ...testCase,
+      check: async (context) => {
+        assert.equal(context.result.status, status, `${testCase.name}: status`);
+        await testCase.check?.(context);
+      },
+    });
 
   /** The roster: computers and the bots that hold them, in Space 0 unless the key says otherwise. */
   const roster =
@@ -268,8 +285,8 @@ export function laneWCases(system: System): Case[] {
     };
 
   // ======================================== computer.preview ========================================
-  const preview = (name: string, input: unknown, extra: Partial<Case> = {}) =>
-    cases.push({
+  const preview = (name: string, status: number, input: unknown, extra: Partial<Case> = {}) =>
+    push(status, {
       name: `w-preview-${name}`,
       procedure: "computer.preview",
       input,
@@ -281,65 +298,65 @@ export function laneWCases(system: System): Case[] {
   const live = { declines: true } as const;
 
   // The answer needs no sandbox: no computer, no machine, or a computer that is not running.
-  preview("idle-no-computer", { botId: bot("none") }, idle);
-  preview("idle-stopped", { botId: bot("stopped") }, idle);
-  preview("idle-stopped-null-ref", { botId: bot("stoppednull") }, idle);
-  preview("idle-booting", { botId: bot("booting") }, idle);
-  preview("idle-error", { botId: bot("error") }, idle);
-  preview("idle-sleeping", { botId: bot("sleeping") }, idle);
-  preview("idle-running-null-ref", { botId: bot("runnull") }, idle);
-  preview("idle-running-empty-ref", { botId: bot("runempty") }, idle);
-  preview("idle-docker-stopped", { botId: bot("docker") }, idle);
+  preview("idle-no-computer", OK, { botId: bot("none") }, idle);
+  preview("idle-stopped", OK, { botId: bot("stopped") }, idle);
+  preview("idle-stopped-null-ref", OK, { botId: bot("stoppednull") }, idle);
+  preview("idle-booting", OK, { botId: bot("booting") }, idle);
+  preview("idle-error", OK, { botId: bot("error") }, idle);
+  preview("idle-sleeping", OK, { botId: bot("sleeping") }, idle);
+  preview("idle-running-null-ref", OK, { botId: bot("runnull") }, idle);
+  preview("idle-running-empty-ref", OK, { botId: bot("runempty") }, idle);
+  preview("idle-docker-stopped", OK, { botId: bot("docker") }, idle);
   // A needs-you card's run changes nothing about the idle answer.
-  preview("idle-with-run-id", { botId: bot("stopped"), runId: "run-1" }, idle);
-  preview("idle-no-computer-with-run-id", { botId: bot("none"), runId: "run-1" }, idle);
-  preview("idle-running-empty-ref-with-run-id", { botId: bot("runempty"), runId: "run-1" }, idle);
-  preview("idle-extra-key", { botId: bot("stopped"), extra: true }, idle);
-  preview("idle-other-space", { botId: bot("x") }, { ...idle, space: 1 });
-  preview("idle-other-space-with-run-id", { botId: bot("x"), runId: "r" }, { ...idle, space: 1 });
+  preview("idle-with-run-id", OK, { botId: bot("stopped"), runId: "run-1" }, idle);
+  preview("idle-no-computer-with-run-id", OK, { botId: bot("none"), runId: "run-1" }, idle);
+  preview("idle-running-empty-ref-with-run-id", OK, { botId: bot("runempty"), runId: "run-1" }, idle);
+  preview("idle-extra-key", OK, { botId: bot("stopped"), extra: true }, idle);
+  preview("idle-other-space", OK, { botId: bot("x") }, { ...idle, space: 1 });
+  preview("idle-other-space-with-run-id", OK, { botId: bot("x"), runId: "r" }, { ...idle, space: 1 });
 
   // A running computer with a machine reference is captured through the sandbox: TypeScript's.
-  preview("live-running", { botId: bot("run") }, live);
-  preview("live-running-with-run-id", { botId: bot("run"), runId: "run-1" }, live);
-  preview("live-running-space-ref", { botId: bot("runspace") }, live);
-  preview("live-running-space-ref-with-run-id", { botId: bot("runspace"), runId: "run-1" }, live);
+  preview("live-running", OK, { botId: bot("run") }, live);
+  preview("live-running-with-run-id", OK, { botId: bot("run"), runId: "run-1" }, live);
+  preview("live-running-space-ref", OK, { botId: bot("runspace") }, live);
+  preview("live-running-space-ref-with-run-id", OK, { botId: bot("runspace"), runId: "run-1" }, live);
 
   // A bot outside the Space or archived is NOT_FOUND on both sides (IsolationError).
-  preview("not-found-unknown", { botId: "nope" }, idle);
-  preview("not-found-archived", { botId: bot("arch") }, idle);
-  preview("not-found-other-space-bot", { botId: bot("x") }, idle);
-  preview("not-found-other-space-bot-with-run-id", { botId: bot("x"), runId: "r" }, idle);
-  preview("not-found-space-one-bot-from-space-two", { botId: bot("stopped") }, { ...idle, space: 1 });
-  preview("anonymous", { botId: bot("stopped") }, { anonymous: true, declines: undefined });
-  preview("anonymous-invalid", {}, { anonymous: true, declines: undefined });
+  preview("not-found-unknown", NOT_FOUND, { botId: "nope" }, idle);
+  preview("not-found-archived", NOT_FOUND, { botId: bot("arch") }, idle);
+  preview("not-found-other-space-bot", NOT_FOUND, { botId: bot("x") }, idle);
+  preview("not-found-other-space-bot-with-run-id", NOT_FOUND, { botId: bot("x"), runId: "r" }, idle);
+  preview("not-found-space-one-bot-from-space-two", NOT_FOUND, { botId: bot("stopped") }, { ...idle, space: 1 });
+  preview("anonymous", UNAUTHORIZED, { botId: bot("stopped") }, { anonymous: true, declines: false });
+  preview("anonymous-invalid", UNAUTHORIZED, {}, { anonymous: true, declines: false });
 
   // Input refusals are the contract's zod issues, answered by Go itself.
-  preview("input-no-body", undefined, idle);
-  preview("input-empty-object", {}, idle);
-  preview("input-null", null, idle);
-  preview("input-string", "x", idle);
-  preview("input-array", [bot("stopped")], idle);
-  preview("input-bot-id-empty", { botId: "" }, idle);
-  preview("input-bot-id-null", { botId: null }, idle);
-  preview("input-bot-id-number", { botId: 5 }, idle);
-  preview("input-bot-id-array", { botId: [bot("stopped")] }, idle);
-  preview("input-bot-id-object", { botId: { length: 1 } }, idle);
-  preview("input-bot-id-boolean", { botId: true }, idle);
-  preview("input-run-id-empty", { botId: bot("stopped"), runId: "" }, idle);
-  preview("input-run-id-null", { botId: bot("stopped"), runId: null }, idle);
-  preview("input-run-id-number", { botId: bot("stopped"), runId: 7 }, idle);
-  preview("input-run-id-array", { botId: bot("stopped"), runId: ["r"] }, idle);
-  preview("input-both-wrong", { botId: "", runId: "" }, idle);
-  preview("input-both-wrong-types", { botId: 1, runId: 2 }, idle);
-  preview("input-run-id-only", { runId: "r" }, idle);
-  preview("idle-run-id-long", { botId: bot("stopped"), runId: "r".repeat(5000) }, idle);
-  preview("not-found-bot-id-long", { botId: "b".repeat(5000) }, idle);
-  preview("not-found-bot-id-astral", { botId: "\u{1f600}" }, idle);
-  preview("not-found-bot-id-whitespace", { botId: " " }, idle);
+  preview("input-no-body", INVALID_INPUT, undefined, idle);
+  preview("input-empty-object", INVALID_INPUT, {}, idle);
+  preview("input-null", INVALID_INPUT, null, idle);
+  preview("input-string", INVALID_INPUT, "x", idle);
+  preview("input-array", INVALID_INPUT, [bot("stopped")], idle);
+  preview("input-bot-id-empty", INVALID_INPUT, { botId: "" }, idle);
+  preview("input-bot-id-null", INVALID_INPUT, { botId: null }, idle);
+  preview("input-bot-id-number", INVALID_INPUT, { botId: 5 }, idle);
+  preview("input-bot-id-array", INVALID_INPUT, { botId: [bot("stopped")] }, idle);
+  preview("input-bot-id-object", INVALID_INPUT, { botId: { length: 1 } }, idle);
+  preview("input-bot-id-boolean", INVALID_INPUT, { botId: true }, idle);
+  preview("input-run-id-empty", INVALID_INPUT, { botId: bot("stopped"), runId: "" }, idle);
+  preview("input-run-id-null", INVALID_INPUT, { botId: bot("stopped"), runId: null }, idle);
+  preview("input-run-id-number", INVALID_INPUT, { botId: bot("stopped"), runId: 7 }, idle);
+  preview("input-run-id-array", INVALID_INPUT, { botId: bot("stopped"), runId: ["r"] }, idle);
+  preview("input-both-wrong", INVALID_INPUT, { botId: "", runId: "" }, idle);
+  preview("input-both-wrong-types", INVALID_INPUT, { botId: 1, runId: 2 }, idle);
+  preview("input-run-id-only", INVALID_INPUT, { runId: "r" }, idle);
+  preview("idle-run-id-long", OK, { botId: bot("stopped"), runId: "r".repeat(5000) }, idle);
+  preview("not-found-bot-id-long", NOT_FOUND, { botId: "b".repeat(5000) }, idle);
+  preview("not-found-bot-id-astral", NOT_FOUND, { botId: "\u{1f600}" }, idle);
+  preview("not-found-bot-id-whitespace", NOT_FOUND, { botId: " " }, idle);
 
   // ===================================== computer.homeVersions ======================================
-  const versions = (name: string, input: unknown, extra: Partial<Case> = {}) =>
-    cases.push({
+  const versions = (name: string, status: number, input: unknown, extra: Partial<Case> = {}) =>
+    push(status, {
       name: `w-homeversions-${name}`,
       procedure: "computer.homeVersions",
       input,
@@ -349,29 +366,29 @@ export function laneWCases(system: System): Case[] {
     });
   // No object storage: every home store is the plain local one and the answer is `[]`.
   for (const key of ["none", "stopped", "stoppednull", "run", "runempty", "booting", "error", "docker", "sleeping"])
-    versions(`empty-${key}`, { botId: bot(key) });
-  versions("empty-other-space", { botId: bot("x") }, { space: 1 });
-  versions("empty-extra-key", { botId: bot("stopped"), extra: [1] });
-  versions("not-found-unknown", { botId: "nope" });
-  versions("not-found-archived", { botId: bot("arch") });
-  versions("not-found-other-space-bot", { botId: bot("x") });
-  versions("not-found-space-one-bot-from-space-two", { botId: bot("stopped") }, { space: 1 });
-  versions("anonymous", { botId: bot("stopped") }, { anonymous: true, declines: undefined });
-  versions("input-no-body", undefined);
-  versions("input-empty-object", {});
-  versions("input-null", null);
-  versions("input-string", "x");
-  versions("input-array", []);
-  versions("input-bot-id-empty", { botId: "" });
-  versions("input-bot-id-null", { botId: null });
-  versions("input-bot-id-number", { botId: 5 });
-  versions("input-bot-id-array", { botId: [] });
-  versions("input-bot-id-object", { botId: { length: 3 } });
-  versions("not-found-bot-id-long", { botId: "b".repeat(5000) });
+    versions(`empty-${key}`, OK, { botId: bot(key) });
+  versions("empty-other-space", OK, { botId: bot("x") }, { space: 1 });
+  versions("empty-extra-key", OK, { botId: bot("stopped"), extra: [1] });
+  versions("not-found-unknown", NOT_FOUND, { botId: "nope" });
+  versions("not-found-archived", NOT_FOUND, { botId: bot("arch") });
+  versions("not-found-other-space-bot", NOT_FOUND, { botId: bot("x") });
+  versions("not-found-space-one-bot-from-space-two", NOT_FOUND, { botId: bot("stopped") }, { space: 1 });
+  versions("anonymous", UNAUTHORIZED, { botId: bot("stopped") }, { anonymous: true, declines: false });
+  versions("input-no-body", INVALID_INPUT, undefined);
+  versions("input-empty-object", INVALID_INPUT, {});
+  versions("input-null", INVALID_INPUT, null);
+  versions("input-string", INVALID_INPUT, "x");
+  versions("input-array", INVALID_INPUT, []);
+  versions("input-bot-id-empty", INVALID_INPUT, { botId: "" });
+  versions("input-bot-id-null", INVALID_INPUT, { botId: null });
+  versions("input-bot-id-number", INVALID_INPUT, { botId: 5 });
+  versions("input-bot-id-array", INVALID_INPUT, { botId: [] });
+  versions("input-bot-id-object", INVALID_INPUT, { botId: { length: 3 } });
+  versions("not-found-bot-id-long", NOT_FOUND, { botId: "b".repeat(5000) });
 
   // CONTRACT_W_VARIANT=objectStorage: the same requests, handed to TypeScript, which lists stored versions.
-  const stored = (name: string, input: unknown, extra: Partial<Case> = {}) =>
-    cases.push({
+  const stored = (name: string, status: number, input: unknown, extra: Partial<Case> = {}) =>
+    push(status, {
       name: `w-homeversions-os-${name}`,
       procedure: "computer.homeVersions",
       input,
@@ -388,21 +405,21 @@ export function laneWCases(system: System): Case[] {
     );
   };
   // rev-b and rev-a are stored and kept; rev-cur is current; rev-gone is no longer stored.
-  stored("versions-listed", { botId: bot("store") }, { check: listed(["rev-b", "rev-a"]) });
-  stored("versions-listed-extra-key", { botId: bot("store"), extra: 1 }, { check: listed(["rev-b", "rev-a"]) });
-  stored("backup-kind-keeps-none", { botId: bot("storedocker") }, { check: listed([]) });
-  stored("no-stored-home", { botId: bot("storenone") }, { check: listed([]) });
-  stored("no-computer", { botId: bot("none") }, { check: listed([]) });
-  stored("plain-computer", { botId: bot("stopped") }, { check: listed([]) });
-  stored("not-found-unknown", { botId: "nope" });
-  stored("not-found-archived", { botId: bot("arch") });
-  stored("not-found-other-space-bot", { botId: bot("x") });
-  stored("input-no-body", undefined);
-  stored("input-empty-object", {});
-  stored("input-null", null);
-  stored("input-bot-id-empty", { botId: "" });
-  stored("input-bot-id-number", { botId: 5 });
-  stored("anonymous", { botId: bot("store") }, { anonymous: true, declines: undefined });
+  stored("versions-listed", OK, { botId: bot("store") }, { check: listed(["rev-b", "rev-a"]) });
+  stored("versions-listed-extra-key", OK, { botId: bot("store"), extra: 1 }, { check: listed(["rev-b", "rev-a"]) });
+  stored("backup-kind-keeps-none", OK, { botId: bot("storedocker") }, { check: listed([]) });
+  stored("no-stored-home", OK, { botId: bot("storenone") }, { check: listed([]) });
+  stored("no-computer", OK, { botId: bot("none") }, { check: listed([]) });
+  stored("plain-computer", OK, { botId: bot("stopped") }, { check: listed([]) });
+  stored("not-found-unknown", NOT_FOUND, { botId: "nope" });
+  stored("not-found-archived", NOT_FOUND, { botId: bot("arch") });
+  stored("not-found-other-space-bot", NOT_FOUND, { botId: bot("x") });
+  stored("input-no-body", INVALID_INPUT, undefined);
+  stored("input-empty-object", INVALID_INPUT, {});
+  stored("input-null", INVALID_INPUT, null);
+  stored("input-bot-id-empty", INVALID_INPUT, { botId: "" });
+  stored("input-bot-id-number", INVALID_INPUT, { botId: 5 });
+  stored("anonymous", UNAUTHORIZED, { botId: bot("store") }, { anonymous: true, declines: false });
 
   // ===================================== connections.catalog ========================================
   /** A connection of the member's: the connected apps TypeScript's reconciliation reads. */
@@ -436,8 +453,8 @@ export function laneWCases(system: System): Case[] {
       // swallows the failure, so the answer is `[]` either way; only Go's decline is under test.
       for (const id of ids) await system.integrationProviderConfig.create({ data: { id, ciphertext: `sealed-${id}` } });
     };
-  const catalog = (name: string, input: unknown, extra: Partial<Case> = {}) =>
-    cases.push({
+  const catalog = (name: string, status: number, input: unknown, extra: Partial<Case> = {}) =>
+    push(status, {
       name: `w-catalog-${name}`,
       procedure: "connections.catalog",
       input,
@@ -447,33 +464,33 @@ export function laneWCases(system: System): Case[] {
     });
 
   // No provider configured: the empty list, whatever the query, whatever the connector asked for.
-  catalog("empty-object", {});
-  catalog("empty-query", { query: "" });
-  catalog("query", { query: "mail" });
-  catalog("query-long", { query: "q".repeat(5000) });
-  catalog("connector-composio", { connectorId: "composio" });
-  catalog("connector-pipedream", { connectorId: "pipedream", query: "docs" });
-  catalog("connector-installed", { connectorId: "installed" });
-  catalog("connector-mcp", { connectorId: "mcp" });
-  catalog("connector-unknown", { connectorId: "no-such-connector", query: "x" });
-  catalog("connector-empty", { connectorId: "" });
-  catalog("extra-key", { query: "a", extra: true });
+  catalog("empty-object", OK, {});
+  catalog("empty-query", OK, { query: "" });
+  catalog("query", OK, { query: "mail" });
+  catalog("query-long", OK, { query: "q".repeat(5000) });
+  catalog("connector-composio", OK, { connectorId: "composio" });
+  catalog("connector-pipedream", OK, { connectorId: "pipedream", query: "docs" });
+  catalog("connector-installed", OK, { connectorId: "installed" });
+  catalog("connector-mcp", OK, { connectorId: "mcp" });
+  catalog("connector-unknown", OK, { connectorId: "no-such-connector", query: "x" });
+  catalog("connector-empty", OK, { connectorId: "" });
+  catalog("extra-key", OK, { query: "a", extra: true });
   // Connections the member already has are untouched: nothing is reconciled against an empty catalog.
-  catalog("existing-connections", {}, {
+  catalog("existing-connections", OK, {}, {
     seed: connections(["1", "composio", "composio-mail", "pending"], ["2", "pipedream", "pipedream-docs", "connected"], ["3", "composio", "composio-old", "error"]),
   });
-  catalog("existing-connections-for-connector", { connectorId: "composio" }, {
+  catalog("existing-connections-for-connector", OK, { connectorId: "composio" }, {
     seed: connections(["1", "composio", "composio-mail", "pending"], ["2", "composio", "composio-docs", "connected"]),
   });
-  catalog("other-space", {}, { space: 1 });
-  catalog("anonymous", {}, { anonymous: true, declines: undefined });
+  catalog("other-space", OK, {}, { space: 1 });
+  catalog("anonymous", UNAUTHORIZED, {}, { anonymous: true, declines: false });
 
   // A stored provider row (any provider) hands the call to TypeScript, after Go has read the input.
-  catalog("row-composio", {}, { seed: providerRows("composio"), declines: true });
-  catalog("row-pipedream", {}, { seed: providerRows("pipedream"), declines: true });
-  catalog("row-both", { query: "x" }, { seed: providerRows("composio", "pipedream"), declines: true });
-  catalog("row-composio-connector-pipedream", { connectorId: "pipedream" }, { seed: providerRows("composio"), declines: true });
-  catalog("row-existing-connections", {}, {
+  catalog("row-composio", OK, {}, { seed: providerRows("composio"), declines: true });
+  catalog("row-pipedream", OK, {}, { seed: providerRows("pipedream"), declines: true });
+  catalog("row-both", OK, { query: "x" }, { seed: providerRows("composio", "pipedream"), declines: true });
+  catalog("row-composio-connector-pipedream", OK, { connectorId: "pipedream" }, { seed: providerRows("composio"), declines: true });
+  catalog("row-existing-connections", OK, {}, {
     seed: async (seeded) => {
       await providerRows("composio")(seeded);
       await connection(seeded, "1", "composio", "composio-mail", "pending");
@@ -481,32 +498,32 @@ export function laneWCases(system: System): Case[] {
     declines: true,
   });
   // Rows of an id that is not a provider are no configuration.
-  catalog("row-unknown-id", {}, { seed: providerRows("no-such-provider") });
+  catalog("row-unknown-id", OK, {}, { seed: providerRows("no-such-provider") });
   // Declined or not, an invalid request is TypeScript's zod refusal: Go reads the input first.
-  catalog("row-invalid-input", { query: 1 }, { seed: providerRows("composio"), declines: false });
+  catalog("row-invalid-input", INVALID_INPUT, { query: 1 }, { seed: providerRows("composio"), declines: false });
 
   // Input refusals are the contract's zod issues, answered by Go itself.
-  catalog("input-no-body", undefined);
-  catalog("input-null", null);
-  catalog("input-string", "q");
-  catalog("input-array", [{}]);
-  catalog("input-query-null", { query: null });
-  catalog("input-query-number", { query: 1 });
-  catalog("input-query-array", { query: ["a"] });
-  catalog("input-query-object", { query: { length: 1 } });
-  catalog("input-connector-null", { connectorId: null });
-  catalog("input-connector-number", { connectorId: 2 });
-  catalog("input-connector-boolean", { connectorId: false });
-  catalog("input-both-wrong", { query: 1, connectorId: 2 });
-  catalog("input-both-null", { query: null, connectorId: null });
-  catalog("input-valid-and-wrong", { query: "a", connectorId: 3 });
+  catalog("input-no-body", INVALID_INPUT, undefined);
+  catalog("input-null", INVALID_INPUT, null);
+  catalog("input-string", INVALID_INPUT, "q");
+  catalog("input-array", INVALID_INPUT, [{}]);
+  catalog("input-query-null", INVALID_INPUT, { query: null });
+  catalog("input-query-number", INVALID_INPUT, { query: 1 });
+  catalog("input-query-array", INVALID_INPUT, { query: ["a"] });
+  catalog("input-query-object", INVALID_INPUT, { query: { length: 1 } });
+  catalog("input-connector-null", INVALID_INPUT, { connectorId: null });
+  catalog("input-connector-number", INVALID_INPUT, { connectorId: 2 });
+  catalog("input-connector-boolean", INVALID_INPUT, { connectorId: false });
+  catalog("input-both-wrong", INVALID_INPUT, { query: 1, connectorId: 2 });
+  catalog("input-both-null", INVALID_INPUT, { query: null, connectorId: null });
+  catalog("input-valid-and-wrong", INVALID_INPUT, { query: "a", connectorId: 3 });
 
   // CONTRACT_W_VARIANT=composio|pipedream: the credentials are in the environment, TypeScript's
   // provider reports one connected app, and the call is handed over whole.
   for (const which of ["composio", "pipedream"] as const) {
     const other = which === "composio" ? "pipedream" : "composio";
-    const variantCase = (name: string, input: unknown, extra: Partial<Case> = {}) =>
-      cases.push({
+    const variantCase = (name: string, status: number, input: unknown, extra: Partial<Case> = {}) =>
+      push(status, {
         name: `w-catalog-${which}-${name}`,
         procedure: "connections.catalog",
         input,
@@ -522,10 +539,10 @@ export function laneWCases(system: System): Case[] {
       const row = await system.connection.findUnique({ where: { id: `${seeded.userId}-wn${which}1` } });
       assert.equal(row.status, "connected");
     };
-    variantCase("all", {}, { check: reconciled(2) });
-    variantCase("query", { query: "mail" }, { check: reconciled(2) });
-    variantCase("connector", { connectorId: which }, { check: reconciled(2) });
-    variantCase("connector-other", { connectorId: other }, {
+    variantCase("all", OK, {}, { check: reconciled(2) });
+    variantCase("query", OK, { query: "mail" }, { check: reconciled(2) });
+    variantCase("connector", OK, { connectorId: which }, { check: reconciled(2) });
+    variantCase("connector-other", OK, { connectorId: other }, {
       check: async ({ seeded, result }) => {
         assert.equal(result.status, 200);
         assert.deepEqual(result.body.json, []);
@@ -533,28 +550,18 @@ export function laneWCases(system: System): Case[] {
         assert.equal(row.status, "pending");
       },
     });
-    variantCase("connector-unknown", { connectorId: "no-such-connector" }, { check: async ({ result }) => assert.deepEqual(result.body.json, []) });
-    variantCase("with-row", {}, {
+    variantCase("connector-unknown", OK, { connectorId: "no-such-connector" }, { check: async ({ result }) => assert.deepEqual(result.body.json, []) });
+    variantCase("with-row", OK, {}, {
       seed: async (seeded) => {
         await connections([`${which}1`, which, `${which}-mail`, "pending"])(seeded);
         await system.integrationProviderConfig.create({ data: { id: which, ciphertext: "sealed" } });
       },
     });
-    variantCase("other-space", {}, { space: 1 });
+    variantCase("other-space", OK, {}, { space: 1 });
     // The input is declined unread, so TypeScript's refusal is what comes back.
-    variantCase("input-invalid", { query: 1 }, { check: async ({ result }) => assert.equal(result.status, 400) });
-    variantCase("input-no-body", undefined, { check: async ({ result }) => assert.equal(result.status, 400) });
-    variantCase("anonymous", {}, { anonymous: true, declines: undefined });
+    variantCase("input-invalid", INVALID_INPUT, { query: 1 }, { check: async ({ result }) => assert.equal(result.status, 400) });
+    variantCase("input-no-body", INVALID_INPUT, undefined, { check: async ({ result }) => assert.equal(result.status, 400) });
+    variantCase("anonymous", UNAUTHORIZED, {}, { anonymous: true, declines: false });
   }
-  // A request that finds no bot, or is refused, is a different answer from the one a case is about:
-  // pin the status every case expects, so an id that never resolved cannot pass as an idle answer.
-  const expected = (name: string) =>
-    name.includes("anonymous") ? 401 : name.includes("not-found") ? 404 : name.includes("input") ? 400 : 200;
-  return cases.map((testCase) => ({
-    ...testCase,
-    check: async (context) => {
-      assert.equal(context.result.status, expected(testCase.name), `${testCase.name}: status`);
-      await testCase.check?.(context);
-    },
-  }));
+  return cases;
 }
