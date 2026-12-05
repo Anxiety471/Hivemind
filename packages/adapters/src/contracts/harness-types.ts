@@ -71,6 +71,11 @@ export type Case = {
    * without a variant.
    */
   wVariant?: "objectStorage" | "composio" | "pipedream";
+  /**
+   * Runs only with CONTRACT_X_VARIANT set to this (the environment names that Auto Review
+   * checker and deployment model on both sides); a case without it runs only without a variant.
+   */
+  xVariant?: "key" | "scripted" | "override" | "local" | "host";
   /** Signs the seeded user in as CONTRACT_ADMIN_EMAIL, for admin-only procedures. */
   admin?: boolean;
   /**
