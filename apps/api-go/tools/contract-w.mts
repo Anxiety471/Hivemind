@@ -86,7 +86,11 @@ if (variant === "objectStorage") {
   // A stub S3 endpoint: ListObjectsV2 for any prefix answers the three stored revisions under it.
   const server = createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://stub");
-    const prefix = url.searchParams.get("prefix") ?? "";
+    // XML-escaped like a real S3 endpoint does for the keys it lists; the stub never reflects raw input.
+    const prefix = (url.searchParams.get("prefix") ?? "").replace(
+      /[&<>"']/g,
+      (char) => `&#${char.charCodeAt(0)};`,
+    );
     const contents = STORED.map(
       (revision) =>
         `<Contents><Key>${prefix}${revision}</Key><LastModified>2020-01-01T00:00:00.000Z</LastModified><ETag>"x"</ETag><Size>1</Size><StorageClass>STANDARD</StorageClass></Contents>`,
