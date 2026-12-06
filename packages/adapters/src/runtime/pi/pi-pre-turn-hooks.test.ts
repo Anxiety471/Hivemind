@@ -53,6 +53,21 @@ describe("extractMemorySearchQuery", () => {
     });
   });
 
+  it("drops the clock block and keeps the context that follows it", () => {
+    const prompt = [
+      "Where did we put the INV-4471 refund policy for Acme last week?",
+      "<current_time>\nCurrent date and time: Saturday, 2026-11-28T08:20:40Z (UTC). Use it to judge what is past, upcoming, or overdue.\n</current_time>",
+      "<shared_space>Shared with three bots.</shared_space>",
+    ].join("\n\n");
+
+    const query = extractMemorySearchQuery(prompt)?.semanticQuery ?? "";
+
+    expect(query).not.toContain("current_time");
+    expect(query).not.toContain("2026-11-28");
+    expect(query).toContain("Where did we put the INV-4471 refund policy");
+    expect(query).toContain("<shared_space>");
+  });
+
   it("caps the semantic query at 240 characters", () => {
     const result = extractMemorySearchQuery("pricing question ".repeat(40));
     expect(result?.semanticQuery.length).toBeLessThanOrEqual(240);
@@ -60,6 +75,13 @@ describe("extractMemorySearchQuery", () => {
 
   it("leaves the doc query empty when only stopwords remain", () => {
     expect(extractMemorySearchQuery("what is this and that with them?")?.docQuery).toBe("");
+  });
+
+  it("skips a bare acknowledgement that carries the clock block", () => {
+    const prompt =
+      "ok\n\n<current_time>\nCurrent date and time: Saturday, 2026-11-28T08:20:40Z (UTC).\n</current_time>";
+
+    expect(extractMemorySearchQuery(prompt)).toBeNull();
   });
 
   it("skips short prompts and bare acknowledgements", () => {
@@ -94,6 +116,26 @@ describe("autoMemorySearchPreTurnHook", () => {
     expect(message).toContain("Pricing tier: team plan for Acme");
     expect(message).toContain("notes/pricing.md");
     expect(message).toContain("call recall_memory, search_memory_docs, read_memory_doc");
+  });
+
+  it("searches the person's words, not the context assembled around them", async () => {
+    const ctx = context({
+      prompt: [
+        "<reply_context>Earlier reply the turn is answering.</reply_context>",
+        "Did the INV-4471 refund go out?",
+        "<current_time>\nCurrent date and time: Saturday, 2026-11-28T08:20:40Z (UTC).\n</current_time>",
+        "<relevant_skills>\n- Documents\n</relevant_skills>",
+      ].join("\n\n"),
+      requestText: "Did the INV-4471 refund go out?",
+    });
+
+    await autoMemorySearchPreTurnHook.run(ctx);
+
+    expect(ctx.preTurnMemorySearch).toHaveBeenCalledWith({
+      semanticQuery: "Did the INV-4471 refund go out?",
+      docQuery: "INV-4471 refund",
+      signal: expect.any(AbortSignal),
+    });
   });
 
   it("gives a broader-search advisory when nothing matches", async () => {

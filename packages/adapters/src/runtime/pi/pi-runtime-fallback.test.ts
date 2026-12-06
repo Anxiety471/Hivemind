@@ -3893,6 +3893,32 @@ describe("Pi runtime pre-turn hooks", () => {
     );
   });
 
+  it("searches the run's request text, not its assembled prompt", async () => {
+    const search = vi.fn(async () => ({ recallHits: [], docHits: [] }));
+    providerState.stream.mockImplementation((target: Model<"openai-completions">) =>
+      replyText(target, "Done."),
+    );
+
+    await run(
+      {
+        ...memoryRequest(search),
+        prompt: [
+          "Did the refund go out?",
+          "<current_time>\nCurrent date and time: Saturday, 2026-11-28T08:20:40Z (UTC).\n</current_time>",
+        ].join("\n\n"),
+        requestText: "Did the refund go out?",
+      } as AgentRunRequest,
+      [],
+      new PiAgentRuntime(),
+    );
+
+    expect(search).toHaveBeenCalledWith({
+      semanticQuery: "Did the refund go out?",
+      docQuery: "refund",
+      signal: expect.any(AbortSignal),
+    });
+  });
+
   it("searches when the memory tools are offered only as code-mode callables", async () => {
     const search = vi.fn(async () => ({ recallHits: [{ memory: "Codefirst fact" }], docHits: [] }));
     providerState.stream.mockImplementation((target: Model<"openai-completions">) =>
