@@ -95,20 +95,28 @@ jobs:
           password: ${{ github.token }}
       - uses: ./.github/actions/setup-trivy
       # A repo that publishes no images (a fork that builds on its own host) has nothing to scan,
-      # and a missing manifest is not a vulnerability. Say so instead of failing the schedule; a
-      # real publishing break shows in the workflow that publishes.
+      # and a missing manifest is not a vulnerability. Ask the registry directly so an auth or
+      # network failure still fails the job instead of reading as 'nothing published'.
       - name: Check the image is published
         id: published
         env:
           IMAGE_REPO: ghcr.io/${{ github.repository }}/${{ matrix.image }}
           IMAGE_TAG: ${{ matrix.tag }}
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
         run: |
-          if docker manifest inspect "${IMAGE_REPO,,}:${IMAGE_TAG}" > /dev/null 2>&1; then
-            echo 'exists=true' >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::${IMAGE_REPO,,}:${IMAGE_TAG} is not published; nothing to scan."
-            echo 'exists=false' >> "$GITHUB_OUTPUT"
-          fi
+          repo="${IMAGE_REPO,,}"
+          tag="$IMAGE_TAG"
+          path="${repo#ghcr.io/}"
+          bearer=$(curl -sS -u "$ACTOR:$GH_TOKEN" "https://ghcr.io/token?service=ghcr.io&scope=repository:$path:pull" | jq -r '.token // empty')
+          status=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $bearer" "https://ghcr.io/v2/$path/manifests/$tag")
+          case "$status" in
+            200) echo 'exists=true' >> "$GITHUB_OUTPUT" ;;
+            403|404)
+              echo "::notice::$repo:$tag is not published; nothing to scan."
+              echo 'exists=false' >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::$repo:$tag answered HTTP $status; cannot tell whether it is published."; exit 1 ;;
+          esac
       - name: Scan published image
         if: steps.published.outputs.exists == 'true'
         env:
