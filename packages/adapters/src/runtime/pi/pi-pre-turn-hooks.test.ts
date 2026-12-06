@@ -77,6 +77,13 @@ describe("extractMemorySearchQuery", () => {
     expect(extractMemorySearchQuery("what is this and that with them?")?.docQuery).toBe("");
   });
 
+  it("skips a bare acknowledgement that carries the clock block", () => {
+    const prompt =
+      "ok\n\n<current_time>\nCurrent date and time: Saturday, 2026-11-28T08:20:40Z (UTC).\n</current_time>";
+
+    expect(extractMemorySearchQuery(prompt)).toBeNull();
+  });
+
   it("skips short prompts and bare acknowledgements", () => {
     expect(extractMemorySearchQuery("ok")).toBeNull();
     expect(extractMemorySearchQuery("[Dana]: thanks")).toBeNull();
