@@ -94,7 +94,23 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
       - uses: ./.github/actions/setup-trivy
+      # A repo that publishes no images (a fork that builds on its own host) has nothing to scan,
+      # and a missing manifest is not a vulnerability. Say so instead of failing the schedule; a
+      # real publishing break shows in the workflow that publishes.
+      - name: Check the image is published
+        id: published
+        env:
+          IMAGE_REPO: ghcr.io/${{ github.repository }}/${{ matrix.image }}
+          IMAGE_TAG: ${{ matrix.tag }}
+        run: |
+          if docker manifest inspect "${IMAGE_REPO,,}:${IMAGE_TAG}" > /dev/null 2>&1; then
+            echo 'exists=true' >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::${IMAGE_REPO,,}:${IMAGE_TAG} is not published; nothing to scan."
+            echo 'exists=false' >> "$GITHUB_OUTPUT"
+          fi
       - name: Scan published image
+        if: steps.published.outputs.exists == 'true'
         env:
           IMAGE_REPO: ghcr.io/${{ github.repository }}/${{ matrix.image }}
           IMAGE_TAG: ${{ matrix.tag }}
