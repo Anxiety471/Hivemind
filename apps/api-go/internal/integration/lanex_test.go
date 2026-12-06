@@ -234,7 +234,6 @@ func TestLaneXAutoReviewGetMatchesTheShippedHandler(t *testing.T) {
 		got, failure := serveAutoReview(t, database, shared.AutoReviewConfig{
 			Known:                true,
 			CheckerProvider:      config.Checker.Provider,
-			CheckerModel:         config.Checker.Model,
 			CheckerConfigured:    config.CheckerConfigured,
 			DeploymentProvider:   config.Deployment.Provider,
 			DeploymentConfigured: config.Deployment.Configured,
@@ -273,7 +272,7 @@ func TestLaneXAutoReviewGetReadsOnlyTheMembersOwnRows(t *testing.T) {
 	database := openTestDB(t)
 	s := seed(t, database)
 	actor := db.Actor{UserID: s.UserID, SpaceID: s.Space1, Email: s.Email, SessionID: s.SessionID}
-	config := shared.AutoReviewConfig{Known: true, CheckerProvider: "openrouter", CheckerModel: "m", DeploymentProvider: "openrouter"}
+	config := shared.AutoReviewConfig{Known: true, CheckerProvider: "openrouter", DeploymentProvider: "openrouter"}
 	const bare = `{"mode":"auto","enabled":true,"checkerAvailable":false,"skipApprovals":false}`
 	if got, failure := serveAutoReview(t, database, config, actor, ``); failure != nil || got != bare {
 		t.Fatalf("a member with nothing stored: (%q, %v)", got, failure)

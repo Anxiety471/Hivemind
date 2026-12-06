@@ -17,6 +17,7 @@ import (
 // from; every value here differs from the others, so a swapped pair shows.
 func TestAutoReviewConfigCarriesEachValue(t *testing.T) {
 	got := autoReviewConfig(config.Config{
+		ModelDefaultsDerived:    true,
 		ApprovalModelProvider:   "checker-provider",
 		ApprovalModel:           "checker-model",
 		ApprovalModelConfigured: true,
@@ -27,7 +28,6 @@ func TestAutoReviewConfigCarriesEachValue(t *testing.T) {
 	want := shared.AutoReviewConfig{
 		Known:                true,
 		CheckerProvider:      "checker-provider",
-		CheckerModel:         "checker-model",
 		CheckerConfigured:    true,
 		DeploymentProvider:   "deployment-provider",
 		DeploymentConfigured: false,
@@ -35,26 +35,37 @@ func TestAutoReviewConfigCarriesEachValue(t *testing.T) {
 	if got != want {
 		t.Fatalf("%+v, want %+v", got, want)
 	}
-	flipped := autoReviewConfig(config.Config{ApprovalModelConfigured: false, DefaultModelConfigured: true})
+	flipped := autoReviewConfig(config.Config{ModelDefaultsDerived: true, ApprovalModelConfigured: false, DefaultModelConfigured: true})
 	if flipped.CheckerConfigured || !flipped.DeploymentConfigured {
 		t.Fatalf("the two configured flags are not kept apart: %+v", flipped)
 	}
 }
 
-// The answer rests on a key table this port does not carry while the host-credentials flag is set:
-// the configuration is then not known, and autoReview.get declines.
-func TestAutoReviewConfigIsUnknownWhenTheHostCredentialsAre(t *testing.T) {
-	if autoReviewConfig(config.Config{DeploymentModelHostCredentialsUnknown: true}).Known {
-		t.Fatal("a configuration whose answer rests on pi-ai's key table is known")
-	}
-	if !autoReviewConfig(config.Config{}).Known {
-		t.Fatal("a configuration with nothing unknown is not known")
+// The answer rests on the model fields Load derives, and on a key table this port does not carry
+// while the host-credentials flag is set: without the first, or with the second, the configuration is
+// not known and autoReview.get declines. A configuration built by hand is the first.
+func TestAutoReviewConfigIsKnownOnlyWhenLoadDerivedItAndNothingRestsOnTheKeyTable(t *testing.T) {
+	for _, c := range []struct {
+		name          string
+		configuration config.Config
+		known         bool
+	}{
+		{"built by hand", config.Config{}, false},
+		{"built by hand, flag clear", config.Config{ApprovalModelConfigured: true, DefaultModelConfigured: true}, false},
+		{"derived", config.Config{ModelDefaultsDerived: true}, true},
+		{"derived, resting on the key table", config.Config{ModelDefaultsDerived: true, DeploymentModelHostCredentialsUnknown: true}, false},
+		{"not derived, resting on the key table", config.Config{DeploymentModelHostCredentialsUnknown: true}, false},
+	} {
+		if got := autoReviewConfig(c.configuration).Known; got != c.known {
+			t.Errorf("%s: known = %v, want %v", c.name, got, c.known)
+		}
 	}
 }
 
 // withConfig lays the derived auto-review configuration over the runtime, whatever the runtime held.
 func TestWithConfigCarriesTheAutoReviewConfiguration(t *testing.T) {
 	configuration := config.Config{
+		ModelDefaultsDerived:    true,
 		ApprovalModelProvider:   "checker-provider",
 		ApprovalModel:           "checker-model",
 		ApprovalModelConfigured: true,
@@ -86,11 +97,14 @@ func TestBuiltDeploymentServesAutoReviewFromItsConfiguration(t *testing.T) {
 		t.Fatal("autoReview.get is not registered")
 		return nil
 	}
-	if failure := serve(t, config.Config{}); failure == nil || failure.Code != "BAD_REQUEST" {
+	if failure := serve(t, config.Config{ModelDefaultsDerived: true}); failure == nil || failure.Code != "BAD_REQUEST" {
 		t.Errorf("a known configuration: %v, want the input refusal", failure)
 	}
-	if failure := serve(t, config.Config{DeploymentModelHostCredentialsUnknown: true}); failure != local.ErrDecline {
+	if failure := serve(t, config.Config{ModelDefaultsDerived: true, DeploymentModelHostCredentialsUnknown: true}); failure != local.ErrDecline {
 		t.Errorf("host credentials unknown: %v, want a decline", failure)
+	}
+	if failure := serve(t, config.Config{}); failure != local.ErrDecline {
+		t.Errorf("a configuration Load did not derive: %v, want a decline", failure)
 	}
 	if failure := (func() *orpc.Error {
 		for _, procedure := range procedures.All(nil, shared.Deployment{}) {

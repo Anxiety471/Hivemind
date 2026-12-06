@@ -176,6 +176,9 @@ func TestXEnvLoadPopulatesTheAutoReviewFields(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if !loaded.ModelDefaultsDerived {
+				t.Fatal("Load did not mark the model defaults derived")
+			}
 			checkXEnvCase(t, entry, xEnvView{
 				checkerProvider:   loaded.ApprovalModelProvider,
 				checkerModel:      loaded.ApprovalModel,

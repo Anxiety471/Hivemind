@@ -125,7 +125,7 @@ func TestGetDeclinesUnlessTheConfigurationIsKnown(t *testing.T) {
 			t.Errorf("zero configuration, %q: (%v, %v), want a decline", body, answer, failure)
 		}
 	}
-	configured := shared.AutoReviewConfig{CheckerProvider: "openrouter", CheckerModel: "m", CheckerConfigured: true, DeploymentProvider: "openrouter", DeploymentConfigured: true}
+	configured := shared.AutoReviewConfig{CheckerProvider: "openrouter", CheckerConfigured: true, DeploymentProvider: "openrouter", DeploymentConfigured: true}
 	if _, failure := Get(context.Background(), nil, configured, db.Actor{}, orpc.Input{}); failure != local.ErrDecline {
 		t.Errorf("a configuration that was never marked known answered: %v", failure)
 	}
