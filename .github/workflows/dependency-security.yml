@@ -39,8 +39,10 @@ jobs:
       # scripts are needed. Include build/release dependencies as well as production ones.
       - name: Audit workspace dependencies
         run: |
-          pnpm audit --audit-level high --json > dependency-audit.json
+          status=0
+          pnpm audit --audit-level high --json > dependency-audit.json || status=$?
           node scripts/checks/dependency-audit.mjs dependency-audit.json
+          exit "$status"
       - name: Retain complete audit
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -94,10 +96,12 @@ jobs:
       - uses: ./.github/actions/setup-trivy
       - name: Scan published image
         env:
-          IMAGE_REF: ghcr.io/${{ github.repository }}/${{ matrix.image }}:${{ matrix.tag }}
+          IMAGE_REPO: ghcr.io/${{ github.repository }}/${{ matrix.image }}
+          IMAGE_TAG: ${{ matrix.tag }}
           IMAGE_PLATFORM: linux/${{ matrix.arch }}
         run: |
-          trivy image --image-src remote --platform "$IMAGE_PLATFORM" --scanners vuln --format json --output image-vulnerabilities.json "$IMAGE_REF"
+          image_ref="${IMAGE_REPO,,}:${IMAGE_TAG}"
+          trivy image --image-src remote --platform "$IMAGE_PLATFORM" --scanners vuln --format json --output image-vulnerabilities.json "$image_ref"
           trivy version --format json > scanner-version.json
           trivy convert --format cyclonedx --output image-sbom.json image-vulnerabilities.json
       - name: Retain image security reports
