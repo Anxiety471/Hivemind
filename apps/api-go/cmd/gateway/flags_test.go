@@ -68,3 +68,25 @@ func TestDeploymentFlagsLogBooleansAndACountOnly(t *testing.T) {
 		}
 	}
 }
+
+// autoReviewKnown is the flag the procedure declines on, not whether Load derived the model fields: a
+// deployment whose model authenticates from the host, and a Config nothing derived, both log false.
+func TestDeploymentFlagsLogAutoReviewKnownAsTheProcedureSeesIt(t *testing.T) {
+	for name, deployment := range map[string]config.Config{
+		"derived":                       {ModelDefaultsDerived: true},
+		"host credentials unknown":      {ModelDefaultsDerived: true, DeploymentModelHostCredentialsUnknown: true},
+		"not derived":                   {},
+		"not derived, host credentials": {DeploymentModelHostCredentialsUnknown: true},
+	} {
+		var out bytes.Buffer
+		logDeploymentFlags(slog.New(slog.NewJSONHandler(&out, nil)), deployment)
+		var line map[string]any
+		if err := json.Unmarshal(out.Bytes(), &line); err != nil {
+			t.Fatal(err)
+		}
+		want := name == "derived"
+		if line["autoReviewKnown"] != want {
+			t.Errorf("%s: autoReviewKnown = %v, want %v", name, line["autoReviewKnown"], want)
+		}
+	}
+}
