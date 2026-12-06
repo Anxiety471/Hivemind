@@ -39,8 +39,10 @@ jobs:
       # scripts are needed. Include build/release dependencies as well as production ones.
       - name: Audit workspace dependencies
         run: |
-          pnpm audit --audit-level high --json > dependency-audit.json
+          status=0
+          pnpm audit --audit-level high --json > dependency-audit.json || status=$?
           node scripts/checks/dependency-audit.mjs dependency-audit.json
+          exit "$status"
       - name: Retain complete audit
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -92,12 +94,54 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
       - uses: ./.github/actions/setup-trivy
-      - name: Scan published image
+      # A repo that publishes no images (a fork that builds on its own host) has nothing to scan,
+      # and a missing manifest is not a vulnerability. Only a 404 means absent: anything else,
+      # including a refused token, fails the job instead of reading as 'nothing published'.
+      - name: Check the image is published
+        id: published
         env:
-          IMAGE_REF: ghcr.io/${{ github.repository }}/${{ matrix.image }}:${{ matrix.tag }}
+          IMAGE_REPO: ghcr.io/${{ github.repository }}/${{ matrix.image }}
+          IMAGE_TAG: ${{ matrix.tag }}
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -uo pipefail
+          repo="${IMAGE_REPO,,}"
+          tag="$IMAGE_TAG"
+          path="${repo#ghcr.io/}"
+          token_file=$(mktemp)
+          token_status=$(curl -sS -o "$token_file" -w '%{http_code}' \
+            -u "$ACTOR:$GH_TOKEN" \
+            "https://ghcr.io/token?service=ghcr.io&scope=repository:$path:pull")
+          bearer=$(jq -r '.token // empty' "$token_file")
+          if [[ -z $bearer ]]; then
+            echo "::error::ghcr.io returned no pull token for $path (HTTP $token_status)"
+            exit 1
+          fi
+          body=$(mktemp)
+          status=$(curl -sS -o "$body" -w '%{http_code}' \
+            -H "Authorization: Bearer $bearer" \
+            -H 'Accept: application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.manifest.v1+json' \
+            "https://ghcr.io/v2/$path/manifests/$tag")
+          echo "$repo:$tag -> HTTP $status"
+          if [[ $status == 200 ]]; then
+            echo 'exists=true' >> "$GITHUB_OUTPUT"
+          elif [[ $status == 404 ]]; then
+            echo "::notice::$repo:$tag is not published; nothing to scan."
+            echo 'exists=false' >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::$repo:$tag answered HTTP $status: $(head -c 300 "$body")"
+            exit 1
+          fi
+      - name: Scan published image
+        if: steps.published.outputs.exists == 'true'
+        env:
+          IMAGE_REPO: ghcr.io/${{ github.repository }}/${{ matrix.image }}
+          IMAGE_TAG: ${{ matrix.tag }}
           IMAGE_PLATFORM: linux/${{ matrix.arch }}
         run: |
-          trivy image --image-src remote --platform "$IMAGE_PLATFORM" --scanners vuln --format json --output image-vulnerabilities.json "$IMAGE_REF"
+          image_ref="${IMAGE_REPO,,}:${IMAGE_TAG}"
+          trivy image --image-src remote --platform "$IMAGE_PLATFORM" --scanners vuln --format json --output image-vulnerabilities.json "$image_ref"
           trivy version --format json > scanner-version.json
           trivy convert --format cyclonedx --output image-sbom.json image-vulnerabilities.json
       - name: Retain image security reports
