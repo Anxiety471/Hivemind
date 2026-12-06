@@ -109,10 +109,13 @@ jobs:
           repo="${IMAGE_REPO,,}"
           tag="$IMAGE_TAG"
           path="${repo#ghcr.io/}"
-          token_response=$(curl -sS -u "$ACTOR:$GH_TOKEN" "https://ghcr.io/token?service=ghcr.io&scope=repository:$path:pull")
-          bearer=$(jq -r '.token // empty' <<< "$token_response")
+          token_file=$(mktemp)
+          token_status=$(curl -sS -o "$token_file" -w '%{http_code}' \
+            -u "$ACTOR:$GH_TOKEN" \
+            "https://ghcr.io/token?service=ghcr.io&scope=repository:$path:pull")
+          bearer=$(jq -r '.token // empty' "$token_file")
           if [[ -z $bearer ]]; then
-            echo "::error::ghcr.io issued no pull token for $path: $token_response"
+            echo "::error::ghcr.io returned no pull token for $path (HTTP $token_status)"
             exit 1
           fi
           body=$(mktemp)
