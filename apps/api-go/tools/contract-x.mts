@@ -46,6 +46,12 @@
  * uninteresting answers would show. Each case seeds what it is about for its own fresh user:
  * preferences, the approval role in the account's copy and the Space's, connections, the
  * organization's credit account, and the member's standing in the organization.
+ *
+ * Running it needs the usual harness setup (see contract.mts) and, without a built web app
+ * (`apps/web/dist/build-id` absent), a BUILD_ID_FILE that does not hold a 14-digit build id, for
+ * example a file containing `contract-x-build`: Go sets `X-Rakazo-Build` from a 14-digit id, the
+ * in-process TypeScript app has no web build to read it from and does not, so every case would
+ * fail on that header. One variant per run: `CONTRACT_X_VARIANT=key CASE_FILTER='^x-' ...`.
  */
 import assert from "node:assert/strict";
 import type { Case, Seeded } from "./contract.mts";

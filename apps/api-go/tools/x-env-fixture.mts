@@ -185,6 +185,26 @@ for (const [context, base] of CONTEXTS)
           TYPESAFE_API_KEY: typesafe,
         });
 
+// 7b. Each key that can configure the checker, in every spelling that is blank or near blank, against
+// an override checker of each kind and a deployment that is not the checker's provider: the key's
+// trim is then the only thing that decides whether the checker is configured.
+const KEY_SPELLINGS = [undefined, "", " ", "\t", NBSP, "\u200b", "k"];
+for (const key of ["TYPESAFE_API_KEY", "OPENROUTER_API_KEY", "ANTHROPIC_API_KEY"])
+  for (const spelling of KEY_SPELLINGS)
+    for (const provider of ["jev", "openrouter", "anthropic", undefined])
+      for (const [context, base] of [
+        ["default", {}],
+        ["anthropic-deployment", { PI_DEFAULT_PROVIDER: "anthropic" }],
+        ["anthropic-deployment-with-key", { PI_DEFAULT_PROVIDER: "anthropic", ANTHROPIC_API_KEY: "k" }],
+        ["deepseek-deployment", { PI_DEFAULT_PROVIDER: "deepseek" }],
+      ] as Array<[string, Env]>)
+        add(`blank-key#${key}=${label(spelling)}|${label(provider)}|${context}`, {
+          ...base,
+          RAKAZO_AUTO_REVIEW_PROVIDER: provider,
+          RAKAZO_AUTO_REVIEW_MODEL: provider === undefined ? undefined : "am",
+          [key]: spelling,
+        });
+
 // 8. A seeded sample over every variable together, so interactions nobody listed still meet.
 let seed = 0x2f6e2b1;
 const next = () => {
