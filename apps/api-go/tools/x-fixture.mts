@@ -356,6 +356,13 @@ function states(): Array<[string, State]> {
     accountRole: [choice(-1, "anthropic"), choice(0, "openai")],
     credentials: [credential("c1", "anthropic")],
   });
+  // With no row at position 0 there is no primary: a row below it is not one, and the deployment's
+  // checker leads.
+  add("role-negative-only", { accountRole: [choice(-1, "anthropic")], credentials: [credential("c1", "anthropic")] });
+  add("role-negative-and-backup", {
+    accountRole: [choice(-1, "anthropic"), choice(1, "openai")],
+    credentials: [credential("c1", "anthropic")],
+  });
   // The Space's copy of the role applies only with an override of "models".
   add("role-space-copy-override", {
     spaceRole: [choice(0, "anthropic")],
@@ -409,6 +416,9 @@ function states(): Array<[string, State]> {
     credits: { mode: "credits", balance: 0 },
     credentials: [credential("c1", "openai")],
   });
+  // The deployment's provider is matched exactly: another spelling of it is another provider.
+  add("hosted-provider-case-title", { accountRole: [choice(0, "OpenRouter")], credits: { mode: "credits", balance: 0 } });
+  add("hosted-provider-case-upper", { accountRole: [choice(0, "OPENROUTER")], credits: { mode: "credits", balance: 5 } });
   add("hosted-space-copy", {
     spaceRole: [choice(0, "openrouter")],
     accountRole: [choice(0, "anthropic")],

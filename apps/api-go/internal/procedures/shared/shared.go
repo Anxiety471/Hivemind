@@ -136,7 +136,6 @@ type Deployment struct {
 type AutoReviewConfig struct {
 	Known                bool
 	CheckerProvider      string
-	CheckerModel         string
 	CheckerConfigured    bool
 	DeploymentProvider   string
 	DeploymentConfigured bool

@@ -386,12 +386,12 @@ func deploymentModel(provider, model string, configured bool) *shared.ModelSelec
 
 // autoReviewConfig is what autoReview.get reads from the environment: the checker the deployment
 // names, whether the environment alone runs it, and the deployment's own model. It is unknown (the
-// call is declined) while TypeScript's answer rests on pi-ai's table of keyless host credentials.
+// call is declined) for a configuration Load did not derive, and while TypeScript's answer rests on
+// pi-ai's table of keyless host credentials.
 func autoReviewConfig(deployment config.Config) shared.AutoReviewConfig {
 	return shared.AutoReviewConfig{
-		Known:                !deployment.DeploymentModelHostCredentialsUnknown,
+		Known:                deployment.ModelDefaultsDerived && !deployment.DeploymentModelHostCredentialsUnknown,
 		CheckerProvider:      deployment.ApprovalModelProvider,
-		CheckerModel:         deployment.ApprovalModel,
 		CheckerConfigured:    deployment.ApprovalModelConfigured,
 		DeploymentProvider:   deployment.DefaultModelProvider,
 		DeploymentConfigured: deployment.DefaultModelConfigured,
@@ -548,12 +548,13 @@ func driveAppURL(driveURL, webOrigin string) string {
 // Slack workspace installs are, how many admin addresses are listed, and the four voice
 // catalog switches (scripted runtime, private endpoints, public self-hosted hosts, macOS speech). The unit's environment is
 // not the TypeScript API's, so an operator compares these with `me` and `messaging.status` before
-// routing accessGrants or messaging.installations.list. Booleans and a count only, never a value.
+// routing accessGrants or messaging.installations.list. Booleans, a count and the model provider ids, never a value.
 func logDeploymentFlags(logger *slog.Logger, deployment config.Config) {
 	logger.Info("deployment flags derived from the environment", deploymentFlagFields(deployment)...)
 }
 
 func deploymentFlagFields(deployment config.Config) []any {
+	autoReview := autoReviewConfig(deployment)
 	return []any{
 		"billingConfigured", deployment.MeEnv.BillingConfigured,
 		"slackInstalls", deployment.Messaging.Installs,
@@ -582,5 +583,13 @@ func deploymentFlagFields(deployment config.Config) []any {
 		"objectStorageConfigured", deployment.Services.ObjectStorageConfigured,
 		"composioConfigured", deployment.Services.ComposioConfigured,
 		"pipedreamConfigured", deployment.Services.PipedreamConfigured,
+		// autoReview.get answers only while autoReviewKnown is true, from these values (the
+		// TypeScript API reads the same environment on every call): the operator compares them with
+		// what rakazo-api runs with before routing it. Provider ids are not secrets.
+		"autoReviewKnown", autoReview.Known,
+		"autoReviewCheckerProvider", autoReview.CheckerProvider,
+		"autoReviewCheckerConfigured", autoReview.CheckerConfigured,
+		"deploymentModelProvider", autoReview.DeploymentProvider,
+		"deploymentModelConfigured", autoReview.DeploymentConfigured,
 	}
 }

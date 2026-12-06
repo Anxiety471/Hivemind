@@ -94,6 +94,10 @@ type Config struct {
 	// pi-ai's own environment table: `me` declines rather than guess.
 	DeploymentModelHostCredentials        bool
 	DeploymentModelHostCredentialsUnknown bool
+	// ModelDefaultsDerived is set by Load once the model fields above were derived from the
+	// environment: a Config built any other way holds none of them, and what rests on them
+	// (autoReview.get) declines.
+	ModelDefaultsDerived bool
 	// MeEnv holds what `me` answers from beyond the model defaults: labs, menu links,
 	// computer settings, admin emails, billing and upload limits (loadMeEnv).
 	MeEnv meEnv
@@ -180,6 +184,7 @@ func Load() (Config, error) {
 	config.TaskBumpCooldown = durationSeconds(os.Getenv("TASK_BUMP_COOLDOWN_SEC"), 900)
 	config.TaskQueueMaxAttempts = positiveInt(os.Getenv("TASK_QUEUE_MAX_ATTEMPTS"), 5)
 	defaults := resolveModelDefaults(os.Getenv)
+	config.ModelDefaultsDerived = true
 	config.DefaultModelProvider = defaults.provider
 	config.DefaultModel = defaults.model
 	config.DefaultModelConfigured = defaults.configured

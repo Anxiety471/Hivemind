@@ -25,6 +25,11 @@ func TestDeploymentFlagsLogBooleansAndACountOnly(t *testing.T) {
 	deployment.MeEnv.WorkActivities = true
 	deployment.MeEnv.PaymentWalletProvider = "link"
 	deployment.Services.ComposioConfigured = true
+	deployment.ModelDefaultsDerived = true
+	deployment.ApprovalModelProvider = "checker-provider"
+	deployment.ApprovalModelConfigured = true
+	deployment.DefaultModelProvider = "deployment-provider"
+	deployment.DefaultModelConfigured = false
 
 	var out bytes.Buffer
 	logDeploymentFlags(slog.New(slog.NewJSONHandler(&out, nil)), deployment)
@@ -42,7 +47,10 @@ func TestDeploymentFlagsLogBooleansAndACountOnly(t *testing.T) {
 		line["meMobileAppUnknown"] != true || line["meNavLinksUnknown"] != false || line["meMobileLinks"] != float64(1) ||
 		line["meDriveURLSet"] != true || line["workActivities"] != true || line["analyticsActive"] != false ||
 		line["paymentWalletProvider"] != "link" ||
-		line["objectStorageConfigured"] != false || line["composioConfigured"] != true || line["pipedreamConfigured"] != false {
+		line["objectStorageConfigured"] != false || line["composioConfigured"] != true || line["pipedreamConfigured"] != false ||
+		line["autoReviewKnown"] != true || line["autoReviewCheckerProvider"] != "checker-provider" ||
+		line["autoReviewCheckerConfigured"] != true || line["deploymentModelProvider"] != "deployment-provider" ||
+		line["deploymentModelConfigured"] != false {
 		t.Fatalf("line = %v", line)
 	}
 	for key := range line {
@@ -52,7 +60,9 @@ func TestDeploymentFlagsLogBooleansAndACountOnly(t *testing.T) {
 			"meNavLinksUnknown", "meAttachmentsUnknown", "meUploadsUnknown", "meMobileAppUnknown",
 			"meDriveURLUnknown", "meHostCredentialsUnknown", "meMobileLinks", "meDriveURLSet",
 			"analyticsActive", "workActivities", "paymentWalletProvider",
-			"objectStorageConfigured", "composioConfigured", "pipedreamConfigured":
+			"objectStorageConfigured", "composioConfigured", "pipedreamConfigured",
+			"autoReviewKnown", "autoReviewCheckerProvider", "autoReviewCheckerConfigured",
+			"deploymentModelProvider", "deploymentModelConfigured":
 		default:
 			t.Errorf("unexpected field %q", key)
 		}
