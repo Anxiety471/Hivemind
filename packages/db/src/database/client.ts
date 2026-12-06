@@ -159,6 +159,46 @@ export function isPoolCheckoutTimeout(error: unknown): boolean {
   return error instanceof Error && error.message === "timeout exceeded when trying to connect";
 }
 
+/** Which pool ran dry and how long the failed checkout queued. */
+export interface DatabasePoolContext {
+  name: string | undefined;
+  max: number | undefined;
+  total: number;
+  idle: number;
+  waiting: number;
+  waitMs: number;
+}
+
+/** Kept beside the error rather than on it, so its message, class and prototype stay as pg made them. */
+const poolContexts = new WeakMap<object, DatabasePoolContext>();
+
+/**
+ * The error and every object it wraps: its cause, `meta.driverAdapterError` and aggregate
+ * `errors`, each once. Callers stop at the first match.
+ */
+function* relatedErrors(error: unknown): Generator<object> {
+  const seen = new Set<object>();
+  const pending: unknown[] = [error];
+  while (pending.length > 0) {
+    const current = pending.pop();
+    if (!current || typeof current !== "object" || seen.has(current)) continue;
+    seen.add(current);
+    yield current;
+    const fields = current as Record<string, unknown>;
+    pending.push(fields.cause, fields.meta, fields.driverAdapterError);
+    if (Array.isArray(fields.errors)) pending.push(...fields.errors);
+  }
+}
+
+/** The pool context recorded on a checkout timeout that `error` wraps, if there is one. */
+export function databasePoolContext(error: unknown): DatabasePoolContext | undefined {
+  for (const related of relatedErrors(error)) {
+    const context = poolContexts.get(related);
+    if (context) return context;
+  }
+  return undefined;
+}
+
 /**
  * Postgres codes, Prisma codes and pg driver adapter error kinds that say the database cannot
  * take the work right now: read-only during a failover, shutting down or starting up, out of
@@ -204,12 +244,7 @@ export function isDatabaseUnavailable(
   options: { fromDatabaseConnection?: boolean } = {},
 ): boolean {
   if (isTooManyDatabaseConnections(error)) return true;
-  const seen = new Set<unknown>();
-  const pending: unknown[] = [error];
-  while (pending.length > 0) {
-    const current = pending.pop();
-    if (!current || typeof current !== "object" || seen.has(current)) continue;
-    seen.add(current);
+  for (const current of relatedErrors(error)) {
     if (isPoolCheckoutTimeout(current)) return true;
     const fields = current as Record<string, unknown>;
     for (const key of ["code", "originalCode"]) {
@@ -220,8 +255,6 @@ export function isDatabaseUnavailable(
     }
     if (typeof fields.kind === "string" && UNAVAILABLE_KINDS.has(fields.kind)) return true;
     if (current instanceof Error && UNAVAILABLE_MESSAGE.test(current.message)) return true;
-    pending.push(fields.cause, fields.meta, fields.driverAdapterError);
-    if (Array.isArray(fields.errors)) pending.push(...fields.errors);
   }
   return false;
 }
@@ -294,6 +327,35 @@ export function installSaturationReport(
     (callback: ConnectCallback): void;
   };
   let reportedAt = -Infinity;
+  let timeoutReportedAt = -Infinity;
+  /**
+   * Every timed-out checkout gets its context, so each 503 line can name the pool. The warning
+   * is logged at most once per interval per pool, and is throttled apart from the saturation warning.
+   */
+  const attributeTimeout = (error: unknown, startedAt: number) => {
+    if (!isPoolCheckoutTimeout(error) || !(error instanceof Error)) return;
+    const at = now();
+    const waitMs = at - startedAt;
+    const context: DatabasePoolContext = {
+      name,
+      max: pool.options.max,
+      total: pool.totalCount,
+      idle: pool.idleCount,
+      waiting: pool.waitingCount,
+      waitMs,
+    };
+    poolContexts.set(error, context);
+    if (at - timeoutReportedAt < SATURATION_REPORT_INTERVAL_MS) return;
+    timeoutReportedAt = at;
+    getLogger().warn("db.pool.checkout_timeout", {
+      "db.pool.name": context.name,
+      "db.pool.max": context.max,
+      "db.pool.total": context.total,
+      "db.pool.idle": context.idle,
+      "db.pool.waiting": context.waiting,
+      "db.pool.wait_ms": waitMs,
+    });
+  };
   const report = (startedAt: number) => {
     const at = now();
     const waitMs = at - startedAt;
@@ -313,8 +375,15 @@ export function installSaturationReport(
   function connect(callback: ConnectCallback): void;
   function connect(callback?: ConnectCallback): Promise<PoolClient> | undefined {
     const startedAt = now();
-    if (!callback) return originalConnect().finally(() => report(startedAt));
+    if (!callback)
+      return originalConnect()
+        .catch((error: unknown) => {
+          attributeTimeout(error, startedAt);
+          throw error;
+        })
+        .finally(() => report(startedAt));
     originalConnect((err, client, done) => {
+      if (err) attributeTimeout(err, startedAt);
       report(startedAt);
       callback(err, client, done);
     });
