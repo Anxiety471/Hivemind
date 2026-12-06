@@ -7,6 +7,8 @@ import { formatPreTurnMemorySearch } from "./pi-pre-turn-memory.prompt.js";
 export interface PiPreTurnContext {
   readonly runId: string;
   readonly prompt: string;
+  /** The person's own words for this run, without the assembled context around them. */
+  readonly requestText?: string;
   readonly allowSilentEmpty: boolean;
   readonly optionalReply: boolean;
   readonly isRestored: boolean;
@@ -37,6 +39,8 @@ export const PRE_TURN_MEMORY_TIMEOUT_MS = 2_000;
 const MAX_SEMANTIC_QUERY_CHARS = 240;
 const MAX_DOC_QUERY_TERMS = 3;
 const SPEAKER_PREFIX = /^(?:\s*\[[^\]\n]{1,80}\]:\s*)+/;
+/** The per-turn clock block, assembled ahead of the other context; never part of what was asked. */
+const CLOCK_BLOCK = /<current_time>[\s\S]*?<\/current_time>/g;
 const TRIVIAL_ACKS = new Set([
   "ok",
   "yes",
@@ -155,12 +159,17 @@ function docSearchTerms(text: string): string {
 
 /**
  * The queries an automatic memory search runs for a prompt, or null when the prompt is too short
- * or only an acknowledgement and is not worth searching for.
+ * or only an acknowledgement and is not worth searching for. The prompt is the assembled turn,
+ * so the clock block is dropped before searching: it is boilerplate, not what was asked.
  */
 export function extractMemorySearchQuery(
   prompt: string,
 ): { semanticQuery: string; docQuery: string } | null {
-  const text = prompt.replace(SPEAKER_PREFIX, "").replace(/\s+/g, " ").trim();
+  const text = prompt
+    .replace(CLOCK_BLOCK, " ")
+    .replace(SPEAKER_PREFIX, "")
+    .replace(/\s+/g, " ")
+    .trim();
   if (text.length < 10) return null;
   if (
     TRIVIAL_ACKS.has(
@@ -192,7 +201,7 @@ export const autoMemorySearchPreTurnHook: PiPreTurnHook = {
     if (!search || (!offered.has("recall_memory") && !offered.has("search_memory_docs"))) {
       return undefined;
     }
-    const queries = extractMemorySearchQuery(ctx.prompt);
+    const queries = extractMemorySearchQuery(ctx.requestText || ctx.prompt);
     if (!queries) return undefined;
     const deadline = deadlineSignal(PRE_TURN_MEMORY_TIMEOUT_MS, ctx.signal);
     try {

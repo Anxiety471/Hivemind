@@ -1321,6 +1321,7 @@ export class PiAgentRuntime implements AgentRuntime {
               {
                 runId: request.runId,
                 prompt: request.prompt,
+                requestText: request.requestText,
                 allowSilentEmpty: Boolean(request.allowSilentEmpty),
                 optionalReply: Boolean(request.optionalReply),
                 isRestored: false,
