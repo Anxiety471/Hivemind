@@ -1,6 +1,9 @@
 package config
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestEmailDeliveryFollowsTheProviderSettings(t *testing.T) {
 	cases := []struct {
@@ -127,5 +130,36 @@ func TestFileUploadBytesAndObjectStorageFromEnv(t *testing.T) {
 	}
 	if cfg.Prefix != "prod/files" || !cfg.PathStyle || cfg.Region != "us-east-1" {
 		t.Errorf("unexpected parsed config: %+v", cfg)
+	}
+}
+
+func TestTrustedOriginsTrustDevServersOnlyOutsideProduction(t *testing.T) {
+	environment := map[string]string{
+		"WEB_ORIGIN":                "https://app.example.test",
+		"API_URL":                   "https://api.example.test",
+		"BETTER_AUTH_URL":           "https://app.example.test",
+		"RAKAZO_EXTRA_AUTH_ORIGINS": "https://extra.example.test",
+	}
+	lookup := func(key string) string { return environment[key] }
+	origins := TrustedOrigins(lookup)
+	for _, want := range []string{
+		"https://app.example.test",
+		"https://api.example.test",
+		"https://extra.example.test",
+		"rakazo://",
+		"http://localhost:8081",
+	} {
+		if !slices.Contains(origins, want) {
+			t.Fatalf("development origins %v do not contain %q", origins, want)
+		}
+	}
+
+	environment["NODE_ENV"] = "production"
+	origins = TrustedOrigins(lookup)
+	if slices.Contains(origins, "http://localhost:8081") || slices.Contains(origins, "http://127.0.0.1:19006") {
+		t.Fatalf("production origins %v trust an Expo dev server", origins)
+	}
+	if !slices.Contains(origins, "rakazo://") {
+		t.Fatalf("production origins %v do not trust the app scheme", origins)
 	}
 }

@@ -107,6 +107,14 @@ async function main() {
     process.env.SCREEN_PROXY_SECRET = "test-screen-proxy-secret-test-32chars";
     process.env.BETTER_AUTH_URL = webOrigin;
     process.env.WEB_ORIGIN = webOrigin;
+    // Product tests send the Expo dev fixture origin on in-process RPC requests, so a
+    // deployment must trust it too; the web origin above is a random free port.
+    process.env.RAKAZO_EXTRA_AUTH_ORIGINS = [
+      process.env.RAKAZO_EXTRA_AUTH_ORIGINS,
+      "http://127.0.0.1:5173",
+    ]
+      .filter(Boolean)
+      .join(",");
     process.env.API_PORT = String(apiPort);
     process.env.API_URL = `http://127.0.0.1:${apiPort}`;
     process.env.API_PROXY_TARGET = `http://127.0.0.1:${apiPort}`;
