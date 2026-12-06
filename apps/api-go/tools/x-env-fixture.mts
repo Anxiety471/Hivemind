@@ -197,6 +197,8 @@ for (const key of ["TYPESAFE_API_KEY", "OPENROUTER_API_KEY", "ANTHROPIC_API_KEY"
         ["anthropic-deployment", { PI_DEFAULT_PROVIDER: "anthropic" }],
         ["anthropic-deployment-with-key", { PI_DEFAULT_PROVIDER: "anthropic", ANTHROPIC_API_KEY: "k" }],
         ["deepseek-deployment", { PI_DEFAULT_PROVIDER: "deepseek" }],
+        // The checker is Jev only by being the deployment's own provider, with no key for the verifier.
+        ["jev-deployment", { PI_DEFAULT_PROVIDER: "jev" }],
       ] as Array<[string, Env]>)
         add(`blank-key#${key}=${label(spelling)}|${label(provider)}|${context}`, {
           ...base,
