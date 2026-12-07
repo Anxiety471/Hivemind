@@ -1,0 +1,293 @@
+package mdvisible
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/tsoracle"
+)
+
+// corpusCase is one differential case: Markdown as base64 UTF-16LE, because a
+// JavaScript string can hold lone surrogates and NUL.
+type corpusCase struct {
+	Name     string `json:"name"`
+	Markdown string `json:"markdown"`
+	Text     string `json:"text"`
+}
+
+const (
+	corpusPath   = "testdata/corpus.jsonl"
+	expectedPath = "testdata/expected.jsonl"
+	corpusTool   = "apps/api-go/tools/mdvisible-corpus.mts"
+	oracleTool   = "apps/api-go/tools/mdvisible-oracle.mts"
+)
+
+// decodeUnits is the inverse of the corpus encoder.
+func decodeUnits(t testing.TB, value string) []uint16 {
+	t.Helper()
+	raw, err := base64.StdEncoding.DecodeString(value)
+	if err != nil {
+		t.Fatalf("decode %q: %v", value, err)
+	}
+	if len(raw)%2 != 0 {
+		t.Fatalf("odd byte count in %q", value)
+	}
+	units := make([]uint16, len(raw)/2)
+	for index := range units {
+		units[index] = binary.LittleEndian.Uint16(raw[index*2:])
+	}
+	return units
+}
+
+// encodeUnits is the corpus encoder, for a diagnostic dump.
+func encodeUnits(units []uint16) string {
+	raw := make([]byte, len(units)*2)
+	for index, unit := range units {
+		binary.LittleEndian.PutUint16(raw[index*2:], unit)
+	}
+	return base64.StdEncoding.EncodeToString(raw)
+}
+
+func readCases(t testing.TB, path string) []corpusCase {
+	t.Helper()
+	file, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	var cases []corpusCase
+	scanner := bufio.NewScanner(file)
+	scanner.Buffer(make([]byte, 1<<20), 8<<20)
+	for scanner.Scan() {
+		var entry corpusCase
+		if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		cases = append(cases, entry)
+	}
+	if err := scanner.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return cases
+}
+
+// escapeUnits renders code units readably: printable ASCII as itself, a valid
+// pair as its rune, everything else \u{…}.
+func escapeUnits(units []uint16) string {
+	var out strings.Builder
+	for index := 0; index < len(units); index++ {
+		unit := units[index]
+		if unit >= 0x20 && unit < 0x7F && unit != '\\' {
+			out.WriteByte(byte(unit))
+			continue
+		}
+		if unit >= 0xD800 && unit <= 0xDBFF && index+1 < len(units) &&
+			units[index+1] >= 0xDC00 && units[index+1] <= 0xDFFF {
+			out.WriteRune(rune(0x10000 + (uint32(unit-0xD800) << 10) + uint32(units[index+1]-0xDC00)))
+			index++
+			continue
+		}
+		switch unit {
+		case '\n':
+			out.WriteString(`\n`)
+		case '\r':
+			out.WriteString(`\r`)
+		case '\t':
+			out.WriteString(`\t`)
+		case '\\':
+			out.WriteString(`\\`)
+		default:
+			fmt.Fprintf(&out, `\u%04x`, unit)
+		}
+	}
+	return out.String()
+}
+
+// TestCorpus pins the Go port to the TypeScript renderer over the committed
+// corpus: real product shapes, the docs tree and seeded generated Markdown.
+func TestCorpus(t *testing.T) {
+	cases := readCases(t, corpusPath)
+	expected := readCases(t, expectedPath)
+	if len(cases) != len(expected) {
+		t.Fatalf("corpus has %d cases, expected has %d", len(cases), len(expected))
+	}
+	failures := 0
+	declined := 0
+	for index, entry := range cases {
+		if expected[index].Name != entry.Name {
+			t.Fatalf("case %d: corpus names %q, expected names %q", index, entry.Name, expected[index].Name)
+		}
+		want := decodeUnits(t, expected[index].Text)
+		got, err := VisibleTextUnitsOrErr(decodeUnits(t, entry.Markdown))
+		if err != nil {
+			// Only the pathological deep-nesting case may decline; every other
+			// case must be byte-identical.
+			if entry.Name != "hand/deep-list" {
+				t.Errorf("%s: declined (%v) but must be exact", entry.Name, err)
+			}
+			declined++
+			continue
+		}
+		if equalUnits(got, want) {
+			continue
+		}
+		failures++
+		if failures <= 5 {
+			t.Errorf("%s\n  got:  %q\n  want: %q", entry.Name, escapeUnits(got), escapeUnits(want))
+		}
+	}
+	if failures > 0 {
+		t.Errorf("%d of %d cases differ (%d declined)", failures, len(cases), declined)
+	}
+}
+
+func equalUnits(a, b []uint16) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for index := range a {
+		if a[index] != b[index] {
+			return false
+		}
+	}
+	return true
+}
+
+// TestExpectedIsCurrent regenerates the oracle output with the installed
+// TypeScript and requires it to equal the committed file: a fixture that drifts
+// from the real renderer is worse than no fixture.
+func TestExpectedIsCurrent(t *testing.T) {
+	got := tsoracle.Generate(t, oracleTool, "--corpus", "apps/api-go/internal/mdvisible/"+corpusPath)
+	want, err := os.ReadFile(expectedPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Fatalf("%s is stale: regenerate with\n  node_modules/.bin/tsx %s > %s",
+			expectedPath, oracleTool, expectedPath)
+	}
+}
+
+// TestWideOracle is the differential fuzz run: a wide corpus generated by the
+// TypeScript generator is answered by the TypeScript renderer and compared to
+// Go. MDVISIBLE_ORACLE=1 enables it (a few minutes; not part of the suite).
+func TestWideOracle(t *testing.T) {
+	if os.Getenv("MDVISIBLE_ORACLE") == "" {
+		t.Skip("set MDVISIBLE_ORACLE=1 to run the wide TypeScript differential")
+	}
+	count := os.Getenv("MDVISIBLE_ORACLE_CASES")
+	if count == "" {
+		count = "20000"
+	}
+	seed := os.Getenv("MDVISIBLE_ORACLE_SEED")
+	if seed == "" {
+		seed = "424242"
+	}
+	corpus := tsoracle.Generate(t, corpusTool, "--random", count, "--seed", seed)
+	dir := t.TempDir()
+	corpusFile := filepath.Join(dir, "corpus.jsonl")
+	if err := os.WriteFile(corpusFile, corpus, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	expectedRaw := tsoracle.Generate(t, oracleTool, "--corpus", corpusFile)
+	expectedFile := filepath.Join(dir, "expected.jsonl")
+	if err := os.WriteFile(expectedFile, expectedRaw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cases := readCases(t, corpusFile)
+	expected := readCases(t, expectedFile)
+	failures := 0
+	declined := 0
+	for index, entry := range cases {
+		want := decodeUnits(t, expected[index].Text)
+		got, err := VisibleTextUnitsOrErr(decodeUnits(t, entry.Markdown))
+		if err != nil {
+			// Only the pathological deep-nesting case may decline; every other
+			// case must be byte-identical.
+			if entry.Name != "hand/deep-list" {
+				t.Errorf("%s: declined (%v) but must be exact", entry.Name, err)
+			}
+			declined++
+			continue
+		}
+		if equalUnits(got, want) {
+			continue
+		}
+		failures++
+		if failures <= 10 {
+			t.Errorf("%s\n  markdown: %q\n  got:  %q\n  want: %q",
+				entry.Name, escapeUnits(decodeUnits(t, entry.Markdown)), escapeUnits(got), escapeUnits(want))
+		}
+	}
+	if failures > 0 {
+		t.Errorf("%d of %d wide cases differ", failures, len(cases))
+	}
+}
+
+// TestDumpCase prints one corpus case for debugging:
+// MDVISIBLE_DUMP=hand/table go test ./internal/mdvisible -run TestDumpCase -v
+func TestDumpCase(t *testing.T) {
+	name := os.Getenv("MDVISIBLE_DUMP")
+	if name == "" {
+		t.Skip("set MDVISIBLE_DUMP=<case name>")
+	}
+	for _, entry := range readCases(t, corpusPath) {
+		if entry.Name != name {
+			continue
+		}
+		markdown := decodeUnits(t, entry.Markdown)
+		got := VisibleTextUnits(markdown)
+		t.Logf("markdown: %q", escapeUnits(markdown))
+		t.Logf("got units: %s", encodeUnits(got))
+		t.Logf("got text:  %q", escapeUnits(got))
+		for _, want := range readCases(t, expectedPath) {
+			if want.Name == name {
+				t.Logf("want:      %q", escapeUnits(decodeUnits(t, want.Text)))
+			}
+		}
+		return
+	}
+	t.Fatalf("%s is not in the corpus", name)
+}
+
+// FuzzVisibleText keeps hostile input from panicking or looping: the pipeline
+// must terminate and be deterministic. Byte parity is TestCorpus/TestWideOracle.
+func FuzzVisibleText(f *testing.F) {
+	cases := readCases(f, corpusPath)
+	for index, entry := range cases {
+		if index >= 400 {
+			break
+		}
+		f.Add(encodeUnits(decodeUnits(f, entry.Markdown)))
+	}
+	f.Fuzz(func(t *testing.T, encoded string) {
+		units, err := base64.StdEncoding.DecodeString(encoded)
+		if err != nil || len(units)%2 != 0 {
+			t.Skip()
+		}
+		markdown := make([]uint16, len(units)/2)
+		for index := range markdown {
+			markdown[index] = binary.LittleEndian.Uint16(units[index*2:])
+		}
+		first, err := VisibleTextUnitsOrErr(markdown)
+		if err != nil {
+			// Beyond the tokenizer budget: the caller declines, nothing to assert.
+			t.Skip()
+		}
+		second, err := VisibleTextUnitsOrErr(markdown)
+		if err != nil {
+			t.Skip()
+		}
+		if !equalUnits(first, second) {
+			t.Fatalf("not deterministic for %q", escapeUnits(markdown))
+		}
+	})
+}

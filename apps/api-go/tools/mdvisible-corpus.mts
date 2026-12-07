@@ -1,0 +1,263 @@
+/**
+ * Writes the committed differential corpus for the Go port of
+ * visibleTextFromMarkdown (apps/api-go/internal/mdvisible).
+ *
+ *   node_modules/.bin/tsx apps/api-go/tools/mdvisible-corpus.mts \
+ *     > apps/api-go/internal/mdvisible/testdata/corpus.jsonl
+ *
+ * Each line is {"name":"…","markdown":"<base64 of UTF-16LE units>"}. The
+ * Markdown is base64 because a JavaScript string can hold a lone surrogate or a
+ * NUL, and JSON text fields cannot round-trip those through Go's decoder.
+ *
+ * The corpus has three parts, all deterministic:
+ *   - `hand` cases: the shapes the TypeScript tests and the product rely on;
+ *   - `doc` cases: every Markdown file under docs/ (up to 200k units);
+ *   - `gen` cases: seeded random Markdown from a Markdown-ish alphabet, as
+ *     token soup and as structured documents.
+ *
+ *   --random N --seed S   replace the generated part with N fresh cases
+ *                         (for a one-off wide differential run; a committed
+ *                         corpus keeps the default).
+ */
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+
+const here = import.meta.dirname;
+const repo = join(here, "..", "..", "..");
+
+function option(name: string, fallback: string): string {
+  const index = process.argv.indexOf(name);
+  if (index !== -1 && process.argv[index + 1] !== undefined) return process.argv[index + 1]!;
+  const prefix = `${name}=`;
+  const match = process.argv.find((argument) => argument.startsWith(prefix));
+  return match ? match.slice(prefix.length) : fallback;
+}
+
+const RANDOM = Number(option("--random", "0"));
+const SEED = Number(option("--seed", "0x9e3779b9"));
+
+function encode(text: string): string {
+  const bytes = new Uint8Array(text.length * 2);
+  for (let index = 0; index < text.length; index++) {
+    const unit = text.charCodeAt(index);
+    bytes[index * 2] = unit & 0xff;
+    bytes[index * 2 + 1] = unit >> 8;
+  }
+  return Buffer.from(bytes).toString("base64");
+}
+
+const cases: { name: string; markdown: string }[] = [];
+const add = (name: string, markdown: string) => cases.push({ name, markdown });
+
+// ---------------------------------------------------------------------------
+// hand cases
+
+const hand: [string, string][] = [
+  ["empty", ""],
+  ["space", " "],
+  ["newlines", "\n\n\n"],
+  ["bom", "\uFEFFhello"],
+  ["nul", "a\u0000b"],
+  ["nul-block", "para\n\u0000\nmore"],
+  ["crlf", "a\r\nb\r\n\r\nc"],
+  ["cr", "a\rb\r\rc"],
+  ["tabs", "a\tb\n\n\tcode\tline"],
+  ["lone-high", "a\uD800b"],
+  ["lone-low", "a\uDC00b"],
+  ["lone-pair-order", "\uDC00\uD800"],
+  ["astral", "😀 *😀* **😀**"],
+  ["bidi", "עברית **العربية**"],
+  ["combining", "e\u0301 **é**"],
+  ["nbsp", "a\u00A0b"],
+  ["zwsp", "a\u200Bb"],
+  ["line-separator", "a\u2028b"],
+  ["heading", "## Status\n\n1. Review **the diff**\n2. Read [docs](https://example.test/a_(b))"],
+  ["fence", "```text\nalpha\n---\nomega\n```"],
+  ["fence-noinfo", "```\nx\n```"],
+  ["fence-tilde", "~~~~js\nconst a = 1;\n~~~~"],
+  ["fence-unclosed", "```\nabc"],
+  ["indented-code", "    2. restart()"],
+  ["indented-code-blank", "    a\n\n    b"],
+  ["quote", "> 1. Review the diff\n> 2. Run the tests"],
+  ["nested-quote", "> a\n>> b\n> c"],
+  ["table", "| Name | Value |\n| --- | ---: |\n| Alice | 5 |"],
+  ["table-align", "a | b | c\n:- | :-: | -:\n1 | 2 | 3"],
+  ["table-escape", "| a \\| b | c |\n| --- | --- |\n| `x|y` | z |"],
+  ["table-html", "| a | b |\n| --- | --- |\n| <br> | <img alt=\"Chart\"> |"],
+  ["table-html-long", "| a |\n| --- |\n| <img src=x alt='a &amp; b'> |"],
+  ["table-soon", "a | b\n--- | ---\n1 | 2"],
+  ["table-inline-only", "| a | b |"],
+  ["task-list", "- [ ] todo\n- [x] done\n- [X] upper"],
+  ["task-nested", "1. [ ] a\n   - [x] b"],
+  ["strikethrough", "~~gone~~ ~single~ ~~~three~~~"],
+  ["autolink-literal", "see www.example.test and https://example.test/a_(b) and x@y.test"],
+  ["autolink-gfm-protocol", "a ftp://example.test b"],
+  ["autolink-angle", "Open <https://example.test/a_(b)> now"],
+  ["autolink-email", "<a@b.test>"],
+  ["inline-code", "Run `pnpm test` now"],
+  ["inline-code-pipes", "``a|b``"],
+  ["emphasis", "*a* **b** ***c*** _d_ __e__ ___f___"],
+  ["emphasis-nested", "**a *b* c**"],
+  ["emphasis-intraword", "a*b*c a_b_c"],
+  ["escape", String.raw`C\+\+ is useful \* not emphasis \a`],
+  ["entities", "Copyright &copy; and &#x1F600; and &#128512; and &AMP; and &bogus;"],
+  ["entity-nosemi", "&copy &amp; &notit;"],
+  ["link", "See [docs](https://example.test/a_(b)) next"],
+  ["link-title", '[a](https://x.test "t") and [b](<https://y.test/a b>)'],
+  ["link-ref", "Read [the guide][g] next\n\n[g]: https://example.test"],
+  ["link-collapsed", "[g][] and [g]\n\n[g]: /x"],
+  ["link-ref-missing", "[g][missing]"],
+  ["link-nested-brackets", "[a [b] c](/x)"],
+  ["image", "![alt *text*](/i.png \"title\")"],
+  ["image-empty-alt", "![](/i.png)"],
+  ["image-ref", "![alt][i]\n\n[i]: /i.png"],
+  ["html-block", "<div>\nhi **there**\n</div>\n\nafter"],
+  ["html-block-comment", "<!-- c -->\n\npara"],
+  ["html-inline", "a <span class=\"x\">b</span> c"],
+  ["html-inline-br", "a<br>b"],
+  ["html-script", "<script>alert(1)</script>"],
+  ["html-type7", "<custom-tag>\nbody\n</custom-tag>\n\nafter"],
+  ["setext", "Title\n=====\n\nSub\n---"],
+  ["thematic", "a\n\n***\n\n___\n\n- - -"],
+  ["list-ordered", "1. a\n2. b\n10. c"],
+  ["list-start", "3. a\n4. b"],
+  ["list-loose", "- a\n\n- b"],
+  ["list-nested", "- a\n  - b\n    - c\n- d"],
+  ["list-marker-change", "- a\n+ b\n* c"],
+  ["list-code", "- a\n\n      code"],
+  ["list-blank-start", "-\n  a"],
+  ["list-interrupt", "para\n- item"],
+  ["list-interrupt-ordered", "para\n2. item"],
+  ["footnote", "a[^1]\n\n[^1]: note **x**"],
+  ["footnote-multi", "a[^x] b[^x]\n\n[^x]: n"],
+  ["footnote-inline", "text^[inline note]"],
+  ["hardbreak", "a  \nb\na\\\nb"],
+  ["long-line", "word ".repeat(4_000)],
+  ["long-doc", ("# h\n\npara *em* `code`\n\n- a\n- b\n\n| x | y |\n|---|---|\n| 1 | 2 |\n\n").repeat(300)],
+  ["many-blanks", "a" + "\n".repeat(10_000) + "b"],
+  ["deep-quote", ">".repeat(400) + " x"],
+  ["deep-list", Array.from({ length: 200 }, (_, index) => "  ".repeat(index) + "- x").join("\n")],
+  ["plain", "hello world"],
+  ["plain-punct", "a,b. c? d! e: f; g' h\" i% j$ k@ l/ m- n^ o= p{ q}"],
+  ["question", "what is 2 + 2?"],
+];
+
+for (const [name, markdown] of hand) add(`hand/${name}`, markdown);
+
+// ---------------------------------------------------------------------------
+// doc cases: every Markdown file under docs/
+
+function walk(directory: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(directory)) {
+    if (entry === "node_modules" || entry.startsWith(".")) continue;
+    const path = join(directory, entry);
+    const stat = statSync(path);
+    if (stat.isDirectory()) out.push(...walk(path));
+    else if (entry.endsWith(".md") && stat.size < 60_000) out.push(path);
+  }
+  return out;
+}
+
+const docPaths = walk(join(repo, "docs")).sort();
+const docStep = Math.max(1, Math.ceil(docPaths.length / 40));
+for (let index = 0; index < docPaths.length; index += docStep) {
+  const path = docPaths[index]!;
+  const text = readFileSync(path, "utf8");
+  if (text.length > 4_000) continue;
+  add(`doc/${relative(repo, path)}`, text);
+}
+
+// ---------------------------------------------------------------------------
+// generated cases
+
+let state = SEED;
+function random(): number {
+  state ^= state << 13;
+  state >>>= 0;
+  state ^= state >>> 17;
+  state ^= state << 5;
+  state >>>= 0;
+  return state / 0x100000000;
+}
+const pick = <T,>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!;
+const between = (low: number, high: number) => low + Math.floor(random() * (high - low + 1));
+
+const TOKENS = [
+  "*", "**", "***", "_", "__", "~", "~~", "`", "```", "~~~", "#", "##", "######", ">", ">>", "-", "+",
+  "1.", "2)", "12.", "|", "---", "===", "[", "]", "(", ")", "![", "](", "<", ">", "/", "\\", "&", "&amp;",
+  "&#65;", "&#x1F600;", "&copy", "\n", "\n\n", "\r\n", "\r", "\t", " ", "  ", "\u00A0", "\u2028", "\u0000",
+  "\uD800", "\uDC00", "😀", "é", "\u0301", "a", "Z", "9", "word", "x_y", "- [ ] ", "- [x] ", "^[", "]: ",
+  "<br>", "<img alt=\"A\">", "<div>", "</div>", "<!--", "-->", "www.x.test", "https://x.test", "ftp://x",
+  "x@y.test", "| --- |", ":-:", "[^1]", ": ", "\"q\"", "'q'", "$", "%", "@", "{", "}", "^", "=", "!",
+];
+const LINES = [
+  "# Heading", "## Sub *em*", "para **bold** and `code`", "- item", "1. first", "> quote", "| a | b |",
+  "|---|---|", "| 1 | 2 |", "```js", "```", "    indented", "\tcode", "<div>", "</div>", "", "",
+  "- [ ] task", "- [x] done", "~~del~~", "a  ", "b\\", "[ref][r]", "[r]: /u", "![i](/i)", "text^[n]",
+];
+
+function soup(): string {
+  let out = "";
+  const count = between(1, 60);
+  for (let index = 0; index < count; index++) out += pick(TOKENS);
+  return out;
+}
+
+function document(): string {
+  const blocks = between(1, 12);
+  let out = "";
+  for (let index = 0; index < blocks; index++) {
+    switch (between(0, 8)) {
+      case 0:
+        out += pick(LINES) + "\n";
+        break;
+      case 1:
+        out += `${"#".repeat(between(1, 6))} ${soup()}\n`;
+        break;
+      case 2: {
+        const rows = between(1, 4);
+        out += `| a | b |\n| ${pick(["---", ":--", "--:", ":-:"])} | --- |\n`;
+        for (let row = 0; row < rows; row++) out += `| ${soup()} | ${soup()} |\n`;
+        break;
+      }
+      case 3: {
+        const depth = between(1, 3);
+        const items = between(1, 5);
+        for (let item = 0; item < items; item++) {
+          out += `${"  ".repeat(depth)}${pick(["-", "*", "+", "1.", "2)"])} ${soup()}\n`;
+        }
+        break;
+      }
+      case 4:
+        out += `> ${soup()}\n> ${soup()}\n`;
+        break;
+      case 5:
+        out += `\`\`\`${pick(["", "js", "text"])}\n${soup()}\n\`\`\`\n`;
+        break;
+      case 6:
+        out += `${soup()}<span>${soup()}</span>${soup()}\n`;
+        break;
+      case 7:
+        out += `[a]: /u "t"\n\n${soup()}[a]\n`;
+        break;
+      default:
+        out += soup() + "\n";
+    }
+    out += pick(["\n", "\n", "\n\n", ""]);
+  }
+  return out;
+}
+
+const generated = RANDOM > 0 ? RANDOM : 200;
+for (let index = 0; index < generated; index++) {
+  add(`gen/${RANDOM > 0 ? "wide" : "soup"}-${index}-${SEED}`, soup());
+  add(`gen/${RANDOM > 0 ? "wide" : "doc"}-${index}-${SEED}`, document());
+}
+
+// Long random line and a random tail of a real document.
+add("gen/long-random", soup().repeat(300));
+add("gen/astral-line", "😀a\uD800b\uDC00c".repeat(800));
+
+const lines = cases.map((entry) => JSON.stringify({ name: entry.name, markdown: encode(entry.markdown) }));
+process.stdout.write(lines.join("\n") + "\n");

@@ -80,6 +80,7 @@
     "apps/api-go/tools/infra-d-wire-proof.mts -> ../../../packages/contracts/src/integrations/mcp.js",
     "apps/api-go/tools/infra-d-wire-proof.mts -> ../../../packages/core/src/messages/events.js",
     "apps/api-go/tools/infra-d-wire-proof.mts -> ../../../packages/db/src/index.js",
+    "apps/api-go/tools/mdvisible-oracle.mts -> ../../../packages/core/src/messages/message-quote.js",
     "apps/api-go/tools/me-env-fixture.mts -> ../../../packages/adapters/src/analytics/product-analytics.ts",
     "apps/api-go/tools/me-env-fixture.mts -> ../../../packages/adapters/src/calls/apns-voip-config.ts",
     "apps/api-go/tools/me-env-fixture.mts -> ../../../packages/adapters/src/mcp/mcp-transport.ts",
