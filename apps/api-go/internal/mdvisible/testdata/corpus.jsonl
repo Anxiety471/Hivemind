@@ -38,6 +38,16 @@
 {"name":"hand/footnote-break-flags-min-b","markdown":"WwBeADEAXQA6ACoAKgAKADwAZQBtAD4APABwAD4ACgAKAFsAXgAxAF0AIABiAA=="}
 {"name":"hand/footnote-break-flags-min-c","markdown":"WwBeADEAXQA6ACoAKgAKADwAZQBtAD4APABwAD4ACgAKAFsAXgAxAF0A"}
 {"name":"hand/footnote-break-flags-two-refs","markdown":"WwBeADEAXQA6ACoACgA8AGkAPgAKAAoAWwBeADEAXQAgAFsAXgAxAF0A"}
+{"name":"hand/bidi-s10-lrm-em","markdown":"YQAgAA4gCgBiACAAKgBjACoA"}
+{"name":"hand/bidi-s10-lrm-strong","markdown":"YQAgAA4gCgBiACAAKgAqAGMAKgAqAA=="}
+{"name":"hand/bidi-s10-bidi-tab","markdown":"YQAJACogCgBiACAAKgBjACoA"}
+{"name":"hand/bidi-s10-rlm-link","markdown":"YQAgAA8gCgBiACAAWwBjAF0AKABoAHQAdABwADoALwAvAHgALgB5ACkA"}
+{"name":"hand/bidi-s10-alm-code","markdown":"YQAgABwGCgBiACAAYABjAGAA"}
+{"name":"hand/bidi-s10-two-lines","markdown":"YQAgAA4gCgBiACAADiAKAGMAIAAqAGQAKgA="}
+{"name":"hand/bidi-s10-nobidi","markdown":"YQAgAAoAYgAgACoAYwAqAA=="}
+{"name":"hand/bidi-s10-last-line","markdown":"YQAgAA4gCgBiAA=="}
+{"name":"hand/bidi-s10-isolate","markdown":"YQAgAGYgCgBiACAAKgBjACoA"}
+{"name":"hand/bidi-s10-after-br","markdown":"YQAgAA4gCgBiADwAYgByAD4AYwA="}
 {"name":"hand/footnote-trailing-break","markdown":"YQBbAF4AMgBdAAoACgBbAF4AMgBdADoAIAB5ACAAIAAKACAAIAAgACAAPAAvAGkAPgA="}
 {"name":"hand/table-br-slash-space","markdown":"fAAgAGEAPABiAHIAIAAvAD4AYgAgAHwAIABjACAAfAAKAHwALQAtAC0AfAAtAC0ALQB8AAoAfAAgADEAIAB8ACAAMgAgAHwA"}
 {"name":"hand/table-br-space","markdown":"fAAgAGEAPABiAHIAIAA+AGIAIAB8ACAAYwAgAHwACgB8AC0ALQAtAHwALQAtAC0AfAAKAHwAIAAxACAAfAAgADIAIAB8AA=="}

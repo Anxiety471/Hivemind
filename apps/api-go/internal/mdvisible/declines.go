@@ -57,18 +57,39 @@ func declineReason(err error, requestBound bool) string {
 	return ReasonPanic
 }
 
-// recordDecline counts one decline and logs it. The log carries sizes and times, never the text.
-func recordDecline(reason string, units, steps int, elapsed, requestSpent time.Duration) {
+// countDecline counts one decline under its reason.
+func countDecline(reason string) {
 	for index, name := range declineReasons {
 		if name == reason {
 			declineCounts[index].Add(1)
 		}
 	}
+}
+
+// recordDecline counts one decline and logs it: the entry point with no Renderer has one decline
+// per request.
+func recordDecline(reason string, units, steps int, elapsed, requestSpent time.Duration) {
+	countDecline(reason)
+	logDecline(declineRecord{reason, units, steps, elapsed}, requestSpent, 1)
+}
+
+// declineRecord is what one decline logs: sizes and times, never the text.
+type declineRecord struct {
+	reason  string
+	units   int
+	steps   int
+	elapsed time.Duration
+}
+
+// logDecline writes the Info line of a request's declines: the first one's details, and how many
+// the request had in all.
+func logDecline(first declineRecord, requestSpent time.Duration, declines int) {
 	slog.Info("Markdown preview declined to TypeScript",
-		"reason", reason,
-		"units", units,
-		"steps", steps,
-		"elapsedMs", elapsed.Milliseconds(),
+		"reason", first.reason,
+		"units", first.units,
+		"steps", first.steps,
+		"elapsedMs", first.elapsed.Milliseconds(),
 		"requestSpentMs", requestSpent.Milliseconds(),
+		"declines", declines,
 	)
 }

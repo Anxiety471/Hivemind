@@ -223,8 +223,17 @@ func TestRendererStopsAtItsRequestTime(t *testing.T) {
 	}
 }
 
-// TestDeclinesAreCountedAndLogged: every production decline counts once under its reason and
-// logs one Info line with that reason, the sizes and the times, and never the text.
+// declineIn renders source through renderer and flushes its log line, as a request does when its
+// texts are rendered.
+func declineIn(renderer *Renderer, source []uint16) error {
+	_, err := renderer.VisibleTextUnits(source)
+	renderer.Flush()
+	return err
+}
+
+// TestDeclinesAreCountedAndLogged: every production decline counts once under its reason, and a
+// request logs one Info line with the reason of its first decline, the sizes and the times, and
+// never the text.
 func TestDeclinesAreCountedAndLogged(t *testing.T) {
 	var logged bytes.Buffer
 	previous := slog.Default()
@@ -238,33 +247,25 @@ func TestDeclinesAreCountedAndLogged(t *testing.T) {
 	nearlySpent := NewRendererWithin(context.Background(), time.Hour, time.Hour)
 	nearlySpent.spent = time.Hour - time.Nanosecond
 	secret := "needle-in-the-text"
+	reply := wtf8.Units(replyOfSize(20 << 10))
 
 	cases := []struct {
 		reason  string
 		decline func() error
 	}{
-		{ReasonSteps, func() error {
-			_, err := unhurried().VisibleTextUnits(shapeUnits(slowShapes["quote-nest"], 25_000))
-			return err
-		}},
+		{ReasonSteps, func() error { return declineIn(unhurried(), shapeUnits(slowShapes["quote-nest"], 25_000)) }},
 		{ReasonDepth, func() error {
-			_, err := unhurried().VisibleTextUnits(wtf8.Units(strings.Repeat("> ", MaxTreeDepth+40) + secret))
-			return err
+			return declineIn(unhurried(), wtf8.Units(strings.Repeat("> ", MaxTreeDepth+40)+secret))
 		}},
 		{ReasonTime, func() error {
-			_, err := NewRendererWithin(context.Background(), time.Nanosecond, time.Hour).VisibleTextUnits(wtf8.Units(replyOfSize(20 << 10)))
-			return err
+			return declineIn(NewRendererWithin(context.Background(), time.Nanosecond, time.Hour), reply)
 		}},
-		{ReasonRequest, func() error { _, err := spentRequest.VisibleTextUnits(wtf8.Units("# " + secret)); return err }},
-		{ReasonRequest, func() error { _, err := nearlySpent.VisibleTextUnits(wtf8.Units(replyOfSize(20 << 10))); return err }},
+		{ReasonRequest, func() error { return declineIn(spentRequest, wtf8.Units("# "+secret)) }},
+		{ReasonRequest, func() error { return declineIn(nearlySpent, reply) }},
 		{ReasonPanic, func() error {
-			_, err := NewRendererWithin(stalledContext{context.Background()}, time.Hour, time.Hour).VisibleTextUnits(wtf8.Units(replyOfSize(20 << 10)))
-			return err
+			return declineIn(NewRendererWithin(stalledContext{context.Background()}, time.Hour, time.Hour), reply)
 		}},
-		{ReasonCanceled, func() error {
-			_, err := NewRendererWithin(canceled, time.Hour, time.Hour).VisibleTextUnits(wtf8.Units(replyOfSize(20 << 10)))
-			return err
-		}},
+		{ReasonCanceled, func() error { return declineIn(NewRendererWithin(canceled, time.Hour, time.Hour), reply) }},
 	}
 	for _, tc := range cases {
 		before, logBefore := Declines(), strings.Count(logged.String(), "level=INFO")
@@ -298,17 +299,48 @@ func TestDeclinesAreCountedAndLogged(t *testing.T) {
 	renderer.VisibleTextUnits(slow)
 	renderer.VisibleTextUnits(slow)
 	renderer.VisibleTextUnits(wtf8.Units("# fine"))
+	renderer.Flush()
 	if after := Declines(); after[ReasonSteps] != before[ReasonSteps]+1 || strings.Count(logged.String(), "level=INFO") != lines+1 {
 		t.Errorf("one decline, remembered once and one answer: counters %v -> %v", before, after)
 	}
-	// The package-level entry point counts too.
-	before = Declines()
+	// The package-level entry point counts and logs too.
+	before, lines = Declines(), strings.Count(logged.String(), "level=INFO")
 	if _, err := VisibleTextUnitsOrErr(shapeUnits(slowShapes["quote-nest"], 25_000)); err == nil {
 		t.Fatal("answered a text built to be slow")
 	}
 	after := Declines()
-	if after[ReasonSteps]+after[ReasonTime] != before[ReasonSteps]+before[ReasonTime]+1 {
-		t.Errorf("VisibleTextUnitsOrErr decline not counted: %v -> %v", before, after)
+	if after[ReasonSteps]+after[ReasonTime] != before[ReasonSteps]+before[ReasonTime]+1 || strings.Count(logged.String(), "level=INFO") != lines+1 {
+		t.Errorf("VisibleTextUnitsOrErr decline not counted and logged once: %v -> %v", before, after)
+	}
+}
+
+// TestAPageLogsOnceAndCountsEveryDecline: a page whose time ran out declines every remaining
+// parent; each decline is counted, and the request logs one line, the first decline's, with how
+// many there were.
+func TestAPageLogsOnceAndCountsEveryDecline(t *testing.T) {
+	var logged bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	defer slog.SetDefault(previous)
+
+	renderer := unhurried()
+	renderer.spent = renderer.requestLimit
+	before := Declines()
+	for index := 0; index < 30; index++ {
+		if _, err := renderer.VisibleTextUnits(wtf8.Units("# parent " + strings.Repeat("x", index))); err == nil {
+			t.Fatal("answered past the request's time")
+		}
+	}
+	if logged.Len() != 0 {
+		t.Errorf("a decline logged before the request was done: %q", logged.String())
+	}
+	renderer.Flush()
+	renderer.Flush()
+	if got := Declines()[ReasonRequest] - before[ReasonRequest]; got != 30 {
+		t.Errorf("%d declines counted, want 30", got)
+	}
+	if lines := strings.Count(logged.String(), "level=INFO"); lines != 1 || !strings.Contains(logged.String(), "declines=30") || !strings.Contains(logged.String(), "reason=request") {
+		t.Errorf("want one line with reason=request declines=30, got %d: %q", lines, logged.String())
 	}
 }
 

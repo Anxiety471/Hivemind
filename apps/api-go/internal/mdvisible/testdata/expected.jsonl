@@ -38,6 +38,16 @@
 {"name":"hand/footnote-break-flags-min-b","text":"MQAgAGIACgAKAEYAbwBvAHQAbgBvAHQAZQBzAAoACgAqACoAIACpIQ=="}
 {"name":"hand/footnote-break-flags-min-c","text":"MQAKAAoARgBvAG8AdABuAG8AdABlAHMACgAKACoAKgAgAKkh"}
 {"name":"hand/footnote-break-flags-two-refs","text":"MQAgADEACgAKAEYAbwBvAHQAbgBvAHQAZQBzAAoAqSEgACAAIACpITIA"}
+{"name":"hand/bidi-s10-lrm-em","text":"YQAgAGIAIABjAA=="}
+{"name":"hand/bidi-s10-lrm-strong","text":"YQAgAGIAIABjAA=="}
+{"name":"hand/bidi-s10-bidi-tab","text":"YQAgAGIAIABjAA=="}
+{"name":"hand/bidi-s10-rlm-link","text":"YQAgAGIAIABjAA=="}
+{"name":"hand/bidi-s10-alm-code","text":"YQAgAGIAIABjAA=="}
+{"name":"hand/bidi-s10-two-lines","text":"YQAgAGIAIABjACAAZAA="}
+{"name":"hand/bidi-s10-nobidi","text":"YQAgAGIAIABjAA=="}
+{"name":"hand/bidi-s10-last-line","text":"YQAgAGIA"}
+{"name":"hand/bidi-s10-isolate","text":"YQAgAGIAIABjAA=="}
+{"name":"hand/bidi-s10-after-br","text":"YQAgAGIAYwA="}
 {"name":"hand/footnote-trailing-break","text":"YQAxAAoACgBGAG8AbwB0AG4AbwB0AGUAcwAKAAoAeQAKACAAqSE="}
 {"name":"hand/table-br-slash-space","text":"YQAgAGIACQBjAAoAMQAJADIA"}
 {"name":"hand/table-br-space","text":"YQAgAGIACQBjAAoAMQAJADIA"}
