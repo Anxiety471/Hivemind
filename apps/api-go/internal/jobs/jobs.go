@@ -9,6 +9,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -28,6 +29,8 @@ type Job struct {
 	ReplaceKey string
 	// MaxAttempts is maxAttempts; zero leaves graphile's default.
 	MaxAttempts int
+	// QueueName is queueName: jobs of one named queue run one at a time.
+	QueueName string
 }
 
 // correlationField is CORRELATION_FIELD (packages/logging/src/jobs.ts).
@@ -50,31 +53,96 @@ func RoutineWakeup(routineID string, scheduledFor time.Time) Job {
 	}
 }
 
+// runAtText is availableAt.toISOString(): UTC, millisecond precision, so a
+// session in another time zone reads the same instant.
+func runAtText(at time.Time) string { return at.UTC().Format("2006-01-02T15:04:05.000Z") }
+
 // EnqueueIn is enqueueIn (packages/adapters/src/runs/wakeups/wakeup.ts).
 func EnqueueIn(ctx context.Context, tx pgx.Tx, job Job) error {
+	if job.Name == "run.continue" {
+		return errors.New("Runs are not started inside a transaction")
+	}
 	payload, err := json.Marshal(wrapPayload(job.Payload))
 	if err != nil {
 		return fmt.Errorf("encode %s payload: %w", job.Name, err)
 	}
-	var runAt, key *string
+	var runAt, key, queue *string
 	var maxAttempts *int
 	if job.MaxAttempts > 0 {
 		maxAttempts = &job.MaxAttempts
 	}
 	if !job.RunAt.IsZero() {
-		// As text with its zone, so a session in another time zone reads the same instant.
-		value := job.RunAt.UTC().Format(time.RFC3339Nano)
+		value := runAtText(job.RunAt)
 		runAt = &value
 	}
 	if job.ReplaceKey != "" {
 		key = &job.ReplaceKey
 	}
+	if job.QueueName != "" {
+		queue = &job.QueueName
+	}
 	// writeaudit:dynamic graphile add_job stores its own json payload; TS uses $executeRawUnsafe + JSON.stringify without Prisma sanitization
 	_, err = tx.Exec(ctx, `select graphile_worker.add_job($1::text, $2::json, queue_name => $3::text,
 	   run_at => $4::timestamptz, max_attempts => $5::int, job_key => $6::text)`,
-		job.Name, string(payload), nil, runAt, maxAttempts, key)
+		job.Name, string(payload), queue, runAt, maxAttempts, key)
 	if err != nil {
 		return fmt.Errorf("add %s job: %w", job.Name, err)
+	}
+	return nil
+}
+
+// EnqueueManyIn is enqueueManyIn: every job in one add_jobs call. A key given
+// twice keeps the first job's place and the last job's content, as the Map the
+// TypeScript side dedupes with does, because add_jobs rejects a key twice.
+func EnqueueManyIn(ctx context.Context, tx pgx.Tx, batch []Job) error {
+	type spec struct {
+		Identifier  string         `json:"identifier"`
+		Payload     map[string]any `json:"payload"`
+		QueueName   *string        `json:"queue_name"`
+		RunAt       *string        `json:"run_at"`
+		MaxAttempts *int           `json:"max_attempts"`
+		JobKey      *string        `json:"job_key"`
+	}
+	position := map[any]int{}
+	var specs []spec
+	for index, job := range batch {
+		if job.Name == "run.continue" {
+			return errors.New("Runs are not started inside a transaction")
+		}
+		item := spec{Identifier: job.Name, Payload: wrapPayload(job.Payload)}
+		if job.QueueName != "" {
+			item.QueueName = &job.QueueName
+		}
+		if !job.RunAt.IsZero() {
+			value := runAtText(job.RunAt)
+			item.RunAt = &value
+		}
+		if job.MaxAttempts > 0 {
+			item.MaxAttempts = &job.MaxAttempts
+		}
+		var identity any = index
+		if job.ReplaceKey != "" {
+			item.JobKey = &job.ReplaceKey
+			identity = job.ReplaceKey
+		}
+		if at, seen := position[identity]; seen {
+			specs[at] = item
+			continue
+		}
+		position[identity] = len(specs)
+		specs = append(specs, item)
+	}
+	if len(specs) == 0 {
+		return nil
+	}
+	body, err := json.Marshal(specs)
+	if err != nil {
+		return fmt.Errorf("encode job batch: %w", err)
+	}
+	// writeaudit:dynamic graphile add_jobs stores its own json payloads; TS uses $executeRawUnsafe + JSON.stringify without Prisma sanitization
+	if _, err := tx.Exec(ctx, `select count(*) from graphile_worker.add_jobs(array(
+	   select spec from json_populate_recordset(null::graphile_worker.job_spec, $1::json) spec))`, string(body)); err != nil {
+		return fmt.Errorf("add job batch: %w", err)
 	}
 	return nil
 }
