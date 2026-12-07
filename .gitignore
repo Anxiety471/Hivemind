@@ -51,6 +51,18 @@ packages/i18n/locales/messages.pot
 apps/web/scripts/msgids.json
 playwright-report-www
 
+# Binaries `go build ./cmd/<name>` leaves in apps/api-go when run without -o
+/apps/api-go/gateway
+/apps/api-go/infraproof
+/apps/api-go/jobsproof
+/apps/api-go/memory-roamer
+/apps/api-go/objectstore
+/apps/api-go/runsproof
+/apps/api-go/secretsproof
+/apps/api-go/urlproof
+/apps/api-go/worker
+/apps/api-go/wtf8proof
+
 # Downloaded Unicode Character Database files for UTS #46 table regeneration
 apps/api-go/internal/whatwgurl/testdata/ucd/
 # Downloaded embedded computer screen SDK files
