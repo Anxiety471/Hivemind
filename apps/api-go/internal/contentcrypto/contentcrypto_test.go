@@ -496,6 +496,73 @@ func TestEncryptTextWritesUnpairedSurrogateLikeNode(t *testing.T) {
 	}
 }
 
+// JSON.stringify writes an unpaired surrogate as its \udXXX escape (well-formed stringify), and
+// the sealed text is that escape: a name cut through an emoji seals "\ud83d", not three U+FFFD.
+func TestSealJSONWritesUnpairedSurrogateLikeJSONStringify(t *testing.T) {
+	identity := func(plaintext string) (string, error) { return plaintext, nil }
+	high := string([]byte{0xed, 0xa0, 0xbd}) // \ud83d
+	low := string([]byte{0xed, 0xb8, 0x80})  // \ude00
+	for name, testCase := range map[string]struct {
+		value any
+		want  string
+	}{
+		"lone high surrogate":     {map[string]any{"name": "a" + high}, `{"name":"a\ud83d"}`},
+		"lone low surrogate":      {map[string]any{"name": low + "z"}, `{"name":"\ude00z"}`},
+		"inside blocks":           {[]any{map[string]any{"kind": "routine_event", "name": "a" + high}}, `{"kind":"routine_event","name":"a\ud83d"}`},
+		"typed blocks":            {[]map[string]any{{"name": "a" + high}}, `{"name":"a\ud83d"}`},
+		"a real pair is one rune": {map[string]any{"name": "a\U0001F600"}, "{\"name\":\"a\U0001F600\"}"},
+		"a real U+FFFD stays":     {map[string]any{"name": "a\uFFFD"}, "{\"name\":\"a\uFFFD\"}"},
+		"html is not escaped":     {map[string]any{"name": "<a&b>" + high}, `{"name":"<a&b>\ud83d"}`},
+		"a surrogate in a key":    {map[string]any{"a" + high: 1}, `{"a\ud83d":1}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sealed, err := SealJSON(testCase.value, nil, identity)
+			if err != nil {
+				t.Fatalf("seal: %v", err)
+			}
+			if list, isList := sealed.([]any); isList && len(list) == 1 { // a list seals each element
+				sealed = list[0]
+			}
+			record, ok := sealed.(map[string]any)
+			if !ok {
+				t.Fatalf("sealed value is %T", sealed)
+			}
+			if got, _ := record[SealedField].(string); got != testCase.want {
+				t.Fatalf("sealed plaintext = %q, want %q", got, testCase.want)
+			}
+		})
+	}
+}
+
+// JSON.parse keeps an unpaired surrogate escape as that code unit. Opening what TypeScript sealed
+// (and what Go now seals) hands Go the WTF-8 bytes, not U+FFFD, so a block read and written back
+// is the text TypeScript would write back.
+func TestOpenJSONKeepsAnUnpairedSurrogateLikeJSONParse(t *testing.T) {
+	high := string([]byte{0xed, 0xa0, 0xbd})
+	low := string([]byte{0xed, 0xb8, 0x80})
+	for name, testCase := range map[string]struct {
+		plaintext string
+		want      string
+	}{
+		"lone high":               {`{"name":"a\ud83d"}`, "a" + high},
+		"lone low":                {`{"name":"\ude00z"}`, low + "z"},
+		"high then not a low":     {`{"name":"\ud83dx"}`, high + "x"},
+		"a real pair is one rune": {`{"name":"a\ud83d\ude00"}`, "a\U0001F600"},
+		"a real U+FFFD stays":     {"{\"name\":\"a\uFFFD\"}", "a\uFFFD"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			opened, err := OpenJSON(map[string]any{SealedField: CiphertextPrefix + "key1:body"}, func(string) (string, error) { return testCase.plaintext, nil })
+			if err != nil {
+				t.Fatalf("open: %v", err)
+			}
+			record, ok := opened.(map[string]any)
+			if !ok || record["name"] != testCase.want {
+				t.Fatalf("opened = %#v, want name %q", opened, testCase.want)
+			}
+		})
+	}
+}
+
 func TestSealJSONWritesNegativeZeroLikeJSONStringify(t *testing.T) {
 	negativeZero := math.Copysign(0, -1)
 	identity := func(plaintext string) (string, error) { return plaintext, nil }

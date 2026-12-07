@@ -281,7 +281,40 @@ export function laneKCases(system: System): Case[] {
   const msg = (seeded: Seeded, name: string, threadName: string, serverName: string, status: string, seq: number) =>
     card(seeded, name, threadName, serverName, status, seq, "kb1");
 
+  // A card message whose block holds an unpaired surrogate, as a bot's streamed text or a pasted name
+  // can: the stored text is the sealed JSON.stringify, which writes the code unit as "\\ud83d". Dismissing
+  // the card reads that message and writes it back, so Go must read the code unit and seal it as the
+  // same escape (not U+FFFD, and not three of them).
+  const cardWithLoneSurrogate = async (seeded: Seeded) => {
+    await bot(seeded, "kb1");
+    await thread(seeded, "kt1", "kb1");
+    await server(seeded, "ks1");
+    await system.message.create({
+      data: {
+        id: id(seeded, "kmsur"),
+        threadId: id(seeded, "kt1"),
+        botId: id(seeded, "kb1"),
+        role: "bot",
+        seq: 1,
+        blocks: [
+          {
+            kind: "mcp_approval",
+            name: "Srv\ud83d",
+            serverId: id(seeded, "ks1"),
+            transport: "stdio",
+            endpoint: null,
+            needsOAuth: false,
+            status: "pending",
+          },
+        ],
+        createdAt: seedTime(seeded),
+      },
+    });
+  };
+
   return [
+    dismiss("lone-surrogate-in-card", { botId: "__s-kb1__", serverId: "__s-ks1__" }, cardWithLoneSurrogate),
+    dismiss("lone-surrogate-in-card-chat", { botId: "__s-kb1__", serverId: "__s-ks1__", threadId: "__s-kt1__" }, cardWithLoneSurrogate),
     // mcp.assignments.dismiss: the settings surface resolves every card except a connected one,
     // a chat decision resolves open cards only, and a lost card race is not an assignment.
     dismiss(
