@@ -388,13 +388,36 @@ func canonicalJSON(value any) any {
 	if err != nil {
 		return value
 	}
-	decoder := json.NewDecoder(strings.NewReader(encoded))
-	decoder.UseNumber()
-	var decoded any
-	if err := decoder.Decode(&decoded); err != nil {
+	decoded, err := decodeJSONText([]byte(encoded))
+	if err != nil {
 		return value
 	}
 	return decoded
+}
+
+// decodeJSONText parses sealed or freshly encoded JSON text the way JSON.parse does: numbers
+// stay json.Number, and an unpaired surrogate escape (\ud83d) is kept as that code unit, as its
+// WTF-8 bytes, the boundary request inputs use. encoding/json would turn it into U+FFFD, so a
+// block read and written back would change.
+func decodeJSONText(raw []byte) (any, error) {
+	surrogates := wtf8.NeedsTransform(raw)
+	if surrogates {
+		transformed, err := wtf8.Transform(raw)
+		if err != nil {
+			return nil, err
+		}
+		raw = transformed
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	var parsed any
+	if err := decoder.Decode(&parsed); err != nil {
+		return nil, err
+	}
+	if surrogates {
+		parsed = wtf8.RestoreValue(parsed)
+	}
+	return parsed, nil
 }
 
 // sameJSONValue reports whether canonicalJSON left a value untouched, so a
@@ -513,26 +536,9 @@ func OpenJSON(value any, open func(string) (string, error)) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		// JSON.parse keeps an unpaired surrogate escape (\ud83d) as that code unit; encoding/json
-		// would turn it into U+FFFD, so a block read and written back would change. Go carries
-		// the code unit as its WTF-8 bytes, the same boundary request inputs use.
-		raw := []byte(plaintext)
-		surrogates := wtf8.NeedsTransform(raw)
-		if surrogates {
-			transformed, err := wtf8.Transform(raw)
-			if err != nil {
-				return nil, ErrDecryption
-			}
-			raw = transformed
-		}
-		decoder := json.NewDecoder(bytes.NewReader(raw))
-		decoder.UseNumber()
-		var parsed any
-		if err := decoder.Decode(&parsed); err != nil {
+		parsed, err := decodeJSONText([]byte(plaintext))
+		if err != nil {
 			return nil, ErrDecryption
-		}
-		if surrogates {
-			parsed = wtf8.RestoreValue(parsed)
 		}
 		return parsed, nil
 	}
