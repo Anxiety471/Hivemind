@@ -391,7 +391,8 @@ func (s snapshotReader) toMessages(rows []messageRow) ([]map[string]any, error) 
 	// transaction, which holds a connection, on purpose: the page is built from the rows this
 	// transaction read, the five procedures that reach it write nothing before they have the page
 	// (a decline is returned before any write), and the render is bounded to that allowance, so a
-	// slow parent costs a second of one connection at most instead of a second read pass.
+	// slow page holds one connection (and the thread's FOR SHARE lock) for at most 300 ms
+	// instead of costing a second read pass.
 	renderer := mdvisible.NewRenderer(s.ctx)
 	messages := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
