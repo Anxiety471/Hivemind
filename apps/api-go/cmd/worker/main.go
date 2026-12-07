@@ -44,7 +44,7 @@ func main() {
 		concurrency = flag.Int("concurrency", envInt("RAKAZO_WORKER_CONCURRENCY", 4), "jobs in flight at once")
 		pollMs      = flag.Int("poll-ms", envInt("RAKAZO_WORKER_POLL_MS", 500), "milliseconds an idle worker waits between asking for work")
 		graceMs     = flag.Int("shutdown-grace-ms", envInt("RAKAZO_WORKER_SHUTDOWN_GRACE_MS", 30_000), "milliseconds running jobs get to finish after SIGTERM before they are failed and released")
-		poolID      = flag.String("pool-id", "", "locked_by value; default is generated")
+		poolID      = flag.String("pool-id", "", "locked_by value; default is generated and unique per process. Two live processes must never share one: each would delete the other's terminal writes")
 		check       = flag.Bool("check", false, "validate the configuration and the ownership check, print the plan, and exit without claiming anything")
 		list        = flag.Bool("list-tasks", false, "print the job types this binary implements, then exit")
 	)
@@ -116,7 +116,11 @@ func run(logger *slog.Logger, owned []string, options runOptions) error {
 	if !strings.HasPrefix(options.poolID, poolPrefix) {
 		return fmt.Errorf("pool id %q must start with %q so the ownership check can recognise this binary's locks", options.poolID, poolPrefix)
 	}
-	deployment, err := config.Load()
+	schema := strings.TrimSpace(os.Getenv("GRAPHILE_WORKER_SCHEMA"))
+	if schema != "" && schema != "graphile_worker" {
+		return fmt.Errorf("GRAPHILE_WORKER_SCHEMA %q is not supported: this consumer's SQL names graphile_worker explicitly", schema)
+	}
+	deployment, err := config.LoadWorker()
 	if err != nil {
 		return err
 	}
@@ -170,7 +174,19 @@ func run(logger *slog.Logger, owned []string, options runOptions) error {
 	}
 
 	queue := graphile.NewQueue(queueDB.Pool, options.poolID)
-	if _, err := queue.EnsureTasks(ctx, owned); err != nil {
+	revision, err := queue.Revision(ctx)
+	if err != nil {
+		return err
+	}
+	if revision != graphile.SchemaRevision {
+		return fmt.Errorf("graphile_worker schema revision %d, but this consumer's SQL targets %d (graphile-worker 0.18.0); let the TypeScript worker migrate it first", revision, graphile.SchemaRevision)
+	}
+	if options.check {
+		// A check writes nothing: the tasks are resolved read-only, so -check leaves the queue as it found it.
+		if _, err := queue.LookupTasks(ctx, owned); err != nil {
+			return err
+		}
+	} else if _, err := queue.EnsureTasks(ctx, owned); err != nil {
 		return err
 	}
 	foreign, err := queue.ForeignLocks(ctx, owned, poolPrefix)
@@ -189,6 +205,7 @@ func run(logger *slog.Logger, owned []string, options runOptions) error {
 	if options.check {
 		encoded, _ := json.Marshal(plan)
 		fmt.Println(string(encoded))
+		fmt.Fprintln(os.Stderr, "hand-over order: 1) set worker_ownership owner='go' for each task; 2) the TypeScript worker drops the identifier (5 s cache or restart); 3) wait until no job of it is locked by another pool (this check does that); 4) start this worker. Rollback is the reverse after SIGTERM release. The 5 s cache is not itself a safety property (design.md 73a).")
 		return nil
 	}
 

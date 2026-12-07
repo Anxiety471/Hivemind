@@ -296,6 +296,42 @@ func (q *Queue) EnsureTasks(ctx context.Context, identifiers []string) (map[int3
 	return byID, rows.Err()
 }
 
+// LookupTasks resolves the identifiers this worker owns without registering any: the read-only half
+// of EnsureTasks, for `-check`. A missing identifier is absent from the map, which the caller treats
+// as "no job of it can be claimed yet".
+func (q *Queue) LookupTasks(ctx context.Context, identifiers []string) (map[int32]string, error) {
+	rows, err := q.pool.Query(ctx, `select id, identifier from graphile_worker._private_tasks as tasks where identifier = any($1::text[])`, identifiers)
+	if err != nil {
+		return nil, fmt.Errorf("load tasks: %w", err)
+	}
+	defer rows.Close()
+	byID := make(map[int32]string, len(identifiers))
+	for rows.Next() {
+		var id int32
+		var identifier string
+		if err := rows.Scan(&id, &identifier); err != nil {
+			return nil, fmt.Errorf("scan task: %w", err)
+		}
+		byID[id] = identifier
+	}
+	return byID, rows.Err()
+}
+
+// SchemaRevision is the number of graphile-worker migrations this consumer's SQL was written
+// against (0.18.0 ships 20). The TS side migrates the schema at startup, so a different number means
+// the two sides disagree about the tables underneath them.
+const SchemaRevision = 20
+
+// Revision reads the queue schema's recorded migration number.
+func (q *Queue) Revision(ctx context.Context) (int, error) {
+	var revision int
+	err := q.pool.QueryRow(ctx, `select coalesce(max(id), 0) from graphile_worker.migrations`).Scan(&revision)
+	if err != nil {
+		return 0, fmt.Errorf("read graphile_worker schema revision: %w", err)
+	}
+	return revision, nil
+}
+
 // errorText is the message graphile stores: never empty, and safe for text.
 func errorText(message string) string {
 	if message == "" {
