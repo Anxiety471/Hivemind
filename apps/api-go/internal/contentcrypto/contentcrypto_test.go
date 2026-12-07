@@ -534,6 +534,55 @@ func TestSealJSONWritesUnpairedSurrogateLikeJSONStringify(t *testing.T) {
 	}
 }
 
+// A typed value is re-decoded by canonicalJSON before it is sealed per element; that decode must
+// keep an unpaired surrogate too, so a struct, a slice of structs, a pointer and a json.Marshaler
+// seal what the same value as a map would.
+type surrogateBlock struct {
+	Kind string `json:"kind"`
+	Name string `json:"name"`
+}
+
+type surrogateMarshaler struct{}
+
+func (surrogateMarshaler) MarshalJSON() ([]byte, error) {
+	return []byte(`{"kind":"k","name":"a\ud83d"}`), nil
+}
+
+func TestSealJSONKeepsAnUnpairedSurrogateInTypedValues(t *testing.T) {
+	identity := func(plaintext string) (string, error) { return plaintext, nil }
+	high := string([]byte{0xed, 0xa0, 0xbd}) // \ud83d
+	const want = `{"kind":"k","name":"a\ud83d"}`
+	block := surrogateBlock{Kind: "k", Name: "a" + high}
+	for name, value := range map[string]any{
+		"struct":               block,
+		"slice of structs":     []surrogateBlock{block},
+		"struct inside a list": []any{block},
+		"pointer to a struct":  &block,
+		"a json.Marshaler":     surrogateMarshaler{},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sealed, err := SealJSON(value, nil, identity)
+			if err != nil {
+				t.Fatalf("seal: %v", err)
+			}
+			var records []any
+			switch typed := sealed.(type) {
+			case []any:
+				records = typed
+			default:
+				records = []any{typed}
+			}
+			if len(records) != 1 {
+				t.Fatalf("sealed %d records, want 1", len(records))
+			}
+			got, _ := records[0].(map[string]any)[SealedField].(string)
+			if got != want {
+				t.Fatalf("sealed plaintext = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
 // JSON.parse keeps an unpaired surrogate escape as that code unit. Opening what TypeScript sealed
 // (and what Go now seals) hands Go the WTF-8 bytes, not U+FFFD, so a block read and written back
 // is the text TypeScript would write back.

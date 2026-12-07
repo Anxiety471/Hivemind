@@ -310,3 +310,62 @@ func TestMarshalKeepsLiteralMarkerRunesInMapKeysAndRawMessages(t *testing.T) {
 		}
 	}
 }
+
+// json.Marshal writes <, > and & as \u003c, \u003e and \u0026; JSON.stringify does not. Marshal
+// takes them back, on the plain path and again after the placeholders are spliced, and only an
+// escape that starts a token: text that merely spells one (a backslash before "u003c") stays.
+func TestMarshalUnescapesHTMLOnBothPathsAndKeepsLookAlikeText(t *testing.T) {
+	lone := "x" + string(surrogateBytes(0xD800)) + "y"
+	for name, testCase := range map[string]struct{ text, want string }{
+		"markup":                      {"<a href=\"x\">&amp;</a>", `"<a href=\"x\">&amp;</a>"`},
+		"text spelling an escape":     {`\u003c`, `"\\u003c"`},
+		"text spelling two":           {`\u003e\u0026`, `"\\u003e\\u0026"`},
+		"escaped backslash then <":    {`\<`, `"\\<"`},
+		"two backslashes then escape": {`\\u003c`, `"\\\\u003c"`},
+		"three backslashes then <":    {`\\\<`, `"\\\\\\<"`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			plain, err := Marshal(map[string]any{"t": testCase.text})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := `{"t":` + testCase.want + `}`; string(plain) != want {
+				t.Fatalf("plain path: %s, want %s", plain, want)
+			}
+			// A lone half beside it takes the placeholder path, which marshals twice.
+			general, err := Marshal(map[string]any{"a": testCase.text, "b": lone})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := `{"a":` + testCase.want + `,"b":"x\ud800y"}`; string(general) != want {
+				t.Fatalf("placeholder path: %s, want %s", general, want)
+			}
+		})
+	}
+}
+
+// The unit markers cover D800..DFFF with nothing to spare: the first and last units survive a
+// decode and a write back.
+func TestUnmarshalAndMarshalKeepEveryEdgeUnit(t *testing.T) {
+	for _, unit := range []uint16{0xD800, 0xD801, 0xDBFF, 0xDC00, 0xDFFE, 0xDFFF} {
+		escape := `"a\u` + string(hex4(unit)) + `b"`
+		var text string
+		if err := Unmarshal([]byte(escape), &text); err != nil {
+			t.Fatalf("unit %04x: %v", unit, err)
+		}
+		if want := "a" + string(surrogateBytes(unit)) + "b"; text != want {
+			t.Fatalf("unit %04x decoded to %q, want %q", unit, text, want)
+		}
+		var anything any
+		if err := Unmarshal([]byte(escape), &anything); err != nil || anything != "a"+string(surrogateBytes(unit))+"b" {
+			t.Fatalf("unit %04x as any: %q %v", unit, anything, err)
+		}
+		body, err := Marshal(map[string]any{"k": text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := `{"k":"a\u` + string(hex4(unit)) + `b"}`; string(body) != want {
+			t.Fatalf("unit %04x marshaled to %s, want %s", unit, body, want)
+		}
+	}
+}
