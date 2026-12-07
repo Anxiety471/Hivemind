@@ -627,3 +627,52 @@ func TestRetryNoSoonerThanIgnoresAnotherPool(t *testing.T) {
 		t.Fatalf("run_at = %v; the holding pool's delay must apply", runAtAfter)
 	}
 }
+
+// SchemaRevision is the number the consumer's SQL was written against, and Revision reads the
+// number the installed library recorded. A fixture installed by graphile-worker 0.18.0 has 20
+// migration rows (ids 1..20); a constant that drifts from that, in either direction, fails here
+// instead of silently refusing (or accepting) a database at startup.
+func TestSchemaRevisionIsTheOneTheInstalledLibraryRecorded(t *testing.T) {
+	pool := testPool(t)
+	var highest, rows int
+	if err := pool.QueryRow(context.Background(), `select coalesce(max(id), 0), count(*) from graphile_worker.migrations`).Scan(&highest, &rows); err != nil {
+		t.Fatal(err)
+	}
+	if SchemaRevision != highest || SchemaRevision != rows {
+		t.Fatalf("SchemaRevision = %d; the fixture's migrations have max id %d and %d rows (graphile-worker 0.18.0 ships 20)", SchemaRevision, highest, rows)
+	}
+	got, err := NewQueue(pool, "rakazo-go-worker-revision").Revision(context.Background())
+	if err != nil || got != SchemaRevision {
+		t.Fatalf("Revision = %d, %v; want %d", got, err, SchemaRevision)
+	}
+}
+
+// -check resolves the tasks it names without registering them: LookupTasks leaves the task table
+// as it found it, where EnsureTasks inserts the identifier.
+func TestLookupTasksRegistersNothing(t *testing.T) {
+	pool := testPool(t)
+	name := task(t, pool)
+	q := NewQueue(pool, "rakazo-go-worker-lookup")
+	found, err := q.LookupTasks(context.Background(), []string{name})
+	if err != nil || len(found) != 0 {
+		t.Fatalf("LookupTasks of an unregistered task = %v, %v; want empty", found, err)
+	}
+	count := func() int {
+		var n int
+		if err := pool.QueryRow(context.Background(), `select count(*) from graphile_worker._private_tasks where identifier = $1`, name).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if count() != 0 {
+		t.Fatal("LookupTasks registered the task")
+	}
+	ensured, err := q.EnsureTasks(context.Background(), []string{name})
+	if err != nil || len(ensured) != 1 || count() != 1 {
+		t.Fatalf("EnsureTasks = %v, %v (rows %d); it must register the task", ensured, err, count())
+	}
+	found, err = q.LookupTasks(context.Background(), []string{name})
+	if err != nil || len(found) != 1 {
+		t.Fatalf("LookupTasks of a registered task = %v, %v", found, err)
+	}
+}
