@@ -91,6 +91,13 @@ const hand: [string, string][] = [
   ["footnote-trailing-html-span", "a[^1][^2]\n\n[^1]: x\n[^2]: y > > <span>\n    block7?\n    </span>"],
   ["footnote-trailing-html-two-lines", "a[^2]\n\n[^2]: first\n    second\n    <b>"],
   ["footnote-trailing-text-newline", "a[^2]\n\n[^2]: y\n    z"],
+  // The review's chance hit for the same rule (one in 120 000 random documents), and minimised
+  // forms of it: a footnote definition ending in a dropped raw HTML tag, then a reference.
+  ["footnote-break-flags-review", "[^1]: | a |\n|-|-|\n| b |\n&amp;**\n<em><p>\n\n[^1]    b"],
+  ["footnote-break-flags-min", "[^1]:**\n<m><p>\n\n[^1]"],
+  ["footnote-break-flags-min-b", "[^1]:**\n<em><p>\n\n[^1] b"],
+  ["footnote-break-flags-min-c", "[^1]:**\n<em><p>\n\n[^1]"],
+  ["footnote-break-flags-two-refs", "[^1]:*\n<i>\n\n[^1] [^1]"],
   ["footnote-trailing-break", "a[^2]\n\n[^2]: y  \n    </i>"],
   ["table-br-slash-space", "| a<br />b | c |\n|---|---|\n| 1 | 2 |"],
   ["table-br-space", "| a<br >b | c |\n|---|---|\n| 1 | 2 |"],

@@ -33,6 +33,11 @@
 {"name":"hand/footnote-trailing-html-span","markdown":"YQBbAF4AMQBdAFsAXgAyAF0ACgAKAFsAXgAxAF0AOgAgAHgACgBbAF4AMgBdADoAIAB5ACAAPgAgAD4AIAA8AHMAcABhAG4APgAKACAAIAAgACAAYgBsAG8AYwBrADcAPwAKACAAIAAgACAAPAAvAHMAcABhAG4APgA="}
 {"name":"hand/footnote-trailing-html-two-lines","markdown":"YQBbAF4AMgBdAAoACgBbAF4AMgBdADoAIABmAGkAcgBzAHQACgAgACAAIAAgAHMAZQBjAG8AbgBkAAoAIAAgACAAIAA8AGIAPgA="}
 {"name":"hand/footnote-trailing-text-newline","markdown":"YQBbAF4AMgBdAAoACgBbAF4AMgBdADoAIAB5AAoAIAAgACAAIAB6AA=="}
+{"name":"hand/footnote-break-flags-review","markdown":"WwBeADEAXQA6ACAAfAAgAGEAIAB8AAoAfAAtAHwALQB8AAoAfAAgAGIAIAB8AAoAJgBhAG0AcAA7ACoAKgAKADwAZQBtAD4APABwAD4ACgAKAFsAXgAxAF0AIAAgACAAIABiAA=="}
+{"name":"hand/footnote-break-flags-min","markdown":"WwBeADEAXQA6ACoAKgAKADwAbQA+ADwAcAA+AAoACgBbAF4AMQBdAA=="}
+{"name":"hand/footnote-break-flags-min-b","markdown":"WwBeADEAXQA6ACoAKgAKADwAZQBtAD4APABwAD4ACgAKAFsAXgAxAF0AIABiAA=="}
+{"name":"hand/footnote-break-flags-min-c","markdown":"WwBeADEAXQA6ACoAKgAKADwAZQBtAD4APABwAD4ACgAKAFsAXgAxAF0A"}
+{"name":"hand/footnote-break-flags-two-refs","markdown":"WwBeADEAXQA6ACoACgA8AGkAPgAKAAoAWwBeADEAXQAgAFsAXgAxAF0A"}
 {"name":"hand/footnote-trailing-break","markdown":"YQBbAF4AMgBdAAoACgBbAF4AMgBdADoAIAB5ACAAIAAKACAAIAAgACAAPAAvAGkAPgA="}
 {"name":"hand/table-br-slash-space","markdown":"fAAgAGEAPABiAHIAIAAvAD4AYgAgAHwAIABjACAAfAAKAHwALQAtAC0AfAAtAC0ALQB8AAoAfAAgADEAIAB8ACAAMgAgAHwA"}
 {"name":"hand/table-br-space","markdown":"fAAgAGEAPABiAHIAIAA+AGIAIAB8ACAAYwAgAHwACgB8AC0ALQAtAHwALQAtAC0AfAAKAHwAIAAxACAAfAAgADIAIAB8AA=="}
