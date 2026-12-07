@@ -57,28 +57,8 @@ func Get(ctx context.Context, database *db.DB, config shared.AutoReviewConfig, a
 	}
 	var settings Settings
 	err := database.Tenant(ctx, actor, func(tx pgx.Tx) error {
-		// The account page judges the account's approval model; a Space, the one that applies there.
-		roleScope := ""
-		if requested == "account" {
-			roleScope = "account"
-		}
-		primary, backups, err := approvalRole(ctx, tx, actor, roleScope)
-		if err != nil {
-			return err
-		}
-		enabled, skip, err := preference(ctx, tx, actor, requested)
-		if err != nil {
-			return err
-		}
-		settings.Enabled, settings.SkipApprovals = enabled, skip
-		settings.Mode = "auto"
-		switch {
-		case skip:
-			settings.Mode = "never"
-		case !enabled:
-			settings.Mode = "ask"
-		}
-		settings.CheckerAvailable, err = checkerAvailable(ctx, tx, config, actor, primary, backups)
+		var err error
+		settings, err = loadSettings(ctx, tx, config, actor, requested)
 		return err
 	})
 	if errors.Is(err, declined) {
@@ -88,6 +68,36 @@ func Get(ctx context.Context, database *db.DB, config shared.AutoReviewConfig, a
 		return nil, shared.Failure(err)
 	}
 	return settings, nil
+}
+
+// loadSettings is loadAutoReviewSettings over an open transaction: the preference in the copy that
+// applies (or the one asked for) and whether a checker can run. It returns declined when the answer
+// is TypeScript's, so a caller that also writes can roll the write back.
+func loadSettings(ctx context.Context, tx pgx.Tx, config shared.AutoReviewConfig, actor db.Actor, requested string) (Settings, error) {
+	var settings Settings
+	// The account page judges the account's approval model; a Space, the one that applies there.
+	roleScope := ""
+	if requested == "account" {
+		roleScope = "account"
+	}
+	primary, backups, err := approvalRole(ctx, tx, actor, roleScope)
+	if err != nil {
+		return settings, err
+	}
+	enabled, skip, err := preference(ctx, tx, actor, requested)
+	if err != nil {
+		return settings, err
+	}
+	settings.Enabled, settings.SkipApprovals = enabled, skip
+	settings.Mode = "auto"
+	switch {
+	case skip:
+		settings.Mode = "never"
+	case !enabled:
+		settings.Mode = "ask"
+	}
+	settings.CheckerAvailable, err = checkerAvailable(ctx, tx, config, actor, primary, backups)
+	return settings, err
 }
 
 // approvalRole is appliedModelRole(prisma, actor, "approval", requested) (packages/db/src/models/

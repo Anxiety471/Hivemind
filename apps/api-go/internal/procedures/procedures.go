@@ -39,6 +39,7 @@ import (
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/models"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/onboarding"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/pages"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/paymentwallet"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/push"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/routines"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/runs"
@@ -353,6 +354,54 @@ func All(database *db.DB, deployment shared.Deployment) []local.Procedure {
 			MayDecline: true,
 			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
 				return autoreview.Get(ctx, database, deployment.AutoReview, actor, input)
+			},
+		},
+		{
+			// The write parses no preference it does not store, and answers the settings inside the same
+			// transaction: a deployment whose settings Go cannot read exactly is declined with the write
+			// rolled back (autoreview.Set).
+			Name:       "autoReview.set",
+			MayDecline: true,
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return autoreview.Set(ctx, database, deployment.AutoReview, actor, input)
+			},
+		},
+		{
+			// Saves a detected zone only while the account has none, then answers `me`; both are declined
+			// together, with the update rolled back, when `me` is TypeScript's (account.AdoptTimezone).
+			Name:       "preferences.adoptTimezone",
+			MayDecline: true,
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return account.AdoptTimezone(ctx, database, &deployment, actor, input)
+			},
+		},
+		{
+			// Answers NOT_FOUND when calls are off or the call's request belongs to no thread of the
+			// caller's; settling a ringing call writes and pushes, so that is TypeScript's
+			// (account.DeclineIncomingCall).
+			Name:       "notifications.declineIncomingCall",
+			MayDecline: true,
+			Serve: func(ctx context.Context, actor db.Actor, input orpc.Input) (any, *orpc.Error) {
+				return account.DeclineIncomingCall(ctx, database, &deployment, actor, input)
+			},
+		},
+		{
+			// A deployment with no wallet provider (the shape Go answers) reads one row at most and
+			// writes nothing; a pending sign-in's poll is TypeScript's (paymentwallet.StatusFor).
+			Name:       "paymentWallet.status",
+			ReadOnly:   true,
+			MayDecline: true,
+			Serve: func(ctx context.Context, actor db.Actor, _ orpc.Input) (any, *orpc.Error) {
+				return paymentwallet.StatusFor(ctx, database, actor, deployment.Me.PaymentWalletProvider)
+			},
+		},
+		{
+			// Drops the row and lets the secret store forget it; with a provider configured and a
+			// connected wallet to revoke, it declines before the delete (paymentwallet.Disconnect).
+			Name:       "paymentWallet.disconnect",
+			MayDecline: true,
+			Serve: func(ctx context.Context, actor db.Actor, _ orpc.Input) (any, *orpc.Error) {
+				return paymentwallet.Disconnect(ctx, database, deployment.Vault, actor, deployment.Me.PaymentWalletProvider)
 			},
 		},
 		{

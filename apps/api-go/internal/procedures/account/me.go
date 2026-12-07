@@ -114,6 +114,33 @@ func Me(
 	deployment *shared.Deployment,
 	actor db.Actor,
 ) (any, *orpc.Error) {
+	if declines(&deployment.Me) {
+		return nil, local.ErrDecline
+	}
+	var me any
+	err := database.Tenant(ctx, actor, func(tx pgx.Tx) error {
+		var err error
+		me, err = MeInTx(ctx, tx, deployment, actor)
+		return err
+	})
+	if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, local.ErrDecline) {
+		// findUniqueOrThrow on an account that is gone, or a decline: TypeScript's answer.
+		return nil, local.ErrDecline
+	}
+	if err != nil {
+		return nil, shared.Failure(err)
+	}
+	return me, nil
+}
+
+// MeInTx is Me over an open transaction, so a write that answers with `me` (preferences.adoptTimezone)
+// can decline with its write rolled back. It returns local.ErrDecline where Me does.
+func MeInTx(
+	ctx context.Context,
+	tx pgx.Tx,
+	deployment *shared.Deployment,
+	actor db.Actor,
+) (any, error) {
 	config := &deployment.Me
 	if declines(config) {
 		return nil, local.ErrDecline
@@ -122,53 +149,42 @@ func Me(
 	var settings *deploymentRow
 	var admin bool
 	var main *models.RoleChoice
-	err := database.Tenant(ctx, actor, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT u.email, u.name, u."emailVerified", u.timezone, u.locale,
-				u."botAvatarSet", u.labs
-			FROM "user" u WHERE u.id = $1`, actor.UserID).
-			Scan(&row.email, &row.name, &row.emailVerified, &row.timezone, &row.locale,
-				&row.botAvatarSet, &row.labs); err != nil {
-			return err
-		}
-		loaded, err := readDeploymentSettings(ctx, tx)
-		if err != nil {
-			return err
-		}
-		settings = loaded
-		admin = shared.IsAdmin(config.AdminEmails, row.email, row.emailVerified)
-		primary, err := models.AppliedPrimary(ctx, tx, actor, "main")
-		if err != nil {
-			return err
-		}
-		if primary == nil {
-			return nil
-		}
+	if err := tx.QueryRow(ctx, `SELECT u.email, u.name, u."emailVerified", u.timezone, u.locale,
+			u."botAvatarSet", u.labs
+		FROM "user" u WHERE u.id = $1`, actor.UserID).
+		Scan(&row.email, &row.name, &row.emailVerified, &row.timezone, &row.locale,
+			&row.botAvatarSet, &row.labs); err != nil {
+		return nil, err
+	}
+	loaded, err := readDeploymentSettings(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	settings = loaded
+	admin = shared.IsAdmin(config.AdminEmails, row.email, row.emailVerified)
+	primary, err := models.AppliedPrimary(ctx, tx, actor, "main")
+	if err != nil {
+		return nil, err
+	}
+	if primary != nil {
 		if deployment.Vault == nil {
 			// The connection's presence can depend on its secret (a compatible server's
 			// model list), and the TypeScript side always reads it with one.
-			return local.ErrDecline
+			return nil, local.ErrDecline
 		}
 		vault, err := shared.VaultDeps(deployment.Vault)
 		if err != nil {
-			return local.ErrDecline
+			return nil, local.ErrDecline
 		}
 		connected, err := modelcredentials.ConnectedModelCredential(
 			ctx, tx, vault, actor, primary.Provider, primary.ModelID, primary.CredentialID,
 		)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if connected {
 			main = primary
 		}
-		return nil
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		// findUniqueOrThrow on an account that is gone: TypeScript's failure, not ours.
-		return nil, local.ErrDecline
-	}
-	if err != nil {
-		return nil, shared.Failure(err)
 	}
 
 	resolvedLabs := labs.Resolve(row.labs, config.DeploymentLabs)

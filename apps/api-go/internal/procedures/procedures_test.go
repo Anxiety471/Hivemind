@@ -72,12 +72,13 @@ func TestRegistryHasTheServedProceduresAndNotTrust(t *testing.T) {
 		}
 	}
 	// autoReview.get is served (the checker's availability is the environment's configuration and
-	// the member's own rows); autoReview.set writes the preference and records the audit event.
-	if !seen["autoReview.get"] {
-		t.Errorf("missing autoReview.get")
-	}
-	if seen["autoReview.set"] {
-		t.Errorf("autoReview.set must not be served locally")
+	// the member's own rows); autoReview.set writes the preference and answers the same settings,
+	// declining with the write rolled back when the settings are TypeScript's.
+	for _, name := range []string{"autoReview.get", "autoReview.set", "preferences.adoptTimezone",
+		"notifications.declineIncomingCall", "paymentWallet.status", "paymentWallet.disconnect"} {
+		if !seen[name] {
+			t.Errorf("missing %s", name)
+		}
 	}
 	// The rest of threads read or write encrypted messages and events, or start runs; threads.get,
 	// threads.messages, threads.subscribe and threads.helperSubscribe are served.
