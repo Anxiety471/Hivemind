@@ -1,7 +1,11 @@
 package integration
 
 import (
+	"bufio"
 	"context"
+	"encoding/json"
+	"os"
+	"strconv"
 	"testing"
 	"time"
 
@@ -270,14 +274,22 @@ func TestRestoreFebruaryResumeUsesCronersNextRun(t *testing.T) {
 	database := openTestDB(t)
 	s := seed(t, database)
 	actor := db.Actor{UserID: s.UserID, SpaceID: s.Space1}
+	// zone is the routine's timezone ("" is UTC) and crons its schedule set: the next run is the
+	// earliest across the set, read in the routine's zone, not the first expression's and not UTC's.
 	for _, entry := range []struct {
-		name, at, cron, want string
+		name, at, zone, want string
+		crons                []string
 	}{
-		{"every fifth day, 2026", "2026-02-26T00:00:37Z", "0 0 */5 * *", "2026-03-06T00:00:00Z"},
-		{"every fifth day, leap 2028", "2028-02-26T00:00:37Z", "0 0 */5 * *", "2028-03-06T00:00:00Z"},
-		{"first Monday or the 1st, 2026", "2026-02-26T00:00:37Z", "0 0 1 * 1", "2026-03-02T00:00:00Z"},
-		{"the 1st only", "2026-02-26T00:00:37Z", "0 0 1 * *", "2026-03-01T00:00:00Z"},
-		{"a 30-day month's own overflow, April", "2026-04-27T00:00:37Z", "0 0 */5 * *", "2026-05-01T00:00:00Z"},
+		{"every fifth day, 2026", "2026-02-26T00:00:37Z", "", "2026-03-06T00:00:00Z", []string{"0 0 */5 * *"}},
+		{"every fifth day, leap 2028", "2028-02-26T00:00:37Z", "", "2028-03-06T00:00:00Z", []string{"0 0 */5 * *"}},
+		{"first Monday or the 1st, 2026", "2026-02-26T00:00:37Z", "", "2026-03-02T00:00:00Z", []string{"0 0 1 * 1"}},
+		{"the 1st only", "2026-02-26T00:00:37Z", "", "2026-03-01T00:00:00Z", []string{"0 0 1 * *"}},
+		{"a 30-day month's own overflow, April", "2026-04-27T00:00:37Z", "", "2026-05-01T00:00:00Z", []string{"0 0 */5 * *"}},
+		// croner's own answers, from the review's real-TypeScript frozen-clock run: midnight
+		// Lord Howe (UTC+11 in February) is 13:00 UTC the day before.
+		{"a zone east of UTC", "2027-02-26T12:00:37Z", "Australia/Lord_Howe", "2027-03-05T13:00:00Z", []string{"0 0 */5 * *"}},
+		{"a zone west of UTC", "2032-02-28T00:34:59Z", "America/New_York", "2032-03-06T05:00:00Z", []string{"0 0 */5 * *"}},
+		{"two schedules, the second is sooner", "2027-02-15T23:59:00Z", "Australia/Lord_Howe", "2027-02-18T13:00:00Z", []string{"0 0 */5 * *", "0 0 */3 * *"}},
 	} {
 		t.Run(entry.name, func(t *testing.T) {
 			frozen, err := time.Parse(time.RFC3339, entry.at)
@@ -290,7 +302,10 @@ func TestRestoreFebruaryResumeUsesCronersNextRun(t *testing.T) {
 			botID := "rf-" + s.UserID
 			addBotRow(t, database, botID, s.Space1, s.UserID, "February bot", archivedAt(t), nil)
 			routine := "r-feb-" + s.UserID
-			addRoutineRow(t, database, routine, s.Space1, botID, s.UserID, []string{entry.cron}, false, true, nil)
+			addRoutineRow(t, database, routine, s.Space1, botID, s.UserID, entry.crons, false, true, nil)
+			if entry.zone != "" {
+				exec(t, database, `UPDATE routines SET timezone = $2 WHERE id = $1`, routine, entry.zone)
+			}
 			cleanupResumeFixture(t, database, botID, routine)
 			if _, failure := bots.Restore(context.Background(), database, actor, shared.Deployment{}, raw(`{"botId":"`+botID+`"}`)); failure != nil {
 				t.Fatal(failure)
@@ -298,12 +313,80 @@ func TestRestoreFebruaryResumeUsesCronersNextRun(t *testing.T) {
 			state := routineState(t, database, routine)
 			want, _ := time.Parse(time.RFC3339, entry.want)
 			if !state.Active || state.NextRunAt == nil || !state.NextRunAt.Equal(want) {
-				t.Fatalf("%s from %s: state %+v, want active with nextRunAt %s", entry.cron, entry.at, state, entry.want)
+				t.Fatalf("%v in %q from %s: state %+v, want active with nextRunAt %s", entry.crons, entry.zone, entry.at, state, entry.want)
 			}
 			runAt := systemScalar[time.Time](t, database, `SELECT run_at FROM graphile_worker.jobs WHERE key = $1`, jobs.RoutineKey(routine))
 			if !runAt.Equal(want) {
 				t.Fatalf("job run_at = %s, want %s", runAt, entry.want)
 			}
 		})
+	}
+}
+
+// The same restore over 176 frozen clocks, with the expected nextRunAt taken from the real
+// TypeScript resumeRoutinesAfterRestore (a stub Prisma and a frozen Date, run by the cron review):
+// schedules and zones (UTC, Kolkata, Lord Howe, New York, Chatham) at Feb 1/27/28/29, Mar 1 and
+// month ends of 2026, 2027, 2028, 2100 and 2400, one schedule and two, eight of them with no next
+// run (nextRunAt null). A wrong clock, a forced UTC or a first-schedule-only restore fails it.
+func TestRestoreFrozenClockMatchesTypeScriptNextRunAt(t *testing.T) {
+	file, err := os.Open("testdata/restore-frozen-clock-cases.ndjson")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	type entry struct {
+		Crons []string `json:"crons"`
+		TZ    string   `json:"tz"`
+		At    string   `json:"at"`
+		Want  *string  `json:"want"`
+	}
+	var entries []entry
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		var e entry
+		if err := json.Unmarshal(scanner.Bytes(), &e); err != nil {
+			t.Fatal(err)
+		}
+		entries = append(entries, e)
+	}
+	if len(entries) != 176 {
+		t.Fatalf("read %d cases, want 176", len(entries))
+	}
+	database := openTestDB(t)
+	s := seed(t, database)
+	actor := db.Actor{UserID: s.UserID, SpaceID: s.Space1}
+	previous := bots.Clock
+	t.Cleanup(func() { bots.Clock = previous })
+	nulls := 0
+	for i, e := range entries {
+		frozen, err := time.Parse(time.RFC3339Nano, e.At)
+		if err != nil {
+			t.Fatal(err)
+		}
+		bots.Clock = func() time.Time { return frozen }
+		botID := "rfc" + strconv.Itoa(i) + "-" + s.UserID
+		routine := "rfr" + strconv.Itoa(i) + "-" + s.UserID
+		addBotRow(t, database, botID, s.Space1, s.UserID, "Frozen clock bot", archivedAt(t), nil)
+		addRoutineRow(t, database, routine, s.Space1, botID, s.UserID, e.Crons, false, true, nil)
+		exec(t, database, `UPDATE routines SET timezone = $2 WHERE id = $1`, routine, e.TZ)
+		cleanupResumeFixture(t, database, botID, routine)
+		if _, failure := bots.Restore(context.Background(), database, actor, shared.Deployment{}, raw(`{"botId":"`+botID+`"}`)); failure != nil {
+			t.Fatalf("case %d restore: %v", i, failure)
+		}
+		state := routineState(t, database, routine)
+		if e.Want == nil {
+			nulls++
+			if !state.Active || state.NextRunAt != nil {
+				t.Errorf("case %d %v in %s at %s: TypeScript has no next run, Go state %+v", i, e.Crons, e.TZ, e.At, state)
+			}
+			continue
+		}
+		want, _ := time.Parse(time.RFC3339Nano, *e.Want)
+		if !state.Active || state.NextRunAt == nil || !state.NextRunAt.Equal(want) {
+			t.Errorf("case %d %v in %s at %s: want nextRunAt %s, state %+v", i, e.Crons, e.TZ, e.At, *e.Want, state)
+		}
+	}
+	if nulls != 8 {
+		t.Fatalf("%d cases had no next run, want 8", nulls)
 	}
 }
