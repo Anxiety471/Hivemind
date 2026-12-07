@@ -17,7 +17,11 @@ import (
 // bounded: each is a short text whose cost grows faster than its length. n is the number of
 // repeats; every shape is cut at maxQuotable, the 100 000 units a reply preview reads.
 var slowShapes = map[string]func(n int) string{
-	"bracket-nest":     func(n int) string { return strings.Repeat("[", n) + "a" + strings.Repeat("]", n) },
+	"bracket-nest": func(n int) string { return strings.Repeat("[", n) + "a" + strings.Repeat("]", n) },
+	// Few events, long labels: every closing bracket normalizes the whole label inside it.
+	"bracket-long-label": func(n int) string {
+		return strings.Repeat("[", 1000) + strings.Repeat("a", 3*n) + strings.Repeat("]", 1000)
+	},
 	"bracket-close":    func(n int) string { return strings.Repeat("a]", n) },
 	"close-run":        func(n int) string { return strings.Repeat("]", n) },
 	"quote-lazy":       func(n int) string { return "> a\n" + strings.Repeat("b\n", n) },
