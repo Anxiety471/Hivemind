@@ -414,3 +414,33 @@ func TestErrorTextIsNeverEmptyAndSafeForText(t *testing.T) {
 		t.Fatalf("NUL must become U+FFFD, got %q", got)
 	}
 }
+
+func TestForeignLocksSeesOnlyOtherWorkersOnOwnedTasks(t *testing.T) {
+	pool := testPool(t)
+	mine, other := task(t, pool), task(t, pool)+".other"
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `delete from graphile_worker._private_jobs where task_id in (select id from graphile_worker._private_tasks where identifier = $1)`, other)
+	})
+	ts := NewQueue(pool, "worker-ts-abc")
+	_, tsIDs, tsByID := queueFor(t, pool, mine, "worker-ts-abc")
+	_, otherIDs, otherByID := queueFor(t, pool, other, "worker-ts-abc")
+	addJob(t, pool, mine, `{"n":1}`, jobOptions{})
+	addJob(t, pool, mine, `{"n":2}`, jobOptions{})
+	addJob(t, pool, other, `{}`, jobOptions{})
+	ctx := context.Background()
+	foreignJob, _ := ts.Claim(ctx, tsIDs, tsByID)
+	goJob, _ := NewQueue(pool, "rakazo-go-worker-1").Claim(ctx, tsIDs, tsByID)
+	if foreignJob == nil || goJob == nil {
+		t.Fatal("claims")
+	}
+	if unrelated, _ := ts.Claim(ctx, otherIDs, otherByID); unrelated == nil {
+		t.Fatal("claim of the unrelated task")
+	}
+	locks, err := NewQueue(pool, "rakazo-go-worker-2").ForeignLocks(ctx, []string{mine}, "rakazo-go-worker-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(locks) != 1 || locks[0].JobID != foreignJob.ID || locks[0].LockedBy != "worker-ts-abc" || locks[0].Identifier != mine {
+		t.Fatalf("foreign locks = %+v, want only the TypeScript worker's job of the owned task", locks)
+	}
+}

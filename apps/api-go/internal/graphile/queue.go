@@ -303,3 +303,44 @@ func errorText(message string) string {
 	}
 	return wtf8.SanitizeText(message)
 }
+
+// ForeignLock is a job of an owned task that another process holds.
+type ForeignLock struct {
+	JobID      int64
+	Identifier string
+	LockedBy   string
+	LockedAt   time.Time
+}
+
+// foreignLocksSQL lists locked jobs of the given tasks whose holder's id does not
+// start with the caller's own prefix.
+const foreignLocksSQL = `select jobs.id, tasks.identifier, jobs.locked_by, jobs.locked_at
+from graphile_worker._private_jobs as jobs
+join graphile_worker._private_tasks as tasks on tasks.id = jobs.task_id
+where tasks.identifier = any($1::text[])
+  and jobs.locked_by is not null
+  and not starts_with(jobs.locked_by, $2::text)
+order by jobs.locked_at
+limit 20`
+
+// ForeignLocks is the startup ownership check: a task this process is about to own
+// must have no job another worker (the TypeScript one, until it stops listing the
+// task) is still running. A non-empty answer means the hand-over has not finished.
+// ownPrefix is the start of every pool id this binary generates, so a crashed
+// earlier run of itself is not foreign.
+func (q *Queue) ForeignLocks(ctx context.Context, identifiers []string, ownPrefix string) ([]ForeignLock, error) {
+	rows, err := q.pool.Query(ctx, foreignLocksSQL, identifiers, ownPrefix)
+	if err != nil {
+		return nil, fmt.Errorf("read foreign locks: %w", err)
+	}
+	defer rows.Close()
+	var locks []ForeignLock
+	for rows.Next() {
+		var lock ForeignLock
+		if err := rows.Scan(&lock.JobID, &lock.Identifier, &lock.LockedBy, &lock.LockedAt); err != nil {
+			return nil, fmt.Errorf("scan foreign lock: %w", err)
+		}
+		locks = append(locks, lock)
+	}
+	return locks, rows.Err()
+}
