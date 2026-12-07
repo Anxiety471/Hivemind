@@ -93,6 +93,13 @@ func (n *Notifier) PublishRunReady(runID string) {
 	n.publish("runs:ready", runID)
 }
 
+// PublishChatAlert is createChatAlerts(realtime).publish: the alert's JSON on the
+// user's own topic. Transient, as TypeScript's is: an alert published while the
+// user has no app open is not replayed.
+func (n *Notifier) PublishChatAlert(userID, alertJSON string) {
+	n.publish("chat-alerts:"+userID, alertJSON)
+}
+
 // BoardEvent is the payload of a board:<spaceId> signal (board-live.ts:20-28): the board and
 // ticket are named when the change has one, and the client refetches on any frame.
 type BoardEvent struct {

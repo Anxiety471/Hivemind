@@ -723,6 +723,20 @@ func loadRoutineNames(ctx context.Context, tx pgx.Tx, runs []Cancelled) error {
 	return nil
 }
 
+// ClearEndedState is clearEndedState for a caller that ends runs itself, as the
+// stuck-work expiry does.
+func (c Canceller) ClearEndedState(ctx context.Context, tx pgx.Tx, ids []string, state *secretstore.State) error {
+	if err := c.requireRing(); err != nil {
+		return err
+	}
+	return c.clearEndedState(ctx, tx, ids, state)
+}
+
+// DeleteTransientRunEvents is the transient-event purge a run's end performs.
+func DeleteTransientRunEvents(ctx context.Context, tx pgx.Tx, ids []string) error {
+	return deleteTransientRunEvents(ctx, tx, ids)
+}
+
 // deleteTransientRunEvents is the `event.deleteMany` of transientRunEventsWhere
 // (events.ts:114-123). The thread.meta branches compare the stored payload
 // structurally; with content encryption on, the activity key is inside the
