@@ -105,6 +105,7 @@
     "apps/api-go/tools/origin-oracle.mts -> ../../../packages/contracts/src/threads/message-blocks.js",
     "apps/api-go/tools/period-golden.mts -> ../../../packages/core/src/billing/spending.js",
     "apps/api-go/tools/publicsuffix-corpus-fixture.mts -> ../../../packages/core/src/primitives/egress.ts",
+    "apps/api-go/tools/ra1-input-fixture.mts -> ../../../packages/adapters/src/contracts/q-corpus.js",
     "apps/api-go/tools/reply-excerpt-fuzz.mts -> ../../../packages/core/src/messages/message-quote.js",
     "apps/api-go/tools/reply-markdown-corpus.mts -> ../../../packages/core/src/messages/message-quote.js",
     "apps/api-go/tools/reviewer-r5-corpus.mts -> ../../../packages/contracts/src/threads/message-blocks.js",

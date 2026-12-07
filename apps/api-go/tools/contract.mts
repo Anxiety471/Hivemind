@@ -53,6 +53,7 @@ import { laneUCases, U_ROUTES } from "./contract-u.mts";
 import { laneVCases, V_ROUTES } from "./contract-v.mts";
 import { laneWCases, laneWState, W_APP_OVERRIDES, W_PROCEDURES, W_ROUTES, W_VARIANT } from "./contract-w.mts";
 import { laneXCases, laneXState, X_PROCEDURES, X_ROUTES, X_VARIANT } from "./contract-x.mts";
+import { laneRA1Cases, laneRA1State, RA1_PROCEDURES, RA1_ROUTES } from "./contract-ra1.mts";
 import { zodReceivedCases } from "./contract-q-zod.mts";
 import { ticketZodCases } from "./contract-tkzod.mts";
 import { oStreamErrorCases } from "./contract-o-wired.mts";
@@ -317,6 +318,7 @@ await writeFile(
       ...V_ROUTES,
       ...W_ROUTES,
       ...X_ROUTES,
+      ...RA1_ROUTES,
       "approvalRules.remove": { mode: "go" },
       "spaceSettings.overrides": { mode: "go", readOnly: true },
       "connections.list": { mode: "go", readOnly: true },
@@ -834,6 +836,7 @@ const cases: Case[] = [
   ...laneVCases(system),
   ...laneWCases(system),
   ...laneXCases(system),
+  ...laneRA1Cases(system),
   ...zodReceivedCases(system),
   ...ticketZodCases(system),
   ...laneMReviewCases(system),
@@ -9113,6 +9116,7 @@ async function databaseState(seeded: ReturnType<typeof ids>, procedure?: string)
     ...(procedure === "computer.updates" ? { laneHComputerUpdates: [] } : {}),
     ...(procedure && W_PROCEDURES.has(procedure) ? await laneWState(system, seeded) : {}),
     ...(procedure && X_PROCEDURES.has(procedure) ? await laneXState(system, seeded) : {}),
+    ...(procedure && RA1_PROCEDURES.has(procedure) ? await laneRA1State(system, seeded) : {}),
   };
 }
 

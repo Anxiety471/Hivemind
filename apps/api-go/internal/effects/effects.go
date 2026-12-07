@@ -73,6 +73,8 @@ var auditedProcedures = map[string]audited{
 	// approvalRules.remove records the caller's `id`, an arbitrary non-empty string: the handler
 	// declines a value the redactor could rewrite (effects.AuditedMetadataServable).
 	"approvalRules.set":         {Type: "approval.policy.changed", Fields: []string{"effect", "matchKind"}},
+	"autoReview.set":            {Type: "approval.policy.changed", Fields: []string{"enabled", "skipApprovals"}},
+	"paymentWallet.disconnect":  {Type: "credential.deleted", Kind: "payment_wallet"},
 	"approvalRules.remove":      {Type: "approval.policy.changed", Fields: []string{"id"}},
 	"spaceSettings.setOverride": {Type: "approval.policy.changed", Fields: []string{"setting", "enabled"}},
 	"bots.rotateWebhookSecret":  {Type: "credential.changed", Kind: "webhook", Fields: []string{"botId"}},
