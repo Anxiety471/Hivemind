@@ -47,7 +47,12 @@ const ParseTimeLimit = 250 * time.Millisecond
 // RequestTimeLimit is the wall-clock a Renderer spends on all its parses. A page
 // of replies quotes at most one parent per reply (30 per page); past this the
 // remaining parents are declined instead of read one slow parse after another.
-const RequestTimeLimit = time.Second
+// An ordinary page spends single-digit milliseconds, so the limit only shortens
+// the time wasted on a page that ends in TypeScript anyway; the render runs
+// inside the snapshot transaction, so it is also how long that transaction (and
+// the FOR SHARE lock on the thread row, where the procedure takes one) can be
+// held up by it.
+const RequestTimeLimit = 300 * time.Millisecond
 
 // ErrPanic marks a parse that panicked for a reason other than its limits: a
 // tokenizer that stalls, a missing state. The caller declines it like any other.
