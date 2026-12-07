@@ -506,3 +506,79 @@ func TestRunnerStopsOnABreakingMigration(t *testing.T) {
 		t.Fatal("the runner ignored a breaking worker:migrate announcement")
 	}
 }
+
+// lineLog is a logger that keeps every record's message, so a test can see what a runner
+// said (and did not say) without parsing text.
+type lineLog struct {
+	mu    sync.Mutex
+	lines []string
+}
+
+func (l *lineLog) Handle(_ context.Context, record slog.Record) error {
+	l.mu.Lock()
+	l.lines = append(l.lines, record.Message)
+	l.mu.Unlock()
+	return nil
+}
+func (l *lineLog) Enabled(context.Context, slog.Level) bool { return true }
+func (l *lineLog) WithAttrs([]slog.Attr) slog.Handler       { return l }
+func (l *lineLog) WithGroup(string) slog.Handler            { return l }
+
+func (l *lineLog) saw(message string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, line := range l.lines {
+		if line == message {
+			return true
+		}
+	}
+	return false
+}
+
+// A handler the runner has already given up on (forced release) is abandoned: when it returns it
+// reports nothing and writes nothing, whether it succeeded or failed. The runner's own terminal
+// guard (locked_by = this pool) would turn a late write into a harmless no-op, but it would also
+// log a lost lock for a job the runner itself released, and that is what separates "abandoned"
+// from "wrote and lost".
+func TestAnAbandonedHandlerReportsAndWritesNothing(t *testing.T) {
+	for _, outcome := range []struct {
+		name string
+		err  error
+	}{{"success", nil}, {"failure", errors.New("late failure")}} {
+		t.Run(outcome.name, func(t *testing.T) {
+			pool := testPool(t)
+			name := task(t, pool)
+			entered := make(chan struct{})
+			unblock := make(chan struct{})
+			finished := make(chan struct{})
+			log := &lineLog{}
+			_, stop := start(t, pool, name, func(context.Context, *Job) error {
+				close(entered)
+				<-unblock
+				defer close(finished)
+				return outcome.err
+			}, func(c *Config) {
+				c.Logger = slog.New(log)
+				c.ShutdownGrace = 100 * time.Millisecond
+				c.AbortGrace = 100 * time.Millisecond
+			})
+			time.Sleep(300 * time.Millisecond)
+			addJob(t, pool, name, `{}`, jobOptions{})
+			<-entered
+			if err := stop(); err != nil {
+				t.Fatalf("Run = %v", err)
+			}
+			if !log.saw("graphile.job_released") {
+				t.Fatal("the forced release did not run, so the test proves nothing")
+			}
+			close(unblock)
+			<-finished
+			time.Sleep(300 * time.Millisecond)
+			for _, message := range []string{"graphile.lock_lost", "job.completed", "job.failed", "job.gave_up"} {
+				if log.saw(message) {
+					t.Fatalf("an abandoned handler reported %q", message)
+				}
+			}
+		})
+	}
+}
