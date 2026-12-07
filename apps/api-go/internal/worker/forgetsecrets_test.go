@@ -445,3 +445,91 @@ func TestUnwrapReadsBothStoredShapes(t *testing.T) {
 		}
 	}
 }
+
+// With notices off (and not a group thread) the stopped run sends nothing, so a user who has a push
+// registration is not declined: the run must end. (A decline here would return the job every 30 s
+// forever, review W-Q1 P2-3.)
+func TestForgetSecretsExpiresWhenNoticesAreOffEvenWithARegistration(t *testing.T) {
+	s := newScene(t, sceneOptions{updatedAgo: 48 * time.Hour, notifyOnFinish: false, secrets: []string{"run-secret:"}})
+	if err := s.database.System(context.Background(), "registration", func(tx pgx.Tx) error {
+		_, err := tx.Exec(context.Background(), `INSERT INTO push_registrations ("userId", "tokenDigest", "sessionId", ciphertext, "updatedAt") VALUES ($1, $2, 'sess', 'x', now())`, s.userID, "dg-"+s.runID)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.handler.Task(context.Background(), s.job()); err != nil {
+		t.Fatalf("Task = %v; with notices off nothing is pushed, so the job must not be declined", err)
+	}
+	if v := s.run(t); v.status != "cancelled" {
+		t.Fatalf("run = %+v; the wait must end", v)
+	}
+}
+
+// A spent code (run-code-spent:<runId>) is one of the run's own secrets: the wait ends.
+func TestForgetSecretsCountsASpentCodeAsItsOwnSecret(t *testing.T) {
+	s := newScene(t, sceneOptions{updatedAgo: 48 * time.Hour, secrets: []string{"run-code-spent:"}})
+	if err := s.handler.Task(context.Background(), s.job()); err != nil {
+		t.Fatalf("Task = %v", err)
+	}
+	if v := s.run(t); v.status != "cancelled" {
+		t.Fatalf("run = %+v; a run holding only a spent code still expires", v)
+	}
+	if n := s.count(t, `SELECT count(*) FROM secrets WHERE "userId" = $1`, s.userID); n != 0 {
+		t.Fatalf("secrets = %d; the run's own secrets (a spent code included) are dropped", n)
+	}
+}
+
+// A wait that is a few minutes past its window ends: the due test is updatedAt + window, not a
+// coarser rule that would requeue it again.
+func TestForgetSecretsExpiresAWaitJustPastItsWindow(t *testing.T) {
+	s := newScene(t, sceneOptions{updatedAgo: 24*time.Hour + 30*time.Minute, secrets: []string{"run-secret:"}})
+	if err := s.handler.Task(context.Background(), s.job()); err != nil {
+		t.Fatalf("Task = %v", err)
+	}
+	if v := s.run(t); v.status != "cancelled" {
+		t.Fatalf("run = %+v; 24h30m is past a 24 h window", v)
+	}
+}
+
+// The expiry expires the run's computer leases and deletes its transient events, like
+// expireStuckRun's expireComputerExecutionLeases and transientRunEventsWhere.
+func TestForgetSecretsExpiresLeasesAndDeletesTransientEvents(t *testing.T) {
+	s := newScene(t, sceneOptions{updatedAgo: 48 * time.Hour, secrets: []string{"run-secret:"}})
+	if err := s.database.System(context.Background(), "lease and event", func(tx pgx.Tx) error {
+		if _, err := tx.Exec(context.Background(), `INSERT INTO computers (id, "spaceId", "userId", kind, "updatedAt", "scopeKey", "homeKey")
+			VALUES ($1, $2, $3, 'local', now(), $1, $1)`, "pc-"+s.runID, s.spaceID, s.userID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(context.Background(), `INSERT INTO computer_execution_leases (id, "computerId", "botId", "runId", fence, "expiresAt", "createdAt", "updatedAt")
+			VALUES ($1, $2, $3, $4, 1, now() + interval '1 hour', now(), now())`,
+			"lease-"+s.runID, "pc-"+s.runID, s.botID, s.runID); err != nil {
+			return err
+		}
+		_, err := tx.Exec(context.Background(), `INSERT INTO events (id, "spaceId", "threadId", "botId", seq, type, payload)
+			VALUES ($1, $2, $3, $4, 900, 'thread.progress', '{}'::jsonb)`, "ev-"+s.runID, s.spaceID, s.threadID, s.botID)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.database.System(context.Background(), "event run", func(tx pgx.Tx) error {
+		_, err := tx.Exec(context.Background(), `UPDATE events SET "runId" = $2 WHERE id = $1`, "ev-"+s.runID, s.runID)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.handler.Task(context.Background(), s.job()); err != nil {
+		t.Fatalf("Task = %v", err)
+	}
+	var expiresAt time.Time
+	if err := s.database.System(context.Background(), "read lease", func(tx pgx.Tx) error {
+		return tx.QueryRow(context.Background(), `SELECT "expiresAt" FROM computer_execution_leases WHERE "runId" = $1`, s.runID).Scan(&expiresAt)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !expiresAt.Equal(time.Unix(0, 0).UTC()) {
+		t.Fatalf("lease expiresAt = %v; the expiry ends it at the epoch", expiresAt)
+	}
+	if n := s.count(t, `SELECT count(*) FROM events WHERE "runId" = $1 AND type = 'thread.progress'`, s.runID); n != 0 {
+		t.Fatalf("transient events = %d; the expiry deletes them", n)
+	}
+}
