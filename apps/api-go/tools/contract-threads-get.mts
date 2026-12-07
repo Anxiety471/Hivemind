@@ -3,7 +3,7 @@
  * Go. Placeholders are expanded by withIds: `__s-<key>__` is the row `<userId>-<key>`.
  *
  * `declines` says who must answer: true when Go has to hand the request to TypeScript (a reply
- * preview that needs the Markdown renderer, a block schema Go leaves to TypeScript), false when Go
+ * preview past the Markdown port's work budget, a block schema Go leaves to TypeScript), false when Go
  * has to answer it itself. The body must match TypeScript's either way.
  */
 import type { Case, Seeded } from "./contract.mts";
@@ -887,7 +887,7 @@ export function threadGetCases(system: System): Case[] {
       { declines: false },
     ),
     get(
-      "reply-to-bot-markdown",
+      "reply-to-bot-markdown-rendered",
       { botId: "__s-b1__" },
       async (seeded) => {
         await bot(seeded, "b1");
@@ -897,10 +897,10 @@ export function threadGetCases(system: System): Case[] {
           replyToMessageId: id(seeded, "mb1-0"),
         });
       },
-      { declines: true },
+      { declines: false },
     ),
     get(
-      "reply-to-bot-multiline",
+      "reply-to-bot-multiline-rendered",
       { botId: "__s-b1__" },
       async (seeded) => {
         await bot(seeded, "b1");
@@ -910,7 +910,7 @@ export function threadGetCases(system: System): Case[] {
           replyToMessageId: id(seeded, "mb1-0"),
         });
       },
-      { declines: true },
+      { declines: false },
     ),
     get(
       "reply-to-bot-steps-then-text",

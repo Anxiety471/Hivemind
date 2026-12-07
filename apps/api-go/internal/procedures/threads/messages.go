@@ -462,8 +462,8 @@ func parentPreview(parent *parentRow, authors map[string]map[string]any) (map[st
 	if parent.AuthorUserID != nil {
 		author = authors[*parent.AuthorUserID]
 	}
-	preview, plain := replyPreview(blocks, parent.Role, parent.BotID, author)
-	if !plain {
+	preview, exact := replyPreview(blocks, parent.Role, parent.BotID, author)
+	if !exact {
 		return nil, local.ErrDecline
 	}
 	if !slices.Contains(messageRoles, parent.Role) || (parent.BotID != nil && *parent.BotID == "") {

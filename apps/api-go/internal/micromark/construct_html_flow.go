@@ -28,7 +28,7 @@ func resolveToHTMLFlow(events []Event, c *Context) []Event {
 	if index > 1 && events[index-2].Token.Type == "linePrefix" {
 		events[index].Token.Start = events[index-2].Token.Start
 		events[index+1].Token.Start = events[index-2].Token.Start
-		events = spliceEvents(events, index-2, 2, nil)
+		events = spliceEvents(c, events, index-2, 2, nil)
 	}
 	return events
 }

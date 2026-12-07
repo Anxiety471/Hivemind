@@ -62,6 +62,9 @@ type TokenFields struct {
 	Tokenizer   *Context
 }
 
+// tokenizerCost is the budget units one createTokenizer call costs.
+const tokenizerCost = 50
+
 // createTokenizer is createTokenizer(parser, initialize, from).
 func createTokenizer(parser *Parser, initialize *Construct, from *Point) *Context {
 	// create-tokenizer takes only line, column and offset from `from`: the child
@@ -84,8 +87,10 @@ func createTokenizer(parser *Parser, initialize *Construct, from *Point) *Contex
 	var stack []*Token
 	var state State
 	var consumed bool
-	var steps int
 
+	// Building a tokenizer allocates its closures: a document of many small
+	// blocks creates thousands, so each counts as work against the budget.
+	parser.charge(tokenizerCost)
 	c := &Context{Parser: parser, Previous: Null, ContainerState: &ContainerState{}}
 	e := &Effects{c: c}
 
@@ -177,7 +182,9 @@ func createTokenizer(parser *Parser, initialize *Construct, from *Point) *Contex
 			resolveAllConstructs = append(resolveAllConstructs, construct)
 		}
 		if construct.Resolve != nil {
-			c.Events = spliceEvents(c.Events, from, len(c.Events)-from, construct.Resolve(c.Events[from:], c))
+			// The resolver gets its own copy of the construct's events, as
+			// JavaScript's events.slice(from) does: it may splice them in place.
+			c.Events = spliceEvents(c, c.Events, from, len(c.Events)-from, construct.Resolve(copyEvents(c.Events[from:]), c))
 		}
 		if construct.ResolveTo != nil {
 			c.Events = construct.ResolveTo(c.Events, c)
@@ -281,10 +288,7 @@ func createTokenizer(parser *Parser, initialize *Construct, from *Point) *Contex
 	e.attempt = attemptImpl
 
 	step = func(code Code) {
-		steps++
-		if steps > 200000 {
-			panic(ErrTooComplex)
-		}
+		parser.charge(1)
 		consumed = false
 		if state == nil {
 			panic(fmt.Sprintf("micromark: no state at point %+v code %d", point, code))
@@ -405,8 +409,14 @@ func containsConstruct(list []*Construct, construct *Construct) bool {
 	return false
 }
 
-// spliceEvents is micromark-util-chunked's splice for events.
-func spliceEvents(list []Event, start int, remove int, items []Event) []Event {
+// spliceEvents is micromark-util-chunked's splice for events: it edits the list
+// in place, as the JavaScript array is, and returns the (possibly regrown)
+// list. items must not alias list; callers pass a fresh slice or a copy.
+//
+// A copy of the whole list per call is quadratic in the number of constructs
+// (addResult splices after every construct), so the common cases move only the
+// tail.
+func spliceEvents(c *Context, list []Event, start int, remove int, items []Event) []Event {
 	end := len(list)
 	if start < 0 {
 		if -start > end {
@@ -420,11 +430,36 @@ func spliceEvents(list []Event, start int, remove int, items []Event) []Event {
 	if remove < 0 {
 		remove = 0
 	}
-	out := make([]Event, 0, end-remove+len(items))
-	out = append(out, list[:start]...)
-	out = append(out, items...)
-	out = append(out, list[start+remove:]...)
-	return out
+	if remove > end-start {
+		remove = end - start
+	}
+	delta := len(items) - remove
+	// The tail moves when the length changes: charge it to the parse's budget.
+	if delta != 0 {
+		c.Parser.charge((end-start)>>8 + len(items)>>4)
+	}
+	switch {
+	case delta == 0:
+		copy(list[start:], items)
+	case delta < 0:
+		copy(list[start:], items)
+		copy(list[start+len(items):], list[start+remove:])
+		// Drop the stale tail so its tokens can be collected.
+		clear(list[end+delta : end])
+		list = list[:end+delta]
+	default:
+		if end+delta > cap(list) {
+			grown := make([]Event, end+delta, (end+delta)*2)
+			copy(grown, list[:start])
+			copy(grown[start:], items)
+			copy(grown[start+len(items):], list[start+remove:])
+			return grown
+		}
+		list = list[:end+delta]
+		copy(list[start+len(items):], list[start+remove:end])
+		copy(list[start:], items)
+	}
+	return list
 }
 
 // sliceChunks is sliceChunks(chunks, token).

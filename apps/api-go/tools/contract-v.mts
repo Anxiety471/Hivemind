@@ -12,6 +12,7 @@
  * about. Ids in inputs are `__s-v<key>__`, the roster's naming.
  */
 import type { Case, Seeded } from "./contract.mts";
+import { MARKDOWN_PARENTS } from "./contract-rp2.mts";
 import { navCases, roster, type RosterContext, type RosterOverride } from "./contract-v-nav.mts";
 
 type System = any;
@@ -257,6 +258,30 @@ export function laneVCases(system: System): Case[] {
         });
     }),
   });
+  // A person's reply to a bot's Markdown text carries the rendered preview of that text. Go renders
+  // it itself (R-P2), so these are answered, not handed over.
+  for (const [name, markdown] of MARKDOWN_PARENTS.filter(([key]) =>
+    ["bold", "multiline", "table-html-br", "table-html-img", "html-block", "autolink-literal", "footnote", "task-list", "entities"].includes(key),
+  ))
+    boot(`thread-reply-to-markdown-${name}`, {
+      input: {},
+      over: after(async ({ seeded, system: db, idOf }) => {
+        await db.message.create({
+          data: { id: `${seeded.userId}-v-md2`, threadId: idOf("ta1"), seq: 2, role: "bot", blocks: [{ kind: "text", text: markdown }] },
+        });
+        await db.message.create({
+          data: {
+            id: `${seeded.userId}-v-md3`,
+            threadId: idOf("ta1"),
+            seq: 3,
+            role: "user",
+            authorUserId: seeded.userId,
+            blocks: [{ kind: "text", text: "thanks" }],
+            replyToMessageId: `${seeded.userId}-v-md2`,
+          },
+        });
+      }),
+    });
   // A stored role the schema does not name fails the thread piece, and so the whole bootstrap.
   boot("thread-message-role-unknown", {
     input: {},

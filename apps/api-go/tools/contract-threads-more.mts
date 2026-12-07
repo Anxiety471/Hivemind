@@ -534,7 +534,7 @@ export function threadMoreCases(system: System): Case[] {
       { declines: false },
     ),
     messages(
-      "reply-markdown-declined",
+      "reply-markdown-rendered",
       { botId: "__s-b1__" },
       async (seeded) => {
         await bot(seeded, "b1");
@@ -543,7 +543,7 @@ export function threadMoreCases(system: System): Case[] {
           replyToMessageId: id(seeded, "mb1-0"),
         });
       },
-      { declines: true },
+      { declines: false },
     ),
     messages(
       "reply-parent-other-thread",
@@ -939,7 +939,7 @@ export function threadMoreCases(system: System): Case[] {
       { declines: false },
     ),
     groupGet(
-      "reply-markdown-declined",
+      "reply-markdown-rendered",
       { groupId: "__s-g1__" },
       async (seeded) => {
         await bot(seeded, "b1");
@@ -948,7 +948,7 @@ export function threadMoreCases(system: System): Case[] {
         await message(seeded, "g1", 0, [text("Sure, I can do **that**.")]);
         await message(seeded, "g1", 1, [text("reply")], { replyToMessageId: id(seeded, "mg1-0") });
       },
-      { declines: true },
+      { declines: false },
     ),
     groupGet(
       "blocks-invalid-credential-dropped",

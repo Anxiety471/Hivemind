@@ -6,13 +6,16 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/micromark"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/tsoracle"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/wtf8"
 )
 
 // corpusCase is one differential case: Markdown as base64 UTF-16LE, because a
@@ -120,22 +123,12 @@ func TestCorpus(t *testing.T) {
 		t.Fatalf("corpus has %d cases, expected has %d", len(cases), len(expected))
 	}
 	failures := 0
-	declined := 0
 	for index, entry := range cases {
 		if expected[index].Name != entry.Name {
 			t.Fatalf("case %d: corpus names %q, expected names %q", index, entry.Name, expected[index].Name)
 		}
 		want := decodeUnits(t, expected[index].Text)
-		got, err := VisibleTextUnitsOrErr(decodeUnits(t, entry.Markdown))
-		if err != nil {
-			// Only the pathological deep-nesting case may decline; every other
-			// case must be byte-identical.
-			if entry.Name != "hand/deep-list" {
-				t.Errorf("%s: declined (%v) but must be exact", entry.Name, err)
-			}
-			declined++
-			continue
-		}
+		got := VisibleTextUnits(decodeUnits(t, entry.Markdown))
 		if equalUnits(got, want) {
 			continue
 		}
@@ -145,7 +138,7 @@ func TestCorpus(t *testing.T) {
 		}
 	}
 	if failures > 0 {
-		t.Errorf("%d of %d cases differ (%d declined)", failures, len(cases), declined)
+		t.Errorf("%d of %d cases differ ", failures, len(cases))
 	}
 }
 
@@ -205,19 +198,9 @@ func TestWideOracle(t *testing.T) {
 	cases := readCases(t, corpusFile)
 	expected := readCases(t, expectedFile)
 	failures := 0
-	declined := 0
 	for index, entry := range cases {
 		want := decodeUnits(t, expected[index].Text)
-		got, err := VisibleTextUnitsOrErr(decodeUnits(t, entry.Markdown))
-		if err != nil {
-			// Only the pathological deep-nesting case may decline; every other
-			// case must be byte-identical.
-			if entry.Name != "hand/deep-list" {
-				t.Errorf("%s: declined (%v) but must be exact", entry.Name, err)
-			}
-			declined++
-			continue
-		}
+		got := VisibleTextUnits(decodeUnits(t, entry.Markdown))
 		if equalUnits(got, want) {
 			continue
 		}
@@ -259,7 +242,8 @@ func TestDumpCase(t *testing.T) {
 }
 
 // FuzzVisibleText keeps hostile input from panicking or looping: the pipeline
-// must terminate and be deterministic. Byte parity is TestCorpus/TestWideOracle.
+// must terminate and be deterministic. Byte parity is TestCorpus/TestWideOracle, and for the
+// fuzzed inputs themselves TestFuzzLogAgainstOracle (see fuzz_oracle_test.go).
 func FuzzVisibleText(f *testing.F) {
 	cases := readCases(f, corpusPath)
 	for index, entry := range cases {
@@ -279,15 +263,64 @@ func FuzzVisibleText(f *testing.F) {
 		}
 		first, err := VisibleTextUnitsOrErr(markdown)
 		if err != nil {
-			// Beyond the tokenizer budget: the caller declines, nothing to assert.
+			// Beyond the work budget: the caller declines, nothing to assert.
 			t.Skip()
 		}
 		second, err := VisibleTextUnitsOrErr(markdown)
 		if err != nil {
 			t.Skip()
 		}
+		logFuzzInput(encoded, markdown, first)
+		// Inside the budget the answer is the unbounded one.
+		if exact := VisibleTextUnits(markdown); !equalUnits(first, exact) {
+			t.Fatalf("bounded and unbounded parses differ for %q", escapeUnits(markdown))
+		}
 		if !equalUnits(first, second) {
 			t.Fatalf("not deterministic for %q", escapeUnits(markdown))
 		}
 	})
+}
+
+// TestProductionDeclines pins the corpus cases the production budget declines:
+// only deep nesting reaches MaxParseSteps or MaxTreeDepth. Every other case,
+// including lists nested 100 deep, is answered.
+func TestProductionDeclines(t *testing.T) {
+	want := map[string]bool{
+		"hand/deep-list-200": true,
+		"hand/deep-quote":    true,
+	}
+	got := map[string]bool{}
+	for _, entry := range readCases(t, corpusPath) {
+		if _, err := VisibleTextUnitsOrErr(decodeUnits(t, entry.Markdown)); err != nil {
+			if !errors.Is(err, micromark.ErrTooComplex) {
+				t.Fatalf("%s: %v", entry.Name, err)
+			}
+			got[entry.Name] = true
+		}
+	}
+	for name := range got {
+		if !want[name] {
+			t.Errorf("%s declined but should be answered", name)
+		}
+	}
+	for name := range want {
+		if !got[name] {
+			t.Errorf("%s should decline", name)
+		}
+	}
+}
+
+// TestStepBudgetDeclines proves the work budget on its own: a shallow text built to be slow (ten
+// thousand unclosed links, a tree two levels deep) is declined by MaxParseSteps, not by the
+// depth cap. The input is the same shape as the pathological benchmark's "unclosed-links".
+func TestStepBudgetDeclines(t *testing.T) {
+	markdown := wtf8.Units(strings.Repeat("[a](", 10_000))
+	if _, err := VisibleTextUnitsOrErr(markdown); !errors.Is(err, micromark.ErrTooComplex) {
+		t.Fatalf("unclosed links: %v, want ErrTooComplex", err)
+	}
+	// The same input at a tenth of the size is answered, so the decline is the budget, not a bug.
+	small := wtf8.Units(strings.Repeat("[a](", 1_000))
+	if _, err := VisibleTextUnitsOrErr(small); err != nil {
+		t.Fatalf("a tenth of the input must be answered: %v", err)
+	}
 }

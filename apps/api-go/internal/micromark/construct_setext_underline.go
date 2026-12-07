@@ -27,7 +27,7 @@ func resolveToSetextUnderline(events []Event, c *Context) []Event {
 			}
 		} else {
 			if events[index].Token.Type == "content" {
-				events = spliceEvents(events, index, 1, nil)
+				events = spliceEvents(c, events, index, 1, nil)
 			}
 			if definition == 0 && events[index].Token.Type == "definition" {
 				definition = index
@@ -44,8 +44,8 @@ func resolveToSetextUnderline(events []Event, c *Context) []Event {
 	events[text].Token.Type = "setextHeadingText"
 
 	if definition != 0 {
-		events = spliceEvents(events, text, 0, []Event{{Kind: EnterEvent, Token: heading, Context: c}})
-		events = spliceEvents(events, definition+1, 0, []Event{{Kind: ExitEvent, Token: events[content].Token, Context: c}})
+		events = spliceEvents(c, events, text, 0, []Event{{Kind: EnterEvent, Token: heading, Context: c}})
+		events = spliceEvents(c, events, definition+1, 0, []Event{{Kind: ExitEvent, Token: events[content].Token, Context: c}})
 		events[content].Token.End = events[definition].Token.End
 	} else {
 		events[content].Token = heading

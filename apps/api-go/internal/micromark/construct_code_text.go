@@ -50,7 +50,7 @@ func resolveCodeText(events []Event, c *Context) []Event {
 			events[enter].Token.Type = "codeTextData"
 			if index != enter+2 {
 				events[enter].Token.End = events[index-1].Token.End
-				events = spliceEvents(events, enter+2, index-enter-2, nil)
+				events = spliceEvents(c, events, enter+2, index-enter-2, nil)
 				tailExitIndex -= index - enter - 2
 				index = enter + 2
 			}

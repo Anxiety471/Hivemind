@@ -4,6 +4,8 @@
 // reply preview renders.
 package mdast
 
+import "strings"
+
 // Position is an mdast position (start and end points, 1-based lines and
 // columns, 0-based offsets).
 type Position struct {
@@ -26,6 +28,10 @@ type Node struct {
 	Children []*Node
 	Value    string
 	Position *Position
+
+	// value accumulates Value across many appends (a paragraph's text arrives
+	// one line at a time) without re-copying it each time; see appendValue.
+	value *strings.Builder
 
 	// Heading depth (1-6).
 	Depth int
@@ -52,4 +58,15 @@ type Node struct {
 	// Code fields.
 	Lang string
 	Meta string
+}
+
+// appendValue is `node.value += text` for a value built from many pieces. The
+// builder is rebuilt if Value was set elsewhere since the last append.
+func (n *Node) appendValue(text string) {
+	if n.value == nil || n.value.Len() != len(n.Value) {
+		n.value = &strings.Builder{}
+		n.value.WriteString(n.Value)
+	}
+	n.value.WriteString(text)
+	n.Value = n.value.String()
 }

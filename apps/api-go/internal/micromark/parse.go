@@ -1,5 +1,7 @@
 package micromark
 
+import "sync"
+
 // parse.js and constructs.js: the parser and the base CommonMark constructs.
 
 // BaseExtension is micromark's own constructs (constructs.js).
@@ -69,8 +71,12 @@ func Parse(extensions ...*Extension) *Parser {
 	all := make([]*Extension, 0, 1+len(extensions))
 	all = append(all, BaseExtension())
 	all = append(all, extensions...)
-	constructs := combineExtensions(all)
+	return newParser(combineExtensions(all))
+}
 
+// newParser is a parser with fresh parse state over combined constructs, which
+// are read-only once built and so can be shared between parsers.
+func newParser(constructs *Constructs) *Parser {
 	parser := &Parser{Constructs: constructs, Lazy: map[int]bool{}}
 	parser.content = func(from Point) *Context { return createTokenizer(parser, ContentInitializer, &from) }
 	parser.document = func(from Point) *Context { return createTokenizer(parser, DocumentInitializer, &from) }
@@ -82,8 +88,20 @@ func Parse(extensions ...*Extension) *Parser {
 
 // FromMarkdown is the parser remark-parse + remark-gfm builds:
 // micromark's base constructs plus micromark-extension-gfm 3.0.0.
+//
+// The combined constructs are built once and shared; every call returns a
+// parser with its own definitions, lazy lines and step count.
 func FromMarkdown() *Parser {
-	return Parse(GFMExtension())
+	fromMarkdownOnce.Do(func() {
+		all := []*Extension{BaseExtension(), GFMExtension()}
+		fromMarkdownConstructs = combineExtensions(all)
+	})
+	return newParser(fromMarkdownConstructs)
 }
+
+var (
+	fromMarkdownOnce       sync.Once
+	fromMarkdownConstructs *Constructs
+)
 
 // GFMExtension is micromark-extension-gfm 3.0.0's syntax extension.

@@ -1,19 +1,25 @@
 package threads
 
 import (
-	"github.com/Anxiety471/Hivemind/apps/api-go/internal/wtf8"
 	"strings"
 	"unicode"
 
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/mdvisible"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/validate"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/wtf8"
 )
 
 // This file is messageReplyPreview (packages/core/src/messages/message-quote.ts:207) for a parent
 // whose blocks already parsed as MessageBlock.array().
 //
 // The preview of a bot's or system's text runs visibleTextFromMarkdown (message-quote.ts:48), a
-// remark + GFM + hast-util-to-text pipeline with no Go equivalent. Go answers only text that
-// cannot contain markdown (plainMarkdownText) and declines the request otherwise.
+// remark + GFM + hast-util-to-text pipeline. Go runs its own port of it (internal/mdvisible,
+// byte-identical to the TypeScript on the differential corpus), and skips it for text that cannot
+// contain markdown (plainMarkdownText), which the pipeline hands back unchanged. The port declines,
+// by returning exact == false, only for input past its work budget (mdvisible.MaxParseSteps,
+// mdvisible.MaxTreeDepth): ordinary Markdown never reaches it, and what does is nesting hundreds of
+// levels deep or a text built to be slow. A decline reads nothing it has not already read and
+// writes nothing, so the request goes to TypeScript unchanged.
 
 const maxQuotableSource = 100_000
 
@@ -214,8 +220,9 @@ func isQuestionAsk(block map[string]any) bool {
 	return !secret && !approval && !instruction
 }
 
-// replyExcerpt is messageReplyExcerpt; plain is false when the excerpt would need Markdown.
-func replyExcerpt(blocks []map[string]any, role string) (excerpt string, plain bool) {
+// replyExcerpt is messageReplyExcerpt; exact is false when the Markdown render is past its work
+// budget and the request must go to TypeScript.
+func replyExcerpt(blocks []map[string]any, role string) (excerpt string, exact bool) {
 	var texts, channels, questions, others []map[string]any
 	for _, block := range blocks {
 		switch {
@@ -237,7 +244,11 @@ func replyExcerpt(blocks []map[string]any, role string) (excerpt string, plain b
 			}
 			visible := wtf8.FromUnits(source)
 			if block["kind"] == "text" && role != "user" && !plainMarkdownText(visible) {
-				return "", false
+				rendered, err := mdvisible.VisibleTextUnitsOrErr(source)
+				if err != nil {
+					return "", false
+				}
+				visible = wtf8.FromUnits(rendered)
 			}
 			if excerpt := compactReplyExcerpt(visible); excerpt != "" {
 				return excerpt, true
@@ -247,8 +258,9 @@ func replyExcerpt(blocks []map[string]any, role string) (excerpt string, plain b
 	return "", true
 }
 
-// replyPreview is messageReplyPreview. plain is false when the preview needs the Markdown render.
-func replyPreview(blocks []any, role string, botID *string, author map[string]any) (preview map[string]any, plain bool) {
+// replyPreview is messageReplyPreview. exact is false when the Markdown render is past its work
+// budget and the request must go to TypeScript.
+func replyPreview(blocks []any, role string, botID *string, author map[string]any) (preview map[string]any, exact bool) {
 	preview = map[string]any{"role": role}
 	if botID != nil {
 		preview["botId"] = *botID
@@ -293,8 +305,8 @@ func replyPreview(blocks []any, role string, botID *string, author map[string]an
 			"mimeType": source["mimeType"], "name": source["name"],
 		}
 	}
-	caption, plain := replyExcerpt(captioned, role)
-	if !plain {
+	caption, exact := replyExcerpt(captioned, role)
+	if !exact {
 		return nil, false
 	}
 	text := caption

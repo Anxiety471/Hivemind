@@ -4,10 +4,68 @@ package micromark
 
 import "fmt"
 
-//
-// The TypeScript uses a SpliceBuffer for cheap splices; slices are cheap enough
-// here (a message is at most MAX_QUOTABLE_SOURCE_LENGTH units) and the index
-// arithmetic of the algorithm is easier to keep exact on one array.
+// The TypeScript uses a SpliceBuffer for cheap splices. Here eventBuf is a gap
+// buffer over one array: indexes stay the array's own, as the algorithm's index
+// arithmetic (jumps, positions, look-backs) needs, while a splice only moves the
+// gap, so expanding k chunks of an n-event document is linear rather than k*n.
+
+// eventBuf is a gap buffer of events: the logical array is a[:gapStart]
+// followed by a[gapEnd:].
+type eventBuf struct {
+	a        []Event
+	gapStart int
+	gapEnd   int
+}
+
+func (b *eventBuf) len() int { return len(b.a) - (b.gapEnd - b.gapStart) }
+
+// at is events[index]; the pointer is valid until the next splice.
+func (b *eventBuf) at(index int) *Event {
+	if index < b.gapStart {
+		return &b.a[index]
+	}
+	return &b.a[index+b.gapEnd-b.gapStart]
+}
+
+// moveGap puts the gap at logical position position.
+func (b *eventBuf) moveGap(position int) {
+	switch {
+	case position < b.gapStart:
+		count := b.gapStart - position
+		copy(b.a[b.gapEnd-count:b.gapEnd], b.a[position:b.gapStart])
+		b.gapStart = position
+		b.gapEnd -= count
+	case position > b.gapStart:
+		count := position - b.gapStart
+		copy(b.a[b.gapStart:], b.a[b.gapEnd:b.gapEnd+count])
+		b.gapStart += count
+		b.gapEnd += count
+	}
+}
+
+// splice is splice(events, position, remove, items): items are copied in.
+func (b *eventBuf) splice(position int, remove int, items []Event) {
+	b.moveGap(position)
+	remove = min(remove, len(b.a)-b.gapEnd)
+	clear(b.a[b.gapEnd : b.gapEnd+remove])
+	b.gapEnd += remove
+	if need := len(items); b.gapEnd-b.gapStart < need {
+		extra := max(need, len(b.a)/2+16)
+		grown := make([]Event, len(b.a)+extra)
+		copy(grown, b.a[:b.gapStart])
+		newEnd := b.gapEnd + extra
+		copy(grown[newEnd:], b.a[b.gapEnd:])
+		b.a, b.gapEnd = grown, newEnd
+	}
+	copy(b.a[b.gapStart:], items)
+	b.gapStart += len(items)
+}
+
+// flatten is the events as one slice.
+func (b *eventBuf) flatten() []Event {
+	b.moveGap(b.len())
+	return b.a[:b.gapStart]
+}
 
 // subtokenize is subtokenize(events): replaces chunk tokens by their child
 // events and returns the rewritten stream. done is false while a chunk was
@@ -15,9 +73,9 @@ import "fmt"
 func subtokenize(events []Event) (result []Event, done bool) {
 	jumps := map[int]int{}
 	more := false
-	events = append([]Event(nil), events...)
+	buf := &eventBuf{a: append([]Event(nil), events...)}
 
-	for index := 0; index < len(events); index++ {
+	for index := 0; index < buf.len(); index++ {
 		for guard := 0; ; guard++ {
 			next, present := jumps[index]
 			if !present {
@@ -31,8 +89,8 @@ func subtokenize(events []Event) (result []Event, done bool) {
 			}
 			index = next
 		}
-		event := events[index]
-		if index != 0 && event.Token.Type == "chunkFlow" && events[index-1].Token.Type == "listItemPrefix" {
+		event := *buf.at(index)
+		if index != 0 && event.Token.Type == "chunkFlow" && buf.at(index-1).Token.Type == "listItemPrefix" {
 			subevents := event.Token.Tokenizer.Events
 			otherIndex := 0
 			if otherIndex < len(subevents) && subevents[otherIndex].Token.Type == "lineEndingBlank" {
@@ -53,8 +111,7 @@ func subtokenize(events []Event) (result []Event, done bool) {
 		}
 		if event.Kind == EnterEvent {
 			if event.Token.ContentType != "" {
-				var gaps map[int]int
-				events, gaps = subcontent(events, index)
+				gaps := subcontent(buf, index)
 				for key, value := range gaps {
 					jumps[key] = value
 				}
@@ -66,11 +123,11 @@ func subtokenize(events []Event) (result []Event, done bool) {
 			lineIndex := -1
 			for otherIndex > 0 {
 				otherIndex--
-				otherEvent := events[otherIndex]
+				otherEvent := *buf.at(otherIndex)
 				if otherEvent.Token.Type == "lineEnding" || otherEvent.Token.Type == "lineEndingBlank" {
 					if otherEvent.Kind == EnterEvent {
 						if lineIndex >= 0 {
-							events[lineIndex].Token.Type = "lineEndingBlank"
+							buf.at(lineIndex).Token.Type = "lineEndingBlank"
 						}
 						otherEvent.Token.Type = "lineEnding"
 						lineIndex = otherIndex
@@ -81,23 +138,25 @@ func subtokenize(events []Event) (result []Event, done bool) {
 				}
 			}
 			if lineIndex >= 0 {
-				event.Token.End = events[lineIndex].Token.Start
-				parameters := make([]Event, 0, index-lineIndex+1)
-				parameters = append(parameters, event)
-				parameters = append(parameters, events[lineIndex:index]...)
-				events = spliceEvents(events, lineIndex, index-lineIndex+1, parameters)
+				event.Token.End = buf.at(lineIndex).Token.Start
+				// Move the exit before the line endings it now ends ahead of: a
+				// rotation of events[lineIndex..index] of equal length.
+				for position := index; position > lineIndex; position-- {
+					*buf.at(position) = *buf.at(position - 1)
+				}
+				*buf.at(lineIndex) = event
 			}
 		}
 	}
-	return events, !more
+	return buf.flatten(), !more
 }
 
 // subcontent is subcontent(events, eventIndex): tokenize the chunk at
-// eventIndex and splice its child events in, returning the rewritten stream and
-// the index jumps for the caller.
-func subcontent(events []Event, eventIndex int) ([]Event, map[int]int) {
-	token := events[eventIndex].Token
-	context := events[eventIndex].Context
+// eventIndex and splice its child events in, returning the index jumps for the
+// caller.
+func subcontent(events *eventBuf, eventIndex int) map[int]int {
+	token := events.at(eventIndex).Token
+	context := events.at(eventIndex).Context
 	startPosition := eventIndex - 1
 	var startPositions []int
 	tokenizer := token.Tokenizer
@@ -126,7 +185,7 @@ func subcontent(events []Event, eventIndex int) ([]Event, map[int]int) {
 	for current != nil {
 		for {
 			startPosition++
-			if startPosition >= len(events) || events[startPosition].Token == current {
+			if startPosition >= events.len() || events.at(startPosition).Token == current {
 				break
 			}
 		}
@@ -187,7 +246,7 @@ func subcontent(events []Event, eventIndex int) ([]Event, map[int]int) {
 		position := startPositions[len(startPositions)-1]
 		startPositions = startPositions[:len(startPositions)-1]
 		pairs = append(pairs, jumpPair{from: position, to: position + len(slice) - 1})
-		events = spliceEvents(events, position, 2, slice)
+		events.splice(position, 2, slice)
 	}
 	for left, right := 0, len(pairs)-1; left < right; left, right = left+1, right-1 {
 		pairs[left], pairs[right] = pairs[right], pairs[left]
@@ -198,5 +257,5 @@ func subcontent(events []Event, eventIndex int) ([]Event, map[int]int) {
 		gaps[adjust+pair.from] = adjust + pair.to
 		adjust += pair.to - pair.from - 1
 	}
-	return events, gaps
+	return gaps
 }

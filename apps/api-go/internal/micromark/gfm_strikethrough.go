@@ -70,7 +70,7 @@ func resolveAllStrikethrough(events []Event, c *Context) []Event {
 						Event{Kind: ExitEvent, Token: strikethrough, Context: c},
 					)
 
-					events = spliceEvents(events, open-1, index-open+3, nextEvents)
+					events = spliceEvents(c, events, open-1, index-open+3, nextEvents)
 					index = open + len(nextEvents) - 2
 					break
 				}

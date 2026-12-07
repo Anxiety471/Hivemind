@@ -38,7 +38,7 @@ func resolveHeadingAtx(events []Event, c *Context) []Event {
 			End:         events[contentEnd].Token.End,
 			ContentType: "text",
 		}
-		events = spliceEvents(events, contentStart, contentEnd-contentStart+1, []Event{
+		events = spliceEvents(c, events, contentStart, contentEnd-contentStart+1, []Event{
 			{Kind: EnterEvent, Token: content, Context: c},
 			{Kind: EnterEvent, Token: text, Context: c},
 			{Kind: ExitEvent, Token: text, Context: c},
