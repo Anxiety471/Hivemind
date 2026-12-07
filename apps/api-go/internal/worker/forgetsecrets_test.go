@@ -2,6 +2,7 @@ package worker
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"strconv"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/contentcrypto"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/db"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/effects"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/graphile"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/runs"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/secretstore"
@@ -50,6 +52,7 @@ type scene struct {
 	database                                  *db.DB
 	handler                                   *ForgetSecrets
 	published                                 *published
+	signals                                   *effects.Notifier
 	userID, otherID, spaceID, botID, threadID string
 	runID, taskID                             string
 	now                                       time.Time
@@ -531,5 +534,94 @@ func TestForgetSecretsExpiresLeasesAndDeletesTransientEvents(t *testing.T) {
 	}
 	if n := s.count(t, `SELECT count(*) FROM events WHERE "runId" = $1 AND type = 'thread.progress'`, s.runID); n != 0 {
 		t.Fatalf("transient events = %d; the expiry deletes them", n)
+	}
+}
+
+// signalWatcher listens on rakazo_events the way the realtime fan-out does and keeps every
+// {"topic","payload"} envelope the scene's own topics produce.
+type signalWatcher struct {
+	conn *pgx.Conn
+}
+
+func (s *scene) watchSignals(t *testing.T) *signalWatcher {
+	t.Helper()
+	conn, err := pgx.Connect(context.Background(), os.Getenv("RAKAZO_TEST_DATABASE_URL"))
+	if err != nil {
+		t.Fatalf("listen connection: %v", err)
+	}
+	t.Cleanup(func() { _ = conn.Close(context.Background()) })
+	if _, err := conn.Exec(context.Background(), `LISTEN rakazo_events`); err != nil {
+		t.Fatalf("LISTEN: %v", err)
+	}
+	notifier := effects.NewNotifier(s.database, nil)
+	s.handler.Signals = notifier
+	s.signals = notifier
+	return &signalWatcher{conn: conn}
+}
+
+// collect drains what arrived for the topics of this scene: topic -> payloads.
+func (w *signalWatcher) collect(t *testing.T, signals *effects.Notifier, topics ...string) map[string][]string {
+	t.Helper()
+	signals.Wait()
+	want := map[string]bool{}
+	for _, topic := range topics {
+		want[topic] = true
+	}
+	got := map[string][]string{}
+	for {
+		ctx, cancel := context.WithTimeout(context.Background(), 400*time.Millisecond)
+		n, err := w.conn.WaitForNotification(ctx)
+		cancel()
+		if err != nil {
+			return got
+		}
+		var envelope struct{ Topic, Payload string }
+		if err := json.Unmarshal([]byte(n.Payload), &envelope); err != nil {
+			t.Fatalf("envelope %q: %v", n.Payload, err)
+		}
+		if want[envelope.Topic] {
+			got[envelope.Topic] = append(got[envelope.Topic], envelope.Payload)
+		}
+	}
+}
+
+// The expiry tells the Space its runs changed and, with notices on, tells the person: the frames
+// are the only effect a user sees without reloading, so they are asserted, not just the rows.
+func TestForgetSecretsPublishesTheSpaceChangeAndTheChatAlert(t *testing.T) {
+	s := newScene(t, sceneOptions{updatedAgo: 48 * time.Hour, notifyOnFinish: true, secrets: []string{"run-secret:"}})
+	watcher := s.watchSignals(t)
+	if err := s.handler.Task(context.Background(), s.job()); err != nil {
+		t.Fatalf("Task = %v", err)
+	}
+	got := watcher.collect(t, s.signals, "space-changes:"+s.spaceID, "chat-alerts:"+s.userID)
+	if frames := got["space-changes:"+s.spaceID]; len(frames) != 1 || frames[0] != "runs" {
+		t.Fatalf("space-changes frames = %q, want one \"runs\"", frames)
+	}
+	frames := got["chat-alerts:"+s.userID]
+	if len(frames) != 1 {
+		t.Fatalf("chat-alerts frames = %q, want exactly one", frames)
+	}
+	var alert chatAlert
+	if err := json.Unmarshal([]byte(frames[0]), &alert); err != nil {
+		t.Fatalf("alert %q: %v", frames[0], err)
+	}
+	if alert.SpaceID != s.spaceID || alert.BotID != s.botID || alert.ThreadID != s.threadID || alert.Kind == "" || alert.Body != stoppedText {
+		t.Fatalf("alert = %+v, want this scene's space/bot/thread and the stopped text", alert)
+	}
+}
+
+// With notices off the Space still hears that its runs changed; nobody gets an alert.
+func TestForgetSecretsSendsNoChatAlertWhenNoticesAreOff(t *testing.T) {
+	s := newScene(t, sceneOptions{updatedAgo: 48 * time.Hour, notifyOnFinish: false, secrets: []string{"run-secret:"}})
+	watcher := s.watchSignals(t)
+	if err := s.handler.Task(context.Background(), s.job()); err != nil {
+		t.Fatalf("Task = %v", err)
+	}
+	got := watcher.collect(t, s.signals, "space-changes:"+s.spaceID, "chat-alerts:"+s.userID)
+	if len(got["space-changes:"+s.spaceID]) != 1 {
+		t.Fatalf("space-changes frames = %q, want one", got["space-changes:"+s.spaceID])
+	}
+	if frames := got["chat-alerts:"+s.userID]; len(frames) != 0 {
+		t.Fatalf("chat-alerts frames = %q, want none with notices off", frames)
 	}
 }

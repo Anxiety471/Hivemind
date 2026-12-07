@@ -172,13 +172,18 @@ func (h *ForgetSecrets) expireWaitHoldingSecrets(ctx context.Context, logger *sl
 	}
 	var run candidate
 	var holds bool
+	var due time.Time
 	err = h.DB.Tenant(ctx, actor, func(tx pgx.Tx) error {
 		read, err := loadCandidate(ctx, tx, runID)
 		if err != nil || read == nil {
 			return err
 		}
 		run = *read
-		if run.Status != "waiting_input" || run.UpdatedAt.Add(h.ExpireAfter).After(h.now()) {
+		if run.Status != "waiting_input" {
+			return nil
+		}
+		if wake := run.UpdatedAt.Add(h.ExpireAfter); wake.After(h.now()) {
+			due = wake
 			return nil
 		}
 		holds, err = holdsOwnSecrets(ctx, tx, run)
@@ -187,13 +192,12 @@ func (h *ForgetSecrets) expireWaitHoldingSecrets(ctx context.Context, logger *sl
 	if err != nil {
 		return time.Time{}, err
 	}
-	if run.ID == "" || run.Status != "waiting_input" {
+	switch {
+	case run.ID == "" || run.Status != "waiting_input":
 		return time.Time{}, nil
-	}
-	if due := run.UpdatedAt.Add(h.ExpireAfter); due.After(h.now()) {
+	case !due.IsZero():
 		return due, nil
-	}
-	if !holds {
+	case !holds:
 		return time.Time{}, nil
 	}
 	return time.Time{}, h.expireOne(ctx, logger, actor, run)
