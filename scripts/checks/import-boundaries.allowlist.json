@@ -44,6 +44,7 @@
     "apps/api-go/tools/contract.mts -> ../../../packages/core/src/billing/spending.js",
     "apps/api-go/tools/contract.mts -> ../../../packages/db/src/index.js",
     "apps/api-go/tools/contract.mts -> ../../api/src/app.js",
+    "apps/api-go/tools/cron-croner-diff.mts -> ../../../packages/core/src/routines/schedule.js",
     "apps/api-go/tools/cron-golden.mts -> ../../../packages/core/src/routines/schedule.js",
     "apps/api-go/tools/drive-hidden-mime-fixture.mts -> ../../../packages/contracts/src/integrations/mcp-app.ts",
     "apps/api-go/tools/drive-hidden-mime-fixture.mts -> ../../../packages/contracts/src/threads/attachments.ts",
