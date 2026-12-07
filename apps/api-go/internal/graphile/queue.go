@@ -238,6 +238,11 @@ select count(*) from j`
 // Return unlocks a job untouched: the attempt is not counted and the job is due
 // again after delay. A handler that refuses work it must not do (before any
 // write) uses it, so an unready worker cannot burn the job's retries.
+//
+// A returned job is claimable again even when attempts had reached max_attempts
+// (one attempt is given back), which is graphile's behaviour for a job returned
+// by a worker rather than failed. Do not pair a Return with a write. This handler
+// declines before any write for that reason.
 func (q *Queue) Return(ctx context.Context, job *Job, delay time.Duration) (bool, error) {
 	millis := int32((delay + time.Millisecond - 1) / time.Millisecond)
 	var returned int
