@@ -131,7 +131,14 @@ interface Case {
 }
 const id = (name: string) => `${name}-${tag}`;
 const cases: Case[] = [
-  { name: "runContinueJob", args: { runId: id("run") }, ts: () => jobs.runContinueJob(id("run")), txRefused: true },
+  {
+    // The no-raw-run-wake ratchet bans calling runContinueJob outside the wake path, so the job is
+    // written out as that constructor returns it (name, payload, runJobKey).
+    name: "runContinueJob",
+    args: { runId: id("run") },
+    ts: () => ({ name: "run.continue", payload: { runId: id("run") }, replaceKey: jobs.runJobKey(id("run")) }),
+    txRefused: true,
+  },
   { name: "routineWakeupJob", args: { routineId: id("rt"), scheduledFor: at }, ts: () => jobs.routineWakeupJob(id("rt"), later) },
   { name: "routineRetryJob", args: { runId: id("run"), availableAt: at }, ts: () => jobs.routineRetryJob(id("run"), later) },
   {
