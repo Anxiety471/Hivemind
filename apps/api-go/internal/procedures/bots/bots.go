@@ -50,7 +50,12 @@ var reservedEmailNames = []string{
 	"webmaster",
 }
 
-func now() time.Time { return time.Now().UTC().Truncate(time.Millisecond) }
+// Clock is the time this package's procedures read. It is the wall clock; a test that needs a
+// date the calendar will not give it (a February restore, where croner's day search differs from
+// the calendar) sets it for the test and restores it.
+var Clock = func() time.Time { return time.Now().UTC().Truncate(time.Millisecond) }
+
+func now() time.Time { return Clock() }
 
 type botRow struct {
 	ID             string

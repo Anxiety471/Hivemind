@@ -261,3 +261,49 @@ func TestGroupRestoreResumesMarkedRoutines(t *testing.T) {
 		t.Fatalf("another member's routine jobs = %d, want 0", count)
 	}
 }
+
+// Restoring in February: the next run of a day-of-month schedule is croner's, which carries a day
+// past the month's end into March instead of taking the calendar's 1 March (apps/api-go/internal/
+// cron/croner.go). The clock is frozen, because the date this depends on is not today's. Each
+// expected instant is croner 10.0.1's own answer for the same wall time (cron-croner-diff.mts).
+func TestRestoreFebruaryResumeUsesCronersNextRun(t *testing.T) {
+	database := openTestDB(t)
+	s := seed(t, database)
+	actor := db.Actor{UserID: s.UserID, SpaceID: s.Space1}
+	for _, entry := range []struct {
+		name, at, cron, want string
+	}{
+		{"every fifth day, 2026", "2026-02-26T00:00:37Z", "0 0 */5 * *", "2026-03-06T00:00:00Z"},
+		{"every fifth day, leap 2028", "2028-02-26T00:00:37Z", "0 0 */5 * *", "2028-03-06T00:00:00Z"},
+		{"first Monday or the 1st, 2026", "2026-02-26T00:00:37Z", "0 0 1 * 1", "2026-03-02T00:00:00Z"},
+		{"the 1st only", "2026-02-26T00:00:37Z", "0 0 1 * *", "2026-03-01T00:00:00Z"},
+		{"a 30-day month's own overflow, April", "2026-04-27T00:00:37Z", "0 0 */5 * *", "2026-05-01T00:00:00Z"},
+	} {
+		t.Run(entry.name, func(t *testing.T) {
+			frozen, err := time.Parse(time.RFC3339, entry.at)
+			if err != nil {
+				t.Fatal(err)
+			}
+			previous := bots.Clock
+			bots.Clock = func() time.Time { return frozen }
+			t.Cleanup(func() { bots.Clock = previous })
+			botID := "rf-" + s.UserID
+			addBotRow(t, database, botID, s.Space1, s.UserID, "February bot", archivedAt(t), nil)
+			routine := "r-feb-" + s.UserID
+			addRoutineRow(t, database, routine, s.Space1, botID, s.UserID, []string{entry.cron}, false, true, nil)
+			cleanupResumeFixture(t, database, botID, routine)
+			if _, failure := bots.Restore(context.Background(), database, actor, shared.Deployment{}, raw(`{"botId":"`+botID+`"}`)); failure != nil {
+				t.Fatal(failure)
+			}
+			state := routineState(t, database, routine)
+			want, _ := time.Parse(time.RFC3339, entry.want)
+			if !state.Active || state.NextRunAt == nil || !state.NextRunAt.Equal(want) {
+				t.Fatalf("%s from %s: state %+v, want active with nextRunAt %s", entry.cron, entry.at, state, entry.want)
+			}
+			runAt := systemScalar[time.Time](t, database, `SELECT run_at FROM graphile_worker.jobs WHERE key = $1`, jobs.RoutineKey(routine))
+			if !runAt.Equal(want) {
+				t.Fatalf("job run_at = %s, want %s", runAt, entry.want)
+			}
+		})
+	}
+}
