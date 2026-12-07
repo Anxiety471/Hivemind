@@ -450,3 +450,28 @@ func numberValue(raw string) (float64, bool) {
 	}
 	return value, true
 }
+
+// LoadWorker reads only what a job consumer needs: the queue's database, the Space key ring, and
+// the credential store's key. It deliberately does not require BETTER_AUTH_SECRET, WEB_ORIGIN or
+// anything else that serving procedures needs, because a worker serves no requests (review W-Q1
+// P2-1: `worker -check` used to fail without the API's auth configuration).
+func LoadWorker() (Config, error) {
+	config := Config{DatabaseURL: jstext.Trim(os.Getenv("DATABASE_URL"))}
+	if config.DatabaseURL == "" {
+		return Config{}, fmt.Errorf("DATABASE_URL is required to consume the job queue")
+	}
+	if _, err := keyProviderName(os.Getenv); err != nil {
+		return Config{}, err
+	}
+	encryption, err := contentEncryptionEnabled(os.Getenv)
+	if err != nil {
+		return Config{}, err
+	}
+	config.ContentEncryption = encryption
+	keys, err := contentcrypto.MasterKeysFromEnv(os.Getenv)
+	if err != nil {
+		return Config{}, err
+	}
+	config.MasterKeys = keys
+	return config, nil
+}

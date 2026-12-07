@@ -497,3 +497,133 @@ func TestClaimSkipsANamedQueueAnotherClaimerHasLocked(t *testing.T) {
 		t.Fatalf("Claim = %v, %v; a queue being locked elsewhere must be skipped without waiting", job, err)
 	}
 }
+
+// lockedAgo is a fixture helper: lock a job (or a named queue) as another pool, that long ago.
+func lockedAgo(t *testing.T, pool *pgxpool.Pool, sql string, args ...any) {
+	t.Helper()
+	if _, err := pool.Exec(context.Background(), sql, args...); err != nil {
+		t.Fatalf("lock: %v", err)
+	}
+}
+
+func jobState(t *testing.T, pool *pgxpool.Pool, id int64) (lockedBy *string, runAt time.Time, attempts int) {
+	t.Helper()
+	if err := pool.QueryRow(context.Background(), `select locked_by, run_at, attempts from graphile_worker._private_jobs where id = $1`, id).Scan(&lockedBy, &runAt, &attempts); err != nil {
+		t.Fatalf("read job: %v", err)
+	}
+	return lockedBy, runAt, attempts
+}
+
+// The sweep frees locks older than four hours only: a live worker's hour-old lock must survive, or a
+// second worker would claim and run the same row.
+func TestResetLockedFreesOnlyLocksOlderThanFourHours(t *testing.T) {
+	pool := testPool(t)
+	name := task(t, pool)
+	old, fresh := task(t, pool), task(t, pool)
+	addJob(t, pool, name, `{"n":1}`, jobOptions{})
+	addJob(t, pool, old, `{"n":1}`, jobOptions{})
+	addJob(t, pool, fresh, `{"n":1}`, jobOptions{})
+	ctx := context.Background()
+	var oldID, freshID int64
+	if err := pool.QueryRow(ctx, `select id from graphile_worker._private_jobs where task_id = (select id from graphile_worker._private_tasks where identifier = $1)`, old).Scan(&oldID); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `select id from graphile_worker._private_jobs where task_id = (select id from graphile_worker._private_tasks where identifier = $1)`, fresh).Scan(&freshID); err != nil {
+		t.Fatal(err)
+	}
+	// The old one also sits far in the past, so the run_at clamp is observable.
+	lockedAgo(t, pool, `update graphile_worker._private_jobs set locked_by = 'worker-gone', locked_at = now() - interval '5 hours', run_at = now() - interval '3 hours', attempts = 1 where id = $1`, oldID)
+	// A locked named queue, old and fresh.
+	queueLock := fmt.Sprintf("%s.q", name)
+	addJob(t, pool, name, `{"n":2}`, jobOptions{queue: queueLock})
+	if _, err := pool.Exec(ctx, `update graphile_worker._private_job_queues set locked_by = 'worker-gone', locked_at = now() - interval '5 hours' where queue_name = $1`, queueLock); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		_, _ = pool.Exec(context.Background(), `delete from graphile_worker._private_job_queues where queue_name = $1`, queueLock)
+	}()
+	lockedAgo(t, pool, `update graphile_worker._private_jobs set locked_by = 'worker-live', locked_at = now() - interval '1 hour', attempts = 1 where id = $1`, freshID)
+
+	before := time.Now()
+	if err := NewQueue(pool, "rakazo-go-worker-sweep").ResetLocked(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if lockedBy, runAt, attempts := jobState(t, pool, oldID); lockedBy != nil || attempts != 1 {
+		t.Fatalf("a five-hour-old lock = %v (attempts %d); the sweep must free it", *lockedBy, attempts)
+	} else if runAt.Before(before.Add(-2 * time.Second)) {
+		t.Fatalf("run_at = %v; an old lock's run_at must be clamped to now", runAt)
+	}
+	if lockedBy, _, _ := jobState(t, pool, freshID); lockedBy == nil || *lockedBy != "worker-live" {
+		t.Fatalf("an hour-old lock = %v; the sweep must leave a live worker's lock alone", lockedBy)
+	}
+	var queueLocked *string
+	if err := pool.QueryRow(ctx, `select locked_by from graphile_worker._private_job_queues where queue_name = $1`, queueLock).Scan(&queueLocked); err != nil {
+		t.Fatal(err)
+	}
+	if queueLocked != nil {
+		t.Fatalf("the queue's lock = %v; the sweep frees old queue locks too", *queueLocked)
+	}
+}
+
+// Return must free the job's named queue, like graphile's returnJobs: otherwise the queue stays
+// locked until the four-hour sweep and its other jobs never run.
+func TestReturnFreesItsNamedQueue(t *testing.T) {
+	pool := testPool(t)
+	name := task(t, pool)
+	queueName := name + ".q"
+	defer func() {
+		_, _ = pool.Exec(context.Background(), `delete from graphile_worker._private_job_queues where queue_name = $1`, queueName)
+	}()
+	q, ids, byID := queueFor(t, pool, name, "rakazo-go-worker-returnq")
+	addJob(t, pool, name, `{"n":1}`, jobOptions{queue: queueName})
+	addJob(t, pool, name, `{"n":2}`, jobOptions{queue: queueName})
+	ctx := context.Background()
+	first, err := q.Claim(ctx, ids, byID)
+	if err != nil || first == nil {
+		t.Fatalf("claim = %v, %v", first, err)
+	}
+	if returned, err := q.Return(ctx, first, time.Minute); err != nil || !returned {
+		t.Fatalf("Return = %v, %v", returned, err)
+	}
+	var lockedBy *string
+	if err := pool.QueryRow(ctx, `select locked_by from graphile_worker._private_job_queues where queue_name = $1`, queueName).Scan(&lockedBy); err != nil {
+		t.Fatal(err)
+	}
+	if lockedBy != nil {
+		t.Fatalf("the queue is still locked by %v after Return", *lockedBy)
+	}
+	// And the proof that matters: the queue's other job can be claimed again straight away.
+	second, err := NewQueue(pool, "rakazo-go-worker-returnq2").Claim(ctx, ids, byID)
+	if err != nil || second == nil {
+		t.Fatalf("a returned named queue must be claimable again: %v, %v", second, err)
+	}
+	if _, err := NewQueue(pool, "rakazo-go-worker-returnq2").Complete(ctx, second); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// RetryNoSoonerThan touches only a job this pool holds.
+func TestRetryNoSoonerThanIgnoresAnotherPool(t *testing.T) {
+	pool := testPool(t)
+	name := task(t, pool)
+	q, ids, byID := queueFor(t, pool, name, "rakazo-go-worker-retry")
+	addJob(t, pool, name, `{"n":1}`, jobOptions{})
+	ctx := context.Background()
+	job, err := q.Claim(ctx, ids, byID)
+	if err != nil || job == nil {
+		t.Fatalf("claim = %v, %v", job, err)
+	}
+	_, runAtBefore, _ := jobState(t, pool, job.ID)
+	if err := NewQueue(pool, "rakazo-go-worker-other").RetryNoSoonerThan(ctx, job, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	if _, runAtAfter, _ := jobState(t, pool, job.ID); !runAtAfter.Equal(runAtBefore) {
+		t.Fatalf("run_at moved to %v by a pool that does not hold the job (was %v)", runAtAfter, runAtBefore)
+	}
+	if err := q.RetryNoSoonerThan(ctx, job, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	if _, runAtAfter, _ := jobState(t, pool, job.ID); runAtAfter.Before(time.Now().Add(50 * time.Minute)) {
+		t.Fatalf("run_at = %v; the holding pool's delay must apply", runAtAfter)
+	}
+}

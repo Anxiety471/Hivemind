@@ -255,12 +255,18 @@ func (r *Runner) releaseRemaining() {
 	}
 }
 
+// claimContext is the context a claim runs under: it tolerates the runner stopping, because a
+// statement cancelled halfway leaves the row it was locking in an unknown state.
+func claimContext(claimCtx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(claimCtx), 30*time.Second)
+}
+
 func (r *Runner) work(claimCtx, jobCtx context.Context) {
 	failures := 0
 	for claimCtx.Err() == nil {
 		// A claim is never cancelled halfway: the statement either locked a job
 		// for this pool or it did not, and abandoning it would strand the job.
-		claim, cancel := context.WithTimeout(context.WithoutCancel(claimCtx), 30*time.Second)
+		claim, cancel := claimContext(claimCtx)
 		job, err := r.queue.Claim(claim, r.taskIDs, r.identifiers)
 		cancel()
 		if err != nil {

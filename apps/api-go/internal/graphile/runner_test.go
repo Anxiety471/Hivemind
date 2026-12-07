@@ -345,3 +345,164 @@ func TestNotificationPayloads(t *testing.T) {
 		t.Error("breaking misread a worker:migrate payload")
 	}
 }
+
+// The claim's context must ignore the runner's cancellation: only its own 30 s bound may end it.
+func TestClaimContextIgnoresTheRunnerStopping(t *testing.T) {
+	stopped, cancel := context.WithCancel(context.Background())
+	cancel()
+	claim, release := claimContext(stopped)
+	defer release()
+	if err := claim.Err(); err != nil {
+		t.Fatalf("claim context err = %v; a claim must not be cancelled by the runner stopping", err)
+	}
+	if _, ok := claim.Deadline(); !ok {
+		t.Fatal("claim context has no deadline")
+	}
+}
+
+// giveBack returns a job that was claimed while the runner was already stopping: attempt given
+// back, unlocked, due now.
+func TestGiveBackReturnsTheJobUntouched(t *testing.T) {
+	pool := testPool(t)
+	name := task(t, pool)
+	addJob(t, pool, name, `{"n":1}`, jobOptions{})
+	runner, err := New(Config{
+		Pool: pool, Tasks: map[string]TaskFunc{name: func(context.Context, *Job) error { return nil }},
+		Concurrency: 1, PollInterval: 20 * time.Millisecond, PoolID: "rakazo-go-worker-giveback", Logger: quietLogger(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids, err := runner.queue.EnsureTasks(context.Background(), []string{name})
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := map[int32]string{}
+	taskIDs := make([]int32, 0, len(ids))
+	for id := range ids {
+		byID[id] = name
+		taskIDs = append(taskIDs, id)
+	}
+	job, err := runner.queue.Claim(context.Background(), taskIDs, byID)
+	if err != nil || job == nil {
+		t.Fatalf("claim = %v, %v", job, err)
+	}
+	runner.giveBack(job)
+	var lockedBy *string
+	var attempts int
+	var runAt time.Time
+	if err := pool.QueryRow(context.Background(), `select locked_by, attempts, run_at from graphile_worker._private_jobs where id = $1`, job.ID).Scan(&lockedBy, &attempts, &runAt); err != nil {
+		t.Fatal(err)
+	}
+	if lockedBy != nil || attempts != 0 || runAt.Before(time.Now().Add(-time.Minute)) {
+		t.Fatalf("job = locked_by %v, attempts %d, run_at %v; give-back returns it unlocked, attempt given back, due now", lockedBy, attempts, runAt)
+	}
+}
+
+// A terminal write that keeps failing stops the runner (graphile's "committing seppuku"): carrying
+// on would leave the job locked until the sweep while the queue is untrustworthy. It is retried
+// first, so a momentary failure does not take the process down.
+func TestRunnerRetriesATerminalWriteThenStops(t *testing.T) {
+	pool := testPool(t)
+	name := task(t, pool)
+	addJob(t, pool, name, `{"n":1}`, jobOptions{})
+	runner, err := New(Config{
+		Pool: pool, Concurrency: 1, PollInterval: 20 * time.Millisecond,
+		PoolID: "rakazo-go-worker-writefail", Logger: quietLogger(), ShutdownGrace: 2 * time.Second,
+		Tasks: map[string]TaskFunc{name: func(context.Context, *Job) error {
+			pool.Close() // every terminal write from here on fails
+			return nil
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	started := time.Now()
+	err = runner.Run(ctx)
+	elapsed := time.Since(started)
+	if err == nil {
+		t.Fatal("Run = nil; a runner that cannot commit a terminal write must stop with the error")
+	}
+	if elapsed < 1200*time.Millisecond {
+		t.Fatalf("Run gave up after %v; the write must be retried before the runner stops", elapsed)
+	}
+	if elapsed > 10*time.Second {
+		t.Fatalf("Run took %v; the runner must stop rather than keep claiming", elapsed)
+	}
+}
+
+// The periodic sweep runs: a lock older than four hours that appears after start is freed without
+// restarting the process.
+func TestRunnerSweepsStaleLocksWhileRunning(t *testing.T) {
+	pool := testPool(t)
+	name := task(t, pool)
+	other := name + ".stale"
+	defer func() {
+		_, _ = pool.Exec(context.Background(), `delete from graphile_worker._private_jobs where task_id in (select id from graphile_worker._private_tasks where identifier = $1)`, other)
+	}()
+	addJob(t, pool, other, `{}`, jobOptions{})
+	ctx, cancel := context.WithCancel(context.Background())
+	runner, err := New(Config{
+		Pool: pool, Concurrency: 1, PollInterval: 20 * time.Millisecond, PoolID: "rakazo-go-worker-sweep",
+		Logger: quietLogger(), ResetLockedMin: 80 * time.Millisecond, ResetLockedMax: 120 * time.Millisecond,
+		Tasks: map[string]TaskFunc{name: func(context.Context, *Job) error { return nil }},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- runner.Run(ctx) }()
+	defer func() { cancel(); <-done }()
+	time.Sleep(250 * time.Millisecond) // past the startup sweep
+	var id int64
+	if err := pool.QueryRow(ctx, `select id from graphile_worker._private_jobs where task_id = (select id from graphile_worker._private_tasks where identifier = $1)`, other).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `update graphile_worker._private_jobs set locked_by = 'worker-gone', locked_at = now() - interval '5 hours' where id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(4 * time.Second)
+	for time.Now().Before(deadline) {
+		var lockedBy *string
+		if err := pool.QueryRow(ctx, `select locked_by from graphile_worker._private_jobs where id = $1`, id).Scan(&lockedBy); err != nil {
+			t.Fatal(err)
+		}
+		if lockedBy == nil {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatal("a five-hour-old lock was not freed: the periodic sweep does not run")
+}
+
+// A breaking worker:migrate announcement stops the runner: the queue's tables changed underneath it.
+func TestRunnerStopsOnABreakingMigration(t *testing.T) {
+	pool := testPool(t)
+	name := task(t, pool)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	runner, err := New(Config{
+		Pool: pool, Concurrency: 1, PollInterval: 20 * time.Millisecond, PoolID: "rakazo-go-worker-migrate",
+		Logger: quietLogger(), ShutdownGrace: 2 * time.Second,
+		Tasks: map[string]TaskFunc{name: func(context.Context, *Job) error { return nil }},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- runner.Run(ctx) }()
+	time.Sleep(500 * time.Millisecond) // let LISTEN attach
+	if _, err := pool.Exec(ctx, `select pg_notify('worker:migrate', '{"breaking":true}')`); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("Run = nil; a breaking migration must stop the runner with the reason")
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the runner ignored a breaking worker:migrate announcement")
+	}
+}
