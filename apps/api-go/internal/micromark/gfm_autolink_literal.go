@@ -61,7 +61,7 @@ func tokenizeEmailAutolink(c *Context, e *Effects, ok State, nok State) State {
 	var start, atext, emailDomain, emailDomainDot, emailDomainAfter State
 
 	start = func(code Code) State {
-		if !gfmAtext(code) || !previousEmail(c, c.Previous) || previousUnbalanced(c.Events) {
+		if !gfmAtext(code) || !previousEmail(c, c.Previous) || previousUnbalanced(c) {
 			return nok(code)
 		}
 		e.Enter("literalAutolink", nil)
@@ -131,7 +131,7 @@ func tokenizeWwwAutolink(c *Context, e *Effects, ok State, nok State) State {
 	var wwwStart, wwwAfter State
 
 	wwwStart = func(code Code) State {
-		if code != 'W' && code != 'w' || !previousWww(c, c.Previous) || previousUnbalanced(c.Events) {
+		if code != 'W' && code != 'w' || !previousWww(c, c.Previous) || previousUnbalanced(c) {
 			return nok(code)
 		}
 		e.Enter("literalAutolink", nil)
@@ -159,7 +159,7 @@ func tokenizeProtocolAutolink(c *Context, e *Effects, ok State, nok State) State
 	var protocolStart, protocolPrefixInside, protocolSlashesInside, afterProtocol, protocolAfter State
 
 	protocolStart = func(code Code) State {
-		if (code == 'H' || code == 'h') && previousProtocol(c, c.Previous) && !previousUnbalanced(c.Events) {
+		if (code == 'H' || code == 'h') && previousProtocol(c, c.Previous) && !previousUnbalanced(c) {
 			e.Enter("literalAutolink", nil)
 			e.Enter("literalAutolinkHttp", nil)
 			buffer = append(buffer, byte(code))
@@ -486,9 +486,13 @@ func gfmAtext(code Code) bool {
 	return code == '+' || code == '-' || code == '.' || code == '_' || AsciiAlphanumeric(code)
 }
 
-func previousUnbalanced(events []Event) bool {
+func previousUnbalanced(c *Context) bool {
+	events := c.Events
 	index := len(events)
 	result := false
+	// The walk goes back to an unbalanced opener, and finds the same one again
+	// for every candidate character after it (`[` then n letters costs n²).
+	defer func() { c.Parser.charge((len(events) - index) >> 2) }()
 	for index > 0 {
 		index--
 		token := events[index].Token

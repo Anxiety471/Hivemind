@@ -104,6 +104,9 @@ func createTokenizer(parser *Parser, initialize *Construct, from *Point) *Contex
 
 	// store is store(): the state to restore when a construct fails.
 	store := func() *saved {
+		// The open tokens are copied on every attempt, so a document nested n deep
+		// copies n tokens per construct it tries: quadratic overall.
+		parser.charge(len(stack) >> 5)
 		return &saved{
 			point:            point,
 			previous:         c.Previous,

@@ -16,7 +16,9 @@
 package micromark
 
 import (
+	"context"
 	"errors"
+	"time"
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/wtf8"
 )
@@ -187,9 +189,70 @@ func (c *Context) SliceStream(token *Token) []Chunk { return c.sliceStream(token
 // Write is context.write(): feed more chunks to the tokenizer.
 func (c *Context) Write(chunks []Chunk) []Event { return c.write(chunks) }
 
-// ErrTooComplex is the panic value of a parse that passed Parser.MaxSteps. It
-// is never raised without a budget: no input makes the tokenizer loop forever.
-var ErrTooComplex = errors.New("micromark: input too complex to tokenize")
+// ErrTooComplex is the panic value of a parse that passed its step budget, and
+// ErrOutOfTime of one that passed its deadline. Neither is raised without a
+// limit: no input makes the tokenizer loop forever.
+var (
+	ErrTooComplex = errors.New("micromark: input too complex to tokenize")
+	ErrOutOfTime  = errors.New("micromark: parse ran out of time")
+)
+
+// Budget is the work a parse may do. A parse that exceeds it panics, and the
+// caller (a procedure that can hand the request to the TypeScript
+// implementation before it has written anything) recovers and declines.
+//
+// Steps is deterministic: the work is superlinear for some inputs (a list nested
+// n deep takes about n³ steps), and Max stops it at the same point on every run.
+// Deadline and Context are the wall-clock backstop for work no step count
+// models exactly; they are checked every checkEvery units, so an input that
+// slips past the step accounting still stops within the deadline plus one
+// check interval. A parse stopped by them declines non-deterministically,
+// which is safe: a decline only moves the answer to the TypeScript path.
+type Budget struct {
+	// Steps is the work charged so far, across the document tokenizer, every
+	// child tokenizer and the tree construction.
+	Steps int
+	// Max is the step limit; zero means unlimited.
+	Max int
+	// Deadline is the wall-clock limit; the zero time means none.
+	Deadline time.Time
+	// Context, when set, stops the parse once it is done; the panic value is its error.
+	Context context.Context
+
+	nextCheck int
+}
+
+// checkEvery is how many units of work pass between clock and context checks.
+const checkEvery = 1024
+
+// Charge adds n units of work and panics once a limit is spent. A tokenizer
+// step is one unit; work that is not a step (moving events on a splice,
+// scanning back for an opener, normalizing a label) is charged in proportion,
+// so a quadratic input is stopped by the same budget. A nil budget is no limit.
+func (b *Budget) Charge(n int) {
+	if b == nil {
+		return
+	}
+	b.Steps += n
+	if b.Max > 0 && b.Steps > b.Max {
+		panic(ErrTooComplex)
+	}
+	if b.Steps >= b.nextCheck {
+		b.nextCheck = b.Steps + checkEvery
+		b.check()
+	}
+}
+
+func (b *Budget) check() {
+	if !b.Deadline.IsZero() && time.Now().After(b.Deadline) {
+		panic(ErrOutOfTime)
+	}
+	if b.Context != nil {
+		if err := b.Context.Err(); err != nil {
+			panic(err)
+		}
+	}
+}
 
 // Parser is micromark's parser: the combined constructs and parse state.
 type Parser struct {
@@ -200,13 +263,8 @@ type Parser struct {
 	// normalized identifiers of the footnote definitions seen so far.
 	GfmFootnotes []string
 
-	// Steps counts the tokenizer steps taken by this parse, across the document
-	// tokenizer and every child tokenizer. When MaxSteps is positive the parse
-	// panics with ErrTooComplex once Steps passes it: the work is superlinear for
-	// some inputs (a list nested n deep takes about n³ steps), so a caller that
-	// must answer in bounded time sets a budget and declines past it.
-	Steps    int
-	MaxSteps int
+	// Budget is the parse's work limit; see Budget.
+	Budget Budget
 
 	content  func(from Point) *Context
 	document func(from Point) *Context
@@ -215,16 +273,8 @@ type Parser struct {
 	text     func(from Point) *Context
 }
 
-// charge adds n units of work to the parse and panics with ErrTooComplex once
-// a set budget is spent. A tokenizer step is one unit; work that is not a step
-// (moving events on a splice, scanning back for an opener) is charged in
-// proportion, so a quadratic input is stopped by the same budget.
-func (p *Parser) charge(n int) {
-	p.Steps += n
-	if p.MaxSteps > 0 && p.Steps > p.MaxSteps {
-		panic(ErrTooComplex)
-	}
-}
+// charge adds n units of work to the parse's budget.
+func (p *Parser) charge(n int) { p.Budget.Charge(n) }
 
 // Content creates a content tokenizer from a point.
 func (p *Parser) Content(from Point) *Context { return p.content(from) }

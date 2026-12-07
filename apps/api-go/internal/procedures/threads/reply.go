@@ -16,10 +16,11 @@ import (
 // remark + GFM + hast-util-to-text pipeline. Go runs its own port of it (internal/mdvisible,
 // byte-identical to the TypeScript on the differential corpus), and skips it for text that cannot
 // contain markdown (plainMarkdownText), which the pipeline hands back unchanged. The port declines,
-// by returning exact == false, only for input past its work budget (mdvisible.MaxParseSteps,
-// mdvisible.MaxTreeDepth): ordinary Markdown never reaches it, and what does is nesting hundreds of
-// levels deep or a text built to be slow. A decline reads nothing it has not already read and
-// writes nothing, so the request goes to TypeScript unchanged.
+// by returning exact == false, only for input past its work limits (mdvisible.MaxParseSteps,
+// MaxTreeDepth, ParseTimeLimit, the request's RequestTimeLimit and its context): ordinary Markdown
+// never reaches them, and what does is nesting hundreds of levels deep or a text built to be slow.
+// A decline reads nothing it has not already read and writes nothing, so the request goes to
+// TypeScript unchanged. A Renderer is one request's: it renders each distinct text once.
 
 const maxQuotableSource = 100_000
 
@@ -222,7 +223,7 @@ func isQuestionAsk(block map[string]any) bool {
 
 // replyExcerpt is messageReplyExcerpt; exact is false when the Markdown render is past its work
 // budget and the request must go to TypeScript.
-func replyExcerpt(blocks []map[string]any, role string) (excerpt string, exact bool) {
+func replyExcerpt(blocks []map[string]any, role string, renderer *mdvisible.Renderer) (excerpt string, exact bool) {
 	var texts, channels, questions, others []map[string]any
 	for _, block := range blocks {
 		switch {
@@ -244,7 +245,7 @@ func replyExcerpt(blocks []map[string]any, role string) (excerpt string, exact b
 			}
 			visible := wtf8.FromUnits(source)
 			if block["kind"] == "text" && role != "user" && !plainMarkdownText(visible) {
-				rendered, err := mdvisible.VisibleTextUnitsOrErr(source)
+				rendered, err := renderer.VisibleTextUnits(source)
 				if err != nil {
 					return "", false
 				}
@@ -260,7 +261,7 @@ func replyExcerpt(blocks []map[string]any, role string) (excerpt string, exact b
 
 // replyPreview is messageReplyPreview. exact is false when the Markdown render is past its work
 // budget and the request must go to TypeScript.
-func replyPreview(blocks []any, role string, botID *string, author map[string]any) (preview map[string]any, exact bool) {
+func replyPreview(blocks []any, role string, botID *string, author map[string]any, renderer *mdvisible.Renderer) (preview map[string]any, exact bool) {
 	preview = map[string]any{"role": role}
 	if botID != nil {
 		preview["botId"] = *botID
@@ -305,7 +306,7 @@ func replyPreview(blocks []any, role string, botID *string, author map[string]an
 			"mimeType": source["mimeType"], "name": source["name"],
 		}
 	}
-	caption, exact := replyExcerpt(captioned, role)
+	caption, exact := replyExcerpt(captioned, role, renderer)
 	if !exact {
 		return nil, false
 	}

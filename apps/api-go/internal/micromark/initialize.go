@@ -131,15 +131,19 @@ func initializeDocument(c *Context, e *Effects, ok State, nok State) State {
 		childFlow.DefineSkip(token.Start)
 		childFlow.Write(stream)
 		if c.Parser.Lazy[token.Start.Line] {
+			// Looking for the open token of this line walks the whole flow back, so a
+			// lazy line after n others costs n: quadratic in the lines of a paragraph.
 			index := len(childFlow.Events)
 			for index > 0 {
 				index--
 				event := childFlow.Events[index]
 				if event.Token.Start.Offset < lineStartOffset &&
 					(event.Token.End == (Point{}) || event.Token.End.Offset > lineStartOffset) {
+					c.Parser.charge((len(childFlow.Events) - index) >> 2)
 					return
 				}
 			}
+			c.Parser.charge(len(childFlow.Events) >> 2)
 			indexBeforeExits := len(c.Events)
 			indexBeforeFlow := indexBeforeExits
 			seen := false

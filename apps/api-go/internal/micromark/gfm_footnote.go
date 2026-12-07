@@ -41,6 +41,7 @@ func tokenizePotentialGfmFootnoteCall(c *Context, e *Effects, ok State, nok Stat
 
 	// Find an opening.
 	for index := len(c.Events) - 1; index >= 0; index-- {
+		c.Parser.charge(1)
 		token := c.Events[index].Token
 		if token.Type == "labelImage" {
 			labelStart = token
@@ -57,8 +58,8 @@ func tokenizePotentialGfmFootnoteCall(c *Context, e *Effects, ok State, nok Stat
 		if labelStart == nil || !labelStart.Balanced {
 			return nok(code)
 		}
-		id := NormalizeIdentifier(String(c.SliceSerialize(&Token{Start: labelStart.End, End: c.Now()}, false)))
-		if !strings.HasPrefix(id, "^") || !gfmIncludes(c.Parser.GfmFootnotes, id[1:]) {
+		id := c.normalizeIdentifier(c.SliceSerialize(&Token{Start: labelStart.End, End: c.Now()}, false))
+		if !strings.HasPrefix(id, "^") || !footnoteDefined(c, id[1:]) {
 			return nok(code)
 		}
 		e.Enter("gfmFootnoteCallLabelMarker", nil)
@@ -172,7 +173,7 @@ func tokenizeGfmFootnoteCall(c *Context, e *Effects, ok State, nok State) State 
 		if code == ']' {
 			e.Exit("chunkString")
 			token := e.Exit("gfmFootnoteCallString")
-			if !gfmIncludes(c.Parser.GfmFootnotes, NormalizeIdentifier(String(c.SliceSerialize(token, false)))) {
+			if !footnoteDefined(c, c.normalizeIdentifier(c.SliceSerialize(token, false))) {
 				return nok(code)
 			}
 			e.Enter("gfmFootnoteCallLabelMarker", nil)
@@ -248,7 +249,7 @@ func tokenizeGfmFootnoteDefinitionStart(c *Context, e *Effects, ok State, nok St
 		if code == ']' {
 			e.Exit("chunkString")
 			token := e.Exit("gfmFootnoteDefinitionLabelString")
-			identifier = NormalizeIdentifier(String(c.SliceSerialize(token, false)))
+			identifier = c.normalizeIdentifier(c.SliceSerialize(token, false))
 			e.Enter("gfmFootnoteDefinitionLabelMarker", nil)
 			e.Consume(code)
 			e.Exit("gfmFootnoteDefinitionLabelMarker")
@@ -282,7 +283,7 @@ func tokenizeGfmFootnoteDefinitionStart(c *Context, e *Effects, ok State, nok St
 			e.Enter("definitionMarker", nil)
 			e.Consume(code)
 			e.Exit("definitionMarker")
-			if !gfmIncludes(c.Parser.GfmFootnotes, identifier) {
+			if !footnoteDefined(c, identifier) {
 				c.Parser.GfmFootnotes = append(c.Parser.GfmFootnotes, identifier)
 			}
 

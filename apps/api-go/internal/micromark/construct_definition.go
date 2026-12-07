@@ -24,7 +24,7 @@ func tokenizeDefinition(c *Context, e *Effects, ok State, nok State) State {
 	labelAfter = func(code Code) State {
 		events := c.EventList()
 		units := c.SliceSerialize(events[len(events)-1].Token, false)
-		identifier = NormalizeIdentifier(String(units[1 : len(units)-1]))
+		identifier = c.normalizeIdentifier(units[1 : len(units)-1])
 		if code == ':' {
 			e.Enter("definitionMarker", nil)
 			e.Consume(code)

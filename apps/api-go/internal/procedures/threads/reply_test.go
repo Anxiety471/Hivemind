@@ -2,11 +2,21 @@ package threads
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"os"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/mdvisible"
 )
+
+// unhurried is a renderer with no practical time limit: the tests that pin what is answered
+// depend on the step budget, not on how fast the machine (or the race detector) is.
+func unhurried() *mdvisible.Renderer {
+	return mdvisible.NewRendererWithin(context.Background(), time.Hour, time.Hour)
+}
 
 // TestReplyPreviewMatchesTypeScript replays testdata/reply-excerpt-fuzz.jsonl, written by
 // apps/api-go/tools/reply-excerpt-fuzz.mts from the real messageReplyPreview. Every string, plain or
@@ -36,7 +46,7 @@ func TestReplyPreviewMatchesTypeScript(t *testing.T) {
 			rendered++
 		}
 		blocks := []any{map[string]any{"kind": "text", "text": line.Text}}
-		preview, exact := replyPreview(blocks, "bot", nil, nil)
+		preview, exact := replyPreview(blocks, "bot", nil, nil, unhurried())
 		if !exact {
 			t.Fatalf("%q: declined", line.Text)
 		}
@@ -97,7 +107,7 @@ func TestReplyPreviewNamesTheJobTitle(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			preview, exact := replyPreview([]any{tc.block}, "bot", nil, nil)
+			preview, exact := replyPreview([]any{tc.block}, "bot", nil, nil, unhurried())
 			if !exact {
 				t.Fatal("a job card's title needs no Markdown render")
 			}
@@ -133,7 +143,7 @@ func TestReplyPreviewMatchesTypeScriptOnDocs(t *testing.T) {
 		}
 		total++
 		blocks := []any{map[string]any{"kind": "text", "text": line.Text}}
-		preview, exact := replyPreview(blocks, "bot", nil, nil)
+		preview, exact := replyPreview(blocks, "bot", nil, nil, unhurried())
 		if !exact {
 			t.Fatalf("%.60q: declined", line.Text)
 		}
@@ -157,11 +167,45 @@ func TestReplyPreviewDeclinesPastTheBudget(t *testing.T) {
 		lines[index] = strings.Repeat("  ", index) + "- x"
 	}
 	blocks := []any{map[string]any{"kind": "text", "text": strings.Join(lines, "\n")}}
-	if preview, exact := replyPreview(blocks, "bot", nil, nil); exact {
+	if preview, exact := replyPreview(blocks, "bot", nil, nil, unhurried()); exact {
 		t.Fatalf("answered a 220-level list: %v", preview)
 	}
 	// The same text from a person is quoted as written: no Markdown, so no decline.
-	if _, exact := replyPreview(blocks, "user", nil, nil); !exact {
+	if _, exact := replyPreview(blocks, "user", nil, nil, unhurried()); !exact {
 		t.Fatal("declined a user's text, which is never rendered")
+	}
+}
+
+// TestReplyPreviewDeclinesWhenTheRequestIsDone: a request whose context is done has no time left
+// to render Markdown, and its quote is left to TypeScript (a plain one is answered: it never
+// reaches the renderer).
+func TestReplyPreviewDeclinesWhenTheRequestIsDone(t *testing.T) {
+	done, cancel := context.WithCancel(context.Background())
+	cancel()
+	markdown := []any{map[string]any{"kind": "text", "text": strings.Repeat("# heading\n\n- **item** with `code`\n\n", 200)}}
+	if preview, exact := replyPreview(markdown, "bot", nil, nil, mdvisible.NewRenderer(done)); exact {
+		t.Fatalf("rendered Markdown for a canceled request: %v", preview)
+	}
+	plain := []any{map[string]any{"kind": "text", "text": "Sounds good"}}
+	if preview, exact := replyPreview(plain, "bot", nil, nil, mdvisible.NewRenderer(done)); !exact || preview["text"] != "Sounds good" {
+		t.Fatalf("a plain reply must not need the renderer: %v, %v", preview, exact)
+	}
+}
+
+// TestRepliesOnAPageShareOneRender: the replies of a page that quote the same parent get the same
+// answer, and the decline of one is the decline of all.
+func TestRepliesOnAPageShareOneRender(t *testing.T) {
+	renderer := unhurried()
+	deep := []any{map[string]any{"kind": "text", "text": strings.Repeat("> ", 300) + "x"}}
+	for reply := 0; reply < 30; reply++ {
+		if _, exact := replyPreview(deep, "bot", nil, nil, renderer); exact {
+			t.Fatalf("reply %d answered a 300-level quote", reply)
+		}
+	}
+	nested := []any{map[string]any{"kind": "text", "text": "- one\n- two"}}
+	first, exact := replyPreview(nested, "bot", nil, nil, renderer)
+	second, again := replyPreview(nested, "bot", nil, nil, renderer)
+	if !exact || !again || first["text"] != second["text"] {
+		t.Fatalf("%v %v / %v %v", first, exact, second, again)
 	}
 }

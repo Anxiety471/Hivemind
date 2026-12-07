@@ -375,6 +375,7 @@ func resolveTable(events []Event, c *Context) []Event {
 	var currentCell *Token
 	m := &editMap{}
 
+	c.Parser.charge(len(events) >> 5)
 	for index++; index < len(events); index++ {
 		event := events[index]
 		token := event.Token
@@ -651,20 +652,26 @@ type editMapEntry struct {
 // editMap is edit-map.js's EditMap: several changes to events, batched.
 type editMap struct {
 	entries []*editMapEntry
+	// byAt finds the entry for a position: edit-map.js searches the list for it,
+	// which is quadratic in the number of edits (a table of n rows makes about 4n).
+	byAt map[int]*editMapEntry
 }
 
 func (m *editMap) add(at int, remove int, add []Event) {
 	if remove == 0 && len(add) == 0 {
 		return
 	}
-	for _, entry := range m.entries {
-		if entry.at == at {
-			entry.remove += remove
-			entry.add = append(entry.add, add...)
-			return
-		}
+	if entry, present := m.byAt[at]; present {
+		entry.remove += remove
+		entry.add = append(entry.add, add...)
+		return
 	}
-	m.entries = append(m.entries, &editMapEntry{at: at, remove: remove, add: append([]Event(nil), add...)})
+	entry := &editMapEntry{at: at, remove: remove, add: append([]Event(nil), add...)}
+	if m.byAt == nil {
+		m.byAt = map[int]*editMapEntry{}
+	}
+	m.byAt[at] = entry
+	m.entries = append(m.entries, entry)
 }
 
 // consume applies the edits to events and returns the result.
@@ -675,24 +682,29 @@ func (m *editMap) consume(events []Event) []Event {
 		return events
 	}
 
-	var vecs [][]Event
-	index := len(m.entries)
-	for index > 0 {
-		index--
-		entry := m.entries[index]
-		from := min(entry.at+entry.remove, len(events))
-		vecs = append(vecs, append([]Event(nil), events[from:]...), entry.add)
-
-		// Truncate rest.
-		events = events[:entry.at]
+	// edit-map.js copies the tail after every edit (events.slice(from)), which
+	// is quadratic in the number of edits. Each edit replaces events[at:at+remove]
+	// with its additions, never reaching into the next edit's start, so the result
+	// is the events up to the first edit, then each edit's additions followed by
+	// what it left of the events before the next one.
+	total := len(events)
+	for _, entry := range m.entries {
+		total += len(entry.add)
 	}
-	vecs = append(vecs, append([]Event(nil), events...))
-	result := make([]Event, 0, len(events))
-	for index = len(vecs) - 1; index >= 0; index-- {
-		result = append(result, vecs[index]...)
+	result := make([]Event, 0, total)
+	result = append(result, events[:min(m.entries[0].at, len(events))]...)
+	for index, entry := range m.entries {
+		end := len(events)
+		if index+1 < len(m.entries) {
+			end = min(m.entries[index+1].at, len(events))
+		}
+		from := min(entry.at+entry.remove, end)
+		result = append(result, entry.add...)
+		result = append(result, events[from:end]...)
 	}
 
 	// Truncate everything.
 	m.entries = nil
+	m.byAt = nil
 	return result
 }

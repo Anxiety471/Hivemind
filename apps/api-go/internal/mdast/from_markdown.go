@@ -58,13 +58,19 @@ type compiler struct {
 	tokenStack []*micromark.Token
 	data       compileData
 	context    *micromark.Context
+	// budget limits the work of the compile; nil is unlimited.
+	budget *micromark.Budget
 }
 
 // FromEvents is compile(events): the mdast root for post-processed micromark
 // events, with the remark-gfm mdast extensions applied (autolink literal,
-// footnote, strikethrough, table, task list item).
-func FromEvents(events []micromark.Event) *Node {
-	return newCompiler(gfmExtensions()).compile(events)
+// footnote, strikethrough, table, task list item). The work is charged to budget
+// (nil for none): preparing a list rescans its events once per nesting level, so
+// a deeply nested document costs more here than its size suggests.
+func FromEvents(events []micromark.Event, budget *micromark.Budget) *Node {
+	compiler := newCompiler(gfmExtensions())
+	compiler.budget = budget
+	return compiler.compile(events)
 }
 
 // gfmExtensions is mdast-util-gfm's combined `fromMarkdown` extensions, in order.
@@ -219,12 +225,15 @@ func (c *compiler) compile(events []micromark.Event) *Node {
 			} else {
 				tail := listStack[len(listStack)-1]
 				listStack = listStack[:len(listStack)-1]
-				events, index = prepareList(events, tail, index)
+				events, index = prepareList(events, tail, index, c.budget)
 			}
 		}
 	}
 
 	for index := 0; index < len(events); index++ {
+		if index&63 == 0 {
+			c.budget.Charge(1)
+		}
 		event := events[index]
 		table := c.config.exit
 		if event.Kind == micromark.EnterEvent {
@@ -261,7 +270,7 @@ func (c *compiler) compile(events []micromark.Event) *Node {
 	return tree
 }
 
-func prepareList(events []micromark.Event, start, length int) ([]micromark.Event, int) {
+func prepareList(events []micromark.Event, start, length int, budget *micromark.Budget) ([]micromark.Event, int) {
 	index := start - 1
 	containerBalance := -1
 	listSpread := false
@@ -272,6 +281,10 @@ func prepareList(events []micromark.Event, start, length int) ([]micromark.Event
 	atMarker := false
 
 	for index++; index <= length; index++ {
+		// An event costs a few nanoseconds here, a tokenizer step hundreds: 1 step per 32.
+		if index&31 == 0 {
+			budget.Charge(1)
+		}
 		event := events[index]
 		switch event.Token.Type {
 		case "listUnordered", "listOrdered", "blockQuote":
@@ -302,6 +315,9 @@ func prepareList(events []micromark.Event, start, length int) ([]micromark.Event
 				lineIndex = 0
 				for tailIndex != 0 {
 					tailIndex--
+					if tailIndex&31 == 0 {
+						budget.Charge(1)
+					}
 					tailEvent := events[tailIndex]
 					typ := tailEvent.Token.Type
 					if typ == "lineEnding" || typ == "lineEndingBlank" {
@@ -336,6 +352,7 @@ func prepareList(events []micromark.Event, start, length int) ([]micromark.Event
 				if at == 0 {
 					at = index
 				}
+				budget.Charge((len(events) - at) >> 8)
 				events = slices.Insert(events, at, micromark.Event{Kind: micromark.ExitEvent, Token: listItem, Context: event.Context})
 				index++
 				length++
@@ -345,6 +362,7 @@ func prepareList(events []micromark.Event, start, length int) ([]micromark.Event
 			if event.Token.Type == "listItemPrefix" {
 				item := &micromark.Token{Type: "listItem", Start: event.Token.Start}
 				listItem = item
+				budget.Charge((len(events) - index) >> 8)
 				events = slices.Insert(events, index, micromark.Event{Kind: micromark.EnterEvent, Token: item, Context: event.Context})
 				index++
 				length++
