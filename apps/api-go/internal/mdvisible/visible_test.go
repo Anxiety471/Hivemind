@@ -261,12 +261,12 @@ func FuzzVisibleText(f *testing.F) {
 		for index := range markdown {
 			markdown[index] = binary.LittleEndian.Uint16(units[index*2:])
 		}
-		first, err := VisibleTextUnitsOrErr(markdown)
+		first, err := withinBudget(markdown)
 		if err != nil {
 			// Beyond the work budget: the caller declines, nothing to assert.
 			t.Skip()
 		}
-		second, err := VisibleTextUnitsOrErr(markdown)
+		second, err := withinBudget(markdown)
 		if err != nil {
 			t.Skip()
 		}
@@ -281,6 +281,12 @@ func FuzzVisibleText(f *testing.F) {
 	})
 }
 
+// withinBudget is the production parse without its clock: the step budget and the depth cap decide
+// alone, so a test that pins what is answered or declined does not depend on the machine's speed.
+func withinBudget(source []uint16) ([]uint16, error) {
+	return visibleTextUnits(source, MaxParseSteps)
+}
+
 // TestProductionDeclines pins the corpus cases the production budget declines:
 // only deep nesting reaches MaxParseSteps or MaxTreeDepth. Every other case,
 // including lists nested 100 deep, is answered.
@@ -288,10 +294,14 @@ func TestProductionDeclines(t *testing.T) {
 	want := map[string]bool{
 		"hand/deep-list-200": true,
 		"hand/deep-quote":    true,
+		// 253 quotes make a tree exactly MaxTreeDepth deep and are answered (hand/deep-quote-253,
+		// not listed); 254 is one level over.
+		"hand/deep-quote-254": true,
+		"hand/deep-quote-255": true,
 	}
 	got := map[string]bool{}
 	for _, entry := range readCases(t, corpusPath) {
-		if _, err := VisibleTextUnitsOrErr(decodeUnits(t, entry.Markdown)); err != nil {
+		if _, err := withinBudget(decodeUnits(t, entry.Markdown)); err != nil {
 			if !errors.Is(err, micromark.ErrTooComplex) {
 				t.Fatalf("%s: %v", entry.Name, err)
 			}
@@ -315,12 +325,12 @@ func TestProductionDeclines(t *testing.T) {
 // depth cap. The input is the same shape as the pathological benchmark's "unclosed-links".
 func TestStepBudgetDeclines(t *testing.T) {
 	markdown := wtf8.Units(strings.Repeat("[a](", 10_000))
-	if _, err := VisibleTextUnitsOrErr(markdown); !errors.Is(err, micromark.ErrTooComplex) {
+	if _, err := withinBudget(markdown); !errors.Is(err, micromark.ErrTooComplex) {
 		t.Fatalf("unclosed links: %v, want ErrTooComplex", err)
 	}
 	// The same input at a tenth of the size is answered, so the decline is the budget, not a bug.
 	small := wtf8.Units(strings.Repeat("[a](", 1_000))
-	if _, err := VisibleTextUnitsOrErr(small); err != nil {
+	if _, err := withinBudget(small); err != nil {
 		t.Fatalf("a tenth of the input must be answered: %v", err)
 	}
 }

@@ -63,6 +63,9 @@ func sliceEvents(events []Event, start int, end int) []Event {
 }
 
 func resolveToLabelEnd(events []Event, c *Context) []Event {
+	// Finding the opening walks back over the events, and the media group copies
+	// everything from the opening on (sliceEvents) and splices it back.
+	c.Parser.charge(len(events) >> 3)
 	index := len(events)
 	offset := 0
 	open := -1
@@ -157,6 +160,9 @@ func tokenizeLabelEnd(c *Context, e *Effects, ok State, nok State) State {
 			break
 		}
 	}
+	// The scan walked back over every event since the opener: a run of `]` with
+	// no opener walks the whole stream each time.
+	c.Parser.charge((len(c.Events) - index) >> 3)
 
 	var start, after, referenceNotFull, labelEndOk, labelEndNok State
 
@@ -176,7 +182,7 @@ func tokenizeLabelEnd(c *Context, e *Effects, ok State, nok State) State {
 		if labelStart.Inactive {
 			return labelEndNok(code)
 		}
-		defined = definedIncludes(c, NormalizeIdentifier(String(c.SliceSerialize(&Token{Start: labelStart.End, End: c.Now()}, false))))
+		defined = definedIncludes(c, c.normalizeIdentifier(c.SliceSerialize(&Token{Start: labelStart.End, End: c.Now()}, false)))
 		e.Enter("labelEnd", nil)
 		e.Enter("labelMarker", nil)
 		e.Consume(code)
@@ -229,6 +235,7 @@ func tokenizeLabelEnd(c *Context, e *Effects, ok State, nok State) State {
 
 // definedIncludes is `self.parser.defined.includes(identifier)`.
 func definedIncludes(c *Context, identifier string) bool {
+	c.Parser.charge(len(c.Parser.Defined) >> 4)
 	for _, candidate := range c.Parser.Defined {
 		if candidate == identifier {
 			return true
@@ -320,7 +327,7 @@ func tokenizeReferenceFull(c *Context, e *Effects, ok State, nok State) State {
 		} else {
 			label = nil
 		}
-		if definedIncludes(c, NormalizeIdentifier(String(label))) {
+		if definedIncludes(c, c.normalizeIdentifier(label)) {
 			return ok(code)
 		}
 		return nok(code)

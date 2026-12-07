@@ -139,6 +139,14 @@ func DecodeString(value string) string { return decodeString(value) }
 // DecodeStringUnits is decodeString over code units, keeping lone surrogates.
 func DecodeStringUnits(units []uint16) []uint16 { return UnitsOf(decodeString(String(units))) }
 
+// normalizeIdentifier is NormalizeIdentifier of a label, charged to the parse: it
+// upper-cases and re-encodes every unit, and a label is normalized once per
+// closing bracket it contains, so `[[[[a]]]]` is quadratic.
+func (c *Context) normalizeIdentifier(label []uint16) string {
+	c.Parser.charge(len(label) >> 1)
+	return NormalizeIdentifier(String(label))
+}
+
 // NormalizeIdentifier is normalizeIdentifier.
 func NormalizeIdentifier(value string) string {
 	units := UnitsOf(value)

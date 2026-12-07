@@ -148,6 +148,11 @@ const hand: [string, string][] = [
   ["many-blanks", "a" + "\n".repeat(10_000) + "b"],
   ["deep-quote", ">".repeat(400) + " x"],
   ["deep-quote-100", ">".repeat(100) + " x"],
+  // The tree is 253 + 3 deep at 253 quotes (root, the quotes, a paragraph, its text): exactly
+  // MaxTreeDepth, answered; one more quote is declined.
+  ["deep-quote-253", "> ".repeat(253) + "x"],
+  ["deep-quote-254", "> ".repeat(254) + "x"],
+  ["deep-quote-255", "> ".repeat(255) + "x"],
   ["deep-list-100", Array.from({ length: 100 }, (_, index) => "  ".repeat(index) + "- x").join("\n")],
   ["deep-list-200", Array.from({ length: 200 }, (_, index) => "  ".repeat(index) + "- x").join("\n")],
   ["deep-ordered-100", Array.from({ length: 100 }, (_, index) => "   ".repeat(index) + "1. x").join("\n")],
@@ -161,6 +166,19 @@ const hand: [string, string][] = [
 ];
 
 for (const [name, markdown] of hand) add(`hand/${name}`, markdown);
+
+// Every edge of decodeNumericCharacterReference and of the named-reference lookup: the controls
+// around 9..13 and 31..32, the DEL..C1 range, surrogates, the noncharacters (U+FDD0..FDEF and
+// U+xFFFE/xFFFF of every plane), the astral limit, and case in the names.
+const REFERENCES = [
+  "#0;", "#x0;", "#1;", "#8;", "#9;", "#10;", "#11;", "#12;", "#13;", "#14;", "#31;", "#32;", "#126;", "#127;", "#128;",
+  "#159;", "#160;", "#255;", "#xD7FF;", "#xD800;", "#xDBFF;", "#xDC00;", "#xDFFF;", "#xE000;", "#xFDCF;", "#xFDD0;",
+  "#xFDEF;", "#xFDF0;", "#xFFFD;", "#xFFFE;", "#xFFFF;", "#x10000;", "#x1F600;", "#x1FFFE;", "#x1FFFF;", "#x10FFFD;",
+  "#x10FFFE;", "#x10FFFF;", "#x110000;", "#1114111;", "#1114112;", "#xFFFFFFFFFF;", "#X41;", "#x0000041;", "#x41;",
+  "amp;", "AMP;", "Amp;", "lt;", "LT;", "copy;", "COPY;", "Copy;", "NotEqualTilde;", "bigcup;", "Zopf;", "zopf;", "ThickSpace;",
+  "nbsp;", "NBSP;", "amp", "ampx;", "&amp;", "notit;", "notin;",
+];
+for (const reference of REFERENCES) add(`charref/${reference}`, `a &${reference} b`);
 
 // ---------------------------------------------------------------------------
 // doc cases: every Markdown file under docs/

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/local"
+	"github.com/Anxiety471/Hivemind/apps/api-go/internal/mdvisible"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/messageblocks"
 	"github.com/Anxiety471/Hivemind/apps/api-go/internal/procedures/shared"
 )
@@ -385,9 +386,16 @@ func (s snapshotReader) toMessages(rows []messageRow) ([]map[string]any, error) 
 			return nil, err
 		}
 	}
+	// One renderer per page: a parent several replies quote is rendered once, and the whole page
+	// shares one time allowance (mdvisible.RequestTimeLimit). The render runs inside the snapshot
+	// transaction, which holds a connection, on purpose: the page is built from the rows this
+	// transaction read, the five procedures that reach it write nothing before they have the page
+	// (a decline is returned before any write), and the render is bounded to that allowance, so a
+	// slow parent costs a second of one connection at most instead of a second read pass.
+	renderer := mdvisible.NewRenderer(s.ctx)
 	messages := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
-		message, err := threadMessage(row, authors)
+		message, err := threadMessage(row, authors, renderer)
 		if err != nil {
 			return nil, err
 		}
@@ -399,7 +407,7 @@ func (s snapshotReader) toMessages(rows []messageRow) ([]map[string]any, error) 
 var messageRoles = []string{"user", "bot", "system"}
 
 // threadMessage is toThreadMessage, then ThreadMessageSchema.
-func threadMessage(row messageRow, authors map[string]map[string]any) (map[string]any, error) {
+func threadMessage(row messageRow, authors map[string]map[string]any, renderer *mdvisible.Renderer) (map[string]any, error) {
 	blocks, valid := messageblocks.ParseBlocks(messageblocks.StoredBlocks(row.Blocks))
 	if !valid || !slices.Contains(messageRoles, row.Role) || (row.BotID != nil && *row.BotID == "") ||
 		(row.RunID != nil && *row.RunID == "") || (row.ReplyToMessageID != nil && *row.ReplyToMessageID == "") {
@@ -425,7 +433,7 @@ func threadMessage(row messageRow, authors map[string]map[string]any) (map[strin
 	replied := (row.ReplyToMessageID != nil && *row.ReplyToMessageID != "") || row.ReplyQuote != nil
 	switch {
 	case row.Parent != nil && row.Parent.ThreadID == row.ThreadID:
-		preview, err := parentPreview(row.Parent, authors)
+		preview, err := parentPreview(row.Parent, authors, renderer)
 		if err != nil {
 			return nil, err
 		}
@@ -449,7 +457,7 @@ func threadMessage(row messageRow, authors map[string]map[string]any) (map[strin
 
 // parentPreview is the preview of the message a reply answers: nil when the parent's blocks do
 // not parse as MessageBlock.array() (the preview is then null, or absent for a plain message).
-func parentPreview(parent *parentRow, authors map[string]map[string]any) (map[string]any, error) {
+func parentPreview(parent *parentRow, authors map[string]map[string]any, renderer *mdvisible.Renderer) (map[string]any, error) {
 	entries, isList := parent.Blocks.([]any)
 	if !isList {
 		return nil, nil
@@ -462,7 +470,7 @@ func parentPreview(parent *parentRow, authors map[string]map[string]any) (map[st
 	if parent.AuthorUserID != nil {
 		author = authors[*parent.AuthorUserID]
 	}
-	preview, exact := replyPreview(blocks, parent.Role, parent.BotID, author)
+	preview, exact := replyPreview(blocks, parent.Role, parent.BotID, author, renderer)
 	if !exact {
 		return nil, local.ErrDecline
 	}
