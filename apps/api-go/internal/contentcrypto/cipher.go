@@ -8,6 +8,7 @@
 package contentcrypto
 
 import (
+	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
@@ -512,11 +513,26 @@ func OpenJSON(value any, open func(string) (string, error)) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		decoder := json.NewDecoder(strings.NewReader(plaintext))
+		// JSON.parse keeps an unpaired surrogate escape (\ud83d) as that code unit; encoding/json
+		// would turn it into U+FFFD, so a block read and written back would change. Go carries
+		// the code unit as its WTF-8 bytes, the same boundary request inputs use.
+		raw := []byte(plaintext)
+		surrogates := wtf8.NeedsTransform(raw)
+		if surrogates {
+			transformed, err := wtf8.Transform(raw)
+			if err != nil {
+				return nil, ErrDecryption
+			}
+			raw = transformed
+		}
+		decoder := json.NewDecoder(bytes.NewReader(raw))
 		decoder.UseNumber()
 		var parsed any
 		if err := decoder.Decode(&parsed); err != nil {
 			return nil, ErrDecryption
+		}
+		if surrogates {
+			parsed = wtf8.RestoreValue(parsed)
 		}
 		return parsed, nil
 	}
@@ -643,14 +659,15 @@ func normalizeJSONNumbers(value any) (any, bool) {
 
 // marshalJSON encodes a decoded JSON value the way JSON.stringify would leave
 // it parseable by TypeScript: no HTML escaping, negative zero written as 0,
-// non-finite numbers as null, and json.Number (or integer Go values) kept exact.
+// non-finite numbers as null, json.Number (or integer Go values) kept exact, and an
+// unpaired surrogate (WTF-8 bytes in a Go string) written as its \udXXX escape, as
+// the well-formed JSON.stringify does. encoding/json would write U+FFFD for each of
+// its three bytes instead, and the sealed text would not be what TypeScript seals.
 func marshalJSON(value any) (string, error) {
 	normalized, _ := normalizeJSONNumbers(value)
-	var builder strings.Builder
-	encoder := json.NewEncoder(&builder)
-	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(normalized); err != nil {
+	encoded, err := wtf8.Marshal(normalized)
+	if err != nil {
 		return "", fmt.Errorf("content json: %w", err)
 	}
-	return strings.TrimSuffix(builder.String(), "\n"), nil
+	return string(encoded), nil
 }
