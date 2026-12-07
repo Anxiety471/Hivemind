@@ -1,5 +1,5 @@
 // Package micromark ports micromark 4.0.2 (remark-parse 11.0.0's engine) and the
-// GFM 3.1.0 syntax extension, so the Go service can parse Markdown exactly as
+// GFM 3.0.0 syntax extension, so the Go service can parse Markdown exactly as
 // the TypeScript renderer does.
 //
 // The port follows the TypeScript line for line: same file per construct, same

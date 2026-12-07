@@ -18,7 +18,10 @@ import (
 // under remark-parse + remark-gfm token for token. mdast and text can only be
 // right when this is.
 //
-//	MDVISIBLE_EVENTS=1 go test ./internal/micromark -run TestEvents -v
+//	go test ./internal/micromark -run TestEvents -v
+//
+// It runs in the normal suite, with the GFM extension on and off, over the whole corpus; the TypeScript
+// oracle needs tsx, which a local run without it skips and CI=true fails (tsoracle.Generate).
 
 type eventCase struct {
 	Name   string  `json:"name"`
@@ -94,25 +97,32 @@ func eventShape(event Event) []any {
 }
 
 // Events is the tokenizer's event stream, as the oracle sees it.
-func Events(source []uint16) []Event {
-	parser := FromMarkdown()
-	if os.Getenv("MDVISIBLE_EVENTS_GFM") == "0" {
-		parser = Parse()
+func Events(source []uint16, gfm bool) []Event {
+	parser := Parse()
+	if gfm {
+		parser = FromMarkdown()
 	}
 	start := Point{BufferIndex: -1, Line: 1, Column: 1}
 	return Postprocess(parser.Document(start).Write(Preprocess()(source, true)))
 }
 
 func TestEvents(t *testing.T) {
-	if os.Getenv("MDVISIBLE_EVENTS") == "" {
-		t.Skip("set MDVISIBLE_EVENTS=1 to run the micromark event differential")
+	for _, gfm := range []bool{true, false} {
+		name := "gfm"
+		if !gfm {
+			name = "commonmark"
+		}
+		t.Run(name, func(t *testing.T) { testEvents(t, gfm) })
 	}
+}
+
+func testEvents(t *testing.T, gfm bool) {
 	cases := corpusUnits(t, eventsCorpus)
-	gfm := "1"
-	if os.Getenv("MDVISIBLE_EVENTS_GFM") == "0" {
-		gfm = "0"
+	flag := "0"
+	if gfm {
+		flag = "1"
 	}
-	raw := tsoracle.Generate(t, eventsTool, "--corpus", "apps/api-go/internal/mdvisible/testdata/corpus.jsonl", "--gfm", gfm)
+	raw := tsoracle.Generate(t, eventsTool, "--corpus", "apps/api-go/internal/mdvisible/testdata/corpus.jsonl", "--gfm", flag)
 	path := filepath.Join(t.TempDir(), "events.jsonl")
 	if err := os.WriteFile(path, raw, 0o600); err != nil {
 		t.Fatal(err)
@@ -139,7 +149,7 @@ func TestEvents(t *testing.T) {
 		if !present {
 			t.Fatalf("%s: missing from the oracle", entry.name)
 		}
-		got := eventsOrFail(t, entry.name, entry.md)
+		got := eventsOrFail(t, entry.name, entry.md, gfm)
 		if eventsEqual(got, want) {
 			continue
 		}
@@ -169,14 +179,14 @@ func TestEvents(t *testing.T) {
 
 // eventsOrFail reports a panicking input by name, so one bad case does not hide
 // the rest.
-func eventsOrFail(t *testing.T, name string, source []uint16) (events []Event) {
+func eventsOrFail(t *testing.T, name string, source []uint16, gfm bool) (events []Event) {
 	t.Helper()
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			t.Fatalf("%s panicked: %v\n  source: %q", name, recovered, escape(source))
 		}
 	}()
-	return Events(source)
+	return Events(source, gfm)
 }
 
 // escape renders code units readably.
