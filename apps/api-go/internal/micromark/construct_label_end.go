@@ -64,7 +64,11 @@ func sliceEvents(events []Event, start int, end int) []Event {
 
 func resolveToLabelEnd(events []Event, c *Context) []Event {
 	// Finding the opening walks back over the events, and the media group copies
-	// everything from the opening on (sliceEvents) and splices it back.
+	// everything from the opening on (sliceEvents) and splices it back. The charge is over
+	// the whole document rather than from the opening, which is what keeps it independent
+	// of where the opening is found: a text with many links costs quadratically in their
+	// number (about 500 inline links in 8 KB reach 513 000 of the 600 000 steps, 800 are
+	// declined), a deliberate over-charge that sends 40 KB link lists to TypeScript.
 	c.Parser.charge(len(events) >> 3)
 	index := len(events)
 	offset := 0

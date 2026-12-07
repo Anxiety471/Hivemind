@@ -314,3 +314,118 @@ func TestDeclinesAreCountedAndLogged(t *testing.T) {
 
 // unhurried is a Renderer that only the step and depth limits can stop.
 func unhurried() *Renderer { return NewRendererWithin(context.Background(), time.Hour, time.Hour) }
+
+// quoteLines is a text that stays inside the step budget but takes most of a second to parse
+// (about 557 000 steps at 25 000 lines), so only the clock can stop it early.
+func quoteLines() []uint16 { return wtf8.Units(strings.Repeat("> a\n", 25_000)) }
+
+// TestParseDeadlineIsRecheckedDuringTheParse: the clock is polled while a parse runs, not only
+// at its first check. A parse that fits the step budget but outlasts the deadline stops at the
+// first poll after it (checkEvery units later) with the work it had done, not at the end.
+func TestParseDeadlineIsRecheckedDuringTheParse(t *testing.T) {
+	source := quoteLines()
+	_, whole, err := visibleTextUnitsSteps(source, MaxParseSteps)
+	if err != nil {
+		t.Fatalf("the text must fit the step budget to isolate the clock: %v after %d steps", err, whole)
+	}
+	_, steps, err := visibleTextUnitsLimited(source, limits{maxSteps: MaxParseSteps, deadline: time.Now().Add(20 * time.Millisecond)})
+	if !errors.Is(err, micromark.ErrOutOfTime) {
+		t.Fatalf("a parse that outlasts its deadline: %v after %d of %d steps, want ErrOutOfTime", err, steps, whole)
+	}
+	if steps >= whole {
+		t.Errorf("declined only after all %d steps", steps)
+	}
+}
+
+// TestProductionParseLimit pins the wall-clock limits and that the production entry point
+// really declines past them: a text that fits the step budget does not run for seconds.
+func TestProductionParseLimit(t *testing.T) {
+	if ParseTimeLimit != 250*time.Millisecond || RequestTimeLimit != 300*time.Millisecond {
+		t.Fatalf("limits are %v and %v, want 250ms and 300ms", ParseTimeLimit, RequestTimeLimit)
+	}
+	began := time.Now()
+	_, err := VisibleTextUnitsOrErr(quoteLines())
+	if elapsed := time.Since(began); err == nil && elapsed > 2*ParseTimeLimit {
+		t.Errorf("answered after %v, past twice the %v limit", elapsed, ParseTimeLimit)
+	}
+}
+
+// TestPageStopsAtRequestTime: a page of parents that are each fine alone is cut off by the
+// time they add up to, through NewRenderer and nothing set by hand: the first ones answer,
+// the rest decline as request declines, and the request does not run on past its allowance.
+func TestPageStopsAtRequestTime(t *testing.T) {
+	renderer := NewRenderer(context.Background())
+	before := Declines()
+	began := time.Now()
+	answered, declined := 0, 0
+	for index := 0; index < 30; index++ {
+		parent := replyOfSize(33<<10) + "\n\nparent " + strings.Repeat("x", index)
+		if _, err := renderer.VisibleTextUnits(wtf8.Units(parent)); err == nil {
+			answered++
+		} else {
+			declined++
+		}
+	}
+	if declined == 0 || renderer.spent < RequestTimeLimit/2 {
+		t.Errorf("30 parents of 33 KB: %d answered, %d declined, %v spent of %v", answered, declined, renderer.spent, RequestTimeLimit)
+	}
+	if after := Declines(); after[ReasonRequest] == before[ReasonRequest] {
+		t.Errorf("no request decline was counted: %v -> %v", before, after)
+	}
+	if elapsed := time.Since(began); elapsed > RequestTimeLimit+3*ParseTimeLimit {
+		t.Errorf("the page took %v, past its %v allowance", elapsed, RequestTimeLimit)
+	}
+}
+
+// TestRendererKeysOnTheWholeText: texts that agree on a prefix, on their length, or differ by
+// one lone surrogate each get their own answer from one Renderer, in either order.
+func TestRendererKeysOnTheWholeText(t *testing.T) {
+	sources := [][]uint16{
+		wtf8.Units("0123456789abcdef# one\n"),
+		wtf8.Units("0123456789abcdef# two\n"),
+		wtf8.Units("0123456789abcdef# one!"),
+		wtf8.Units("0123456789abcdef# one\n\n- x"),
+		wtf8.Units("0123456789abcdef# one\n\n- y"),
+		{'#', ' ', 0xD800, 'x'},
+		{'#', ' ', 0xDC00, 'x'},
+		{'#', ' ', 0xFFFD, 'x'},
+		{'#', ' ', 0xD7FF, 'x'},
+		{'#', ' ', 0xE000, 'x'},
+		{'#', ' ', 0xD83D, 0xDE00},
+		{'#', ' ', 0xDE00, 0xD83D},
+	}
+	want := make([][]uint16, len(sources))
+	for index, source := range sources {
+		want[index] = VisibleTextUnits(source)
+	}
+	renderer := unhurried()
+	for round := 0; round < 2; round++ {
+		for step := range sources {
+			index := step
+			if round == 1 {
+				index = len(sources) - 1 - step
+			}
+			got, err := renderer.VisibleTextUnits(sources[index])
+			if err != nil || !equalUnits(got, want[index]) {
+				t.Errorf("round %d, text %x: got %x (%v), want %x", round, sources[index], got, err, want[index])
+			}
+		}
+	}
+	if len(renderer.memo) != len(sources) {
+		t.Errorf("%d distinct texts made %d memo entries", len(sources), len(renderer.memo))
+	}
+}
+
+// TestLinkHeavyRepliesAnswerUpToTheDocumentedThreshold pins the cost of the label-end charge
+// (see resolveToLabelEnd): 400 inline links in 6 KB answer, 1 200 decline to TypeScript.
+func TestLinkHeavyRepliesAnswerUpToTheDocumentedThreshold(t *testing.T) {
+	if _, err := visibleTextUnits(wtf8.Units(strings.Repeat("[a](http://b.c) ", 400)), MaxParseSteps); err != nil {
+		t.Errorf("400 links: %v", err)
+	}
+	if _, err := visibleTextUnits(wtf8.Units(strings.Repeat("- [Title](url) - description\n", 500)), MaxParseSteps); err != nil {
+		t.Errorf("a list of 500 links: %v", err)
+	}
+	if _, err := visibleTextUnits(wtf8.Units(strings.Repeat("[a](http://b.c) ", 1200)), MaxParseSteps); err == nil {
+		t.Error("1200 links answered: the over-charge is gone, update the comment and section 76")
+	}
+}
