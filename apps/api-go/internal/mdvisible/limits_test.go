@@ -222,3 +222,95 @@ func TestRendererStopsAtItsRequestTime(t *testing.T) {
 		t.Errorf("a parse over the request's allowance: %v, want ErrOutOfTime", err)
 	}
 }
+
+// TestDeclinesAreCountedAndLogged: every production decline counts once under its reason and
+// logs one Info line with that reason, the sizes and the times, and never the text.
+func TestDeclinesAreCountedAndLogged(t *testing.T) {
+	var logged bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	defer slog.SetDefault(previous)
+
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	spentRequest := unhurried()
+	spentRequest.spent = spentRequest.requestLimit
+	nearlySpent := NewRendererWithin(context.Background(), time.Hour, time.Hour)
+	nearlySpent.spent = time.Hour - time.Nanosecond
+	secret := "needle-in-the-text"
+
+	cases := []struct {
+		reason  string
+		decline func() error
+	}{
+		{ReasonSteps, func() error {
+			_, err := unhurried().VisibleTextUnits(shapeUnits(slowShapes["quote-nest"], 25_000))
+			return err
+		}},
+		{ReasonDepth, func() error {
+			_, err := unhurried().VisibleTextUnits(wtf8.Units(strings.Repeat("> ", MaxTreeDepth+40) + secret))
+			return err
+		}},
+		{ReasonTime, func() error {
+			_, err := NewRendererWithin(context.Background(), time.Nanosecond, time.Hour).VisibleTextUnits(wtf8.Units(replyOfSize(20 << 10)))
+			return err
+		}},
+		{ReasonRequest, func() error { _, err := spentRequest.VisibleTextUnits(wtf8.Units("# " + secret)); return err }},
+		{ReasonRequest, func() error { _, err := nearlySpent.VisibleTextUnits(wtf8.Units(replyOfSize(20 << 10))); return err }},
+		{ReasonPanic, func() error {
+			_, err := NewRendererWithin(stalledContext{context.Background()}, time.Hour, time.Hour).VisibleTextUnits(wtf8.Units(replyOfSize(20 << 10)))
+			return err
+		}},
+		{ReasonCanceled, func() error {
+			_, err := NewRendererWithin(canceled, time.Hour, time.Hour).VisibleTextUnits(wtf8.Units(replyOfSize(20 << 10)))
+			return err
+		}},
+	}
+	for _, tc := range cases {
+		before, logBefore := Declines(), strings.Count(logged.String(), "level=INFO")
+		if err := tc.decline(); err == nil {
+			t.Errorf("%s: answered", tc.reason)
+			continue
+		}
+		after := Declines()
+		for reason, count := range after {
+			want := before[reason]
+			if reason == tc.reason {
+				want++
+			}
+			if count != want {
+				t.Errorf("%s: counter %s went from %d to %d, want %d", tc.reason, reason, before[reason], count, want)
+			}
+		}
+		lines := strings.Split(strings.TrimSpace(logged.String()), "\n")
+		if strings.Count(logged.String(), "level=INFO") != logBefore+1 || !strings.Contains(lines[len(lines)-1], "reason="+tc.reason) {
+			t.Errorf("%s: want one more Info line with the reason, got %q", tc.reason, lines[len(lines)-1])
+		}
+	}
+	if strings.Contains(logged.String(), secret) {
+		t.Error("the log carries the text")
+	}
+
+	// An answer is not a decline, and a remembered decline is not counted twice.
+	before, lines := Declines(), strings.Count(logged.String(), "level=INFO")
+	renderer := unhurried()
+	slow := shapeUnits(slowShapes["quote-nest"], 25_000)
+	renderer.VisibleTextUnits(slow)
+	renderer.VisibleTextUnits(slow)
+	renderer.VisibleTextUnits(wtf8.Units("# fine"))
+	if after := Declines(); after[ReasonSteps] != before[ReasonSteps]+1 || strings.Count(logged.String(), "level=INFO") != lines+1 {
+		t.Errorf("one decline, remembered once and one answer: counters %v -> %v", before, after)
+	}
+	// The package-level entry point counts too.
+	before = Declines()
+	if _, err := VisibleTextUnitsOrErr(shapeUnits(slowShapes["quote-nest"], 25_000)); err == nil {
+		t.Fatal("answered a text built to be slow")
+	}
+	after := Declines()
+	if after[ReasonSteps]+after[ReasonTime] != before[ReasonSteps]+before[ReasonTime]+1 {
+		t.Errorf("VisibleTextUnitsOrErr decline not counted: %v -> %v", before, after)
+	}
+}
+
+// unhurried is a Renderer that only the step and depth limits can stop.
+func unhurried() *Renderer { return NewRendererWithin(context.Background(), time.Hour, time.Hour) }

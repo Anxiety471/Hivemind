@@ -53,6 +53,9 @@ const RequestTimeLimit = time.Second
 // tokenizer that stalls, a missing state. The caller declines it like any other.
 var ErrPanic = errors.New("mdvisible: the Markdown parse failed")
 
+// errTooDeep is ErrTooComplex for nesting rather than work, so a decline can say which.
+var errTooDeep = fmt.Errorf("%w: nesting deeper than %d", micromark.ErrTooComplex, MaxTreeDepth)
+
 // limits are the bounds of one parse. The zero value is unlimited.
 type limits struct {
 	maxSteps int
@@ -66,7 +69,11 @@ type limits struct {
 // it returns an error, so a procedure can decline to the TypeScript
 // implementation before it has written anything.
 func VisibleTextUnitsOrErr(source []uint16) ([]uint16, error) {
-	units, _, err := visibleTextUnitsLimited(source, limits{maxSteps: MaxParseSteps, deadline: time.Now().Add(ParseTimeLimit)})
+	began := time.Now()
+	units, steps, err := visibleTextUnitsLimited(source, limits{maxSteps: MaxParseSteps, deadline: began.Add(ParseTimeLimit)})
+	if err != nil {
+		recordDecline(declineReason(err, false), len(source), steps, time.Since(began), 0)
+	}
 	return units, err
 }
 
@@ -101,11 +108,11 @@ func visibleTextUnitsLimited(source []uint16, bound limits) (units []uint16, ste
 	// check on the finished tree is still the exact one, but listing a document
 	// nested tens of thousands deep before refusing it is quadratic work.
 	if bound.maxSteps > 0 && containerDepth(events) > MaxTreeDepth {
-		return nil, budget.Steps, micromark.ErrTooComplex
+		return nil, budget.Steps, errTooDeep
 	}
 	root := mdast.FromEvents(events, budget)
 	if bound.maxSteps > 0 && treeDepth(root) > MaxTreeDepth {
-		return nil, budget.Steps, micromark.ErrTooComplex
+		return nil, budget.Steps, errTooDeep
 	}
 	salvageSkippedTableHTML(root, false)
 	return hasttext.VisibleText(root), budget.Steps, nil
@@ -164,14 +171,20 @@ func (r *Renderer) VisibleTextUnits(source []uint16) ([]uint16, error) {
 	var err error
 	if remaining := r.requestLimit - r.spent; remaining <= 0 {
 		err = micromark.ErrOutOfTime
+		recordDecline(ReasonRequest, len(source), 0, 0, r.spent)
 	} else {
 		began := time.Now()
-		units, _, err = visibleTextUnitsLimited(source, limits{
+		var steps int
+		units, steps, err = visibleTextUnitsLimited(source, limits{
 			maxSteps: MaxParseSteps,
 			deadline: began.Add(min(r.parseLimit, remaining)),
 			context:  r.ctx,
 		})
-		r.spent += time.Since(began)
+		elapsed := time.Since(began)
+		r.spent += elapsed
+		if err != nil {
+			recordDecline(declineReason(err, remaining < r.parseLimit), len(source), steps, elapsed, r.spent)
+		}
 	}
 	r.memo[key] = rendered{units, err}
 	return units, err
