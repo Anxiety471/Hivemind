@@ -29,6 +29,17 @@
 {"name":"hand/table-align","text":"YQAJAGIACQBjAAoAMQAJADIACQAzAA=="}
 {"name":"hand/table-escape","text":"YQAgAHwAIABiAAkAYwAKAGAAeAAJAHkAYAA="}
 {"name":"hand/table-html","text":"YQAJAGIACgAgAAkAQwBoAGEAcgB0AA=="}
+{"name":"hand/table-br-slash-space","text":"YQAgAGIACQBjAAoAMQAJADIA"}
+{"name":"hand/table-br-space","text":"YQAgAGIACQBjAAoAMQAJADIA"}
+{"name":"hand/table-br-tab","text":"YQAgAGIACQBjAAoAMQAJADIA"}
+{"name":"hand/table-br-upper","text":"YQAgAGIACQBjAAoAMQAJADIA"}
+{"name":"hand/table-br-slash","text":"YQAgAGIACQBjAAoAMQAJADIA"}
+{"name":"hand/table-br-nbsp","text":"YQA8AGIAcgCgAD4AYgAJAGMACgAxAAkAMgA="}
+{"name":"hand/table-br-name-continues","text":"YQBiAAkAYwAKADEACQAyAA=="}
+{"name":"hand/table-img-surrogate-pair","text":"PdgA3gkAeQAKADEACQAyAA=="}
+{"name":"hand/table-img-surrogate-decimal","text":"PdgA3iEACQB5AAoAMQAJADIA"}
+{"name":"hand/table-img-surrogate-lone","text":"YQA92GIACQB5AAoAMQAJADIA"}
+{"name":"hand/table-img-noncharacter-refs","text":"/v/Q/f//CQB5AAoAMQAJADIA"}
 {"name":"hand/table-html-long","text":"YQAKAGEAIAAmACAAYgA="}
 {"name":"hand/table-soon","text":"YQAJAGIACgAxAAkAMgA="}
 {"name":"hand/table-inline-only","text":"fAAgAGEAIAB8ACAAYgAgAHwA"}
