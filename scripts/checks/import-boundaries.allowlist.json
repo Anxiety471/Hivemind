@@ -47,6 +47,7 @@
     "apps/api-go/tools/cron-golden.mts -> ../../../packages/core/src/routines/schedule.js",
     "apps/api-go/tools/drive-hidden-mime-fixture.mts -> ../../../packages/contracts/src/integrations/mcp-app.ts",
     "apps/api-go/tools/drive-hidden-mime-fixture.mts -> ../../../packages/contracts/src/threads/attachments.ts",
+    "apps/api-go/tools/dropped-html-corpus.mts -> ../../../packages/contracts/src/text/markdown-text.js",
     "apps/api-go/tools/gen-attachment-golden.mts -> ../../../packages/core/src/messages/attachments.ts",
     "apps/api-go/tools/infra-a-proof.mts -> ../../../packages/adapters/src/notifications/realtime.js",
     "apps/api-go/tools/infra-a-proof.mts -> ../../../packages/core/src/messages/events.js",

@@ -18,7 +18,7 @@ const jsSpaceClass = `[\t\n\v\f\r \x{00a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{20
 
 var (
 	// /^<br[\s/>]/i
-	brTag = regexp.MustCompile(`(?i)^<br(?:` + jsSpaceIntrinsic + `|[/>])`)
+	brTag = regexp.MustCompile(`(?i)^<br[` + jsSpaceIntrinsic + `/>]`)
 	// /^<img(?=[\s/>])((?:[^"'<>]|"[^"]*"|'[^']*')*)/i — Go has no lookahead, so
 	// the character after `<img` is checked procedurally in droppedTableHTMLText.
 	imgTag = regexp.MustCompile(`(?is)^<img((?:[^"'<>]|"[^"]*"|'[^']*')*)>`)
@@ -88,7 +88,11 @@ func decodeHTMLEntities(value string) string {
 	named := map[string]string{
 		"amp": "&", "apos": "'", "gt": ">", "lt": "<", "nbsp": "\u00a0", "quot": `"`,
 	}
-	return entity.ReplaceAllStringFunc(value, func(match string) string {
+	// String.fromCodePoint(0xD83D) is a lone surrogate, and two of them written
+	// as references concatenate into one astral character. Go's string(rune)
+	// turns a surrogate into U+FFFD, so a numeric reference is built as UTF-16
+	// units and the pieces are joined as units at the end.
+	replaced := entity.ReplaceAllStringFunc(value, func(match string) string {
 		code := entity.FindStringSubmatch(match)[1]
 		if !strings.HasPrefix(code, "#") {
 			if text, present := named[strings.ToLower(code)]; present {
@@ -107,8 +111,19 @@ func decodeHTMLEntities(value string) string {
 		if !ok || point <= 0 || point > 0x10FFFF {
 			return match
 		}
-		return wtf8.FromUnits(wtf8.Units(string(rune(point))))
+		return wtf8.FromUnits(codePointUnits(point))
 	})
+	return wtf8.FromUnits(wtf8.Units(replaced))
+}
+
+// codePointUnits is String.fromCodePoint(point) as UTF-16 units: one unit for
+// any BMP value (a surrogate half included), a pair above U+FFFF.
+func codePointUnits(point int) []uint16 {
+	if point < 0x10000 {
+		return []uint16{uint16(point)}
+	}
+	point -= 0x10000
+	return []uint16{uint16(0xD800 + point>>10), uint16(0xDC00 + point&0x3FF)}
 }
 
 // parseInteger is Number.parseInt for a run of digits (leading zeros fine).

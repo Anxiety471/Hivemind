@@ -20,6 +20,11 @@ const years = new Date(Date.UTC(2020, 0, 1));
 
 /** Markdown parents, each leading with the construct under test. */
 export const MARKDOWN_PARENTS: Array<[string, string]> = [
+  ["zz-br-space", "| a<br />b | c |\n|---|---|\n| 1 | 2 |"],
+  ["zz-br-gt-space", "| a<br >b |\n|---|\n| 1 |"],
+  ["zz-br-tab", "| a<br\t>b |\n|---|\n| 1 |"],
+  ["zz-br-upper-space", "| a<BR />b | c |\n|---|---|\n| 1 | 2 |"],
+  ["zz-img-surrogate", "| <img alt=\"&#xD83D;&#xDE00;\"> | y |\n|---|---|\n| 1 | 2 |"],
   ["bold", "**Bold** start, then _italic_ and `code`"],
   ["multiline", "line one\nline two"],
   ["heading", "# Release notes\n\nBody text follows."],
@@ -210,6 +215,8 @@ export function markdownReplyCases(system: System): Case[] {
     "bold",
     "multiline",
     "table-html-br",
+    "zz-br-space",
+    "zz-img-surrogate",
     "table-html-img",
     "html-block",
     "autolink-literal",
