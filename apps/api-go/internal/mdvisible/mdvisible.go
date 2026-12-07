@@ -146,6 +146,8 @@ type Renderer struct {
 	requestLimit time.Duration
 	spent        time.Duration
 	memo         map[string]rendered
+	declined     int            // parses this request declined (a remembered decline is not another)
+	first        *declineRecord // the first of them, for the one log line of the request
 }
 
 type rendered struct {
@@ -164,6 +166,27 @@ func NewRendererWithin(ctx context.Context, parse, request time.Duration) *Rende
 	return &Renderer{ctx: ctx, parseLimit: parse, requestLimit: request, memo: map[string]rendered{}}
 }
 
+// noteDecline counts the decline and keeps the first one of the request for Flush: a page whose
+// time ran out declines every remaining parent, which would otherwise be a line each per read.
+func (r *Renderer) noteDecline(decline declineRecord) {
+	countDecline(decline.reason)
+	r.declined++
+	if r.first == nil {
+		r.first = &decline
+	}
+}
+
+// Flush writes the request's one decline log line, if it had a decline: the first decline's
+// reason, size, steps and time, with the number of declines in all. Call it once the request's
+// texts are rendered; it writes the line once, and again only for declines after it.
+func (r *Renderer) Flush() {
+	if r.first == nil {
+		return
+	}
+	logDecline(*r.first, r.spent, r.declined)
+	r.first = nil
+}
+
 // VisibleTextUnits is VisibleTextUnitsOrErr under the request's context and
 // time. A decline is remembered too: the next reply to the same parent does not
 // spend another ParseTimeLimit finding out.
@@ -176,7 +199,7 @@ func (r *Renderer) VisibleTextUnits(source []uint16) ([]uint16, error) {
 	var err error
 	if remaining := r.requestLimit - r.spent; remaining <= 0 {
 		err = micromark.ErrOutOfTime
-		recordDecline(ReasonRequest, len(source), 0, 0, r.spent)
+		r.noteDecline(declineRecord{reason: ReasonRequest, units: len(source)})
 	} else {
 		began := time.Now()
 		var steps int
@@ -188,7 +211,7 @@ func (r *Renderer) VisibleTextUnits(source []uint16) ([]uint16, error) {
 		elapsed := time.Since(began)
 		r.spent += elapsed
 		if err != nil {
-			recordDecline(declineReason(err, remaining < r.parseLimit), len(source), steps, elapsed, r.spent)
+			r.noteDecline(declineRecord{declineReason(err, remaining < r.parseLimit), len(source), steps, elapsed})
 		}
 	}
 	r.memo[key] = rendered{units, err}

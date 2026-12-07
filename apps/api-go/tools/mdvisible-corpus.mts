@@ -98,6 +98,19 @@ const hand: [string, string][] = [
   ["footnote-break-flags-min-b", "[^1]:**\n<em><p>\n\n[^1] b"],
   ["footnote-break-flags-min-c", "[^1]:**\n<em><p>\n\n[^1]"],
   ["footnote-break-flags-two-refs", "[^1]:*\n<i>\n\n[^1] [^1]"],
+  // A bidi control between a space and the line ending is dropped by hast-util-to-text before it
+  // trims, so the space is no longer next to the break and stays unless the inner lines are
+  // collapsed against a break: the case that separates the break-after flag of collectText.
+  ["bidi-s10-lrm-em", "a \u200e\nb *c*"],
+  ["bidi-s10-lrm-strong", "a \u200e\nb **c**"],
+  ["bidi-s10-bidi-tab", "a\t\u202a\nb *c*"],
+  ["bidi-s10-rlm-link", "a \u200f\nb [c](http://x.y)"],
+  ["bidi-s10-alm-code", "a \u061c\nb `c`"],
+  ["bidi-s10-two-lines", "a \u200e\nb \u200e\nc *d*"],
+  ["bidi-s10-nobidi", "a \nb *c*"],
+  ["bidi-s10-last-line", "a \u200e\nb"],
+  ["bidi-s10-isolate", "a \u2066\nb *c*"],
+  ["bidi-s10-after-br", "a \u200e\nb<br>c"],
   ["footnote-trailing-break", "a[^2]\n\n[^2]: y  \n    </i>"],
   ["table-br-slash-space", "| a<br />b | c |\n|---|---|\n| 1 | 2 |"],
   ["table-br-space", "| a<br >b | c |\n|---|---|\n| 1 | 2 |"],

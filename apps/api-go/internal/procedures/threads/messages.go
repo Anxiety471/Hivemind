@@ -394,6 +394,7 @@ func (s snapshotReader) toMessages(rows []messageRow) ([]map[string]any, error) 
 	// slow page holds one connection (and the thread's FOR SHARE lock) for at most 300 ms
 	// instead of costing a second read pass.
 	renderer := mdvisible.NewRenderer(s.ctx)
+	defer renderer.Flush()
 	messages := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
 		message, err := threadMessage(row, authors, renderer)
