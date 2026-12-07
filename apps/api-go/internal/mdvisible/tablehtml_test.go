@@ -108,6 +108,11 @@ func TestSurrogateReferencesJoin(t *testing.T) {
 		if !ok || !equalUnits(wtf8.Units(got), tc.want) {
 			t.Errorf("%s: got %q (%v), want units %x", tc.html, escapeUnits(wtf8.Units(got)), ok, tc.want)
 		}
+		// The string is the canonical WTF-8 of those units (a pair is one 4-byte character, not
+		// two surrogate halves), the form every other producer of text values uses.
+		if got != wtf8.FromUnits(tc.want) {
+			t.Errorf("%s: %x is not the canonical encoding of %x", tc.html, got, tc.want)
+		}
 	}
 	for _, html := range []string{"<br />", "<br >", "<br\t>", "<BR />", "<br\n/>", "<br/>", "<br>"} {
 		if got, ok := droppedTableHTMLText(html); !ok || got != " " {
