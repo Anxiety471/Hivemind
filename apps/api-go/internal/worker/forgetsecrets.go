@@ -192,12 +192,11 @@ func (h *ForgetSecrets) expireWaitHoldingSecrets(ctx context.Context, logger *sl
 	if err != nil {
 		return time.Time{}, err
 	}
-	switch {
-	case run.ID == "":
-		return time.Time{}, nil
-	case !due.IsZero():
+	// A run that is gone or no longer waiting leaves due zero and holds false, so it ends here.
+	if !due.IsZero() {
 		return due, nil
-	case !holds:
+	}
+	if !holds {
 		return time.Time{}, nil
 	}
 	return time.Time{}, h.expireOne(ctx, logger, actor, run)
