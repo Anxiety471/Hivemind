@@ -444,3 +444,56 @@ func TestForeignLocksSeesOnlyOtherWorkersOnOwnedTasks(t *testing.T) {
 		t.Fatalf("foreign locks = %+v, want only the TypeScript worker's job of the owned task", locks)
 	}
 }
+
+// A claimer that meets a row another claimer is locking moves on instead of waiting for it:
+// without `skip locked` two workers would queue behind one another on the same job.
+func TestClaimSkipsAJobAnotherClaimerHasLocked(t *testing.T) {
+	pool := testPool(t)
+	name := task(t, pool)
+	q, ids, byID := queueFor(t, pool, name, "rakazo-go-worker-skip")
+	addJob(t, pool, name, `{"n":1}`, jobOptions{priority: -10})
+	addJob(t, pool, name, `{"n":2}`, jobOptions{})
+	ctx := context.Background()
+	holder, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer holder.Rollback(ctx)
+	var lockedID int64
+	if err := holder.QueryRow(ctx, `select id from graphile_worker._private_jobs where task_id = any($1::int[]) order by priority, run_at limit 1 for update`, ids).Scan(&lockedID); err != nil {
+		t.Fatal(err)
+	}
+	within, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	job, err := q.Claim(within, ids, byID)
+	if err != nil || job == nil {
+		t.Fatalf("Claim = %v, %v; it must take the unlocked job, not wait for the locked one", job, err)
+	}
+	if job.ID == lockedID {
+		t.Fatal("claimed the row another transaction holds")
+	}
+}
+
+// A named queue another claimer is locking is skipped the same way, so its jobs are not claimed
+// out from under the worker that holds the queue.
+func TestClaimSkipsANamedQueueAnotherClaimerHasLocked(t *testing.T) {
+	pool := testPool(t)
+	name := task(t, pool)
+	q, ids, byID := queueFor(t, pool, name, "rakazo-go-worker-skipq")
+	addJob(t, pool, name, `{"n":1}`, jobOptions{queue: name + ".q"})
+	ctx := context.Background()
+	holder, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer holder.Rollback(ctx)
+	if _, err := holder.Exec(ctx, `select id from graphile_worker._private_job_queues where queue_name = $1 for update`, name+".q"); err != nil {
+		t.Fatal(err)
+	}
+	within, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	job, err := q.Claim(within, ids, byID)
+	if err != nil || job != nil {
+		t.Fatalf("Claim = %v, %v; a queue being locked elsewhere must be skipped without waiting", job, err)
+	}
+}

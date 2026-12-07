@@ -348,7 +348,7 @@ func TestForgetSecretsDeclinesPendingSteeringWithoutWriting(t *testing.T) {
 	}
 	err := s.handler.Task(context.Background(), s.job())
 	var back *graphile.ReturnError
-	if !errors.As(err, &back) || back.Reason != DeclinedSteering || back.Delay != DeclineDelay {
+	if !errors.As(err, &back) || back.Reason != DeclinedSteering || back.Delay != 30*time.Second {
 		t.Fatalf("Task = %v, want the steering decline", err)
 	}
 	if v := s.run(t); v.status != "waiting_input" {
@@ -375,7 +375,7 @@ func TestForgetSecretsDeclinesAPushOnlyWhenTheUserHasRegistrations(t *testing.T)
 	}
 	err := s.handler.Task(context.Background(), s.job())
 	var back *graphile.ReturnError
-	if !errors.As(err, &back) || back.Reason != DeclinedPush {
+	if !errors.As(err, &back) || back.Reason != DeclinedPush || back.Delay != 30*time.Second {
 		t.Fatalf("Task = %v, want the push decline", err)
 	}
 	if v := s.run(t); v.status != "waiting_input" {
