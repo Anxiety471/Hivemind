@@ -100,6 +100,9 @@ type runOptions struct {
 	poll, grace time.Duration
 	poolID      string
 	check       bool
+	// recordedRevision maps the migration number read from graphile_worker.migrations; nil keeps it.
+	// Tests use it to present a revision the shared fixture schema cannot be put into.
+	recordedRevision func(int) int
 }
 
 func run(logger *slog.Logger, owned []string, options runOptions) error {
@@ -116,8 +119,9 @@ func run(logger *slog.Logger, owned []string, options runOptions) error {
 	if !strings.HasPrefix(options.poolID, poolPrefix) {
 		return fmt.Errorf("pool id %q must start with %q so the ownership check can recognise this binary's locks", options.poolID, poolPrefix)
 	}
-	schema := strings.TrimSpace(os.Getenv("GRAPHILE_WORKER_SCHEMA"))
-	if schema != "" && schema != "graphile_worker" {
+	// Exactly as the library reads it (`process.env.GRAPHILE_WORKER_SCHEMA || "graphile_worker"`):
+	// a padded value would name a different schema there, so it is refused rather than trimmed.
+	if schema := os.Getenv("GRAPHILE_WORKER_SCHEMA"); schema != "" && schema != "graphile_worker" {
 		return fmt.Errorf("GRAPHILE_WORKER_SCHEMA %q is not supported: this consumer's SQL names graphile_worker explicitly", schema)
 	}
 	deployment, err := config.LoadWorker()
@@ -178,6 +182,9 @@ func run(logger *slog.Logger, owned []string, options runOptions) error {
 	if err != nil {
 		return err
 	}
+	if options.recordedRevision != nil {
+		revision = options.recordedRevision(revision)
+	}
 	if revision != graphile.SchemaRevision {
 		return fmt.Errorf("graphile_worker schema revision %d, but this consumer's SQL targets %d (graphile-worker 0.18.0); let the TypeScript worker migrate it first", revision, graphile.SchemaRevision)
 	}
@@ -205,7 +212,7 @@ func run(logger *slog.Logger, owned []string, options runOptions) error {
 	if options.check {
 		encoded, _ := json.Marshal(plan)
 		fmt.Println(string(encoded))
-		fmt.Fprintln(os.Stderr, "hand-over order: 1) set worker_ownership owner='go' for each task; 2) the TypeScript worker drops the identifier (5 s cache or restart); 3) wait until no job of it is locked by another pool (this check does that); 4) start this worker. Rollback is the reverse after SIGTERM release. The 5 s cache is not itself a safety property (design.md 73a).")
+		fmt.Fprintln(os.Stderr, handOver)
 		return nil
 	}
 
@@ -219,6 +226,17 @@ func run(logger *slog.Logger, owned []string, options runOptions) error {
 	logger.Info("worker.starting", "plan", plan)
 	return runner.Run(ctx)
 }
+
+// handOver is what an operator follows when moving a task between the two workers. The
+// TypeScript worker fixes its task list when it launches its runner, so changing the ownership
+// row does nothing to a running one: only a restart makes it stop (or start) listing a task.
+const handOver = "hand-over order (design.md 73a): " +
+	"1) set worker_ownership owner='go' for each task; " +
+	"2) RESTART the TypeScript worker: its task list is fixed per runner launch, so until it restarts it keeps claiming the task, and its drain can take up to JOB_DRAIN_TIMEOUT_MS; " +
+	"3) run this check until no job of the task is locked by another pool; " +
+	"4) start this worker. " +
+	"Rollback: set the row back to 'ts', RESTART the TypeScript worker so it lists the task again, and only then stop this worker (SIGTERM releases its jobs); stopping this worker first leaves the task with no consumer. " +
+	"The ownership cache is not a safety property; the restart is."
 
 // newPoolID is a locked_by value no other process shares.
 func newPoolID() (string, error) {
