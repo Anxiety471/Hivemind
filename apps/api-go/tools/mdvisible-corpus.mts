@@ -84,6 +84,14 @@ const hand: [string, string][] = [
   ["table-align", "a | b | c\n:- | :-: | -:\n1 | 2 | 3"],
   ["table-escape", "| a \\| b | c |\n| --- | --- |\n| `x|y` | z |"],
   ["table-html", "| a | b |\n| --- | --- |\n| <br> | <img alt=\"Chart\"> |"],
+  // A footnote's back reference appends a space to the definition's last text; when that text ends
+  // in a line ending (a raw HTML tag dropped from the end of the line), the space is the
+  // continuation of a segment break and collapses with it.
+  ["footnote-trailing-html", "a[^2]\n\n[^2]: y\n    </i>"],
+  ["footnote-trailing-html-span", "a[^1][^2]\n\n[^1]: x\n[^2]: y > > <span>\n    block7?\n    </span>"],
+  ["footnote-trailing-html-two-lines", "a[^2]\n\n[^2]: first\n    second\n    <b>"],
+  ["footnote-trailing-text-newline", "a[^2]\n\n[^2]: y\n    z"],
+  ["footnote-trailing-break", "a[^2]\n\n[^2]: y  \n    </i>"],
   ["table-br-slash-space", "| a<br />b | c |\n|---|---|\n| 1 | 2 |"],
   ["table-br-space", "| a<br >b | c |\n|---|---|\n| 1 | 2 |"],
   ["table-br-tab", "| a<br\t>b | c |\n|---|---|\n| 1 | 2 |"],
@@ -178,6 +186,16 @@ const REFERENCES = [
   "amp;", "AMP;", "Amp;", "lt;", "LT;", "copy;", "COPY;", "Copy;", "NotEqualTilde;", "bigcup;", "Zopf;", "zopf;", "ThickSpace;",
   "nbsp;", "NBSP;", "amp", "ampx;", "&amp;", "notit;", "notin;",
 ];
+// Every character micromark-extension-gfm-autolink-literal treats as trailing punctuation, once
+// and doubled, after each protocol: whether the link ends before it shows only in the token
+// stream (the visible text is the same), which is what TestEvents compares.
+for (const mark of ["!", '"', "&", "'", ")", "*", ",", ".", ":", ";", "<", "?", "]", "_", "~"]) {
+  add(`autolink-trail/${mark}`, `see https://x.test/a${mark} and www.x.test/b${mark}${mark} then`);
+  add(`autolink-trail-end/${mark}`, `see https://x.test/a${mark}`);
+}
+add("autolink-trail/entity", "see https://x.test/a&amp; and https://x.test/b&copy; and https://x.test/c&x");
+add("autolink-trail/paren", "see (https://x.test/a) and https://x.test/b) and https://x.test/c(d)");
+
 for (const reference of REFERENCES) add(`charref/${reference}`, `a &${reference} b`);
 
 // ---------------------------------------------------------------------------

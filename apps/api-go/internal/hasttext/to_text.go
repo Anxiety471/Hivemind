@@ -249,11 +249,17 @@ func collectText(node *hnode, info collectionInfo) []item {
 			}
 			segment = append(segment, unit)
 		}
-		lines = append(lines, trimAndCollapseSpacesAndTabs(
-			segment,
-			start == 0 && info.breakBefore,
-			end == len(value) && info.breakAfter,
-		))
+		// A line that is not the first (last) of the node sits right after (before)
+		// a segment break, which is what `true` says; only the node's own first
+		// and last line take the break its neighbours imply.
+		breakBefore, breakAfter := true, true
+		if start == 0 {
+			breakBefore = info.breakBefore
+		}
+		if end == len(value) {
+			breakAfter = info.breakAfter
+		}
+		lines = append(lines, trimAndCollapseSpacesAndTabs(segment, breakBefore, breakAfter))
 		start = end + 1
 	}
 
