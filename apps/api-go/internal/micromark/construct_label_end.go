@@ -40,7 +40,7 @@ func resolveAllLabelEnd(events []Event, c *Context) []Event {
 
 	// If the events are equal, we don't have to copy newEvents to events.
 	if len(events) != len(newEvents) {
-		events = spliceEvents(events, 0, len(events), newEvents)
+		events = spliceEvents(c, events, 0, len(events), newEvents)
 	}
 	return events
 }
@@ -140,7 +140,7 @@ func resolveToLabelEnd(events []Event, c *Context) []Event {
 
 	// Media close.
 	media = append(media, Event{Kind: ExitEvent, Token: group, Context: c})
-	return spliceEvents(events, open, len(events)-open, media)
+	return spliceEvents(c, events, open, len(events)-open, media)
 }
 
 func tokenizeLabelEnd(c *Context, e *Effects, ok State, nok State) State {

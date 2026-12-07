@@ -1,5 +1,7 @@
 package mdast
 
+import "slices"
+
 // mdast-util-find-and-replace 3.0.0 with unist-util-visit-parents 6.0.1 and
 // unist-util-is 6.0.0 folded in for the one use the GFM autolink literal
 // transform makes of them: visit every `text` node (in document order), skip
@@ -40,7 +42,7 @@ type findPair struct {
 func findAndReplace(tree *Node, list []findPair, ignore []string) {
 	for _, pair := range list {
 		var parents []*Node
-		visitText(tree, &parents, func(node *Node, parents []*Node) (int, bool) {
+		visitText(tree, &parents, 0, func(node *Node, parents []*Node, offset int) (int, bool) {
 			var grandparent *Node
 			for _, parent := range parents {
 				for _, ignored := range ignore {
@@ -51,7 +53,7 @@ func findAndReplace(tree *Node, list []findPair, ignore []string) {
 				grandparent = parent
 			}
 			if grandparent != nil {
-				return replaceInText(pair, node, parents)
+				return replaceInText(pair, node, parents, offset)
 			}
 			return 0, false
 		})
@@ -60,20 +62,20 @@ func findAndReplace(tree *Node, list []findPair, ignore []string) {
 
 // visitText is visitParents(tree, 'text', visitor): the visitor's number result
 // is the index the parent continues from.
-func visitText(node *Node, parents *[]*Node, visitor func(*Node, []*Node) (int, bool)) (int, bool) {
+func visitText(node *Node, parents *[]*Node, offset int, visitor func(*Node, []*Node, int) (int, bool)) (int, bool) {
 	var next int
 	var hasNext bool
 	if node.Type == "text" {
-		next, hasNext = visitor(node, *parents)
+		next, hasNext = visitor(node, *parents, offset)
 	}
 	if len(node.Children) > 0 {
 		*parents = append(*parents, node)
-		for offset := 0; offset < len(node.Children); {
-			childNext, childHasNext := visitText(node.Children[offset], parents, visitor)
+		for childOffset := 0; childOffset < len(node.Children); {
+			childNext, childHasNext := visitText(node.Children[childOffset], parents, childOffset, visitor)
 			if childHasNext {
-				offset = childNext
+				childOffset = childNext
 			} else {
-				offset++
+				childOffset++
 			}
 		}
 		*parents = (*parents)[:len(*parents)-1]
@@ -81,11 +83,15 @@ func visitText(node *Node, parents *[]*Node, visitor func(*Node, []*Node) (int, 
 	return next, hasNext
 }
 
-func replaceInText(pair findPair, node *Node, parents []*Node) (int, bool) {
+func replaceInText(pair findPair, node *Node, parents []*Node, offset int) (int, bool) {
 	parent := parents[len(parents)-1]
 	input := textUnits(node)
 	start := 0
-	index := indexOfChild(parent, node)
+	// The visitor knows the child's offset; the search is only a safeguard.
+	index := offset
+	if index >= len(parent.Children) || parent.Children[index] != node {
+		index = indexOfChild(parent, node)
+	}
 	change := false
 	var nodes []*Node
 
@@ -115,11 +121,7 @@ func replaceInText(pair findPair, node *Node, parents []*Node) (int, bool) {
 		if start < len(input) {
 			nodes = append(nodes, &Node{Type: "text", Value: unitsString(input[start:])})
 		}
-		children := make([]*Node, 0, len(parent.Children)-1+len(nodes))
-		children = append(children, parent.Children[:index]...)
-		children = append(children, nodes...)
-		children = append(children, parent.Children[index+1:]...)
-		parent.Children = children
+		parent.Children = slices.Replace(parent.Children, index, index+1, nodes...)
 	} else {
 		nodes = []*Node{node}
 	}

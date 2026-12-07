@@ -25,6 +25,7 @@ import { asSystem, contentEncryptionOf, sealArtifact } from "../../../packages/d
 import { createApp } from "../../api/src/app.js";
 import { jobCases } from "./contract-job.mts";
 import { replyPreviewCases } from "./contract-reply.mts";
+import { markdownReplyCases } from "./contract-rp2.mts";
 import { askCases } from "./contract-ask.mts";
 import { blockCases } from "./contract-blocks.mts";
 import { CONTRACT_ENCRYPTION_KEY } from "./contract-key.mts";
@@ -819,6 +820,7 @@ const cases: Case[] = [
   ...askCases(system),
   ...blockCases(system),
   ...replyPreviewCases(system),
+  ...markdownReplyCases(system),
   ...spaceRunCases(system),
   ...threadAdversarialCases(system),
   ...threadMoreCases(system),

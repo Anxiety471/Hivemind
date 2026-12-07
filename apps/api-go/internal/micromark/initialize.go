@@ -161,7 +161,7 @@ func initializeDocument(c *Context, e *Effects, ok State, nok State) State {
 				c.Events[index].Token.End = point
 				index++
 			}
-			c.Events = spliceEvents(c.Events, indexBeforeFlow+1, 0, c.Events[indexBeforeExits:])
+			c.Events = spliceEvents(c, c.Events, indexBeforeFlow+1, 0, copyEvents(c.Events[indexBeforeExits:]))
 			c.Events = c.Events[:index]
 		}
 	}
@@ -199,7 +199,7 @@ func initializeDocument(c *Context, e *Effects, ok State, nok State) State {
 				c.Events[index].Token.End = point
 				index++
 			}
-			c.Events = spliceEvents(c.Events, indexBeforeFlow+1, 0, c.Events[indexBeforeExits:])
+			c.Events = spliceEvents(c, c.Events, indexBeforeFlow+1, 0, copyEvents(c.Events[indexBeforeExits:]))
 			c.Events = c.Events[:index]
 			return checkNewContainers(code)
 		}
@@ -394,22 +394,32 @@ func atBreak(c *Context, constructs ConstructTable, code Code) bool {
 // createResolver is initialize/text.js's createResolver.
 func createResolver(extraResolver func(events []Event, c *Context) []Event) func(events []Event, c *Context) []Event {
 	return func(events []Event, c *Context) []Event {
-		enter := -1
-		for index := 0; index <= len(events); index++ {
-			if enter == -1 {
-				if index < len(events) && events[index].Token.Type == "data" {
-					enter = index
-					index++
+		// Adjacent data tokens merge into the first one. The TypeScript splices
+		// each run out of the array; compacting in one pass gives the same
+		// events without moving the tail once per run.
+		write := 0
+		for index := 0; index < len(events); {
+			if events[index].Token.Type == "data" {
+				enter := index
+				run := index + 2
+				for run < len(events) && events[run].Token.Type == "data" {
+					run++
 				}
-			} else if index >= len(events) || events[index].Token.Type != "data" {
-				if index != enter+2 {
-					events[enter].Token.End = events[index-1].Token.End
-					events = spliceEvents(events, enter+2, index-enter-2, nil)
-					index = enter + 2
+				if run != enter+2 {
+					events[enter].Token.End = events[run-1].Token.End
 				}
-				enter = -1
+				events[write] = events[enter]
+				events[write+1] = events[enter+1]
+				write += 2
+				index = run
+				continue
 			}
+			events[write] = events[index]
+			write++
+			index++
 		}
+		clear(events[write:])
+		events = events[:write]
 		if extraResolver != nil {
 			return extraResolver(events, c)
 		}
@@ -485,7 +495,7 @@ func resolveAllLineSuffixes(events []Event, c *Context) []Event {
 					data.Start = token.Start
 					data.End = token.End
 				} else {
-					events = spliceEvents(events, eventIndex, 0, []Event{
+					events = spliceEvents(c, events, eventIndex, 0, []Event{
 						{Kind: EnterEvent, Token: token, Context: c},
 						{Kind: ExitEvent, Token: token, Context: c},
 					})

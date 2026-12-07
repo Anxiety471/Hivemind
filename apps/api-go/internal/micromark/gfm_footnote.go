@@ -123,7 +123,7 @@ func resolveToPotentialGfmFootnoteCall(events []Event, c *Context) []Event {
 		// The ending (`]`, properly parsed and labelled).
 		events[len(events)-2], events[len(events)-1], {Kind: ExitEvent, Token: call, Context: c},
 	}
-	return spliceEvents(events, index, len(events)-index, replacement)
+	return spliceEvents(c, events, index, len(events)-index, replacement)
 }
 
 func tokenizeGfmFootnoteCall(c *Context, e *Effects, ok State, nok State) State {

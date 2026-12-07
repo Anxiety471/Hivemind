@@ -187,8 +187,8 @@ func (c *Context) SliceStream(token *Token) []Chunk { return c.sliceStream(token
 // Write is context.write(): feed more chunks to the tokenizer.
 func (c *Context) Write(chunks []Chunk) []Event { return c.write(chunks) }
 
-// ErrTooComplex reports that a document needs more tokenizer work than the
-// budget allows; callers must decline to the TypeScript implementation for it.
+// ErrTooComplex is the panic value of a parse that passed Parser.MaxSteps. It
+// is never raised without a budget: no input makes the tokenizer loop forever.
 var ErrTooComplex = errors.New("micromark: input too complex to tokenize")
 
 // Parser is micromark's parser: the combined constructs and parse state.
@@ -200,11 +200,30 @@ type Parser struct {
 	// normalized identifiers of the footnote definitions seen so far.
 	GfmFootnotes []string
 
+	// Steps counts the tokenizer steps taken by this parse, across the document
+	// tokenizer and every child tokenizer. When MaxSteps is positive the parse
+	// panics with ErrTooComplex once Steps passes it: the work is superlinear for
+	// some inputs (a list nested n deep takes about n³ steps), so a caller that
+	// must answer in bounded time sets a budget and declines past it.
+	Steps    int
+	MaxSteps int
+
 	content  func(from Point) *Context
 	document func(from Point) *Context
 	flow     func(from Point) *Context
 	str      func(from Point) *Context
 	text     func(from Point) *Context
+}
+
+// charge adds n units of work to the parse and panics with ErrTooComplex once
+// a set budget is spent. A tokenizer step is one unit; work that is not a step
+// (moving events on a splice, scanning back for an opener) is charged in
+// proportion, so a quadratic input is stopped by the same budget.
+func (p *Parser) charge(n int) {
+	p.Steps += n
+	if p.MaxSteps > 0 && p.Steps > p.MaxSteps {
+		panic(ErrTooComplex)
+	}
 }
 
 // Content creates a content tokenizer from a point.

@@ -24,7 +24,7 @@ func onenterdata(c *compiler, token *micromark.Token) {
 func onexitdata(c *compiler, token *micromark.Token) {
 	tail := c.stack[len(c.stack)-1]
 	c.stack = c.stack[:len(c.stack)-1]
-	tail.Value += micromark.String(c.sliceSerialize(token))
+	tail.appendValue(micromark.String(c.sliceSerialize(token)))
 	tail.Position.End = point(token.End)
 }
 
@@ -149,7 +149,7 @@ func onexitcharacterreferencevalue(c *compiler, token *micromark.Token) {
 		}
 		value = result
 	}
-	c.top().Value += value
+	c.top().appendValue(value)
 }
 
 func onexitcharacterreference(c *compiler, token *micromark.Token) {

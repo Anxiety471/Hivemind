@@ -33,6 +33,7 @@ func resolveAllAttention(events []Event, c *Context) []Event {
 			open := index
 
 			// Now walk back to find an opener.
+			scanned := open
 			for open > 0 {
 				open--
 				// Find a token that can open the closer.
@@ -104,11 +105,13 @@ func resolveAllAttention(events []Event, c *Context) []Event {
 							Event{Kind: EnterEvent, Token: events[index].Token, Context: c},
 							Event{Kind: ExitEvent, Token: events[index].Token, Context: c})
 					}
-					events = spliceEvents(events, open-1, index-open+3, nextEvents)
+					c.Parser.charge((index - open) >> 2)
+					events = spliceEvents(c, events, open-1, index-open+3, nextEvents)
 					index = open + len(nextEvents) - offset - 2
 					break
 				}
 			}
+			c.Parser.charge((scanned - open) >> 3)
 		}
 	}
 
