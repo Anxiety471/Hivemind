@@ -7,6 +7,7 @@ import (
 	"os"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -222,6 +223,53 @@ func (s *scene) queuedJob(t *testing.T) (time.Time, bool) {
 		t.Fatal(err)
 	}
 	return at, true
+}
+
+// A run that is not waiting is neither expired nor looked at again later, whatever its age: a
+// requeue for a run that moved on would keep a dead job in the queue until the window passes.
+func TestForgetSecretsDoesNotRequeueARunThatIsNotWaiting(t *testing.T) {
+	s := newScene(t, sceneOptions{status: "queued", updatedAgo: time.Hour, secrets: []string{"run-secret:"}})
+	if err := s.handler.Task(context.Background(), s.job()); err != nil {
+		t.Fatal(err)
+	}
+	if _, queued := s.queuedJob(t); queued {
+		t.Fatal("a run that is not waiting was queued for a later check")
+	}
+	if v := s.run(t); v.status != "queued" {
+		t.Fatalf("run = %+v; only a waiting run is touched", v)
+	}
+}
+
+// The wait becomes due between the first look and the end of the handler: the first clock read says
+// "1 s early", every later one "1 s late". The decision is taken once, so the job is requeued for the
+// moment it came due rather than ending with the wait neither expired nor looked at again (the code
+// before 6421330d5 read the clock twice and lost the job here).
+func TestForgetSecretsDecidesOnceWhenTheWaitComesDueMidHandler(t *testing.T) {
+	for _, holds := range []bool{true, false} {
+		secrets := []string{"mcp-token:"}
+		if holds {
+			secrets = []string{"run-secret:"}
+		}
+		s := newScene(t, sceneOptions{updatedAgo: 24*time.Hour - time.Second, attempt: true, secrets: secrets})
+		var reads atomic.Int32
+		base := s.now
+		s.handler.Now = func() time.Time {
+			if reads.Add(1) == 1 {
+				return base
+			}
+			return base.Add(2 * time.Second)
+		}
+		if err := s.handler.Task(context.Background(), s.job()); err != nil {
+			t.Fatal(err)
+		}
+		_, queued := s.queuedJob(t)
+		if v := s.run(t); v.status != "waiting_input" || !queued {
+			t.Fatalf("holds=%v: status %s, requeued %v; a wait that was not due at the read is requeued, not lost", holds, v.status, queued)
+		}
+		if reads.Load() != 1 {
+			t.Fatalf("holds=%v: the clock was read %d times; the due decision is taken once", holds, reads.Load())
+		}
+	}
 }
 
 func TestForgetSecretsDoesNothingForAMissingOrMovedOnRun(t *testing.T) {

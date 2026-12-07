@@ -179,7 +179,7 @@ func (h *ForgetSecrets) expireWaitHoldingSecrets(ctx context.Context, logger *sl
 			return err
 		}
 		run = *read
-		if run.Status != "waiting_input" {
+		if run.Status != "waiting_input" { // the one status guard; a run that moved on has nothing to expire or requeue
 			return nil
 		}
 		if wake := run.UpdatedAt.Add(h.ExpireAfter); wake.After(h.now()) {
@@ -193,7 +193,7 @@ func (h *ForgetSecrets) expireWaitHoldingSecrets(ctx context.Context, logger *sl
 		return time.Time{}, err
 	}
 	switch {
-	case run.ID == "" || run.Status != "waiting_input":
+	case run.ID == "":
 		return time.Time{}, nil
 	case !due.IsZero():
 		return due, nil
